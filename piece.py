@@ -4,7 +4,8 @@ Local frame of a piece: +z runs from the start (magic ring / chain) to the end (
 the piece's "front" reference, local y = z cross x. Deformations are expressed in that frame:
   flatten  0..1  pressed flat along local x (an unstuffed ear, a flat arm); width grows to keep the perimeter
   squash   0..1  the opening pinched into a slit as it is sewn (duck bill), ramped over the last rounds
-  bend     {"deg": a, "at": round, "over": rounds}  the axis bends toward local +x (a foot, an elbow)
+  bend     {"deg": a, "at": round, "over": rounds}  the axis bends toward local +x (a foot, an elbow);
+           "then": [{"deg", "at", "over", "twist"}, ...] chains further bends (a wired limb: shoulder, elbow, wrist)
 The mesh carries per-vertex stitch coordinates (u = stitch index along the round, t = round parameter) and the
 height of the yarn relief, so every round shows its own number of V stitches as real geometry.
 """
@@ -230,7 +231,7 @@ class PieceDef:
 
     # ---- local surface ------------------------------------------------------------------------------------
     def local_points(self, t, th, bend_phi=0.0, bend_free_start=False, squash=None, squash_phi=0.0,
-                     squash_rounds=3.0, drape_table=None, drape_twist=None):
+                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False):
         """Base surface (before relief) in the local frame; t, th arrays of the same shape.
 
         bend_phi: direction of the bend in the local xy plane (0 = toward local +x).
@@ -298,6 +299,26 @@ class PieceDef:
                 else:
                     xr, z, ph = self._coil(xr, z, None)
                 yr = yr + float(self.bend.get("pitch_mm", 2.2 * self.thick)) * np.abs(ph) / (2 * np.pi)
+            elif self.bend.get("then"):
+                # a wired limb: a chain of bends (shoulder, elbow, wrist). Each further bend has its own `at`,
+                # `over`, `deg` and a `twist` (degrees about the limb's own axis, from the first bend's direction).
+                # Bends are applied from the free tip toward the seam, so each one carries everything beyond it
+                # rigidly and its twist is measured in the frame the earlier bends have turned
+                zt = float(self.z_t(self.M))
+                x, y, z = c * xr - s_ * yr, s_ * xr + c * yr, (zt - z if bend_free_start else z)
+                z_own = z
+                chain = [dict(self.bend, twist=0.0)] + [dict(b) for b in self.bend["then"]]
+                far = (lambda b: -float(b.get("at", self.N / 2))) if bend_free_start else \
+                    (lambda b: float(b.get("at", self.N / 2)))
+                for b in sorted(chain, key=far, reverse=True):
+                    ph = bend_phi + (-1.0 if bend_mirror else 1.0) * np.radians(float(b.get("twist", 0.0)))
+                    cb, sb = np.cos(ph), np.sin(ph)
+                    xb, yb = cb * x + sb * y, -sb * x + cb * y
+                    xb, z = self._bend(xb, z, zt if bend_free_start else None, b, z_own)
+                    x, y = cb * xb - sb * yb, sb * xb + cb * yb
+                if bend_free_start:
+                    z = zt - z
+                return np.stack([x, y, z], axis=-1)
             elif bend_free_start:
                 zt = float(self.z_t(self.M))
                 xr, zz = self._bend(xr, zt - z, zt)
@@ -440,24 +461,28 @@ class PieceDef:
         bz = ax_z - sg * x * np.sin(phi)
         return (np.where(below, x, bx), np.where(below, z, bz), np.where(below, 0.0, sg * phi))
 
-    def _bend(self, x, z, flip_total):
-        deg = np.radians(float(self.bend.get("deg", 0.0)))
-        at = float(self.bend.get("at", self.N / 2)) - 0.5      # round r = the middle of round r
-        over = float(self.bend.get("over", 2.0))
+    def _bend(self, x, z, flip_total, b=None, zsel=None):
+        """One bend of the axis in the xz plane. `zsel` (chains of bends): the point's place along the unbent piece,
+        which decides whether it lies before, in or beyond this bend once outer bends have already moved it."""
+        b = self.bend if b is None else b
+        deg = np.radians(float(b.get("deg", 0.0)))
+        at = float(b.get("at", self.N / 2)) - 0.5      # round r = the middle of round r
+        over = float(b.get("over", 2.0))
         z0 = float(self.z_t(at - over / 2)); z1 = float(self.z_t(at + over / 2))
         if flip_total is not None:
             z0, z1 = flip_total - z1, flip_total - z0
         span = max(z1 - z0, 1e-6)
         R = span / max(abs(deg), 1e-6)          # bend radius so the arc over the span turns by deg
-        zc = np.clip(z - z0, 0, span)
+        zs = z if zsel is None else zsel
+        zc = np.clip(zs - z0, 0, span)
         phi = deg * zc / span
         # point on the bent axis + offset x across it
         ax_x = R * (1 - np.cos(phi)) * np.sign(deg)
         ax_z = z0 + R * np.sin(abs(phi))
-        extra = np.maximum(z - z1, 0)
+        extra = np.where(zs > z1, z - z1, 0.0)
         ax_x = ax_x + extra * np.sin(phi)
         ax_z = ax_z + extra * np.cos(phi)
-        below = z < z0
+        below = zs < z0
         nx = np.cos(phi); nz = -np.sin(phi)
         bx = ax_x + x * nx
         bz = ax_z + x * nz
