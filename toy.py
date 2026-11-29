@@ -1101,6 +1101,8 @@ class Toy:
                 inner = any(z.get("inner") for z in inst.p.zones)
                 inst.lp["drape_twist"] = (2.5 * inst.p.h, float(inst.p.bend.get("twist", 0.0 if inner else 1.0)))
             inst.lp["bend_free_start"] = attach == "end"
+            if inst.p.bend.get("then") and inst.mirror:
+                inst.lp["bend_mirror"] = True
         if e.get("seam") == "flat" and attach == "end":
             # the opening is pressed flat and sewn as a line (designers' default for arms, ears, tails):
             # the seam line runs along `seam_line` (world; default front-to-back for limbs hanging down or

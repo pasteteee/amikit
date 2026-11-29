@@ -209,6 +209,16 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   distance from its stitches, length and centre errors, change from the sewn design, the pattern round trip),
   `compare.png` (sewn above, no-sew below).
 
+### Wired limbs — `bend.then`
+
+- `"bend": {"deg": 60, "at": 30, "over": 3, "toward": [0, -1, 0], "then": [{"deg": 110, "at": 16, "over": 3,
+  "twist": 0}, {"deg": 40, "at": 5, "twist": 90}]}`: a chain of bends along one piece (shoulder, elbow, wrist; hip,
+  knee; a heel and a curled toe). The first bend is the one nearest the seam and takes `toward` as before; each
+  further bend has its own `at` / `over` / `deg` and a `twist` in degrees about the limb's own axis, measured from
+  the first bend's direction in the frame the earlier bends have already turned (0 = same plane, 180 = back the
+  other way). Mirrored copies mirror the twists. Children sewn to the piece follow it. Not combined with `drape`
+  or `coil`.
+
 ### Pieces that are not worked in rounds
 
 - **Chain cord** (`ch N`, sl st back): `{"id": "tail", "cord": {"length_mm": 60, "thickness_mm": 2.6,
