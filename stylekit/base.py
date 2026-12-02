@@ -55,7 +55,7 @@ class Style:
         return sp
 
     def skeleton(self, name: str, title: str, subject: str, colours: dict) -> dict:
-        return {"name": name, "title": title, "subject": subject, "style": self.id,
+        return {"name": name, "title": title, "subject": subject, "notes": f"stylekit: {self.id}",
                 "yarn": self.yarn(), "colours": dict(colours), "parts": [], "assembly": [], "face": []}
 
 
