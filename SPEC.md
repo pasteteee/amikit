@@ -225,6 +225,8 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   "curl_deg": 140, "slip_back": true, "link_mm": 3, "toward": [0, 1, 0]}, "colour": "pink"}` (`slip_back` only
   changes the written pattern); on the assembly entry `dir` = where it leaves the
   body, `toward` = which way it curls. Mouse tails, whiskers-free strings, hanging loops.
+  `"ring": true` closes the cord into a ring of circumference `length_mm` (ch N joined with a sl st); with
+  `"metal": true` it is a split key ring (hardware: glossy, in the materials list, no yarn) - keychains.
 - **Flat rows** (ch W+1, W sc, turn; R rows): `{"id": "bow", "flat": {"width_st": 8, "rows": 5}, "colour":
   "red", "pinch": 0.85}`; placed on the parent at (round, az) facing outward, `lift` mm off it, `roll` turns
   it, `conform: true` lays it along the curve (scarf, bib, blanket) without stretching: every stitch keeps its
