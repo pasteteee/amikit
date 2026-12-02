@@ -32,4 +32,4 @@ packages = ["amikit"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-amikit = ["*.md", "editor/*.html", "editor/*.js", "editor/*.css", "skill/*.md", "skill/scripts/*.py"]
+amikit = ["*.md", "editor/*.html", "editor/*.js", "editor/*.css", "skill/*.md", "skill/*.json", "skill/scripts/*.py"]
