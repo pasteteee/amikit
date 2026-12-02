@@ -14,7 +14,7 @@ import math
 from dataclasses import replace
 
 from .base import Style, register
-from ._kit1115 import Look, Spec, animal, bean
+from ._kit1115 import Look, Spec, animal, bean, duck
 
 PALETTES = {
     "bear": {"black": {"main": "#2e2b2b", "light": "#e6c9a3", "pad": "#e6c9a3", "nose": "#1a1414"},
@@ -67,7 +67,13 @@ class Family(Style):
         L = self.mama_look(sp_)
         B = self.baby_look(sp_, L)
         bird = sp_ in ("duck", "penguin")
-        if bird:
+        if sp_ == "duck":
+            duck(sp, L, B=54, H=42, pal=pal, bonnet="#f3a6b8")
+            n = babies or 2
+            for i, (x, z, yaw) in enumerate([(-68, 30, 0), (66, 26, 0), (0, 84, 0)][:n]):
+                duck(sp, replace(L, eye_mm=8, blush=True), B=30, H=30, prefix=f"baby{i + 1}_", pos=[x, 0, z],
+                     pal=bpal, yaw=yaw)
+        elif bird:
             bean(sp, sp_, L, B=54, even=8, pal=pal)
             n = babies or 2
             spots = [(-58, 30, 18), (60, 26, -14), (0, 70, 0)][:n]

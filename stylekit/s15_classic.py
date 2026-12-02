@@ -31,13 +31,13 @@ class Classic(Style):
     species = ("bear", "bunny", "cat", "dog", "pig")
 
     def look(self, species: str) -> Look:
-        L = Look(yarn=self.yarn(), head_even=4)
+        L = Look(yarn=self.yarn(), head_even=4, ear_rel=0.85)
         if species == "bunny":
             L = replace(L, muzzle_rel=0.0, head=54, body=42, body_top=36, sink=12)
         if species == "cat":
             L = replace(L, muzzle_rel=0.0, head=54, body=42, body_top=36, sink=12, eye_mm=10, eye_frac=0.55)
         if species == "dog":
-            L = replace(L, ear_kind="lop", ear_len=9, ear_rel=0.85)
+            L = replace(L, ear_kind="lop", ear_rounds=["mr 6", "10", "14", "17", "even 2", "15", "13", "11"])
         if species == "pig":
             L = replace(L, head=54, body=48, body_top=42, eye_frac=0.5, eye_az=26)
         return L
@@ -55,6 +55,6 @@ class Classic(Style):
         if bow and accent:
             col = sp.colour("accent", ACCENTS.get(accent, accent))
             # a bow tie under the chin hides the neck seam (refs 04, 07, 09)
-            sp.part(id="bow", flat={"width_st": 9, "rows": 4}, colour=col, pinch=0.85)
+            sp.part(id="bow", flat={"width_st": 8, "rows": 4}, colour=col, pinch=0.92)
             sp.place(part="bow", on=info["body"], at={"round": round(info["neck"] * 2) / 2, "az": 0}, lift=2.0)
         return sp.s

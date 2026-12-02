@@ -40,11 +40,19 @@ class StyleKit1115(unittest.TestCase):
     def test_costumes(self):
         for cos in ("shark", "frog", "bear", "dino", "bunny"):
             with self.subTest(costume=cos):
+                # default: a snug hood = the head in the costume colour, the face an oval zone, a rim strap
                 spec = stylekit.build("costume", "cat", costume=cos)
+                head = next(p for p in spec["parts"] if p["id"] == "head")
+                self.assertEqual(head["colour"], "costume")
+                self.assertTrue(any("ellipse" in z for z in head["colours"]))
+                self.assertTrue(any(f["type"] == "strap" and f["on"] == "head" for f in spec["face"]))
+                # the worn hood stays available: at least 1.2x the head
+                spec = stylekit.build("costume", "cat", costume=cos, hood="worn")
                 hood = next(p for p in spec["parts"] if p["id"] == "hood")
                 self.assertGreaterEqual(max(rounds.counts(hood["rounds"])),
                                         1.2 * max(rounds.counts(next(p for p in spec["parts"]
                                                                      if p["id"] == "head")["rounds"])))
+                Toy(spec).build(ku=3, kv=3)
 
     def test_family_baby_is_smaller(self):
         for sp in ("bear", "duck"):

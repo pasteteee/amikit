@@ -145,8 +145,8 @@ class Look:
     leg_round: float = 3.5
     leg_az: float = 34
     eye_mm: float = 9.0
-    eye_frac: float = 0.47         # eye round / head rounds, from the crown
-    eye_az: float = 24
+    eye_frac: float = 0.44         # eye round / head rounds, from the crown
+    eye_az: float = 26
     eye_hl: bool = True
     eye_sink: float = 0.45
     muzzle_rel: float = 0.4       # muzzle widest count / head count (0 = no muzzle)
@@ -162,6 +162,7 @@ class Look:
     stuff_body: str = "firm"
     mouth: bool = True
     ear_stuff: str | None = None   # "light" = plump soft ears (chenille)
+    ear_rounds: list | None = None  # explicit ear rounds (keeps the species' ear construction)
 
 
 class Spec:
@@ -276,14 +277,18 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
     if species == "bear" or (species in ("dog",) and kind == "round"):
         em = m6(0.32 * M * L.ear_rel, 12)
         ear = sp.part(id=P + "ear", preset="ear", kind="round", max=em, inner=light, colour=main)
-        if em < 18:      # the preset's smallest dish is 18 st: write a small dish explicitly (jumbo, babies)
+        if L.ear_rounds:
+            ear["rounds"] = list(L.ear_rounds)
+        elif em < 18:    # the preset's smallest dish is 18 st: write a small dish explicitly (babies)
             ear["rounds"] = ["mr 6", str(em), "even 1", str(em - 1), str(em - 3)]
-        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.26 * 2) / 2, "az": 64}, mirror=True)
+        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.24 * 2) / 2, "az": 70}, mirror=True)
     elif species == "bunny":
         k = kind or "long"
         if k == "lop":
-            sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                    length=L.ear_len or 26, inner=inner, colour=main)
+            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
+                          length=L.ear_len or 26, inner=inner, colour=main)
+            if L.ear_rounds:
+                ear["rounds"] = list(L.ear_rounds)
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 52}, mirror=True)
         else:
             sp.part(id=P + "ear", preset="ear", kind="long", max=m6(0.3 * M * L.ear_rel, 12),
@@ -297,10 +302,20 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
                  dir=[0.5, 1, 0.1], mirror=True)
     elif species == "dog":
         k = kind or "floppy"
-        if k == "lop":
-            sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                    length=L.ear_len or 22, colour=ear_c)
-            sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.24 * 2) / 2, "az": 62}, mirror=True)
+        if k == "fold":
+            # a puppy ear sewn on the head's upper side and folded down over itself (a bent spoon, unstuffed)
+            sp.part(id=P + "ear", preset="ear", kind="floppy", max=m6(0.3 * M * L.ear_rel, 12), length=4,
+                    colour=ear_c, bend={"deg": 120, "at": 3, "over": 2, "toward": [0.15, -1, 0.15]})
+            sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 66}, dir=[0.65, 1, 0.05],
+                     mirror=True)
+        elif k == "lop":
+            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
+                          length=L.ear_len or 22, colour=ear_c)
+            if L.ear_rounds:
+                ear["rounds"] = list(L.ear_rounds)
+            # short ears are sewn lower on the side so they hang beside the cheeks, not across the crown
+            at = {"round": round(Nh * (0.3 if L.ear_rounds else 0.2) * 2) / 2, "az": 76 if L.ear_rounds else 56}
+            sp.place(part=P + "ear", on=head, at=at, mirror=True)
         else:
             sp.part(id=P + "ear", preset="ear", kind="floppy", max=m6(0.33 * M * L.ear_rel, 12),
                     length=L.ear_len or 3, hang=True, colour=ear_c)
@@ -357,10 +372,13 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             sp.face(type="satin", on=mz, at={"round": 1.2, "az": 0}, width_mm=nw, height_mm=nw * 0.68,
                     shape="oval" if species == "bear" else "triangle", colour=nose_c, strands=9)
         if L.mouth:
-            a = 1.5
-            sp.face(type="stitch", on=mz, points=[[a + 0.6, 180], [a + 1.6, 180]], colour=dark, thickness_mm=1.3)
-            sp.face(type="stitch", on=mz, points=[[a + 2.3, 140], [a + 1.6, 180], [a + 2.3, 220]], colour=dark,
-                    thickness_mm=1.3)
+            # a short line from the nose and a small smile, kept off the muzzle's rim (a line on the rim reads as
+            # a seam or a frown)
+            rim = nmz - 1.2
+            mid = min(2.3, rim - 0.5)
+            sp.face(type="stitch", on=mz, points=[[1.5, 180], [mid, 180]], colour=dark, thickness_mm=1.2)
+            sp.face(type="stitch", on=mz, points=[[min(mid + 0.5, rim), 152], [mid, 180], [min(mid + 0.5, rim), 208]],
+                    colour=dark, thickness_mm=1.2)
 
     if mz is None and species in ("cat", "bunny", "frog", "shark"):
         nr = er + 1.5
@@ -437,10 +455,11 @@ def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: st
         sp.part(id=P + "beak", rounds=["mr 4", "8", "10", "even 1"], colour=nose_c, end="open", stuff="light",
                 squash=0.5)
         sp.place(part=P + "beak", on=P + "body", at={"round": er - 1.5, "az": 0}, dir=[0, -0.15, 1], sink=1)
-    wing = ["mr 6", "9", "12", "even 3", "10", "even 2", "8"] if B >= 42 else ["mr 6", "9", "even 3", "8"]
-    sp.part(id=P + "wing", rounds=wing, colour=main, end="open", stuff="none", flatten=0.7)
-    sp.place(part=P + "wing", on=P + "body", at={"round": round(N * 0.55 * 2) / 2, "az": 84},
-             dir=[0.12, -1, 0.12], mirror=True, seam="flat", front=[1, 0, 0.3], avoid=True, contact=0.5)
+    # flippers lie on the sides: padded chain-oval appliques (a sewn-on cone sticks out like a fin)
+    c = max(4, B // 9)
+    sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6), str(2 * c + 12)], colour=main, end="open")
+    sp.place(part=P + "wing", on=P + "body", at={"round": round(N * 0.5 * 2) / 2, "az": 86}, applique=True, pad=4,
+             mirror=True, roll=-75)
     sp.part(id=P + "foot", rounds=["ch 3", "12", "even 1"], colour=pad, end="open", stuff="none", flatten=0.8)
     sp.place(part=P + "foot", on=P + "body", at={"round": 2.5, "az": 22}, dir=[0.15, -0.2, 1], mirror=True)
     if L.blush:
@@ -448,6 +467,58 @@ def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: st
                 colour=sp.colour("blush", "#f39aa8"), mirror=True)
     return {"body": P + "body", "head": P + "body", "Nh": N, "Nb": N, "M": B, "eye_r": er, "main": main,
             "light": light, "neck": N * 0.6}
+
+
+def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None, pal: dict | None = None,
+         yaw: float = 0.0, bonnet: str | None = None) -> dict:
+    """A sitting duck: a teardrop body (round at the front, a raised tail point behind), a round head on its
+    upper front, a wide flat bill, flat wings on the sides, flat orange feet."""
+    import math
+    P = prefix
+    main = _c(sp, "duck", "main", P, pal)
+    bill = _c(sp, "duck", "nose", P, pal)
+    feet = _c(sp, "duck", "pad", P, pal)
+    B, H = m6(B, 24), m6(H, 24)
+    # body worked from the tail: a cone that opens into a round front, closed at the chest
+    body = ["mr 6", "9", "12", "15", "18", f"inc 6 to {B - 12}", f"inc 6 to {B} every 2", f"even {max(2, B // 12)}",
+            f"dec 6 to {B - 12} every 2", "dec 6 to 6"]
+    Nb = n_rounds(body)
+    sp.part(id=P + "body", rounds=body, colour=main, end="closed", stuff="firm", flatten=0.12)
+    root = {"part": P + "body", "axis": [0, 0.42, 1], "front": [0, 1, -0.42]}
+    if pos is not None:
+        root["pos"] = list(pos)
+    if yaw:
+        y = math.radians(yaw)
+        root["axis"] = [round(math.sin(y), 3), 0.42, round(math.cos(y), 3)]
+    sp.place(**root)
+    head = ball(H, max(1, H // 12))
+    Nh = n_rounds(head)
+    sp.part(id=P + "head", rounds=head, colour=main, end="closed", stuff="firm")
+    sp.place(part=P + "head", on=P + "body", at={"round": round(Nb * 0.72), "az": 0}, attach="end",
+             dir=[0, 1, 0.12], sink=H * 0.33, sink_dir="axis")
+    er = round(Nh * 0.47 * 2) / 2
+    sp.face(type="safety_eye", on=P + "head", at={"round": er, "az": 30}, size_mm=L.eye_mm, mirror=True,
+            highlight=True, sink=L.eye_sink)
+    w = m6(H * 0.42, 12)
+    sp.part(id=P + "bill", rounds=["ch 4", str(w), "even 2", str(w - 2), "even 1"], colour=bill, end="open",
+            stuff="light", flatten=0.62)
+    sp.place(part=P + "bill", on=P + "head", at={"round": er + 2.5, "az": 0}, dir=[0, -0.12, 1], sink=1)
+    # wings lie on the sides: padded chain-oval appliques, the long axis along the body
+    c = max(4, B // 10)
+    sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6), str(2 * c + 12)], colour=main, end="open")
+    sp.place(part=P + "wing", on=P + "body", at={"round": round(Nb * 0.5), "az": 92}, applique=True, pad=4,
+             along="parent", mirror=True)
+    sp.part(id=P + "foot", rounds=["ch 3", "12", "even 1"], colour=feet, end="open", stuff="none", flatten=0.85)
+    sp.place(part=P + "foot", on=P + "body", at={"round": round(Nb * 0.8), "az": 160}, dir=[0.25, -0.35, 1],
+             mirror=True)
+    if L.blush:
+        sp.face(type="blush", on=P + "head", at={"round": er + 2, "az": 48}, size_mm=L.eye_mm, mirror=True,
+                colour=sp.colour("blush", "#f39aa8"))
+    if bonnet:
+        col = sp.colour(P + "bonnet", bonnet)
+        sp.part(id=P + "bow", flat={"width_st": 8, "rows": 4}, colour=col, pinch=0.85)
+        sp.place(part=P + "bow", on=P + "head", at={"round": 3, "az": 40}, lift=1.5, roll=20)
+    return {"body": P + "body", "head": P + "head", "Nh": Nh, "Nb": Nb, "M": H, "eye_r": er, "main": main}
 
 
 def classic_look(yarn: dict, **kw) -> Look:

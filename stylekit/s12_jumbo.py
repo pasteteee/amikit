@@ -17,7 +17,7 @@ from ._kit1115 import Look, Spec, animal, bean
 PALETTES = {
     "bear": {"caramel": {"main": "#9c6235", "light": "#e9d3b0", "pad": "#e9d3b0"}},
     "pig": {"pink": {"main": "#f4b3c0", "light": "#f19aac", "nose": "#c8667c", "pad": "#8d8a8c"}},
-    "bunny": {"latte": {"main": "#b89c86", "light": "#f4ece2", "pad": "#f4ece2", "nose": "#f09aa8"}},
+    "bunny": {"latte": {"main": "#b89c86", "light": "#f4ece2", "pad": "#f4ece2", "nose": "#f09aa8", "inner": "#c9b09b"}},
     "dog": {"cream": {"main": "#efe2cd", "light": "#fbf6ee", "ear": "#a8774f"}},
     "penguin": {"pink": {"main": "#f09bb0", "light": "#ffffff"}, "navy": {}},
 }
@@ -31,21 +31,21 @@ class Jumbo(Style):
 
     def look(self, species: str) -> Look:
         L = Look(
-            yarn=self.yarn(), head=42, head_even=3, body=36, body_even=3, body_top=30, sink=16,
-            arm=["mr 6", "9", "even 2", "8", "even 2"], arm_round=-1.5, arm_az=78, arm_dir=(0.45, -1, 0.55),
-            leg=["mr 6", "12", "even 1", "10", "even 2"], leg_round=2.5, leg_az=36,
-            eye_mm=20, eye_frac=0.5, eye_az=26, muzzle_rel=0.36, muzzle_frac=0.62, belly=True,
+            yarn=self.yarn(), head=48, head_even=3, body=36, body_even=2, body_top=30, sink=20,
+            arm=["mr 6", "9", "even 2", "8", "even 4"], arm_round=-1.0, arm_az=74, arm_dir=(0.4, -1, 0.6),
+            leg=["mr 6", "12", "15", "even 1", "12", "even 2"], leg_round=2.5, leg_az=34,
+            eye_mm=20, eye_frac=0.5, eye_az=26, muzzle_rel=0.36, muzzle_frac=0.62, belly=False,
             stuff_limbs="firm", ear_rel=1.15)
         if species == "bunny":
             L = replace(L, eye_mm=14, eye_az=30, muzzle_rel=0.0, ear_len=5, ear_stuff="light", ear_rel=1.2)
         if species == "bear":
-            L = replace(L, eye_mm=16, eye_az=24, ear_rel=0.75)
+            L = replace(L, eye_mm=16, eye_az=24, ear_rounds=["mr 5", "10", "even 1", "8"])
         if species == "dog":
             L = replace(L, ear_kind="lop", ear_len=10)
         if species == "pig":
             L = replace(L, eye_mm=22, eye_az=30, eye_frac=0.47, belly=False)
         if species == "penguin":
-            L = replace(L, eye_mm=24, eye_frac=0.55, eye_az=26, blush=True)
+            L = replace(L, eye_mm=24, eye_frac=0.55, eye_az=26, blush=True, belly=True)
         return L
 
     def build(self, species: str, palette: str | None = None, **opts) -> dict:

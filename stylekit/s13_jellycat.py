@@ -40,11 +40,14 @@ class Jellycat(Style):
             leg=["mr 6", "12", "even 1", "10", "even 6"], leg_mode="dangle", leg_round=2.0, leg_az=24,
             eye_mm=7, eye_hl=False, eye_frac=0.54, eye_az=29, eye_sink=0.3, muzzle_rel=0.0, mouth=False,
             pads=False, tail=False, stuff_limbs="light", stuff_body="medium", ear_kind="lop", ear_rel=0.9,
-            ear_len=34)
+            ear_len=34,
+            # a long narrow leaf (14 st wide, 29 rounds): the preset's lop is at least 16 wide and reads as paddles
+            ear_rounds=["mr 6", "9", "12", "14", "even 6", "13", "even 4", "12", "even 4", "11", "even 4", "10",
+                        "even 3"])
         if species == "dog":
-            L = replace(L, ear_len=22, muzzle_rel=0.3, mouth=False)
+            L = replace(L, ear_len=22, muzzle_rel=0.3, mouth=False, ear_rounds=None)
         if species == "elephant":
-            L = replace(L, ear_len=14, ear_rel=1.0)
+            L = replace(L, ear_len=14, ear_rel=1.0, ear_rounds=None)
         if species == "bear":
             L = replace(L, muzzle_rel=0.34, ear_kind=None, ear_rel=0.9)
         return L
