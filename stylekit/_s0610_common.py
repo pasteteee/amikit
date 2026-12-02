@@ -1,0 +1,160 @@
+"""Shared helpers of the styles 06-10 modules (realistic, clothes, inobject, loaf, pocket).
+
+Not auto-imported by the registry (leading underscore); the style modules import it.
+"""
+from __future__ import annotations
+
+import copy
+import subprocess
+import sys
+from pathlib import Path
+
+# ---- palettes: per species, named coats. Keys: main, light (belly / muzzle / socks), dark (markings),
+# nose, inner (inside of the ears), iris (eye colour; None = plain black safety eyes)
+PALETTES: dict[str, dict[str, dict]] = {
+    "cat": {
+        "grey":    {"main": "#8c8a8c", "light": "#c9c6c4", "dark": "#5e5b5c", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#d79a2b"},
+        "tabby":   {"main": "#a98a68", "light": "#f1ebe2", "dark": "#4b3626", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#7fa35a"},
+        "ginger":  {"main": "#d9823b", "light": "#f6ead6", "dark": "#a85a22", "nose": "#e58f98", "inner": "#f2b3a3", "iris": "#6f9a4c"},
+        "tuxedo":  {"main": "#262324", "light": "#f4f1ec", "dark": "#141213", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227"},
+        "calico":  {"main": "#f4f1ec", "light": "#f4f1ec", "dark": "#2a2626", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227", "patch": "#d9823b"},
+        "white":   {"main": "#f4f1ec", "light": "#ffffff", "dark": "#d8d2cb", "nose": "#f0a0aa", "inner": "#f2b8c0", "iris": "#6ea3d0"},
+    },
+    "dog": {
+        "husky":     {"main": "#6f6f74", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
+        "chihuahua": {"main": "#d8b48a", "light": "#f3e6d2", "dark": "#b38a5c", "nose": "#1f1c1c", "inner": "#f3e6d2", "iris": None},
+        "lab":       {"main": "#3b3735", "light": "#4a4542", "dark": "#1f1c1b", "nose": "#141212", "inner": "#3b3735", "iris": "#7a5230"},
+        "golden":    {"main": "#d39a55", "light": "#efd2a4", "dark": "#a8743f", "nose": "#231f1f", "inner": "#efd2a4", "iris": None},
+        "beagle":    {"main": "#c98a4a", "light": "#f6f1ea", "dark": "#2c2522", "nose": "#231f1f", "inner": "#c98a4a", "iris": None},
+    },
+    "bear": {
+        "brown": {"main": "#9a5e33", "light": "#f1e3cb", "dark": "#6e3f1f", "nose": "#231f1f", "inner": "#f1e3cb", "iris": None},
+        "honey": {"main": "#c98f53", "light": "#f3e2c3", "dark": "#8d5a2b", "nose": "#231f1f", "inner": "#f3e2c3", "iris": None},
+        "white": {"main": "#f4f1ec", "light": "#ffffff", "dark": "#d8d2cb", "nose": "#231f1f", "inner": "#f6d6da", "iris": None},
+        "pink":  {"main": "#f2b6c4", "light": "#fbe3e8", "dark": "#d98aa0", "nose": "#231f1f", "inner": "#fbe3e8", "iris": None},
+    },
+    "bunny": {
+        "cream": {"main": "#efe2cc", "light": "#fbf6ee", "dark": "#c9b597", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
+        "white": {"main": "#f7f4ef", "light": "#ffffff", "dark": "#dcd6ce", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
+        "grey":  {"main": "#b9b8c0", "light": "#e9e7ec", "dark": "#8c8a94", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
+        "tan":   {"main": "#cfa67a", "light": "#f3e6d2", "dark": "#a37b52", "nose": "#5a3a2a", "inner": "#f3e6d2", "iris": None},
+    },
+    "fox": {
+        "red": {"main": "#d9692c", "light": "#f8f1e6", "dark": "#2c2522", "nose": "#231f1f", "inner": "#f8f1e6", "iris": None},
+    },
+    "mouse": {
+        "grey": {"main": "#c2bdcc", "light": "#efecf2", "dark": "#9a94a8", "nose": "#ef8fa6", "inner": "#f6b9c8", "iris": None},
+    },
+}
+
+DEFAULT_PALETTE = {"cat": "tabby", "dog": "husky", "bear": "brown", "bunny": "cream", "fox": "red", "mouse": "grey"}
+
+ALIASES = {"kitten": "cat", "kitty": "cat", "puppy": "dog", "teddy": "bear", "rabbit": "bunny", "hare": "bunny"}
+
+
+def species_of(s: str) -> str:
+    s = s.strip().lower()
+    return ALIASES.get(s, s)
+
+
+def palette(species: str, name: str | None = None) -> tuple[str, dict]:
+    sp = species_of(species)
+    pals = PALETTES.get(sp)
+    if not pals:
+        raise KeyError(f"no palette for {species!r}")
+    key = (name or DEFAULT_PALETTE[sp]).lower()
+    if key not in pals:
+        raise KeyError(f"{sp} palettes: {', '.join(pals)} (got {name!r})")
+    return key, dict(pals[key])
+
+
+def colours_from(pal: dict, extra: dict | None = None) -> dict:
+    c = {"main": pal["main"], "light": pal["light"], "dark": pal["dark"], "nose": pal["nose"],
+         "inner": pal["inner"], "black": "#1e1a19", "blush": "#f29aa8"}
+    if pal.get("iris"):
+        c["iris"] = pal["iris"]
+    if pal.get("patch"):
+        c["patch"] = pal["patch"]
+    c.update(extra or {})
+    return c
+
+
+def eye(on, rnd, az, size, pal=None, **kw):
+    e = {"type": "safety_eye", "on": on, "at": {"round": rnd, "az": az}, "size_mm": size, "mirror": True,
+         "highlight": True, "id": kw.pop("id", "eye")}
+    if pal and pal.get("iris"):
+        e.update(iris="iris", pupil=kw.pop("pupil", 0.55))
+    e.update(kw)
+    return e
+
+
+def apply_ops(spec: dict, ops: list[dict]) -> dict:
+    """Run amikit custom ops (marking / spot / ...) through edit.apply; the coat markings land as colour zones."""
+    if not ops:
+        return spec
+    from ..edit import apply
+    new, _ = apply(spec, ops, validate=False)
+    return new
+
+
+def build_dir(spec_path: Path, out: Path, fast: bool = True) -> Path:
+    cmd = [sys.executable, "-m", "amikit.build", str(spec_path), str(out)] + (["--fast"] if fast else [])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr[-2000:])
+    return out
+
+
+def compare_sheet(refs: list[Path], renders: list[tuple[str, Path]], out: Path, title: str, cell: int = 300):
+    """Top row: reference photos; bottom rows: engine renders (label, png). One jpg for the person."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    def fit(p):
+        im = Image.open(p).convert("RGB")
+        im.thumbnail((cell, cell))
+        bg = Image.new("RGB", (cell, cell), "white")
+        bg.paste(im, ((cell - im.width) // 2, (cell - im.height) // 2))
+        return bg
+
+    cols = max(len(refs), min(len(renders), 6), 1)
+    rrows = (len(renders) + cols - 1) // cols
+    W, H = cols * cell, 50 + (cell + 24) * (1 + rrows)
+    sheet = Image.new("RGB", (W, H), (246, 241, 235))
+    d = ImageDraw.Draw(sheet)
+    try:
+        f = ImageFont.truetype("DejaVuSans-Bold.ttf", 24)
+        fs = ImageFont.truetype("DejaVuSans.ttf", 15)
+    except OSError:
+        f = fs = ImageFont.load_default()
+    d.text((12, 12), title, fill=(40, 30, 25), font=f)
+    y = 50
+    for i, p in enumerate(refs[:cols]):
+        sheet.paste(fit(p), (i * cell, y))
+        d.text((i * cell + 6, y + cell + 3), f"ref {Path(p).stem}", fill=(90, 80, 70), font=fs)
+    for k, (label, p) in enumerate(renders):
+        r, c = divmod(k, cols)
+        yy = y + (cell + 24) * (r + 1)
+        sheet.paste(fit(p), (c * cell, yy))
+        d.text((c * cell + 6, yy + cell + 3), label, fill=(40, 30, 25), font=fs)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out, quality=88)
+    return out
+
+
+def deep(x):
+    return copy.deepcopy(x)
+
+
+def set_yarn(spec: dict, yarn: str | None):
+    """`yarn`: a weight from skill/styles.json (Fingering, Sport, DK, Worsted, Bulky) or "velvet" (= Bulky chenille,
+    the plush yarn most loaf / pocket-hug sellers use). Same rounds, bigger stitches: the toy scales with the gauge."""
+    if not yarn:
+        return spec
+    from .. import styles as presets
+    ys = presets._data()["yarns"]
+    key = {"velvet": "Bulky", "chenille": "Bulky", "plush": "Bulky"}.get(yarn.lower(), yarn)
+    key = next((k for k in ys if k.lower() == key.lower()), None)
+    if key is None:
+        raise KeyError(f"yarn {yarn!r}: one of {', '.join(ys)} or velvet")
+    spec["yarn"] = dict(ys[key])
+    return spec
