@@ -125,7 +125,7 @@ def add_ears(spec, sp, on, head_max, rnd, az=62, scale=1.0, lean=(0.7, 1.0, 0.05
              "name_en": "ear", "name_ru": "ушко"}
         if kind == "round" and M < 15:
             # small heads (minis): the preset's smallest dish (18 st) is too big; a 12-st dish
-            p["rounds"] = ["mr 6", "12", "even 1", "10"]
+            p["rounds"] = ["mr 6", "9", "even 1"]
         if kind == "long":
             p["length"] = max(5, int(round(9 * scale)))
         if kind == "floppy":
@@ -147,7 +147,7 @@ def add_ears(spec, sp, on, head_max, rnd, az=62, scale=1.0, lean=(0.7, 1.0, 0.05
         return ["ear"]
     if kind == "round_dark":
         M = max(12, int(round(0.36 * head_max * scale / 6)) * 6)
-        rr = ["mr 6", f"inc 6 to {M}", "even 1", str(M * 3 // 4)] if M > 12 else ["mr 6", "12", "10"]
+        rr = ["mr 6", f"inc 6 to {M}", "even 1", str(M * 3 // 4)] if M > 12 else ["mr 6", "9", "even 1"]
         part(spec, "ear", rr, colour="accent", end="open",
              stuff="none", dish=0.5, name_en="ear", name_ru="ушко")
         entry(spec, "ear", on=on, at={"round": rnd, "az": az}, mirror=True, attach="edge", face=[0.1, 0.25, 1.0],
@@ -155,8 +155,9 @@ def add_ears(spec, sp, on, head_max, rnd, az=62, scale=1.0, lean=(0.7, 1.0, 0.05
         return ["ear"]
     if kind in ("disc", "disc_big"):
         M = 18 if kind == "disc" else 24
-        M = max(12, int(round(M * scale * head_max / 42 / 6)) * 6)
-        part(spec, "ear", ["mr 6", f"inc 6 to {M}"], colour=colour, end="open", stuff="none",
+        M = max(9, int(round(M * scale * head_max / 42 / 3)) * 3)
+        part(spec, "ear", ["mr 6", f"inc 6 to {M}"] if M % 6 == 0 else ["mr 6", str(M)], colour=colour,
+             end="open", stuff="none",
              name_en="ear", name_ru="ушко (кружок)",
              colours=[{"rounds": [1, max(1, M // 6 - 1)], "colour": inner_c}] if inner_c else [])
         entry(spec, "ear", on=on, at={"round": rnd, "az": az + (12 if kind == "disc_big" else 0)}, mirror=True,
@@ -285,10 +286,22 @@ def add_pumpkin(spec, on, rnd, az, size=1.0):
 
 
 def add_bow(spec, on, rnd, az, colour="bow"):
+    """A crocheted 3D bow: two small stuffed lobes, pressed flat, that point left and right from a little knot
+    (the flat-strip bow reads as a plank, 2026-12-02 review)."""
     spec["colours"].setdefault("bow", "#2b2b2b")
-    spec["parts"].append({"id": "bow", "flat": {"width_st": 8, "rows": 5}, "colour": colour, "pinch": 0.85,
-                          "name_en": "bow", "name_ru": "бантик"})
-    entry(spec, "bow", on=on, at={"round": rnd, "az": az}, lift=1.5, roll=-15)
+    part(spec, "bow_lobe", ["mr 6", "9", "12", "even 1", "9", "6"], colour=colour, stuff="light", flatten=0.55,
+         name_en="bow lobe", name_ru="петля бантика")
+    part(spec, "bow_knot", ["mr 6", "even 1", "6"], colour=colour, stuff="light", name_en="bow knot",
+         name_ru="узелок бантика")
+    import math
+    a = math.radians(az)
+    side = [math.cos(a), 0.0, -math.sin(a)]          # along the surface, across the bow
+    out = [math.sin(a), 0.35, math.cos(a)]
+    for k, s in (("bow_l", 1), ("bow_r", -1)):
+        entry(spec, "bow_lobe", name=k, on=on, at={"round": rnd, "az": az + s * 7},
+              dir=[round(side[0] * s + out[0] * 0.5, 3), round(0.15 * s + out[1] * 0.5, 3),
+                   round(side[2] * s + out[2] * 0.5, 3)], sink=3, front=out)
+    entry(spec, "bow_knot", on=on, at={"round": rnd, "az": az}, sink=2.5)
 
 
 def finish(spec):

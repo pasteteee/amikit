@@ -55,11 +55,11 @@ class Spooky(Style):
         spec["title_ru"] = title_ru
         colours = spec["colours"]
         if sp in ("ghost", "cat", "bunny"):
-            M = 42
-            rounds = _ghost_body(spec, M=M, tall=12)
+            M = 48
+            rounds = _ghost_body(spec, M=M, tall=10)
             # face at ~45 % of the height from the crown: eyes on round 11-12 of ~25
             er = 12.5
-            C.eyes(spec, "body", er, 17, 10)
+            C.eyes(spec, "body", er, 16, 11)
             C.blush(spec, "body", er + 1.6, 31, 9)
             if mood == "boo":
                 C.face(spec, type="satin", on="body", at={"round": er + 2.4, "az": 0}, width_mm=6, height_mm=7,
@@ -75,14 +75,14 @@ class Spooky(Style):
             if sp == "bunny":
                 C.add_ears(spec, "bunny", "body", M, 3.5, az=26, scale=0.9, lean=(0.3, 1.0, -0.05))
         elif sp == "bat":
-            rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 6", "dec 6 to 42 every 2", "dec 6 to 6"]
+            rounds = ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 8", "dec 6 to 36 every 2", "dec 6 to 6"]
             C.part(spec, "body", rounds, colour="main", stuff="firm", name_en="body", name_ru="тельце")
             C.entry(spec, "body", axis=[0, -1, 0])
             C.add_ears(spec, "cat", "body", 48, 4.0, az=40, scale=0.9, lean=(0.5, 1.0, 0.0))
             colours["inner"] = "#c9b6e8"
             spec["colours"]["wing"] = "#4a4452"
-            spec["parts"].append({"id": "wing", "motif": {"kind": "half_circle", "rows": 4,
-                                  "edging": {"kind": "point", "every": 5, "length": 3, "where": "curve"}},
+            spec["parts"].append({"id": "wing", "motif": {"kind": "half_circle", "rows": 3,
+                                  "edging": {"kind": "point", "every": 4, "length": 3, "where": "curve"}},
                                   "colour": "wing", "name_en": "wing", "name_ru": "крылышко"})
             C.entry(spec, "wing", on="body", at={"round": 11, "az": 96}, attach="edge", dir=[1, 0.7, -0.35],
                     face=[0.2, 0.1, 1], mirror=True)
@@ -116,6 +116,6 @@ class Spooky(Style):
         if prop == "pumpkin":
             C.add_pumpkin(spec, "body", 17 if sp != "monster" else 19, 0, size=0.7)
         if bow:
-            C.add_bow(spec, "body", 7.5, -42)
+            C.add_bow(spec, "body", 5.5, -22)
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)

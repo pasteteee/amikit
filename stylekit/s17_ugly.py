@@ -78,10 +78,10 @@ class Ugly(Style):
             C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело")
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
-            eyeball(spec, "eyeL", "body", n - 7.5, 16, size_st=18, look=(2.4, 140), lid=0.45, pupil_mm=7)
-            eyeball(spec, "eyeR", "body", n - 6.5, -15, size_st=12, look=(2.2, -60), lid=0.3, pupil_mm=6)
+            eyeball(spec, "eyeL", "body", n - 7.5, 16, size_st=18, look=(2.4, 140), lid=0.25, pupil_mm=7)
+            eyeball(spec, "eyeR", "body", n - 6.5, -15, size_st=12, look=(2.2, -60), lid=0.0, pupil_mm=6)
             mouth_line(spec, "body", n - 11.0, w=16, sag=-0.4)
-            teeth(spec, "body", n - 12.2, n=2, az0=-2, gap=5.5)
+            teeth(spec, "body", n - 12.6, n=2, az0=-2, gap=7.0)
             C.part(spec, "horn", ["mr 4", "6", "even 2"], colour="accent", end="open", stuff="light",
                    name_en="horn", name_ru="рожка")
             C.entry(spec, "horn", on="body", at={"round": n - 3.5, "az": 72}, dir=[0.9, 1, 0], name="hornL")
@@ -113,9 +113,10 @@ class Ugly(Style):
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
             spec["colours"]["inner"] = pal["main"]
-            C.part(spec, "ear", ["mr 4", "inc 3 to 19", "even 2"], end="open", stuff="none", spoon=0.35,
-                   name_en="ear", name_ru="ухо")
-            C.entry(spec, "ear", on="body", at={"round": n - 3.0, "az": 58}, dir=[1.0, 1, 0], mirror=True)
+            # two separate tall cones (a merged pair read as a box / hat): narrower, set apart and leaning out
+            C.part(spec, "ear", ["mr 4", "6", "8", "10", "12", "14", "16", "even 3"], end="open", stuff="light",
+                   spoon=0.4, name_en="ear", name_ru="ухо")
+            C.entry(spec, "ear", on="body", at={"round": n - 2.2, "az": 42}, dir=[0.9, 1, 0.05], mirror=True)
             eyeball(spec, "eyeL", "body", n - 6.5, 32, size_st=18, look=(2.0, 55), lid=0.0, pupil_mm=8,
                     dir=[0.6, 0, 1])
             eyeball(spec, "eyeR", "body", n - 6.5, -32, size_st=18, look=(2.0, -55), lid=0.0, pupil_mm=8,
@@ -129,7 +130,7 @@ class Ugly(Style):
             C.entry(spec, "arm", on="body", at={"round": n - 11, "az": 75}, dir=[0.4, -1, 0.3], mirror=True,
                     seam="flat")
         elif sp == "bird":
-            body = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 10", "dec 6 to 42 every 2", "dec 6 to 6"]
+            body = ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 14", "dec 6 to 36 every 2", "dec 6 to 6"]
             C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело")
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
@@ -140,12 +141,12 @@ class Ugly(Style):
             C.part(spec, "beak", ["mr 4", "6", "8"], colour="beak", end="open", stuff="light",
                    name_en="beak", name_ru="клюв")
             C.entry(spec, "beak", on="body", at={"round": n - 9.5, "az": 0}, dir=[0, -0.4, 1])
-            C.part(spec, "frill", ["ring 54", "shells 7 every 6"], colour="eyeball", end="open", stuff="none",
+            C.part(spec, "frill", ["ring 48", "shells 7 every 6"], colour="eyeball", end="open", stuff="none",
                    name_en="frill", name_ru="воротничок")
-            C.entry(spec, "frill", on="body", at={"round": n - 12}, around=True)
-            C.part(spec, "wing", ["mr 6", "9", "12", "even 4", "10"], end="open", stuff="none", flatten=0.85,
+            C.entry(spec, "frill", on="body", at={"round": n - 13}, around=True)
+            C.part(spec, "wing", ["mr 6", "9", "even 4", "7"], end="open", stuff="none", flatten=0.85,
                    name_en="wing", name_ru="крыло")
-            C.entry(spec, "wing", on="body", at={"round": n - 14, "az": 88}, dir=[0.3, -1, -0.1], mirror=True,
+            C.entry(spec, "wing", on="body", at={"round": n - 15, "az": 88}, dir=[0.3, -1, -0.1], mirror=True,
                     seam="flat")
         elif sp == "blob":
             body = ["ch 7", "inc 6 to 38", "inc 6 to 50 every 2", "even 10", "dec 6 to 38 every 2",

@@ -68,18 +68,18 @@ class Weighted(Style):
             if sp == "ball":
                 C.blush(spec, "body", er - 0.7, 42, 10)
             if sp == "bear":
-                C.part(spec, "ear", ["mr 6", "even 1"], end="open", stuff="none", dish=0.5,
-                       name_en="ear", name_ru="ушко")
-                C.entry(spec, "ear", on="body", at={"round": n - 1.8, "az": 52}, mirror=True, attach="edge",
-                        face=[0.1, 0.25, 1.0], sink=4)
+                # small closed half-balls: in bulky chenille any dish reads as big mouse ears
+                C.part(spec, "ear", ["mr 6", "even 1", "6"], stuff="light", name_en="ear", name_ru="ушко")
+                C.entry(spec, "ear", on="body", at={"round": n - 2.0, "az": 50}, mirror=True, sink=5,
+                        dir=[0.6, 1, 0.1])
             if sp == "chick":
                 spec["colours"]["beak"] = "#f39a3c"
                 C.part(spec, "beak", ["mr 4", "6"], colour="beak", end="open", stuff="light", name_en="beak",
                        name_ru="клювик")
                 C.entry(spec, "beak", on="body", at={"round": er - 0.6, "az": 0}, dir=[0, -0.1, 1])
-                C.part(spec, "tuft", ["mr 4", "even 2"], colour="main", end="open", stuff="light",
-                       name_en="tuft", name_ru="хохолок")
-                C.entry(spec, "tuft", on="body", at={"round": "end"}, dir=[0.1, 1, 0])
+                # a tuft of 3 curly yarn strands, not a stick
+                C.face(spec, type="fringe", on="body", points=[[n - 0.6, 0], [n - 0.6, 90]], count=3,
+                       length_mm=22, colours=["main"], droop=0.1, curl=1.4, spread=0.2, id="tuft")
             if sp == "whale":
                 C.part(spec, "tail", ["mr 6", "12", "even 1", "9", "6"], end="open", stuff="light",
                        flatten=0.8, name_en="tail fin", name_ru="хвостик")

@@ -52,8 +52,9 @@ class Reversible(Style):
             # 8 fat short tentacles: closed, lightly stuffed, tips curling up, tips in the other colour
             C.part(spec, "tentacle", ["mr 6", "12", "15", "even 2", "12", "10", "even 1"], stuff="light",
                    name_en="tentacle", name_ru="щупальце",
-                   colours=[{"rounds": [1, 2], "colour": "side_b"}],
-                   bend={"deg": 70, "at": 4, "over": 2, "toward": [0, 1, 0]})
+                   flatten=0.35, colours=[{"rounds": [1, 1], "colour": "side_b"},
+                                          {"rounds": [2, 8], "az": [120, 240], "colour": "side_b"}],
+                   bend={"deg": 45, "at": 4, "over": 2, "toward": [0, 1, 0]})
             import math
             for i in range(8):
                 az = 22.5 + 45 * i

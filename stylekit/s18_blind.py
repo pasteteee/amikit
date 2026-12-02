@@ -56,8 +56,11 @@ class Blind(Style):
         elif sp in ("bear", "frog", "cat"):
             zones.append({"ellipse": {"center": [7.5, 0], "radii": [5.0, 38]}, "colour": "accent"})
         elif sp == "panda":
-            zones.append({"ellipse": {"center": [er, EYE_AZ + 2], "radii": [1.8, 15]}, "colour": "accent"})
-            zones.append({"ellipse": {"center": [er, -EYE_AZ - 2], "radii": [1.8, 15]}, "colour": "accent"})
+            # tilted oval patches (drop-shaped, lower toward the cheeks), not squares
+            for s in (1, -1):
+                zones.append({"shape": [[er + 1.6, s * (EYE_AZ - 6)], [er + 1.4, s * (EYE_AZ + 9)],
+                                        [er - 0.6, s * (EYE_AZ + 13)], [er - 2.2, s * (EYE_AZ + 8)],
+                                        [er - 1.6, s * (EYE_AZ - 4)]], "colour": "accent"})
         C.part(spec, "body", BASE, stuff="firm", name_en="head and body", name_ru="голова-тельце",
                colours=zones)
         C.entry(spec, "body", axis=[0, 1, 0])
@@ -84,7 +87,11 @@ class Blind(Style):
             C.add_ears(spec, sp, "body", head_max, n - 2.0, az=52, scale=1.0)
         else:
             C.add_ears(spec, sp, "body", head_max, n - 1.8, az=46, scale=1.1, lean=(0.5, 1, 0.0))
-        C.eyes(spec, "body", er, EYE_AZ, EYE_MM if sp != "frog" else 4.0)
+        if sp == "frog":
+            C.face(spec, type="safety_eye", on="eyebump", at={"round": 1.5, "az": 0}, size_mm=4.0, mirror=True,
+                   highlight=True, id="eye")
+        else:
+            C.eyes(spec, "body", er, EYE_AZ, EYE_MM)
         if sp == "pig":
             spec["parts"].append({"id": "snout", "rounds": ["mr 5", "10", "blo 10"], "colour": "accent",
                                   "end": "open", "stuff": "light", "name_en": "snout", "name_ru": "пятачок"})

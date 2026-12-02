@@ -13,7 +13,7 @@ from __future__ import annotations
 from . import _late_common as C
 from .base import Style, register
 
-TUBE = ["mr 6", "12", "18", "even 20"]
+TUBE = ["mr 6", "12", "18", "even 15"]       # ~2.4 x as tall as wide, like the photos
 FACE_ROUND = 5.0
 
 
@@ -41,11 +41,9 @@ class Puppet(Style):
             zones += [{"ellipse": {"center": [12, 60], "radii": [3, 40]}, "colour": "spots"},
                       {"ellipse": {"center": [18, -100], "radii": [3, 45]}, "colour": "spots"},
                       {"ellipse": {"center": [3, -40], "radii": [2, 30]}, "colour": "spots"}]
-        if sp in ("bear", "cat", "frog", "bunny", "dog"):
-            zones.append({"ellipse": {"center": [15.0, 0], "radii": [4.5, 62]}, "colour": "accent"})
-        if sp == "dog":
-            zones = [{"ellipse": {"center": [15.5, 0], "radii": [5, 40]}, "colour": "main"},
-                     {"ellipse": {"center": [4.0, 40], "radii": [2.2, 22]}, "colour": "accent"}]
+        # the photos show plain tubes or full-width colour bands, never belly blobs
+        if sp in ("bear", "cat", "dog", "fox"):
+            zones.append({"rounds": [len(TUBE) + 9, len(TUBE) + 11], "colour": "accent"})
         C.part(spec, "tube", TUBE, colour="main", end="open", stuff="none", name_en="tube (head and body)",
                name_ru="трубочка (голова и тельце)", colours=zones)
         C.entry(spec, "tube", axis=[0, -1, 0])
@@ -128,7 +126,7 @@ class Puppet(Style):
         if sp not in ("chick", "frog", "pig", "cow", "elephant"):
             C.blush(spec, "tube", er + 1.6, 40, 5)
         if scarf or sp in ("bunny", "bear"):
-            C.face(spec, type="strap", on="tube", points=[[9.5, a] for a in range(0, 361, 45)],
+            C.face(spec, type="strap", on="tube", points=[[8.8, a] for a in range(0, 361, 45)],
                    colour="scarf", thickness_mm=3.4, id="scarf")
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)
