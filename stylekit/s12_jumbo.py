@@ -60,5 +60,4 @@ class Jumbo(Style):
             bean(sp, sp_, L, B=48, even=7, pal=pal)
         else:
             animal(sp, sp_, L, pal=pal)
-        sp.s["notes"] = f"stylekit: {self.id}"
         return sp.s

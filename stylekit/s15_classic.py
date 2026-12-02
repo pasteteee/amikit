@@ -57,5 +57,4 @@ class Classic(Style):
             # a bow tie under the chin hides the neck seam (refs 04, 07, 09)
             sp.part(id="bow", flat={"width_st": 9, "rows": 4}, colour=col, pinch=0.85)
             sp.place(part="bow", on=info["body"], at={"round": round(info["neck"] * 2) / 2, "az": 0}, lift=2.0)
-        sp.s["notes"] = f"stylekit: {self.id}"
         return sp.s

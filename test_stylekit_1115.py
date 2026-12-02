@@ -21,7 +21,7 @@ class StyleKit1115(unittest.TestCase):
             for sp in stylekit.species(sid):
                 with self.subTest(style=sid, species=sp):
                     spec = stylekit.build(sid, sp)
-                    self.assertEqual(spec["style"], sid)
+                    self.assertIn(f"stylekit: {sid}", spec.get("notes", ""))
                     ex = presets.expand(spec)
                     for p in ex["parts"]:
                         if "rounds" in p:

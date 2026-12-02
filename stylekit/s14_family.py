@@ -81,5 +81,4 @@ class Family(Style):
             else:
                 pos, yaw = [-60, 0, 26], 20       # on her right, a little in front, turned toward her
             babyinfo = animal(sp, sp_, B, prefix="baby_", pos=pos, pal=bpal if bpal is not pal else None, yaw=yaw)
-        sp.s["notes"] = f"stylekit: {self.id}"
         return sp.s

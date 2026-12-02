@@ -82,7 +82,6 @@ class Costume(Style):
         sp.place(part="hood", on="head", at={"round": "start"}, wear=True, dir=[0, -1, 0.06], pad=2)
         half = g / H * 180.0
         self._cue(sp, cos, C, hp, Nhood, k, half, cm, cl)
-        sp.s["notes"] = f"stylekit: {self.id}"
         return sp.s
 
     def _cue(self, sp, cos, C, hp, N, k, half, cm, cl):

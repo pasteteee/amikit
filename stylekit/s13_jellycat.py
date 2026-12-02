@@ -59,5 +59,4 @@ class Jellycat(Style):
         if opts.get("look"):
             L = replace(L, **opts["look"])
         animal(sp, sp_, L, pal=pal)
-        sp.s["notes"] = f"stylekit: {self.id}"
         return sp.s
