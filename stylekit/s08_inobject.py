@@ -28,7 +28,7 @@ def _ears(sp, r):
                 {"part": "ear", "on": "head", "at": {"round": r, "az": 60}, "dir": [0.75, 1, 0], "mirror": True,
                  "attach": "edge", "face": [0.1, 0.25, 1], "sink": 6})
     if sp == "cat":
-        return ({"id": "ear", "rounds": ["mr 4", "8", "12", "16", "18"], "colour": "main", "end": "open",
+        return ({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1"], "colour": "main", "end": "open",
                  "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]},
                 {"part": "ear", "on": "head", "at": {"round": r, "az": 54}, "dir": [0.5, 1, 0.05], "mirror": True})
     if sp == "mouse":

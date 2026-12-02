@@ -36,13 +36,13 @@ BREEDS = {
         {"op": "marking", "kind": "socks", "colour": "light", "amount": 0.5},
         {"op": "marking", "kind": "tail_tip", "colour": "light", "amount": 0.3}], tail="curl_up"),
     ("cat", "tabby"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 3},
+        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 4, "on": ["tail", "body", "head"]},
         {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.6},
         {"op": "marking", "kind": "muzzle", "colour": "light"},
         {"op": "marking", "kind": "socks", "colour": "light", "amount": 0.25}], tail="wrap"),
     ("cat", "grey"): dict(ear="pointed", muzzle=0, ops=[], tail="wrap"),
     ("cat", "ginger"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 3},
+        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 4, "on": ["tail", "body", "head"]},
         {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.6},
         {"op": "marking", "kind": "muzzle", "colour": "light"}], tail="wrap"),
     ("cat", "tuxedo"): dict(ear="pointed", muzzle=0, ops=[
@@ -97,8 +97,8 @@ class Realistic(Style):
         is_dog = sp == "dog"
 
         # head: a ball a little wider than tall, not a chibi bun; 42 st vs the body's 48
-        head = {"id": "head", "rounds": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 5",
-                                         "dec 6 to 36 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"}
+        head = {"id": "head", "rounds": ["mr 6", "inc 6 to 36", "42", "even 1", "48", "even 4", "42",
+                                         "even 1", "dec 6 to 6"], "colour": "main", "stuff": "firm"}
         # body: a chain oval front-to-back, worked from the seat up, tall chest, narrowing to the neck
         body = {"id": "body", "rounds": ["ch 6", "inc 6 to 48", "even 4", "dec 6 to 42", "even 3", "dec 6 to 36",
                                          "even 3", "dec 6 to 30", "even 1"],
@@ -120,8 +120,8 @@ class Realistic(Style):
         tail_kind = breed["tail"]
         if tail_kind == "wrap":   # cat: long tail curled round the front paws
             tail = {"id": "tail", "rounds": ["mr 6", "10", "even 24"], "colour": "main", "end": "open",
-                    "stuff": "light", "bend": {"deg": 70, "at": 18, "over": 10, "toward": [0, 0, 1]}}
-            tail_e = {"part": "tail", "on": "body", "at": {"round": 3, "az": 160}, "dir": [1, 0.1, -0.3],
+                    "stuff": "light", "bend": {"deg": 120, "at": 20, "over": 14, "toward": [0, 0, 1]}}
+            tail_e = {"part": "tail", "on": "body", "at": {"round": 2.5, "az": 150}, "dir": [1, -0.05, -0.5],
                       "seam": "flat"}
         elif tail_kind == "curl_up":   # husky / chihuahua: a plume over the back
             tail = {"id": "tail", "rounds": ["mr 6", "10", "14", "even 8", "12", "even 4"], "colour": "main",
@@ -140,8 +140,8 @@ class Realistic(Style):
             {"part": "muzzle", "on": "head", "at": {"round": 15 if is_dog else 15.5, "az": 0},
              "dir": [0, -0.25 if is_dog else -0.1, 1]},
             ear_e,
-            {"part": "front_leg", "on": "body", "at": {"round": 16, "az": 22}, "dir": [0.04, -1, 0.22],
-             "mirror": True, "avoid": True, "avoid_toward": [0, 0, 1], "contact": 0.5, "seam": "flat",
+            {"part": "front_leg", "on": "body", "at": {"round": 16, "az": 27}, "dir": [0.06, -1, 0.32],
+             "mirror": True, "avoid": True, "avoid_toward": [0, 0, 1], "contact": 0.25, "seam": "flat",
              "seam_line": [1, 0, 0], "pinch": 0.6, "max_turn": 25},
             {"part": "haunch", "on": "body", "at": {"round": 6, "az": 108}, "applique": True, "pad": 7,
              "mirror": True},
@@ -167,6 +167,10 @@ class Realistic(Style):
                 {"type": "stitch", "on": "muzzle", "points": [[2.4, 180], [2.8, 160], [2.6, 140]],
                  "colour": "black", "thickness_mm": 0.9, "mirror": True, "id": "mouth"},
             ]
+        if not is_dog:   # whiskers: three long light stitches from each whisker pad (refs 07-09)
+            face += [{"type": "stitch", "on": "muzzle", "points": [[2.2, 112 + d], [3.6, 98 + 1.8 * d]],
+                      "colour": "light", "thickness_mm": 0.6, "mirror": True, "id": f"whisker{i}"}
+                     for i, d in enumerate((-12, 0, 12))]
         # toe lines on the front paws: the small detail that reads "real paw"
         face += [{"type": "stitch", "on": "front_leg", "points": [[1.0, az], [3.0, az]], "colour": "dark",
                   "thickness_mm": 0.9, "mirror": True, "id": f"toe{i}"} for i, az in enumerate((-14, 14))]

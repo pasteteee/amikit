@@ -18,7 +18,7 @@ from ._s0610_common import colours_from, palette, set_yarn, species_of
 EARS = {
     "cat": {"rounds": ["mr 4", "8", "12", "16", "20", "22"], "spoon": 0.55, "az": 34, "round_back": 10,
             "dir": [0.3, 1, 0.1]},
-    "dog": {"rounds": ["mr 6", "12", "15", "even 3", "12"], "flatten": 0.7, "az": 70, "round_back": 8,
+    "dog": {"rounds": ["mr 6", "10", "12", "even 2", "10"], "flatten": 0.7, "az": 62, "round_back": 8,
             "dir": [1, 0.1, 0.2], "hang": True},
     "bunny": {"rounds": ["mr 6", "12", "15", "even 8", "12", "even 2"], "flatten": 0.65, "az": 25, "round_back": 9,
               "dir": [0.25, 0.5, -1]},
@@ -70,7 +70,8 @@ class Loaf(Style):
             ear_e["at"] = {"round": 5.5, "az": 58}
             ear_e["dir"] = [0.5, 1, 0.05]
         if sp == "dog":
-            ear["bend"] = {"deg": 90, "at": 9, "over": 3, "toward": [0.2, -1, 0.2]}
+            ear["bend"] = {"deg": 90, "at": 5, "over": 2, "toward": [0.2, -1, 0.2]}
+            ear["colour"] = "dark"
             ear_e.update(seam="flat", front=[0, 1, 0], seam_line=[0, 0, 1])
         if sp == "bear":
             ear_e.update(attach="edge", face=[0, 0.2, 1], sink=6)
@@ -114,8 +115,13 @@ class Loaf(Style):
             ]
         else:
             spec["face"] += [
-                {"type": "stitch", "on": "head", "points": [[15.6, 0], [16.4, 14], [16.1, 28]], "colour": "black",
+                {"type": "stitch", "on": "head", "points": [[15.2, 0], [15.8, 7], [15.5, 13]], "colour": "black",
                  "thickness_mm": 1.0, "mirror": True, "id": "mouth"}]
+        if sp in ("dog", "bear") and on_face == "body":   # a light muzzle patch and a black oval nose
+            body["colours"].append({"ellipse": {"center": [mr, 180], "radii": [2.6, 38]}, "colour": "light"})
+            for f in spec["face"]:
+                if f["id"] == "nose":
+                    f.update(shape="oval", colour="black", width_mm=7, height_mm=5)
         _coat(spec, pname, N_BODY, on_face)
         set_yarn(spec, yarn)
         return spec

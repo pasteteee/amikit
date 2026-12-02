@@ -23,7 +23,7 @@ PALETTES: dict[str, dict[str, dict]] = {
     "dog": {
         "husky":     {"main": "#6f6f74", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
         "chihuahua": {"main": "#d8b48a", "light": "#f3e6d2", "dark": "#b38a5c", "nose": "#1f1c1c", "inner": "#f3e6d2", "iris": None},
-        "lab":       {"main": "#2a2726", "light": "#3a3634", "dark": "#1a1817", "nose": "#141212", "inner": "#2a2726", "iris": None},
+        "lab":       {"main": "#3b3735", "light": "#4a4542", "dark": "#1f1c1b", "nose": "#141212", "inner": "#3b3735", "iris": "#7a5230"},
         "golden":    {"main": "#d39a55", "light": "#efd2a4", "dark": "#a8743f", "nose": "#231f1f", "inner": "#efd2a4", "iris": None},
         "beagle":    {"main": "#c98a4a", "light": "#f6f1ea", "dark": "#2c2522", "nose": "#231f1f", "inner": "#c98a4a", "iris": None},
     },

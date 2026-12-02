@@ -40,16 +40,16 @@ class Clothes(Style):
         A.append({"part": "body", "axis": [0, 1, 0]})
         NB = 6 + 4 + 1 + 6 + 1 + 2
         # head: 42 st, a little wider than the body; 7 + 2 + 5 + 2 + 6 = 22 rounds
-        P.append({"id": "head", "rounds": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 5",
-                                           "dec 6 to 42 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"})
+        P.append({"id": "head", "rounds": ["mr 6", "inc 6 to 48", "inc 6 to 54 every 2", "even 5",
+                                           "dec 6 to 48 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"})
         A.append({"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 5,
                   "sink_dir": "axis"})
         # ears
         if sp == "bunny":
-            P.append({"id": "ear", "rounds": ["mr 6", "9", "12", "15", "18", "even 12", "15", "even 4", "12",
+            P.append({"id": "ear", "rounds": ["mr 6", "12", "15", "18", "21", "even 10", "18", "even 4", "15",
                                               "even 2"], "colour": "main", "end": "open", "stuff": "light",
                       "spoon": 0.45, "colours": [{"inner": True, "colour": "inner"}]})
-            A.append({"part": "ear", "on": "head", "at": {"round": 4.5, "az": 30}, "dir": [0.3, 1, -0.05],
+            A.append({"part": "ear", "on": "head", "at": {"round": 5, "az": 28}, "dir": [0.3, 1, -0.05],
                       "mirror": True})
         elif sp == "bear":
             P.append({"id": "ear", "rounds": ["mr 6", "12", "15", "even 1", "dec 3 to 12"], "colour": "main",
@@ -57,7 +57,7 @@ class Clothes(Style):
             A.append({"part": "ear", "on": "head", "at": {"round": 6, "az": 60}, "dir": [0.75, 1, 0], "mirror": True,
                       "attach": "edge", "face": [0.1, 0.25, 1], "sink": 6})
         elif sp == "cat":
-            P.append({"id": "ear", "rounds": ["mr 4", "8", "12", "16", "18"], "colour": "main", "end": "open",
+            P.append({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1"], "colour": "main", "end": "open",
                       "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]})
             A.append({"part": "ear", "on": "head", "at": {"round": 5.5, "az": 54}, "dir": [0.5, 1, 0.05],
                       "mirror": True})
@@ -67,35 +67,35 @@ class Clothes(Style):
             A.append({"part": "ear", "on": "head", "at": {"round": 8, "az": 72}, "mirror": True,
                       "front": [0, -1, 0.45], "toward": [0.05, -1, 0]})
         # long thin arms (paw-shaped: a little wider hand) hanging from just under the head
-        P.append({"id": "arm", "rounds": ["mr 6", "10", "even 2", "8", "even 11"], "colour": "main", "end": "open",
+        P.append({"id": "arm", "rounds": ["mr 6", "12", "even 2", "10", "even 9"], "colour": "main", "end": "open",
                   "stuff": "light"})
         A.append({"part": "arm", "on": "body", "at": {"round": NB - 2.5, "az": 86}, "dir": [0.25, -1, 0.15],
                   "mirror": True, "seam": "flat", "avoid": True, "contact": 0.5})
         # long legs pointing forward (sitting)
-        P.append({"id": "leg", "rounds": ["mr 6", "12", "even 2", "10", "even 12"], "colour": "main", "end": "open",
+        P.append({"id": "leg", "rounds": ["mr 6", "12", "15", "even 2", "12", "even 10"], "colour": "main", "end": "open",
                   "stuff": "firm"})
-        A.append({"part": "leg", "on": "body", "at": {"round": 4.5, "az": 30}, "dir": [0.15, -0.25, 1],
+        A.append({"part": "leg", "on": "body", "at": {"round": 4.5, "az": 30}, "dir": [0.08, -0.25, 1],
                   "mirror": True, "seam": "flat", "seam_line": [1, 0, 0]})
-        NL = 1 + 1 + 2 + 1 + 12
+        NL = 1 + 1 + 1 + 2 + 1 + 10
         # face
-        F.append({"type": "safety_eye", "on": "head", "at": {"round": 12.5, "az": 26}, "size_mm": 9, "mirror": True,
+        F.append({"type": "safety_eye", "on": "head", "at": {"round": 14, "az": 25}, "size_mm": 10, "mirror": True,
                   "highlight": True, "id": "eye"})
         if sp in ("bear", "dog"):
             P.append({"id": "muzzle", "rounds": ["ch 3", "12", "15", "even 1"], "colour": "light", "end": "open",
                       "stuff": "light"})
-            A.append({"part": "muzzle", "on": "head", "at": {"round": 15.5, "az": 0}, "dir": [0, -0.1, 1]})
+            A.append({"part": "muzzle", "on": "head", "at": {"round": 17, "az": 0}, "dir": [0, -0.1, 1]})
             F += [{"type": "satin", "on": "muzzle", "at": {"round": 1.2, "az": 0}, "width_mm": 6, "height_mm": 4,
                    "shape": "oval", "colour": "black", "thickness_mm": 1.3, "id": "nose"},
                   {"type": "stitch", "on": "muzzle", "points": [[1.2, 180], [2.4, 180]], "colour": "black",
                    "thickness_mm": 1.0, "id": "line"}]
         else:
-            F += [{"type": "satin", "on": "head", "at": {"round": 14.5, "az": 0}, "width_mm": 5, "height_mm": 3.5,
+            F += [{"type": "satin", "on": "head", "at": {"round": 16, "az": 0}, "width_mm": 6, "height_mm": 4,
                    "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"},
-                  {"type": "stitch", "on": "head", "points": [[15.0, 0], [15.9, 0]], "colour": "black",
+                  {"type": "stitch", "on": "head", "points": [[16.5, 0], [17.4, 0]], "colour": "black",
                    "thickness_mm": 0.9, "id": "line"},
-                  {"type": "stitch", "on": "head", "points": [[15.9, 0], [16.3, 7], [16.0, 13]], "colour": "black",
+                  {"type": "stitch", "on": "head", "points": [[17.4, 0], [17.8, 6], [17.5, 12]], "colour": "black",
                    "thickness_mm": 0.9, "mirror": True, "id": "mouth"}]
-        F.append({"type": "blush", "on": "head", "at": {"round": 15, "az": 42}, "size_mm": 8, "colour": "blush",
+        F.append({"type": "blush", "on": "head", "at": {"round": 16.5, "az": 40}, "size_mm": 9, "colour": "blush",
                   "mirror": True, "strength": 0.45})
 
         if outfit == "overalls":
@@ -133,10 +133,10 @@ class Clothes(Style):
         # a flower by the left ear (bunnies by default)
         if flower if flower is not None else sp == "bunny":
             P.append({"id": "flower", "name_en": "flower", "name_ru": "цветочек", "colour": "flower",
-                      "motif": {"kind": "lobed", "lobes": 5, "tall": "dc", "stitches": 4}})
-            A.append({"part": "flower", "on": "head", "at": {"round": 6, "az": 52}, "applique": True, "pad": 3,
+                      "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "stitches": 5}})
+            A.append({"part": "flower", "on": "head", "at": {"round": 7, "az": 50}, "applique": True, "pad": 4,
                       "lift": 1.0})
-            F.append({"type": "satin", "on": "head", "at": {"round": 6, "az": 52}, "width_mm": 3.5, "height_mm": 3.5,
+            F.append({"type": "satin", "on": "head", "at": {"round": 7, "az": 50}, "width_mm": 5, "height_mm": 5,
                       "shape": "oval", "colour": "flowerc", "thickness_mm": 2.2, "id": "flower_c"})
         set_yarn(spec, yarn)
         return spec

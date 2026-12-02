@@ -19,14 +19,14 @@ HEART = {"red": "#d8262f", "pink": "#f39ab4", "rose": "#e9567b"}
 
 def _ears(sp: str, on: str, r: float):
     if sp == "bear":
-        return ({"id": "ear", "rounds": ["mr 5", "10", "even 1", "8"], "colour": "main", "end": "closed",
+        return ({"id": "ear", "rounds": ["mr 4", "8", "even 1", "6"], "colour": "main", "end": "closed",
                  "stuff": "none", "dish": 0.5, "colours": [{"inner": True, "colour": "light"}]},
-                {"part": "ear", "on": on, "at": {"round": r, "az": 58}, "dir": [0.75, 1, 0], "mirror": True,
+                {"part": "ear", "on": on, "at": {"round": r, "az": 50}, "dir": [0.75, 1, 0], "mirror": True,
                  "attach": "edge", "face": [0.1, 0.25, 1], "sink": 5})
     if sp == "cat":
-        return ({"id": "ear", "rounds": ["mr 4", "8", "12", "14"], "colour": "main", "end": "open", "stuff": "none",
-                 "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": on, "at": {"round": r, "az": 52}, "dir": [0.5, 1, 0.05], "mirror": True})
+        return ({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "even 1"], "colour": "main", "end": "open",
+                 "stuff": "none", "spoon": 0.5, "colours": [{"inner": True, "colour": "inner"}]},
+                {"part": "ear", "on": on, "at": {"round": r - 0.5, "az": 44}, "dir": [0.3, 1, 0.1], "mirror": True})
     if sp == "bunny":
         return ({"id": "ear", "rounds": ["mr 6", "9", "12", "even 6", "10", "even 2"], "colour": "main", "end": "open",
                  "stuff": "none", "flatten": 0.6, "colours": [{"inner": True, "colour": "inner"}]},
@@ -45,7 +45,7 @@ class Pocket(Style):
     species = ("bear", "cat", "bunny", "dog")
 
     def build(self, species: str, palette: str | None = None, variant: str = "head", heart: str = "red",
-              yarn: str | None = None, bow: bool = False, **opts) -> dict:
+              yarn: str | None = None, bow: bool = False, heart_kind: str = "puffy", **opts) -> dict:
         sp = self.check_species(species_of(species))
         pname, pal = palette_for(sp, palette)
         cols = colours_from(pal, {"heart": HEART.get(heart, heart), "bow": "#d8262f"})
@@ -57,17 +57,17 @@ class Pocket(Style):
                                                "dec 6 to 30 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"})
             A.append({"part": "body", "axis": [0, 1, 0]})
             # 5 + 2 + 8 + 2 + 4 = 21 rounds; worked from the bottom: the face near the top (rounds 14-17)
-            head, eye_r, eye_az, ear_r, belly_r, arm_r = "body", 15.5, 24, 19.5, 9, 12
+            head, eye_r, eye_az, ear_r, belly_r, arm_r, heart_r = "body", 15.5, 24, 19.5, 9, 12, 4
         else:
-            P += [{"id": "body", "rounds": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 4", "dec 6 to 30",
-                                            "dec 6 to 24"], "colour": "main", "end": "open", "stuff": "firm"},
+            P += [{"id": "body", "rounds": ["mr 6", "inc 6 to 24", "inc 6 to 30 every 2", "even 4", "dec 6 to 24",
+                                            "even 1"], "colour": "main", "end": "open", "stuff": "firm"},
                   {"id": "head", "rounds": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 3",
                                             "dec 6 to 30 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"}]
             A += [{"part": "body", "axis": [0, 1, 0]},
                   {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0],
                    "sink": 4, "sink_dir": "axis"}]
             # head: 5 + 2 + 3 + 2 + 4 = 16 rounds from the crown
-            head, eye_r, eye_az, ear_r, belly_r, arm_r = "head", 9, 25, 4.5, 7, 11
+            head, eye_r, eye_az, ear_r, belly_r, arm_r, heart_r = "head", 9, 25, 4.5, 7, 10, 2.5
         ear, ear_e = _ears(sp, head, ear_r)
         if variant == "bean" and sp != "bunny":
             ear_e["at"]["round"] = ear_r
@@ -89,14 +89,27 @@ class Pocket(Style):
                    "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"}]
         F.insert(0, {"type": "safety_eye", "on": head, "at": {"round": eye_r, "az": eye_az}, "size_mm": 7,
                      "mirror": True, "highlight": True, "id": "eye"})
-        # the heart: a puffy motif heart on the belly, as wide as 0.6-0.7 of the body
-        P.append({"id": "heart", "colour": "heart", "motif": {"kind": "heart", "rounds": 1}})
-        A.append({"part": "heart", "on": "body", "at": {"round": belly_r, "az": 0}, "applique": True, "lift": 2,
-                  "pad": 4})
+        # the heart: a PUFFY 3D heart (refs: every heart is stuffed, not a flat applique): a flattened cone from the
+        # point up + two flattened lobes on its top corners, standing on the belly with the point down
+        if heart_kind == "flat":
+            P.append({"id": "heart", "colour": "heart", "motif": {"kind": "heart", "rounds": 1}})
+            A.append({"part": "heart", "on": "body", "at": {"round": belly_r, "az": 0}, "applique": True, "lift": 2,
+                      "pad": 4})
+        else:
+            P += [{"id": "heart", "name_en": "heart", "name_ru": "сердечко",
+                   "rounds": ["mr 4", "8", "12", "16", "20", "even 1", "dec 4 to 12"], "colour": "heart",
+                   "stuff": "firm", "flatten": 0.5},
+                  {"id": "heart_lobe", "name_en": "heart lobe", "name_ru": "долька сердечка",
+                   "rounds": ["mr 6", "12", "15", "even 1", "dec 3 to 6"], "colour": "heart", "stuff": "firm",
+                   "flatten": 0.45}]
+            A += [{"part": "heart", "on": "body", "at": {"round": heart_r, "az": 0}, "attach": "start",
+                   "dir": [0, 1, 0.45], "sink": 3, "sink_dir": [0, 0, 1]},
+                  {"part": "heart_lobe", "on": "heart", "at": {"round": 5, "az": 50}, "attach": "end",
+                   "dir": [0.35, 1, 0.05], "mirror": True, "sink": 4.5, "front": [0, 0, 1]}]
         # arms wrap over the heart's top corners
         P.append({"id": "arm", "rounds": ["mr 6", "9", "even 2", "8", "even 2"], "colour": "main", "end": "open",
                   "stuff": "light"})
-        A.append({"part": "arm", "on": "body", "at": {"round": arm_r, "az": 62}, "dir": [-0.45, -0.35, 1],
+        A.append({"part": "arm", "on": "body", "at": {"round": arm_r, "az": 65}, "dir": [-0.45, -0.35, 1],
                   "mirror": True, "seam": "flat", "avoid": True, "avoid_toward": [0, 0, 1], "contact": 0.7})
         # legs: stubby, forward (sitting)
         P.append({"id": "leg", "rounds": ["mr 6", "10", "even 2", "9"], "colour": "main", "end": "open",
