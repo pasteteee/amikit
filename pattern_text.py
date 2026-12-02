@@ -1102,7 +1102,9 @@ def pattern_model(toy):
             slip = bool(cd["cord"].get("slip_back", True))
             c = cd.get("colour", "black")
             k = 2 if e.get("mirror") else 1
-            extra_m[c] = extra_m.get(c, 0) + k * (per_st_m * chains * (1.6 if slip else 0.6) + 0.35)
+            metal = bool(cd["cord"].get("metal"))
+            if not metal:
+                extra_m[c] = extra_m.get(c, 0) + k * (per_st_m * chains * (1.6 if slip else 0.6) + 0.35)
             fine = {"dir": [float(x) for x in _norm3(e.get("dir", parent.point(at.get("round", "end"),
                                                                                 at.get("az", 0.0))[1]))]}
             for k_ in ("thickness_mm", "curl_deg", "link_mm"):
@@ -1113,7 +1115,8 @@ def pattern_model(toy):
                 fine["toward"] = [float(x) for x in tw_]
             steps.append({**common, "kind": "cord", "on": parent.p.id, "fine": fine,
                           "at": position(parent, at.get("round", "end"), at.get("az", 0.0)),
-                          "chains": chains, "length_mm": L_mm, "colour": c, "slip_back": slip})
+                          "chains": chains, "length_mm": L_mm, "colour": c, "slip_back": slip,
+                          "ring": bool(cd["cord"].get("ring")), "metal": metal})
             continue
         inst = insts[e["name"]]
         pdef = inst.p
@@ -1328,6 +1331,11 @@ def pattern_model(toy):
             hardware.append({"type": f["type"], "count": len(hosts), "size_mm": f.get("size_mm"),
                              "shape": f.get("shape"), "colour": f.get("colour", "black"),
                              "highlight": bool(f.get("highlight"))})
+    for cd in getattr(toy, "cords", {}).values():
+        if cd["cord"].get("metal"):
+            hardware.append({"type": "key_ring", "count": 1, "size_mm": round(float(cd["cord"].get("length_mm", 60))
+                                                                               / math.pi), "shape": None,
+                             "colour": cd.get("colour", "metal"), "highlight": False})
 
     return {
         "name": spec.get("name", ""), "title": spec.get("title", spec.get("name", "Toy")),
@@ -2775,6 +2783,27 @@ def _assembly(model, lang):
             L.append(txt)
             L[-1] += fine_text(st, lang)
             continue
+        if st["kind"] == "cord" and st.get("metal"):
+            dia = st["length_mm"] / 3.14159
+            if ru:
+                L.append(f"{n}. **{title}**{cnt_ru}: металлическое кольцо для ключей Ø ≈ {dia:.0f} мм (фурнитура, "
+                         f"в материалах). Проденьте его в петельку на макушке: {at}.")
+            else:
+                L.append(f"{n}. **{title}**{cnt_en}: a metal split key ring, ≈ {dia:.0f} mm across (hardware, see "
+                         f"the materials). Thread it through the loop on the top: {at}.")
+            L[-1] += fine_text(st, lang)
+            continue
+        if st["kind"] == "cord" and st.get("ring"):
+            col = yarn_ru(st["colour"]) if ru else colour_word(st["colour"], "en")
+            if ru:
+                L.append(f"{n}. **{title}**{cnt_ru}: {col} провяжите цепочку из {st['chains']} цеп. п. "
+                         f"(≈ {st['length_mm']:.0f} мм) и замкните её в кольцо сс. Пришейте кольцо к "
+                         f"{_parent_text(st, lang, pn, 'dat')}: {at}.")
+            else:
+                L.append(f"{n}. **{title}**{cnt_en}: with {col}, ch {st['chains']} (≈ {st['length_mm']:.0f} mm) and "
+                         f"join with a sl st into a ring. Sew the ring to the {_parent_text(st, lang, pn)}: {at}.")
+            L[-1] += fine_text(st, lang)
+            continue
         if st["kind"] == "cord":
             col = yarn_ru(st["colour"]) if ru else colour_word(st["colour"], "en")
             if ru:
@@ -3482,6 +3511,9 @@ def render_markdown(model, lang):
                  f"- Safety eyes {_eye_size_text(h['size_mm'], lang)} mm"
                  f"{' with a white glint (cartoon eyes)' if hl else ''} "
                  f"({colour_word(h['colour'], lang)}{_hx(h['colour'], model.get('hex'))}) — {h['count']}")
+    for h in (h for h in model["hardware"] if h["type"] == "key_ring"):
+        L.append(f"- Кольцо для ключей (брелок) Ø ≈ {h['size_mm']} мм — {h['count']} шт." if ru else
+                 f"- Split key ring (keychain hardware), about {h['size_mm']} mm across — {h['count']}")
     for h in noses:
         sz = h["size_mm"]
         sz = f"{_num(sz[0], lang)}×{_num(sz[1], lang)}" if isinstance(sz, list) else _num(sz, lang)

@@ -969,11 +969,19 @@ class Toy:
         tw = _norm(tw - (tw @ d) * d) if np.linalg.norm(tw - (tw @ d) * d) > 1e-6 else _norm(np.cross(d, WORLD_X))
         L = float(c.get("length_mm", 40)); curl = np.radians(float(c.get("curl_deg", 0)))
         n = max(16, int(L / 1.0))
-        s_ = np.linspace(0, 1, n)
-        ang = curl * s_ ** 1.5                      # curls more toward the tip
-        steps = (np.cos(ang)[:, None] * d + np.sin(ang)[:, None] * tw) * (L / (n - 1))
-        pts = P - nP * 0.5 + np.vstack([[0, 0, 0], np.cumsum(steps[:-1], axis=0)])
         rad = float(c.get("thickness_mm", 2.6)) / 2
+        if c.get("ring"):
+            # a closed ring of circumference L through the seam point (a crocheted ring, or with "metal": the
+            # split key ring of a keychain - hardware, listed in the materials, drawn as glossy plastic)
+            r0 = L / (2 * np.pi)
+            t = np.linspace(0, 2 * np.pi, n)
+            C = P - nP * 0.5 + d * (r0 + rad)
+            pts = C - r0 * np.cos(t)[:, None] * d + r0 * np.sin(t)[:, None] * tw
+        else:
+            s_ = np.linspace(0, 1, n)
+            ang = curl * s_ ** 1.5                      # curls more toward the tip
+            steps = (np.cos(ang)[:, None] * d + np.sin(ang)[:, None] * tw) * (L / (n - 1))
+            pts = P - nP * 0.5 + np.vstack([[0, 0, 0], np.cumsum(steps[:-1], axis=0)])
         nrm = np.tile(tw, (n, 1))
         tube = tube_mesh(pts, nrm, rad, sides=10)
         # chain links: a bump every ~stitch length along the cord
@@ -981,9 +989,11 @@ class Toy:
         Ls = tube["UV"][:, 0]
         H = 0.5 + 0.5 * np.cos(2 * np.pi * Ls / link)
         col = self.colours.get(self.cords[e["part"]].get("colour", "black"), hex_rgb("#888888"))
+        metal = bool(c.get("metal"))
         self.cord_meshes.append({"name": e.get("name", e["part"]), "V": tube["V"], "F": tube["F"],
-                                 "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"], "H": H,
-                                 "mat": MAT["yarn"]})
+                                 "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"],
+                                 "H": np.ones(len(tube["V"])) if metal else H,
+                                 "mat": MAT["plastic"] if metal else MAT["yarn"]})
 
     def _place_flat(self, e):
         """A piece worked flat in turned rows (ch W+1, W sc per row, R rows): a two-layer-thick rectangle.
