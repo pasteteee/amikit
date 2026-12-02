@@ -19,6 +19,10 @@ the left copy. Example paths are relative to `toys/` (the lab's working copy; si
 
 The base construction decides more than any later tuning.
 
+**A style was chosen** (the site's Create style step, `job.style`): start from its preset in `skill/styles.json`
+(`amikit.styles.card(style)`: body plan, proportions, gauge, starting rounds, eyes, colours, do / don't). The
+preset decides the body plan; the species only changes ears, face, colours and the iconic cue.
+
 | The concept looks like | Construction | Copy |
 | --- | --- | --- |
 | **Small cute animal, bird or bug with the face on one round body** (the approved "bean": cats, dogs, chick, duck, penguin, bee, ladybug, dino) | ONE body piece carries the face (no neck, no snowman); tiny identical limbs; one prop held at the belly (§1a) | `catsdogs/c1_ginger_yarn`, `showcase10/07_bee_buzz`, `showcase10/09_penguin_beanie` |

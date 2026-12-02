@@ -1,0 +1,456 @@
+{
+  "version": 1,
+  "about": "Style presets for fast toy creation: one entry per amigurumi.ai Create style (ids = the site's content/create-styles.ts, plus the six candidate styles of the 21-style priority table). Each preset fixes the body plan, proportions, gauge, eyes, colours and starting rounds of the style, so the designer starts from the style's skeleton and tunes only the species. Numbers follow skill/recipes.md (DK default gauge unless the preset's yarn says otherwise); `pieces` rounds are validated by test_styles.py. Visual references (internal, never published): project files style-references/<NN>-<id>/ (10 photos + sources each).",
+  "yarns": {
+    "Fingering": {"weight": "Fingering", "hook_mm": 2.0, "stitch_mm": 3.0, "round_mm": 2.7, "thickness_mm": 1.4},
+    "Sport": {"weight": "Sport", "hook_mm": 2.25, "stitch_mm": 3.5, "round_mm": 3.2, "thickness_mm": 1.7},
+    "DK": {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9},
+    "Worsted": {"weight": "Worsted", "hook_mm": 3.5, "stitch_mm": 5.0, "round_mm": 4.5, "thickness_mm": 2.4},
+    "Bulky": {"weight": "Bulky chenille", "hook_mm": 6.0, "stitch_mm": 8.0, "round_mm": 7.0, "thickness_mm": 4.0}
+  },
+  "styles": {
+    "mini": {
+      "priority": 1, "name": "Mini keychain", "name_ru": "Брелок / мини", "refs": "01-mini",
+      "size_cm": [4, 5, 6], "yarn": "Fingering", "level": 1, "hours": "1-1.5",
+      "plan": "bean: ONE round body carries the face (recipes §1a), no separate head; a chain loop or a small ring on the crown for a key ring",
+      "proportions": {"pieces_max": 6, "head_share": 1.0, "width_to_height": "0.85-1.0", "body": "one 36-42 st ball, flat BLO base so it can also stand"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 6", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "arm": ["mr 5", "even 3"],
+        "foot": ["mr 6", "even 1"],
+        "loop": ["ch 12"]
+      },
+      "ears": "small: preset ear with max 12-15 (pointed 12, round 12 dish 0.5, long 15); keep them short, a long ear breaks on a key ring",
+      "eyes": {"type": "safety eyes with highlight, or embroidered satin ovals for a child-safe keychain", "size_mm": [5, 8], "round_frac": 0.55, "az": [18, 24]},
+      "face": "face low and wide on the body; tiny blush; mouth a 3-point embroidered u; no muzzle piece unless it is the species cue (pig snout mr 6, 12)",
+      "colours": "2-4 colours, bright and saturated; one contrast accent (bow, scarf stripe, heart)",
+      "details": ["chain loop of 10-14 ch on the top pole, or a metal ring through round 2 (say so in the materials)", "a key-ring clasp is listed in materials, never modelled as yarn"],
+      "avoid": ["separate head (two balls look like a snowman at 5 cm)", "more than 6 pieces", "thin long limbs that pull off"],
+      "concept_look": "a tiny amigurumi keychain charm about 5 cm tall hanging from a metal key ring: one round body carrying the face, stubby arms, little flat feet, small ears, big shiny eyes set low",
+      "catalog_examples": ["mini-black-cat-keychain", "mini-dachshund-keychain", "bunny-mini-carrot", "bear-heart-mini", "frog-mini-ball", "axolotl-keychain", "dragon-keychain", "cow-keychain-ball"],
+      "lab_examples": ["catsdogs/c1_ginger_yarn.json", "showcase10/07_bee_buzz.json"]
+    },
+    "longleg": {
+      "priority": 2, "name": "Long-legged", "name_ru": "Длинноногая", "refs": "02-longleg",
+      "size_cm": [20, 25, 32], "yarn": "Sport", "level": 2, "hours": "8-10",
+      "plan": "doll plan: head + slim body + four long thin tubes; legs sewn to the bottom, arms just under the head; the toy sits on a shelf edge with the legs dangling",
+      "proportions": {"head_to_body_width": "1.2-1.4", "head_share": 0.28, "leg_to_body_height": "1.3-1.6", "arm_to_body_height": "1.0-1.2", "body": "short pear, narrower at the neck"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 8", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 8", "dec 6 to 30", "even 3", "dec 6 to 24", "even 2", "dec 6 to 18"],
+        "leg": ["mr 6", "12", "even 3", "10", "even 2", "9", "even 26"],
+        "arm": ["mr 6", "9", "even 2", "8", "even 22"]
+      },
+      "ears": "species ears from the preset at max 15-21; bunny ears long (kind long, max 15, length 8+); cat pointed; bear round dish",
+      "eyes": {"type": "safety eyes with highlight or black satin ovals; sleepy closed eyes are common", "size_mm": [8, 10], "round_frac": 0.55, "az": [22, 28]},
+      "face": "small embroidered nose and a short mouth line; light blush; the muzzle, when present, is a small low oval",
+      "colours": "3-5 soft natural colours; stripes on the legs or body (striped stockings) are a strong cue; often a dress, sweater or scarf",
+      "details": ["legs unstuffed or lightly stuffed in the lower half so they hang (`stuff: light`)", "big flat foot or a contrast hoof/shoe in the first 3 rounds", "optional: knee bend through bend.then (wired limbs) for a cartoon pose"],
+      "avoid": ["legs as thick as the arms of a chibi (they must read as tubes)", "a round ball body (it stacks like a snowman)", "the IlDikko name in titles: call it Long-legged"],
+      "concept_look": "a long-legged amigurumi animal doll about 25 cm tall sitting on a shelf edge: round head, small slim body, very long thin dangling legs and long thin arms, often striped stockings or a little dress",
+      "catalog_examples": ["long-leg-grey-cat", "long-leg-puppy", "tilda-bunny-dress", "leggy-bear", "long-leg-frog", "axolotl-leggy", "leggy-penguin", "leggy-cow"],
+      "lab_examples": ["diverse8/a_gnome_moss.json"]
+    },
+    "chibi": {
+      "priority": 3, "name": "Chibi / kawaii", "name_ru": "Чиби / kawaii", "refs": "03-chibi",
+      "size_cm": [10, 12, 15], "yarn": "DK", "level": 1, "hours": "4-6",
+      "plan": "sitting chibi: big separate head sunk on an open body with sink_dir axis (recipes §3); body ends ~0.8x the head count",
+      "proportions": {"head_to_body_width": "1.4-1.7", "head_share": 0.55, "head_w_to_h": "1.1-1.25", "body": "short ball or pear, flat BLO base, stubby limbs"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 60 every 2", "even 6", "dec 6 to 48 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 42", "blo 42", "even 6", "dec 6 to 36", "even 1"],
+        "arm": ["mr 6", "9", "even 2", "8"],
+        "leg": ["mr 6", "12", "even 1", "10"]
+      },
+      "ears": "preset ear sized off the 60-st head (max = EAR_MAX_REL x 60); ears sit high and wide",
+      "eyes": {"type": "safety eyes with highlight, big", "size_mm": [12, 16], "round_frac": 0.58, "az": [20, 25]},
+      "face": "eyes low and wide, tiny muzzle or none, blush ovals 1.5-3 rounds under the eyes at az +-40; mouth a small u",
+      "colours": "3-5 pastel or candy colours, often a hood, overalls or bow as the accessory",
+      "details": ["head sunk 14-20 mm, face moved 1-2 rounds up so the mouth clears the body rim", "arms meet in front (`seam: flat`)", "one iconic accessory held or worn"],
+      "avoid": ["head under 1.3x the body width", "egg-shaped head from slow increases", "long limbs"],
+      "concept_look": "a chibi kawaii amigurumi with a huge round head (about 1.5 times the body width), tiny body, stubby short arms and legs, big shiny eyes set low and wide, small blush",
+      "catalog_examples": ["chibi-cat-frog-hoodie", "chibi-bear-overalls", "chibi-dragon-wizard"],
+      "lab_examples": ["diverse8/g_panda_bamboo.json", "pets10/06_snowball_samoyed_puppy.json"]
+    },
+    "mochi": {
+      "priority": 4, "name": "Mochi ball", "name_ru": "Моти", "refs": "04-mochi",
+      "size_cm": [6, 8, 10], "yarn": "DK", "level": 1, "hours": "1.5-2",
+      "plan": "one soft mass: ONE closed piece, wider than tall, flat BLO base; ears worked into the top or sewn tiny; no limbs or tiny nubs",
+      "proportions": {"pieces_max": 4, "head_share": 1.0, "width_to_height": "1.2-1.4", "body": "squashed ball, flat bottom"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 48", "blo 48", "even 7", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "ear": ["mr 4", "6", "8"],
+        "nub": ["mr 5"]
+      },
+      "ears": "tiny: mr 4, 6, 8 pointed or round, sewn at the upper corners; bunny ears max 12 and short",
+      "eyes": {"type": "small safety eyes or embroidered satin, set very low", "size_mm": [6, 9], "round_frac": 0.62, "az": [18, 22]},
+      "face": "face in the lower third, eyes close together, tiny mouth, big blush; often a closed happy-eye curve",
+      "colours": "1-2 colours: one main + face/belly patch or a coloured crown (strawberry, frog)",
+      "details": ["plush/chenille variant: the same rounds in Bulky give a 12-15 cm squishmallow-like ball", "optional tiny tail nub at the back"],
+      "avoid": ["a separate head", "arms that stick out", "a tall shape (then it is a classic bean)"],
+      "concept_look": "a round squishy mochi ball amigurumi, wider than tall with a flat bottom, tiny ears on top, a tiny face set low with small eyes close together and blush, no arms or legs",
+      "catalog_examples": ["cat-mochi", "bunny-mochi", "frog-mochi", "axolotl-mochi", "penguin-mochi"],
+      "lab_examples": ["catsdogs/c2_marshmallow_bell.json"]
+    },
+    "food": {
+      "priority": 5, "name": "Food hybrid", "name_ru": "Еда-гибрид", "refs": "05-food",
+      "size_cm": [8, 10, 14], "yarn": "DK", "level": 1, "hours": "3-4",
+      "plan": "object or food with a face (recipes §1, §13): the food is the root piece shaped by its counts; the animal is ears + face + tiny paws on it (sushi cat: animal lying on a rice block with a nori band; toast cat: slice body with crust zone; bunny in a strawberry: berry cup body)",
+      "proportions": {"head_share": 1.0, "body": "the food's own silhouette first; the animal cues stay small"},
+      "pieces": {
+        "rice_block": ["ch 8", "inc 6 to 40", "even 8", "dec 6 to 22"],
+        "toast_slice": ["ch 9", "inc 6 to 42", "even 3", "dec 6 to 24"],
+        "berry_cup": ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 8", "dec 6 to 42"],
+        "paw": ["mr 6", "even 2"]
+      },
+      "ears": "the animal's ears at max 12-15 on top of the food; pointed for cats, long for bunnies",
+      "eyes": {"type": "safety eyes or embroidered satin, small and wide apart", "size_mm": [6, 10], "round_frac": 0.5, "az": [22, 28]},
+      "face": "simple: eyes, tiny mouth (often a w), blush; no muzzle",
+      "colours": "the food's real colours (rice white, salmon orange, nori black, crust tan, berry red with seed satin dots) + the animal's colour for ears/paws",
+      "details": ["food texture as colour zones and satin (seeds, sesame, sprinkles)", "a band or leaf as a flat piece (nori band = flat rows, strawberry calyx = leaf motifs)"],
+      "avoid": ["a full animal body next to the food (then it is the in-object style)", "more than 5 colours"],
+      "concept_look": "a cute amigurumi food-animal hybrid: the toy's body IS a food (sushi, toast, bun, strawberry) with small animal ears, tiny paws and a simple kawaii face on it",
+      "catalog_examples": ["toast-cat-loaf", "hot-dog-mustard", "gingerbread-bear-cookie"],
+      "lab_examples": ["showcase10/06_cupcake_cherry.json", "diverse8b/c_icecream_cone.json"]
+    },
+    "realistic": {
+      "priority": 6, "name": "Realistic", "name_ru": "Реализм", "refs": "06-realistic",
+      "size_cm": [16, 20, 26], "yarn": "Sport", "level": 2, "hours": "10-14",
+      "plan": "true anatomy: sitting or standing on four legs; separate head with a longer muzzle piece; body as a chain oval along the spine (oval_axis front); four shaped legs with paws; tail to scale. The main style for the paid pet portrait.",
+      "proportions": {"head_to_body_width": "0.8-1.0", "head_share": 0.32, "muzzle_length": "0.35-0.5 of the head", "legs": "visible, jointed look, paws wider than the leg"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 6", "dec 6 to 30 every 2", "dec 6 to 6"],
+        "muzzle": ["mr 6", "12", "18", "even 4", "21", "even 2"],
+        "body": ["ch 10", "inc 6 to 44", "even 14", "dec 6 to 32"],
+        "front_leg": ["mr 6", "12", "even 2", "10", "even 10"],
+        "hind_leg": ["mr 6", "12", "even 2", "10", "even 4", "14", "even 4", "12"]
+      },
+      "ears": "breed-true: pointed (spoon 0.35, inner pink) for cats and huskies, floppy hang for spaniels and labs, max from the photo, never chibi-sized",
+      "eyes": {"type": "safety eyes in the true eye colour (amber, green, blue) with highlight, or felt-backed", "size_mm": [9, 12], "round_frac": 0.45, "az": [26, 32]},
+      "face": "nose leather as a satin triangle or small piece, mouth line, whisker pads; no blush",
+      "colours": "natural coats: 3-6 colours, markings as patch zones (tabby stripes, saddle, socks, mask), muted not candy",
+      "details": ["coat markings with the custom ops (colour, marking, spot) from toys/pets bases", "optional brushed fluff for long-haired breeds (say so in the report)"],
+      "avoid": ["big kawaii head", "blush", "candy colours", "eyes low on the head"],
+      "concept_look": "a realistic crochet animal with true anatomy and proportions: normal-sized head with a longer muzzle, standing or sitting on four legs with paws, breed-true ears, natural coat colours and markings, no kawaii features",
+      "catalog_examples": ["realistic-tabby"],
+      "lab_examples": ["pets/dog.json", "pets/cat.json"]
+    },
+    "clothes": {
+      "priority": 7, "name": "Dressed up", "name_ru": "В одежде", "refs": "07-clothes",
+      "size_cm": [14, 16, 22], "yarn": "DK", "level": 2, "hours": "7-9",
+      "plan": "classic or chibi body + worn garments as SEPARATE pieces (recipes §10-11): sweater/overalls = `ring N` + `around` on the body under the head; scarf = collar ring; hat = worn cap",
+      "proportions": {"head_to_body_width": "1.2-1.4", "head_share": 0.45, "body": "a little taller than chibi so the garment shows (even 8-10)"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 5", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 42", "blo 42", "even 9", "dec 6 to 36"],
+        "sweater": ["ring 42", "even 1", "48", "even 6", "rib 48 x2"],
+        "overalls": ["ring 42", "even 1", "48", "even 4"],
+        "scarf": ["ring 36", "even 2"],
+        "arm": ["mr 6", "12", "even 2", "10", "even 6", "9"]
+      },
+      "ears": "species preset; bunny lop ears with an inner colour suit overalls and dresses",
+      "eyes": {"type": "safety eyes with highlight", "size_mm": [10, 13], "round_frac": 0.55, "az": [22, 26]},
+      "face": "small nose, mouth u, blush",
+      "colours": "animal 1-2 colours + garment 2-3 colours (stripes, a pocket, buttons as satin or small pieces)",
+      "details": ["sew sleeves/arms to the garment, not the body (lessons 2026-10-13)", "collar ring before the head in the assembly", "straps as flat rows crossing the back"],
+      "avoid": ["garments as colour zones painted on the body (they read as stickers)"],
+      "concept_look": "an amigurumi animal wearing real crocheted clothes as separate worn pieces: a striped sweater, overalls with straps or a scarf and hat",
+      "catalog_examples": ["dog-ugly-sweater", "lop-bunny-overalls", "bear-in-sweater", "axolotl-ornament-scarf", "penguin-couple-scarf", "ornament-fox-scarf"],
+      "lab_examples": ["showcase10/02_duckling_sailor.json", "showcase10/09_penguin_beanie.json"]
+    },
+    "inobject": {
+      "priority": 8, "name": "In an object", "name_ru": "В чашке, яйце, корзине", "refs": "08-inobject",
+      "size_cm": [10, 12, 15], "yarn": "DK", "level": 1, "hours": "5-6",
+      "plan": "character in an object (recipes §1, §12): the container is the root, an open piece ~18 st wider than the head; the animal's head+chest is raised so the chest shows over the rim; paws on the rim",
+      "proportions": {"head_share": 0.45, "container_to_head_width": "1.2-1.35", "visible": "head + shoulders + paws over the rim"},
+      "pieces": {
+        "teacup": ["mr 6", "inc 6 to 36", "blo 36", "inc 6 to 54 every 2", "even 6", "inc 6 to 60", "even 2"],
+        "eggshell": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 6"],
+        "basket": ["ch 10", "inc 6 to 50", "blo 50", "even 8"],
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 5", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "chest": ["mr 6", "inc 6 to 36", "even 4"],
+        "paw": ["mr 6", "even 2"]
+      },
+      "ears": "species preset at max 15-18; they stay above the rim",
+      "eyes": {"type": "safety eyes with highlight", "size_mm": [10, 12], "round_frac": 0.56, "az": [22, 26]},
+      "face": "chibi face; the rim line must sit below the mouth",
+      "colours": "container in a contrast pastel (white cup with a coloured band, cream eggshell with a zigzag edge) + the animal's colours",
+      "details": ["cup handle as a closed curved tube on the side", "eggshell edge zigzag via `point` edging or a cap piece as a hat", "a saucer is an optional flat circle under the cup"],
+      "avoid": ["an empty cup or object with no animal (it is not this style)", "container narrower than the head"],
+      "concept_look": "a cute amigurumi animal peeking out of a crocheted object (teacup, eggshell, basket or flower pot): head, shoulders and paws over the rim, the container is part of the toy",
+      "catalog_examples": ["egg-basket-cat", "bunny-in-eggshell", "bear-in-gift-box", "dragon-baby-egg"],
+      "lab_examples": ["diverse8/d_mouse_teacup.json", "diverse8b/b_bear_honeypot.json", "diverse8b/d_dragon_egg.json"]
+    },
+    "loaf": {
+      "priority": 9, "name": "Loaf", "name_ru": "Батон", "refs": "09-loaf",
+      "size_cm": [8, 10, 13], "yarn": "DK", "level": 1, "hours": "2.5-3",
+      "plan": "lying loaf (recipes §4): closed body along Z (axis [0,0,1]), flatten 0.35-0.5, head pressed on the front-top with a near-vertical dir, paws tucked (tiny nubs or none), tail curled over the side",
+      "proportions": {"width_to_height": "1.4-1.8", "head_share": 0.5, "body": "54 st, even 10, flatten 0.35"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 10", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 4", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "tail": ["mr 6", "9", "even 10"],
+        "paw": ["mr 6", "even 1"]
+      },
+      "ears": "pointed preset (max 15) for cats, small; dog loafs use floppy hang",
+      "eyes": {"type": "safety eyes with highlight or sleepy satin curves", "size_mm": [8, 10], "round_frac": 0.55, "az": [22, 26]},
+      "face": "low face, tiny nose, w-mouth; often sleeping",
+      "colours": "coat colours + markings (calico patches, tabby stripes) as patch zones; the bread variant uses crust tan + crumb cream",
+      "details": ["head at body round ~22, sink ~25 mm", "belly line from a flat cut plane, not a plain az band"],
+      "avoid": ["tilting the head forward (face to the floor)", "visible legs (then it is classic)"],
+      "concept_look": "a cat loaf amigurumi lying down like a bun or bread loaf: low wide body, paws tucked under, head pressed on the front, tail curled to the side",
+      "catalog_examples": ["cat-bread-loaf"],
+      "lab_examples": ["pets10/05_mocha_dachshund_loaf.json", "simple10/07_seal_pup.json"]
+    },
+    "pocket": {
+      "priority": 10, "name": "Pocket hug", "name_ru": "Карманная обнимашка", "refs": "10-pocket",
+      "size_cm": [5, 6, 7], "yarn": "DK", "level": 1, "hours": "1-1.5",
+      "plan": "bean (recipes §1a) shrunk to 36 st + one heart held at the belly with both arms; usually sold with a small poem card (not modelled)",
+      "proportions": {"pieces_max": 7, "head_share": 1.0, "heart_to_body_width": "0.55-0.7"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 6", "dec 6 to 30 every 2", "dec 6 to 6"],
+        "arm": ["mr 6", "12", "even 2", "10", "even 4", "9"],
+        "foot": ["mr 6", "12", "even 1", "10"]
+      },
+      "ears": "round dish ears max 12 for bears; small pointed for cats",
+      "eyes": {"type": "small safety eyes with highlight", "size_mm": [6, 8], "round_frac": 0.55, "az": [20, 24]},
+      "face": "tiny muzzle patch (bear) or none, blush",
+      "colours": "animal 1-2 colours + red or pink heart",
+      "details": ["heart = `heart` motif or a closed puffy heart (recipes: seo100/puffy_heart) at round ~8, az 0, attach end, sink 4", "arms meet over the heart (`seam: flat`, dir [-0.3,-0.5,1])"],
+      "avoid": ["a flat heart without an animal (that is a plain pocket hug, not a toy)"],
+      "concept_look": "a tiny pocket-hug amigurumi about 6 cm: a small round bear or cat hugging a puffy red heart with both paws, big eyes, blush",
+      "catalog_examples": ["pocket-hug-bear", "worry-frog-pocket"],
+      "lab_examples": ["catsdogs/d1_honey_ball.json"]
+    },
+    "costume": {
+      "priority": 11, "name": "In a costume", "name_ru": "В костюме", "refs": "11-costume",
+      "size_cm": [12, 14, 18], "yarn": "DK", "level": 2, "hours": "6-8",
+      "plan": "chibi or bean body + a WORN hood of another animal (wear: true, opening around the face) + optional onesie ring on the body; the hood carries the other animal's ears, eyes or fin",
+      "proportions": {"head_to_body_width": "1.3-1.5", "head_share": 0.5, "hood_to_head_count": "1.2-1.3"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 5", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "hood": ["mr 6", "inc 6 to 42", "inc 6 to 66 every 2", "even 10"],
+        "body": ["mr 6", "inc 6 to 42", "blo 42", "even 6", "dec 6 to 36"],
+        "onesie": ["ring 36", "even 1", "42", "even 5"],
+        "arm": ["mr 6", "9", "even 2", "8"]
+      },
+      "ears": "the costume animal's ears go ON THE HOOD (shark fin, frog eye bumps, dino spikes, bunny ears); the wearer's own ears are hidden or poke through",
+      "eyes": {"type": "safety eyes with highlight on the wearer's face inside the opening", "size_mm": [10, 13], "round_frac": 0.6, "az": [20, 24]},
+      "face": "the wearer's face framed by the hood opening (opening from round ~11 with ~40% of the stitches)",
+      "colours": "wearer 1-2 colours + costume 2-3 colours (shark grey + white teeth, frog green, dino with spikes)",
+      "details": ["hood = worn piece, wear: true + pad 3, opening {from, stitches}", "teeth/spikes as a `point` edging or small cones on the hood", "a matching tail on the onesie"],
+      "avoid": ["a hood sewn at one point (it becomes a swim cap)", "a hood narrower than 1.2x the head"],
+      "concept_look": "a cute amigurumi animal wearing a crocheted costume hood of another animal (shark, frog, dinosaur or bunny) that frames its face, sometimes a matching onesie with a tail",
+      "catalog_examples": ["cat-christmas-tree-costume", "my-melody-inspired-amigurumi", "bear-in-a-bee-costume", "chibi-cat-frog-hoodie"],
+      "lab_examples": ["showcase10/09_penguin_beanie.json", "showcase10/04_frog_prince.json"]
+    },
+    "jumbo": {
+      "priority": 12, "name": "Big plush", "name_ru": "Большая плюшевая", "refs": "12-jumbo",
+      "size_cm": [30, 35, 45], "yarn": "Bulky", "level": 1, "hours": "6-8",
+      "plan": "the bean or the chibi plan with FEWER stitches in Bulky chenille: big simple shapes, few pieces, no fine details; the gauge (8 mm stitch) gives the size, not more rounds",
+      "proportions": {"head_share": 0.5, "pieces_max": 8, "body": "bean 42 st or head 42 + body 36"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 8", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "head": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 4", "dec 6 to 30 every 2", "dec 6 to 6"],
+        "arm": ["mr 6", "9", "even 2", "8", "even 3"],
+        "leg": ["mr 6", "12", "even 1", "10", "even 2"]
+      },
+      "ears": "simple big ears, max 12-15 in Bulky; floppy hang for bunnies and puppies",
+      "eyes": {"type": "large safety eyes with highlight", "size_mm": [20, 30], "round_frac": 0.56, "az": [20, 25]},
+      "face": "embroidered nose and mouth in a thinner yarn; blush as an applique",
+      "colours": "1-3 colours: chenille reads best in one main colour + light belly/muzzle",
+      "details": ["the engine does not render plush pile; renders look like DK at scale (known gap, say so)", "stuff firm so chenille holds the shape"],
+      "avoid": ["small appliques and satin details under 2 stitches", "more than 8 pieces"],
+      "concept_look": "a big chunky amigurumi plush about 35 cm crocheted from thick velvet chenille yarn: soft simple large shapes, big eyes, cuddly",
+      "catalog_examples": ["jumbo-ginger-cat", "jumbo-puppy", "bunny-giant-ears", "jumbo-teddy", "jumbo-frog", "highland-cow-jumbo"],
+      "lab_examples": ["catsdogs/c2_marshmallow_bell.json"]
+    },
+    "jellycat": {
+      "priority": 13, "name": "Soft floppy", "name_ru": "Мягкая висячая", "refs": "13-jellycat",
+      "site_id": "floppy",
+      "size_cm": [18, 22, 30], "yarn": "Worsted", "level": 1, "hours": "6-7",
+      "plan": "soft upright body (pear) with a head worked on or sunk deep; LONG floppy ears that hang to the body (lop drape); short dangly legs in front, arms hanging; lightly stuffed",
+      "proportions": {"ear_to_head_height": "1.0-1.6", "head_share": 0.4, "body": "soft pear, light stuffing"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 6", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 10", "dec 6 to 30", "even 2"],
+        "leg": ["mr 6", "12", "even 1", "10", "even 6"],
+        "arm": ["mr 6", "9", "even 2", "8", "even 6"]
+      },
+      "ears": "{\"preset\": \"ear\", \"kind\": \"lop\"} with length 10-14, twist 0 to show a coloured inside; bunnies, puppies, elephants",
+      "eyes": {"type": "small black safety eyes or satin, no glint for the Jellycat look", "size_mm": [6, 9], "round_frac": 0.6, "az": [18, 22]},
+      "face": "tiny eyes, small embroidered nose, no mouth or a tiny one; no blush",
+      "colours": "1-2 muted colours (oatmeal, sage, lilac, grey) + inner-ear contrast",
+      "details": ["stuff: light on legs and ears so they drape", "legs sewn at the front bottom pointing forward"],
+      "avoid": ["big shiny eyes (changes the style to chibi)", "firm stuffing"],
+      "concept_look": "a soft floppy amigurumi plush in the style of designer soft toys: slim upright body, very long floppy hanging ears, short dangly legs in front, tiny dot eyes, muted colours",
+      "catalog_examples": ["jellycat-style-bunny"],
+      "lab_examples": ["diverse8b/e_bunny_carrot.json"]
+    },
+    "family": {
+      "priority": 14, "name": "Mama and baby", "name_ru": "Мама и малыш", "refs": "14-family",
+      "size_cm": [14, 16, 20], "yarn": "DK", "level": 2, "hours": "9-11",
+      "plan": "two toys from ONE construction: the mama at full rounds, the baby = the same pieces at ~0.6 of the stitch counts, a separate piece sitting between her paws, on her back or in a pouch (kangaroo)",
+      "proportions": {"baby_to_mama_height": "0.35-0.5", "head_share": 0.45},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 5", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 42", "blo 42", "even 7", "dec 6 to 36"],
+        "baby_head": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 3", "dec 6 to 30 every 2", "dec 6 to 6"],
+        "baby_body": ["mr 6", "inc 6 to 24", "blo 24", "even 4", "dec 6 to 18"],
+        "arm": ["mr 6", "12", "even 2", "10", "even 4", "9"]
+      },
+      "ears": "same ear preset on both, baby max ~0.6 of the mama's",
+      "eyes": {"type": "safety eyes with highlight; baby eyes 2-3 mm smaller", "size_mm": [8, 13], "round_frac": 0.56, "az": [22, 26]},
+      "face": "same face on both, baby with bigger relative eyes",
+      "colours": "the same palette on both; one accessory each (bow on the mama, bib on the baby)",
+      "details": ["mama's arms hold the baby (dir toward the baby, contact 0.6)", "baby sewn by its back/bottom with sink 6-10 mm"],
+      "avoid": ["two different species", "a baby smaller than 0.3 of the mama (it reads as a prop)"],
+      "concept_look": "an amigurumi mama animal holding her baby: the same animal at two sizes, the small one sitting between her paws or on her back, matching colours",
+      "catalog_examples": ["cat-mom-kitten", "mama-bear-cub", "penguin-family-trio"],
+      "lab_examples": ["showcase10/08_hen_ryaba.json"]
+    },
+    "classic": {
+      "priority": 15, "name": "Classic", "name_ru": "Классика", "refs": "15-classic",
+      "size_cm": [12, 15, 20], "yarn": "DK", "level": 1, "hours": "6-8",
+      "plan": "the base everything else is built on: sitting animal, separate head sunk on an open body (recipes §3), head and body in balance, four limbs (arms under the head, legs forward)",
+      "proportions": {"head_to_body_width": "1.15-1.3", "head_share": 0.45, "body": "ball or pear, BLO flat base"},
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 7", "dec 6 to 48 every 2", "dec 6 to 6"],
+        "body": ["mr 6", "inc 6 to 48", "even 5", "45", "even 1", "42", "even 1"],
+        "arm": ["mr 6", "12", "15", "even 3", "12", "even 4", "10"],
+        "leg": ["mr 6", "12", "even 2", "10", "even 4"],
+        "muzzle": ["mr 6", "12", "18", "even 2"]
+      },
+      "ears": "species preset (teddy round dish max 21, cat pointed, bunny long, dog floppy hang)",
+      "eyes": {"type": "safety eyes with highlight", "size_mm": [10, 14], "round_frac": 0.52, "az": [24, 28]},
+      "face": "muzzle patch in a lighter colour, embroidered nose and mouth, optional blush",
+      "colours": "2-4 colours: main + muzzle/belly + one accessory (bow, scarf)",
+      "details": ["teddy: head 60 st, body open at 42, sink 12 mm", "collar or scarf hides the neck seam"],
+      "avoid": ["snowman: equal balls stacked", "body wider than the head"],
+      "concept_look": "a classic amigurumi animal sitting upright: round head and pear body in balance, arms under the head, short legs forward, light muzzle patch, safety eyes",
+      "catalog_examples": ["tabby-cat", "corgi-puppy", "bear-meditating", "cow-daisy", "penguin-earmuffs"],
+      "lab_examples": ["teddy.json", "bunny.json", "panda.json"]
+    },
+    "spooky": {
+      "priority": 16, "name": "Spooky cute", "name_ru": "Мило-жуткая", "refs": "16-spooky",
+      "size_cm": [8, 10, 14], "yarn": "DK", "level": 1, "hours": "2-4",
+      "plan": "one soft mass (recipes §1): ghost = one closed dome with a wavy hem (shells/point edging) and tiny stub arms; cryptid/monster = one 60-st ball with the face on the equator; voodoo-cute = classic doll body with satin stitches",
+      "proportions": {"head_share": 1.0, "width_to_height": "0.8-1.0"},
+      "pieces": {
+        "ghost": ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 10", "inc 6 to 54", "even 2"],
+        "monster": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 9", "dec 6 to 48 every 2", "dec 6 to 6"],
+        "arm": ["mr 6", "even 3"],
+        "horn": ["mr 4", "6", "8", "even 2"]
+      },
+      "ears": "none for ghosts; horns, bat wings (half_circle + point edging) or antennae for monsters",
+      "eyes": {"type": "big black safety eyes with highlight, or one cyclops eye", "size_mm": [10, 16], "round_frac": 0.5, "az": [18, 24]},
+      "face": "wide-set eyes, tiny mouth or one fang, blush; stitched X or cross details",
+      "colours": "pastel goth: white, lilac, mint, black + one orange (pumpkin) or pink accent",
+      "details": ["hem as `point` or shell edging", "a held prop (pumpkin ball, candle) at the belly", "glow-in-the-dark yarn is a materials note only"],
+      "avoid": ["scary realistic faces", "blood or gore"],
+      "concept_look": "a spooky-cute pastel amigurumi: a little ghost with a wavy hem or a round cryptid monster, big shiny eyes, blush, tiny horns or bat wings, cute not scary",
+      "catalog_examples": [],
+      "lab_examples": ["diverse8b/a_alien_ufo.json"]
+    },
+    "ugly": {
+      "priority": 17, "name": "Ugly-cute", "name_ru": "Ugly-cute", "refs": "17-ugly",
+      "size_cm": [12, 15, 20], "yarn": "DK", "level": 2, "hours": "5-7",
+      "plan": "deliberately off: asymmetric eyes of different sizes, bulging eyeballs (white dome + pupil), buck teeth, droopy lids, a lumpy pear body; reuse the classic or monster plan and break symmetry on purpose",
+      "proportions": {"head_share": "0.5-1.0", "asymmetry": "eyes differ 10-30 % in size and 1-2 rounds in height"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 12", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "eyeball": ["mr 6", "12", "18", "even 2", "12"],
+        "tooth": ["ch 3"],
+        "arm": ["mr 6", "9", "even 6"],
+        "leg": ["mr 6", "12", "even 3", "10"]
+      },
+      "ears": "odd: one up one down, uneven sizes",
+      "eyes": {"type": "crocheted white eyeballs with a black safety-eye pupil and a lid ring (recipes §5), or mismatched safety eyes", "size_mm": [12, 24], "round_frac": 0.4, "az": [12, 26]},
+      "face": "wide mouth line, 1-2 buck teeth, tongue applique, unibrow satin; NO blush",
+      "colours": "saturated off-tones: mustard, slate blue, olive, magenta; 2-4 colours",
+      "details": ["do not mirror the eyes (`mirror: false`, two entries)", "grumpy brows as satin lines"],
+      "avoid": ["branded characters (Ugly Dolls, Grumpy Cat): original designs only"],
+      "concept_look": "an ugly-cute funny amigurumi monster or animal: mismatched bulging eyes, buck teeth, a lumpy body and a grumpy or derpy expression, charming not scary",
+      "catalog_examples": [],
+      "lab_examples": ["top50/az04_fuggler.json"]
+    },
+    "blind": {
+      "priority": 18, "name": "Collectible mini series", "name_ru": "Коллекционная мини-серия", "refs": "18-blind",
+      "size_cm": [5, 6, 8], "yarn": "Fingering", "level": 1, "hours": "1-1.5 each",
+      "plan": "ONE shared base (the mini bean) for 6-12 characters of one theme; each character changes only ears, colour zones and one accessory, so the whole set reads as a series",
+      "proportions": {"pieces_max": 6, "head_share": 1.0, "same_base": "all characters share body rounds and eye placement"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 8", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "arm": ["mr 5", "even 3"],
+        "foot": ["mr 6", "even 1"]
+      },
+      "ears": "the only big per-character change: preset ear kind per species, max 12-15",
+      "eyes": {"type": "the same eyes on every character", "size_mm": [5, 7], "round_frac": 0.55, "az": [20, 24]},
+      "face": "the same face on every character",
+      "colours": "a fixed series palette (4-6 colours) shared by the whole set",
+      "details": ["generate the set as variants of one spec (skill/scripts/variants.py) into one compare sheet", "series name + number in the title (e.g. 'Forest Minis 3/8')"],
+      "avoid": ["characters with different body plans (it stops reading as a series)"],
+      "concept_look": "a collectible set of six tiny matching amigurumi minis of one theme on the same small round body, each a different animal with its own ears and colours",
+      "catalog_examples": ["mini-black-cat-keychain", "frog-mini-ball", "cow-keychain-ball"],
+      "lab_examples": ["catsdogs/c1_ginger_yarn.json", "catsdogs/d2_dalmatian_tag.json"]
+    },
+    "weighted": {
+      "priority": 19, "name": "Weighted / stress toy", "name_ru": "Утяжелённая антистресс", "refs": "19-weighted",
+      "size_cm": [8, 10, 30], "yarn": "DK", "level": 1, "hours": "2-4",
+      "plan": "palm size: a mochi-like ball with a flat bottom and a pellet pouch inside (squeeze toy, worry pet); big size: a lap frog/sloth with poly-pellets in the bottom and dangly limbs",
+      "proportions": {"head_share": 1.0, "body": "flat heavy base, soft top"},
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "blo 54", "even 8", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "limb": ["mr 6", "12", "even 1", "10", "even 10"]
+      },
+      "ears": "minimal; frog eye bumps (mr 6, 12, even 2) on top",
+      "eyes": {"type": "embroidered satin (safety for squeezing) or small safety eyes", "size_mm": [6, 10], "round_frac": 0.5, "az": [20, 26]},
+      "face": "simple calm face, closed eyes or a small smile",
+      "colours": "1-2 calm colours (sage, lavender, oatmeal)",
+      "details": ["materials: poly pellets in a sewn pouch, never loose (child safety)", "the engine models the shape only: weight is a materials note"],
+      "avoid": ["hard pieces or safety eyes on a squeeze toy for small children"],
+      "concept_look": "a soft weighted crochet comfort toy: a palm-sized squishy round animal with a flat heavy bottom, or a lap-sized frog with long floppy legs, calm simple face",
+      "catalog_examples": ["worry-frog-pocket"],
+      "lab_examples": []
+    },
+    "puppet": {
+      "priority": 20, "name": "Finger puppet", "name_ru": "Пальчиковая", "refs": "20-puppet",
+      "size_cm": [6, 7, 9], "yarn": "DK", "level": 1, "hours": "1",
+      "plan": "an OPEN unstuffed tube that fits a finger (18-20 st, 2 cm wide) with the face near the top, closed rounded top; ears, snout and arms sewn on",
+      "proportions": {"tube_width_cm": 2.0, "head_share": 0.4, "width_to_height": "0.3-0.4"},
+      "pieces": {
+        "tube": ["mr 6", "12", "18", "even 18"],
+        "ear": ["mr 4", "6", "8"],
+        "snout": ["mr 6", "12", "even 1"]
+      },
+      "ears": "small presets max 8-12",
+      "eyes": {"type": "small safety eyes or embroidered", "size_mm": [4, 6], "round_frac": 0.2, "az": [20, 26]},
+      "face": "on rounds 3-6 from the top; snout as a small dish",
+      "colours": "1-3 colours, often a stripe or belly patch",
+      "details": ["stuff: none, open bottom edge (sc rim)", "a set of 5 farm or zoo animals is the common product"],
+      "avoid": ["stuffing", "a tube narrower than 16 st (does not fit)"],
+      "concept_look": "a crocheted finger puppet: an open tube that fits on a finger with a cute animal face, ears and a little snout near the top",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "reversible": {
+      "priority": 21, "name": "Reversible mood", "name_ru": "Двусторонняя", "refs": "21-reversible",
+      "size_cm": [8, 10, 12], "yarn": "DK", "level": 2, "hours": "3-4",
+      "plan": "two half-domes in two colours sewn rim to rim; the toy turns inside out to show the other face (happy / grumpy). The engine cannot build the flip: build the two states as two variants of one spec",
+      "proportions": {"head_share": 1.0, "body": "dome + 8 legs (octopus) or a ball"},
+      "pieces": {
+        "dome": ["mr 6", "inc 6 to 36", "inc 6 to 42 every 2", "even 6"],
+        "tentacle": ["mr 6", "even 6", "dec 2 to 4"]
+      },
+      "ears": "none (octopus) or small presets",
+      "eyes": {"type": "embroidered or small safety eyes on each side, one face each", "size_mm": [6, 9], "round_frac": 0.6, "az": [18, 22]},
+      "face": "side A: happy curve; side B: grumpy brows and a frown",
+      "colours": "two strongly contrasting colours, one per mood",
+      "details": ["engine gap: no inside-out state (report it); deliver two renders"],
+      "avoid": ["branded mood-plush look-alikes"],
+      "concept_look": "a reversible mood octopus amigurumi: two colours, one side happy and one side grumpy, eight short curled tentacles",
+      "catalog_examples": [],
+      "lab_examples": ["diverse8b/h_octopus_curl.json"]
+    }
+  }
+}
