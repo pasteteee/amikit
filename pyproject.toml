@@ -28,7 +28,8 @@ llm = ["anthropic>=1.0"]
 # design skill (skill/: SKILL.md, recipes, review, designer card, helper scripts) + the editor UI; toy specs
 # (toys/) and test data stay local.
 package-dir = { "amikit" = "." }
-packages = ["amikit"]
+# style classes are subpackages (stylekit/, stylegen/): list them or the installed engine has no style classes
+packages = ["amikit", "amikit.stylekit", "amikit.stylegen"]
 include-package-data = false
 
 [tool.setuptools.package-data]
