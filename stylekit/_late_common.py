@@ -8,6 +8,8 @@ Conventions (SPEC.md): X = the toy's left, Y = up, Z = front; a mirrored entry d
 """
 from __future__ import annotations
 
+import math
+
 from ..rounds import counts
 
 BASE_COLOURS = {"blush": "#f6a3b5", "mouth": "#2a1d22", "black": "#1a1a1a", "white": "#f6f3ee"}
@@ -16,6 +18,7 @@ COLOUR_RU = {
     "main": "основной", "accent": "второй цвет", "inner": "внутренняя часть уха", "blush": "розовый (щёчки)",
     "mouth": "тёмный (вышивка)", "snout": "мордочка", "beak": "клюв", "tooth": "белый (зубы)",
     "eyeball": "белый (глазное яблоко)", "lid": "веко", "pumpkin": "оранжевый (тыква)", "stem": "зелёный (хвостик)",
+    "pumpkin_rib": "тёмно-оранжевый (рёбра тыквы)", "scarf": "шарфик", "spots": "пятна",
     "bow": "бантик", "belly": "животик", "mane": "грива", "spot": "пятна", "hem": "кайма", "side_b": "второй цвет",
     "horn": "рожки", "tongue": "язык", "wing": "крылья",
 }
@@ -151,17 +154,19 @@ def add_ears(spec, sp, on, head_max, rnd, az=62, scale=1.0, lean=(0.7, 1.0, 0.05
         part(spec, "ear", rr, colour="accent", end="open",
              stuff="none", dish=0.5, name_en="ear", name_ru="ушко")
         entry(spec, "ear", on=on, at={"round": rnd, "az": az}, mirror=True, attach="edge", face=[0.1, 0.25, 1.0],
-              sink=round(0.55 * widest_round(["mr 6", f"inc 6 to {M}"]) * spec["yarn"]["round_mm"], 1))
+              sink=round(0.55 * widest_round(rr) * spec["yarn"]["round_mm"], 1))
         return ["ear"]
     if kind in ("disc", "disc_big"):
         M = 18 if kind == "disc" else 24
         M = max(9, int(round(M * scale * head_max / 42 / 3)) * 3)
-        part(spec, "ear", ["mr 6", f"inc 6 to {M}"] if M % 6 == 0 else ["mr 6", str(M)], colour=colour,
+        rr = ["mr 6", f"inc 6 to {M}"] if M % 6 == 0 else ["mr 6", str(M)]
+        part(spec, "ear", rr, colour=colour,
              end="open", stuff="none",
              name_en="ear", name_ru="ушко (кружок)",
              colours=[{"rounds": [1, max(1, M // 6 - 1)], "colour": inner_c}] if inner_c else [])
+        sink_mm = round(0.45 * nrounds(rr) * spec["yarn"]["round_mm"], 1)
         entry(spec, "ear", on=on, at={"round": rnd, "az": az + (12 if kind == "disc_big" else 0)}, mirror=True,
-              attach="edge", face=[0.15, 0.1, 1.0], dir=[1, 0.6 if kind == "disc" else 0.0, -0.1])
+              attach="edge", face=[0.15, 0.1, 1.0], dir=[1, 0.6 if kind == "disc" else 0.0, -0.1], sink=sink_mm)
         return ["ear"]
     if kind == "eyebumps":
         M = max(12, int(round(0.42 * head_max * scale / 6)) * 6)
@@ -197,15 +202,15 @@ def add_snout(spec, sp, on, rnd, scale=1.0, colour=None):
         part(spec, "snout", ["mr 6", f"inc 6 to {M}", "blo " + str(M), "even 1"], colour="accent", end="open",
              stuff="light", name_en="snout", name_ru="пятачок")
         entry(spec, "snout", on=on, at={"round": rnd, "az": 0}, dir=[0, 0, 1])
-        face(spec, type="stitch", on="snout", points=[[1.6, 60], [1.6, 60]], colour="mouth", thickness_mm=2.2,
-             mirror=True, id="nostril")
+        face(spec, type="satin", on="snout", at={"round": 1.7, "az": 85}, width_mm=1.8, height_mm=3.0,
+             shape="oval", colour="mouth", thickness_mm=1.0, mirror=True, id="nostril")
         return None
     if kind == "cow":
         part(spec, "snout", ["ch 5", "inc 6 to 22", "even 2"], colour="accent", end="open", stuff="light",
              name_en="snout", name_ru="мордочка")
         entry(spec, "snout", on=on, at={"round": rnd, "az": 0}, dir=[0, -0.1, 1])
-        face(spec, type="stitch", on="snout", points=[[1.8, 55], [1.8, 55]], colour="mouth", thickness_mm=2.2,
-             mirror=True, id="nostril")
+        face(spec, type="satin", on="snout", at={"round": 1.8, "az": 80}, width_mm=2.2, height_mm=3.0,
+             shape="oval", colour="mouth", thickness_mm=1.1, mirror=True, id="nostril")
         return None
     if kind == "beak":
         spec["colours"].setdefault("beak", "#f39a3c")
@@ -269,39 +274,44 @@ def brows(spec, on, rnd, az, w=8.0, angry=True, thickness=1.2, colour="mouth"):
 # ---- props -------------------------------------------------------------------------------------------------
 
 def add_pumpkin(spec, on, rnd, az, size=1.0):
-    """A small pumpkin ball held in front (orange ball with ribs as stitches, green stem)."""
+    """A small upright pumpkin held in front (orange squashed ball with vertical ribs, green stem on top)."""
     spec["colours"].setdefault("pumpkin", "#f08a2c")
     spec["colours"].setdefault("stem", "#5f8f3a")
+    spec["colours"].setdefault("pumpkin_rib", "#c9651a")
     M = max(18, int(round(24 * size / 6)) * 6)
-    part(spec, "pumpkin", ["mr 6", f"inc 6 to {M}", "even 3", f"dec 6 to 6"], colour="pumpkin", stuff="firm",
+    p_rounds = ["mr 6", f"inc 6 to {M}", "even 3", "dec 6 to 6"]
+    n_p = nrounds(p_rounds)
+    part(spec, "pumpkin", p_rounds, colour="pumpkin", stuff="firm",
          name_en="pumpkin", name_ru="тыковка", squash=0.25)
-    entry(spec, "pumpkin", on=on, at={"round": rnd, "az": az}, dir=[0.15, -0.3, 1], sink=4)
+    # Upright axis: attach="end" with dir=[0, 1, 0] puts round 1 (start) at the TOP pole and round M at bottom.
+    # Negative sink shifts the upright ball outward along +nP so its back nests ~3.5 mm into the holder's belly.
+    r_mm = M * float(spec["yarn"]["stitch_mm"]) / (2 * math.pi)
+    entry(spec, "pumpkin", on=on, at={"round": rnd, "az": az}, dir=[0, 1, 0],
+          sink=-round(r_mm - 3.0, 1), sink_dir=[0, 0, -1])
     part(spec, "stem", ["mr 4", "even 2"], colour="stem", end="open", stuff="none", name_en="stem",
          name_ru="хвостик тыквы")
-    entry(spec, "stem", on="pumpkin", at={"round": "start"}, dir=[0, 1, 0.1])
+    entry(spec, "stem", on="pumpkin", at={"round": "start"}, dir=[0, 1, 0.15])
     for i, a in enumerate((0, 60, 120, 180, 240, 300)):
-        face(spec, type="stitch", on="pumpkin", points=[[1.5, a], [M // 6 + 1.5, a], [M // 6 + 5, a]],
-             colour="stem" if False else "pumpkin_rib", thickness_mm=0.9, id=f"rib{i}")
-    spec["colours"].setdefault("pumpkin_rib", "#c9651a")
+        face(spec, type="stitch", on="pumpkin", points=[[1.5, a], [n_p / 2 + 0.5, a], [n_p - 0.5, a]],
+             colour="pumpkin_rib", thickness_mm=0.9, id=f"rib{i}")
 
 
 def add_bow(spec, on, rnd, az, colour="bow"):
-    """A crocheted 3D bow: two small stuffed lobes, pressed flat, that point left and right from a little knot
+    """A crocheted 3D bow: two symmetric stuffed lobes, pressed flat, pointing left and right from a little knot
     (the flat-strip bow reads as a plank, 2026-12-02 review)."""
     spec["colours"].setdefault("bow", "#2b2b2b")
-    part(spec, "bow_lobe", ["mr 6", "9", "12", "even 1", "9", "6"], colour=colour, stuff="light", flatten=0.55,
+    part(spec, "bow_lobe", ["mr 6", "9", "12", "9", "6"], colour=colour, stuff="light", flatten=0.55,
          name_en="bow lobe", name_ru="петля бантика")
     part(spec, "bow_knot", ["mr 6", "even 1", "6"], colour=colour, stuff="light", name_en="bow knot",
          name_ru="узелок бантика")
-    import math
     a = math.radians(az)
     side = [math.cos(a), 0.0, -math.sin(a)]          # along the surface, across the bow
     out = [math.sin(a), 0.35, math.cos(a)]
     for k, s in (("bow_l", 1), ("bow_r", -1)):
-        entry(spec, "bow_lobe", name=k, on=on, at={"round": rnd, "az": az + s * 7},
-              dir=[round(side[0] * s + out[0] * 0.5, 3), round(0.15 * s + out[1] * 0.5, 3),
-                   round(side[2] * s + out[2] * 0.5, 3)], sink=3, front=out)
-    entry(spec, "bow_knot", on=on, at={"round": rnd, "az": az}, sink=2.5)
+        entry(spec, "bow_lobe", name=k, on=on, at={"round": rnd, "az": az + s * 4},
+              dir=[round(side[0] * s + out[0] * 0.18, 3), round(out[1] * 0.18, 3),
+                   round(side[2] * s + out[2] * 0.18, 3)], sink=2.0, front=out)
+    entry(spec, "bow_knot", on=on, at={"round": rnd, "az": az}, sink=1.5)
 
 
 def finish(spec):

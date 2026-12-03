@@ -57,12 +57,19 @@ void main(){
   vec3 N = normalize(v_nrm);
   vec3 V = normalize(cam - v_pos);
   float hpx = v_h;
+  float yarn_var = 1.0;
+  float fiber_fuzz = 0.0;
   if(v_amp > 0.0 && v_mat < 0.5){
-    // the stitch relief drawn per pixel on the surface under it (the same V legs the mesh carries, at full
-    // resolution): bump mapping from the height's screen-space gradient (Mikkelsen 2010)
+    // per-pixel hand-crocheted single-crochet relief: plump twisted 3-ply V-legs, top loop bar,
+    // subtle per-stitch organic variation, and micro-fiber wool grain (Mikkelsen 2010 bump gradient)
     vec3 Nb = normalize(v_nb);
-    hpx = stitch_h(fract(v_uv.x), clamp(fract(v_uv.y + 1e-4), 0.0, 1.0));
-    float hw = v_amp * (hpx - 0.45);
+    vec2 cell = floor(v_uv);
+    vec2 fuv = vec2(fract(v_uv.x), clamp(fract(v_uv.y + 1e-4), 0.0, 1.0));
+    vec3 sy = stitch_yarn(cell, fuv);
+    hpx = sy.x;
+    yarn_var = sy.y;
+    fiber_fuzz = sy.z;
+    float hw = v_amp * 1.15 * (hpx - 0.45);
     vec3 dpdx = dFdx(v_pos), dpdy = dFdy(v_pos);
     float dhdx = dFdx(hw), dhdy = dFdy(hw);
     vec3 r1 = cross(dpdy, Nb), r2 = cross(Nb, dpdx);
@@ -76,23 +83,26 @@ void main(){
   float sh = mix(0.56, 1.0, shadow());   // big soft boxes: shadows are soft and never black (photo-studio look)
   float ao = v_ao;
   vec3 col;
-  vec3 keyc = vec3(1.0,0.97,0.92)*2.3; vec3 fillc = vec3(0.92,0.92,1.0)*0.70; vec3 rimc = vec3(1.0)*0.7;
-  vec3 sky = vec3(0.92,0.94,1.0)*0.55; vec3 gnd = vec3(0.84,0.80,0.76)*1.02;   // floor bounce (studio fill from below: white under a chin stays white)
+  vec3 keyc = vec3(1.0,0.96,0.90)*2.35; vec3 fillc = vec3(0.95,0.93,0.98)*0.72; vec3 rimc = vec3(1.0,0.97,0.93)*0.75;
+  vec3 sky = vec3(0.95,0.95,0.99)*0.54; vec3 gnd = vec3(0.88,0.82,0.75)*1.04;   // warm creamy studio bounce
   vec3 amb = mix(gnd, sky, N.y*0.5+0.5);
   if(v_mat < 0.5 || v_mat > 2.5){
-    // yarn / felt: wrapped diffuse, groove darkening, fuzzy sheen
-    float cav = (v_mat < 0.5) ? mix(0.70, 1.0, smoothstep(0.0, 0.8, hpx)) : 1.0;
-    float wrap = 0.5;
+    // hand-crocheted cotton / wool yarn: deep cozy stitch pockets, wrapped diffuse, velvet fuzz sheen (no plastic spec)
+    float cav = (v_mat < 0.5) ? mix(0.56, 1.0, smoothstep(0.04, 0.76, hpx)) : 1.0;
+    float wrap = 0.58;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+wrap)/(1.0+wrap), 0.0);
-    float fres = pow(1.0 - max(dot(N,V),0.0), 3.0);
-    float rim = pow(max(dot(-V, rim_dir)*0.5+0.5,0.0),2.0) * fres;
-    // studio bounce cards light the undersides too: ambient only partly occluded (soft creases, no dark ring under a head)
-    col = alb * (keyc*dk*sh + fillc*df + amb*mix(1.0, ao, 0.6)*1.2) * cav;
-    col += (alb*0.85+0.15*vec3(1.0)) * (fres*0.06*ao + rim*rimc*0.30*ao);
-    vec3 H = normalize(key_dir+V);
-    col += keyc * 0.025 * pow(max(dot(N,H),0.0), 12.0) * sh * cav;
-    col *= mix(1.0, ao, 0.15);
+    float ndv = max(dot(N,V), 0.0);
+    // fuzzy wool grazing sheen (retro-reflective cotton fibers along the silhouette & stitch crowns)
+    float fres = pow(1.0 - ndv, 2.35);
+    float crown = (v_mat < 0.5) ? smoothstep(0.35, 0.95, hpx) : 1.0;
+    float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.8) * fres;
+    vec3 yalb = alb * ((v_mat < 0.5) ? yarn_var : 1.0);
+    vec3 cav_tint = mix(yalb * vec3(0.92, 0.85, 0.80) * 0.52, vec3(1.0), smoothstep(0.05, 0.72, hpx));
+    col = yalb * (keyc*dk*sh + fillc*df + amb*mix(1.0, ao, 0.62)*1.22) * cav * mix(vec3(1.0), cav_tint, 0.25);
+    vec3 fuzz_col = mix(yalb, vec3(1.0, 0.97, 0.93), 0.34);
+    col += fuzz_col * (fres * (0.19 + 0.09 * fiber_fuzz) * crown * ao + rim * rimc * 0.34 * ao);
+    col *= mix(1.0, ao, 0.16);
   } else if(v_mat < 1.5){
     // glossy plastic (safety eyes, noses)
     float dk = max(dot(N,key_dir),0.0);
@@ -142,24 +152,80 @@ void main(){
 """
 
 STITCH_GLSL = """
-// piece.stitch_height in GLSL (keep the two in step): relief of one sc stitch, 0 groove .. 1 top of a yarn leg
-float stitch_h(float fu, float fv){
+// Deterministic hash for per-stitch hand-made variation & fine cotton fiber grain
+float hash21(vec2 p){
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Single-crochet stitch with 3-ply Z-twist yarn strands, top loop bar, organic per-stitch variation & wool fiber grain
+// Returns vec3(height 0..1, albedo_variation, fiber_fuzz)
+vec3 stitch_yarn(vec2 cell, vec2 fuv){
+  float r1 = hash21(cell) - 0.5;
+  float r2 = hash21(cell + vec2(19.7, 7.3)) - 0.5;
+  float fu = clamp(fuv.x + r1 * 0.045, 0.0, 1.0);
+  float fv = clamp(fuv.y + r2 * 0.032, 0.0, 1.0);
   float h = 0.0;
+  float ply = 0.0;
+  float grain = 0.0;
+
+  // 1) Two plump V-legs of the single-crochet post
   for(int k = 0; k < 2; k++){
     float sg = (k == 0) ? -1.0 : 1.0;
-    vec2 p0 = vec2(0.5 + sg * 0.08, 0.14);
-    vec2 p1 = vec2(0.5 + sg * 0.34, 0.86);
+    vec2 p0 = vec2(0.50 + sg * 0.09, 0.13);
+    vec2 p1 = vec2(0.50 + sg * 0.35, 0.84);
     vec2 d = p1 - p0;
     float L2 = dot(d, d);
-    float px = fu - p0.x, py = (fv - p0.y) * 0.95;
-    float s = clamp((px * d.x + py * d.y * 0.95) / L2, 0.0, 1.0);
-    float qx = px - s * d.x, qy = py - s * d.y * 0.95;
+    float px = fu - p0.x, py = (fv - p0.y) * 0.94;
+    float s = clamp((px * d.x + py * d.y * 0.94) / L2, 0.0, 1.0);
+    float qx = px - s * d.x, qy = py - s * d.y * 0.94;
+    vec2 perp = normalize(vec2(-d.y, d.x));
+    float across = qx * perp.x + qy * perp.y;
     float dist = sqrt(qx * qx + qy * qy);
-    float leg = clamp(1.0 - (dist / 0.285) * (dist / 0.285), 0.0, 1.0);
-    h = max(h, pow(leg, 0.42) * (0.80 + 0.20 * sin(3.14159265 * s)));
+    float leg = clamp(1.0 - (dist / 0.295) * (dist / 0.295), 0.0, 1.0);
+    float prof = pow(leg, 0.48) * (0.78 + 0.22 * sin(3.14159265 * s)) * ((k == 1) ? 1.03 : 0.98);
+    float twist = sin(s * 20.0 + across * 24.0 + r1 * 4.0) * 0.5 + 0.5;
+    float micro = vnoise(vec2(s * 16.0 + cell.x * 3.1, across * 32.0 + cell.y * 5.7));
+    if(prof > h){
+      h = prof;
+      ply = twist * leg;
+      grain = micro * leg;
+    }
   }
-  float env = pow(sin(3.14159265 * clamp(fv, 0.0, 1.0)), 0.5);
-  return 0.36 * (1.0 - env) + h * env + 0.36 * env * (1.0 - h) * 0.6;
+
+  // 2) Angled top-loop bar across the top of the row
+  {
+    vec2 p0 = vec2(0.06, 0.86);
+    vec2 p1 = vec2(0.94, 0.91);
+    vec2 d = p1 - p0;
+    float L2 = dot(d, d);
+    float px = fu - p0.x, py = fv - p0.y;
+    float s = clamp((px * d.x + py * d.y) / L2, 0.0, 1.0);
+    float qx = px - s * d.x, qy = py - s * d.y;
+    float dist = sqrt(qx * qx + qy * qy);
+    float bar = clamp(1.0 - (dist / 0.165) * (dist / 0.165), 0.0, 1.0);
+    float bprof = pow(bar, 0.50) * 0.86 * (0.88 + 0.12 * sin(3.14159265 * s));
+    float btwist = sin(s * 22.0 + qy * 28.0 + r2 * 4.0) * 0.5 + 0.5;
+    if(bprof > h){
+      h = bprof;
+      ply = btwist * bar;
+      grain = vnoise(vec2(s * 18.0 + cell.x * 2.3, qy * 34.0 + cell.y * 4.1)) * bar;
+    }
+  }
+
+  float env = pow(sin(3.14159265 * clamp(fuv.y, 0.0, 1.0)), 0.42);
+  float base_h = 0.27 * (1.0 - env) + h * env + 0.22 * env * (1.0 - h);
+  float final_h = clamp(base_h + (ply - 0.5) * 0.135 + (grain - 0.5) * 0.075, 0.0, 1.0);
+  float var_col = 1.0 + r1 * 0.055 + (ply - 0.5) * 0.055 + (grain - 0.5) * 0.045;
+  return vec3(final_h, var_col, grain);
 }
 """
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL)
@@ -362,7 +428,7 @@ class Renderer:
         return np.clip(ao, 0, 1) ** 0.8
 
     # render -----------------------------------------------------------------------------------------------
-    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg="#d4ccc9", fit=1.0, target=None, radius=None,
+    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg="#f3ece2", fit=1.0, target=None, radius=None,
                transparent=False):
         """target / radius (optional): frame a part of the scene (a head close-up) instead of the whole toy.
         transparent: RGBA image - the toy opaque, the backdrop clear, the floor reduced to its soft contact

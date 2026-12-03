@@ -3,39 +3,42 @@
 From the 10 reference photos (10-pocket/):
 - tiny and squat: the head is the biggest piece (1.1-1.3x the body's width, ~55% of the height); 6 of 10 are a
   separate head on a small body, 4 are one bean - both are offered (`variant`: "head" | "bean");
-- a PUFFY heart (red or pink, 0.55-0.7 of the body's width) held at the belly with both arms wrapped over it;
-  the heart is what the toy is about, so it is big and in front;
-- bears in 9 of 10: round ears, a cream muzzle patch (or none), small black eyes wide apart, a short line mouth;
-- short stubby legs sticking forward (sitting) or down (standing), no tail visible from the front;
-- plush / velvet yarn is common (chunky stitches), one animal colour + the heart colour (+ a red bow in 2 of 10).
+- a compact PUFFY heart (red or pink, 0.55-0.68 of the body's width) held at the belly with both tiny paws
+  resting cleanly on its sides;
+- bears in 9 of 10: round ears, a cream muzzle patch, small black eyes wide apart, cute mouth and rosy blush;
+- short stubby legs sticking forward (sitting) grounded solidly with the flat body base;
+- plush / velvet yarn is common (chunky stitches), one animal colour + the heart colour (+ optional bow).
 """
 from __future__ import annotations
 
 from .base import Style, register
-from ._s0610_common import colours_from, palette, set_yarn, species_of
+from ._s0610_common import colours_from, nrounds, palette, set_yarn, species_of
 
 HEART = {"red": "#d8262f", "pink": "#f39ab4", "rose": "#e9567b"}
 
 
-def _ears(sp: str, on: str, r: float):
+def _ears(sp: str, on: str, r: float, is_bean: bool):
     if sp == "bear":
         return ({"id": "ear", "rounds": ["mr 4", "8", "even 1", "6"], "colour": "main", "end": "closed",
                  "stuff": "none", "dish": 0.5, "colours": [{"inner": True, "colour": "light"}]},
-                {"part": "ear", "on": on, "at": {"round": r, "az": 50}, "dir": [0.75, 1, 0], "mirror": True,
-                 "attach": "edge", "face": [0.1, 0.25, 1], "sink": 5})
+                {"part": "ear", "on": on, "at": {"round": r, "az": 58}, "dir": [0.75, 1, 0], "mirror": True,
+                 "attach": "edge", "face": [0.1, 0.25, 1], "sink": 4.5})
     if sp == "cat":
-        return ({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "even 1"], "colour": "main", "end": "open",
-                 "stuff": "none", "spoon": 0.5, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": on, "at": {"round": r - 0.5, "az": 44}, "dir": [0.3, 1, 0.1], "mirror": True})
+        return ({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15"], "colour": "main", "end": "open",
+                 "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]},
+                {"part": "ear", "on": on, "at": {"round": r if is_bean else r + 0.2, "az": 70},
+                 "dir": [0.60, 1, 0.08], "mirror": True})
     if sp == "bunny":
         return ({"id": "ear", "rounds": ["mr 6", "9", "12", "even 6", "10", "even 2"], "colour": "main", "end": "open",
                  "stuff": "none", "flatten": 0.6, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": on, "at": {"round": r - 1, "az": 26}, "dir": [0.25, 1, -0.05], "mirror": True})
-    # dog: small hanging ears
+                {"part": "ear", "on": on, "at": {"round": r if is_bean else r + 0.2, "az": 46},
+                 "dir": [0.36, 1, -0.06], "mirror": True})
+    # dog: soft floppy ears with natural gravity drape (zero head collision)
     return ({"id": "ear", "rounds": ["mr 6", "10", "12", "even 4", "10"], "colour": "dark", "end": "open",
-             "stuff": "none", "flatten": 0.7, "bend": {"deg": 90, "at": 7, "over": 3, "toward": [0.2, -1, 0.1]}},
-            {"part": "ear", "on": on, "at": {"round": r + 1, "az": 88}, "dir": [1, 0.2, 0.1], "front": [0, 1, 0],
-             "mirror": True, "seam": "flat", "seam_line": [0, 0, 1]})
+             "stuff": "none", "flatten": 0.7,
+             "bend": {"drape": True, "deg": 85, "at": 5, "over": 3, "toward": [0.25, -1, 0.1]}},
+            {"part": "ear", "on": on, "at": {"round": r - 1.2 if is_bean else r + 1.0, "az": 88},
+             "dir": [1, 0.28, 0.08], "front": [0, 1, 0], "mirror": True, "seam": "flat", "seam_line": [0, 0, 1]})
 
 
 @register
@@ -51,76 +54,110 @@ class Pocket(Style):
         cols = colours_from(pal, {"heart": HEART.get(heart, heart), "bow": "#d8262f"})
         spec = self.skeleton(f"pocket_{sp}_{pname}", f"Pocket hug {sp}", sp, cols)
         P, A, F = spec["parts"], spec["assembly"], spec["face"]
-        if variant == "bean":
-            # one piece: head and body in one bean (refs 02, 06, 09)
-            P.append({"id": "body", "rounds": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 8",
-                                               "dec 6 to 30 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"})
+        is_bean = variant == "bean"
+
+        if is_bean:
+            # one piece: head and body in one seated bean with a flat blo base
+            body_rounds = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 9",
+                           "dec 6 to 30 every 2", "dec 6 to 6"]
+            NB = nrounds(body_rounds)
+            P.append({"id": "body", "rounds": body_rounds, "colour": "main", "stuff": "firm"})
             A.append({"part": "body", "axis": [0, 1, 0]})
-            # 5 + 2 + 8 + 2 + 4 = 21 rounds; worked from the bottom: the face near the top (rounds 14-17)
-            head, eye_r, eye_az, ear_r, belly_r, arm_r, heart_r = "body", 15.5, 24, 19.5, 9, 12, 4
+            # worked bottom-up: face on upper-front wall well above the heart, ears near crown (<= NB)
+            head = "body"
+            eye_r = round(NB * (0.75 if sp in ("bear", "dog") else 0.72), 1)
+            eye_az = 33 if sp in ("bear", "dog") else 24
+            ear_r = round(NB - 3.2, 1)
+            belly_r = 8.5
+            arm_r = 10.5
+            heart_r = 5.4
+            leg_r = 6.6
         else:
-            P += [{"id": "body", "rounds": ["mr 6", "inc 6 to 24", "inc 6 to 30 every 2", "even 4", "dec 6 to 24",
-                                            "even 1"], "colour": "main", "end": "open", "stuff": "firm"},
-                  {"id": "head", "rounds": ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 3",
-                                            "dec 6 to 30 every 2", "dec 6 to 6"], "colour": "main", "stuff": "firm"}]
+            body_rounds = ["mr 6", "inc 6 to 30", "blo 30", "even 4", "dec 6 to 24", "even 1"]
+            head_rounds = ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 3",
+                           "dec 6 to 30 every 2", "dec 6 to 6"]
+            NB = nrounds(body_rounds)
+            NH = nrounds(head_rounds)
+            P += [{"id": "body", "rounds": body_rounds, "colour": "main", "end": "open", "stuff": "firm"},
+                  {"id": "head", "rounds": head_rounds, "colour": "main", "stuff": "firm"}]
             A += [{"part": "body", "axis": [0, 1, 0]},
                   {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0],
-                   "sink": 4, "sink_dir": "axis"}]
-            # head: 5 + 2 + 3 + 2 + 4 = 16 rounds from the crown
-            head, eye_r, eye_az, ear_r, belly_r, arm_r, heart_r = "head", 9, 25, 4.5, 7, 10, 2.5
-        ear, ear_e = _ears(sp, head, ear_r)
-        if variant == "bean" and sp != "bunny":
-            ear_e["at"]["round"] = ear_r
+                   "sink": 4.5, "sink_dir": "axis"}]
+            head = "head"
+            eye_r = round(NH * (0.50 if sp in ("bear", "dog") else 0.56), 1)
+            eye_az = 33 if sp in ("bear", "dog") else 25
+            ear_r = 4.2
+            belly_r = 8.0
+            arm_r = round(NB - 2.0, 1)
+            heart_r = 5.4
+            leg_r = 6.6
+
+        ear, ear_e = _ears(sp, head, ear_r, is_bean)
         P.append(ear)
         A.append(ear_e)
-        # muzzle: a cream patch for bears and dogs (refs 01, 07), none for cats and bunnies
+
+        # face: sweet eyes, muzzle/nose, cute smile mouth, and warm rosy blush on ALL species
+        F.append({"type": "safety_eye", "on": head, "at": {"round": eye_r, "az": eye_az}, "size_mm": 7.0,
+                  "mirror": True, "highlight": True, "id": "eye"})
         if sp in ("bear", "dog"):
-            P.append({"id": "muzzle", "rounds": ["ch 3", "12", "15", "even 1"], "colour": "light", "end": "open",
+            P.append({"id": "muzzle", "rounds": ["mr 6", "12", "even 1"], "colour": "light", "end": "open",
                       "stuff": "light"})
-            mr = eye_r + 2.5 if head == "head" else eye_r - 2.5
-            A.append({"part": "muzzle", "on": head, "at": {"round": mr, "az": 0}, "dir": [0, -0.1, 1]})
-            F += [{"type": "satin", "on": "muzzle", "at": {"round": 1.2, "az": 0}, "width_mm": 6, "height_mm": 4,
-                   "shape": "oval", "colour": "black", "thickness_mm": 1.3, "id": "nose"},
-                  {"type": "stitch", "on": "muzzle", "points": [[1.2, 180], [2.4, 180]], "colour": "black",
-                   "thickness_mm": 1.0, "id": "line"}]
+            mr = round(eye_r + 2.3, 1) if not is_bean else round(eye_r - 2.3, 1)
+            A.append({"part": "muzzle", "on": head, "at": {"round": mr, "az": 0}, "dir": [0, -0.06, 1]})
+            F += [{"type": "satin", "on": "muzzle", "at": {"round": 1.2, "az": 0}, "width_mm": 5.5, "height_mm": 3.8,
+                   "shape": "oval", "colour": "black", "thickness_mm": 1.2, "id": "nose"},
+                  {"type": "stitch", "on": "muzzle", "points": [[1.2, 180], [2.2, 180]], "colour": "black",
+                   "thickness_mm": 0.9, "id": "line"},
+                  {"type": "stitch", "on": "muzzle", "points": [[2.2, 180], [2.5, 152], [2.2, 128]], "colour": "black",
+                   "thickness_mm": 0.85, "mirror": True, "id": "mouth"}]
         else:
-            mr = eye_r + 1.5 if head == "head" else eye_r - 1.5
-            F += [{"type": "satin", "on": head, "at": {"round": mr, "az": 0}, "width_mm": 4.5, "height_mm": 3,
-                   "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"}]
-        F.insert(0, {"type": "safety_eye", "on": head, "at": {"round": eye_r, "az": eye_az}, "size_mm": 7,
-                     "mirror": True, "highlight": True, "id": "eye"})
-        # the heart: a PUFFY 3D heart (refs: every heart is stuffed, not a flat applique): a flattened cone from the
-        # point up + two flattened lobes on its top corners, standing on the belly with the point down
+            mr = round(eye_r + 1.3, 1) if not is_bean else round(eye_r - 1.3, 1)
+            d_m = 1.0 if not is_bean else -1.0
+            F += [{"type": "satin", "on": head, "at": {"round": mr, "az": 0}, "width_mm": 4.5, "height_mm": 3.0,
+                   "shape": "triangle", "colour": "nose", "thickness_mm": 1.1, "id": "nose"},
+                  {"type": "stitch", "on": head, "points": [[mr + 0.4 * d_m, 0], [mr + 1.0 * d_m, 0]],
+                   "colour": "black", "thickness_mm": 0.8, "id": "line"},
+                  {"type": "stitch", "on": head,
+                   "points": [[mr + 1.0 * d_m, 0], [mr + 1.35 * d_m, 7], [mr + 1.05 * d_m, 14]],
+                   "colour": "black", "thickness_mm": 0.8, "mirror": True, "id": "mouth"}]
+        blush_r = round(eye_r + 1.6, 1) if not is_bean else round(eye_r - 1.6, 1)
+        F.append({"type": "blush", "on": head, "at": {"round": blush_r, "az": 42}, "size_mm": 7.5,
+                  "colour": "blush", "mirror": True, "strength": 0.5})
+
+        # compact, cohesive PUFFY 3D heart (0.55-0.68x body width, lobes meeting cleanly with zero center split)
         if heart_kind == "flat":
             P.append({"id": "heart", "colour": "heart", "motif": {"kind": "heart", "rounds": 1}})
-            A.append({"part": "heart", "on": "body", "at": {"round": belly_r, "az": 0}, "applique": True, "lift": 2,
+            A.append({"part": "heart", "on": "body", "at": {"round": belly_r, "az": 0}, "applique": True, "lift": 1.8,
                       "pad": 4})
         else:
             P += [{"id": "heart", "name_en": "heart", "name_ru": "сердечко",
-                   "rounds": ["mr 4", "8", "12", "16", "20", "even 1", "dec 4 to 12"], "colour": "heart",
-                   "stuff": "firm", "flatten": 0.5},
+                   "rounds": ["mr 4", "8", "12", "14", "10"], "colour": "heart",
+                   "stuff": "firm", "flatten": 0.45},
                   {"id": "heart_lobe", "name_en": "heart lobe", "name_ru": "долька сердечка",
-                   "rounds": ["mr 6", "12", "15", "even 1", "dec 3 to 6"], "colour": "heart", "stuff": "firm",
-                   "flatten": 0.45}]
+                   "rounds": ["mr 6", "10", "even 1", "6"], "colour": "heart", "stuff": "firm",
+                   "flatten": 0.40}]
             A += [{"part": "heart", "on": "body", "at": {"round": heart_r, "az": 0}, "attach": "start",
-                   "dir": [0, 1, 0.45], "sink": 3, "sink_dir": [0, 0, 1]},
-                  {"part": "heart_lobe", "on": "heart", "at": {"round": 5, "az": 50}, "attach": "end",
-                   "dir": [0.35, 1, 0.05], "mirror": True, "sink": 4.5, "front": [0, 0, 1]}]
-        # arms wrap over the heart's top corners
+                   "dir": [0, 1, 0.25], "sink": 2.8, "sink_dir": [0, 0, 1]},
+                  {"part": "heart_lobe", "on": "heart", "at": {"round": 3.5, "az": 34}, "attach": "end",
+                   "dir": [0.18, 1, 0.02], "mirror": True, "sink": 3.6, "front": [0, 0, 1]}]
+
+        # tiny arms resting cleanly on the outer sides of the heart (zero avoid collisions)
         P.append({"id": "arm", "rounds": ["mr 6", "9", "even 2", "8", "even 2"], "colour": "main", "end": "open",
                   "stuff": "light"})
-        A.append({"part": "arm", "on": "body", "at": {"round": arm_r, "az": 65}, "dir": [-0.45, -0.35, 1],
-                  "mirror": True, "seam": "flat", "avoid": True, "avoid_toward": [0, 0, 1], "contact": 0.7})
-        # legs: stubby, forward (sitting)
+        A.append({"part": "arm", "on": "body", "at": {"round": arm_r, "az": 76}, "dir": [-0.14, -0.22, 1],
+                  "mirror": True, "seam": "flat"})
+
+        # stubby sitting legs attached above the flat blo base, level with the floor (grounded, zero overlap)
         P.append({"id": "leg", "rounds": ["mr 6", "10", "even 2", "9"], "colour": "main", "end": "open",
                   "stuff": "light", "colours": [{"rounds": [1, 1], "colour": "light"}] if sp == "bear" else []})
-        A.append({"part": "leg", "on": "body", "at": {"round": 2.5, "az": 32}, "dir": [0.25, -0.35, 1],
+        A.append({"part": "leg", "on": "body", "at": {"round": leg_r, "az": 42}, "dir": [0.22, -0.02, 1],
                   "mirror": True})
+
         if bow:
-            P.append({"id": "bow", "colour": "bow", "flat": {"width_st": 7, "rows": 3}, "pinch": 0.85})
-            # a bow at the neck (refs 03, 08): just under the head, or under the face of a bean
-            A.append({"part": "bow", "on": "body", "at": {"round": 11.5 if head == "head" else 12.5, "az": 0},
-                      "lift": 1.5})
+            P.append({"id": "bow", "colour": "bow", "flat": {"width_st": 6, "rows": 3}, "pinch": 0.85})
+            # placed cleanly in front of the ear base so it is never OOR or sitting on the ear
+            bow_r = 5.0 if not is_bean else round(NB - 4.0, 1)
+            A.append({"part": "bow", "on": head, "at": {"round": bow_r, "az": 38}, "lift": 0.3})
         set_yarn(spec, yarn)
         return spec
 

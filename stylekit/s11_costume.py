@@ -8,6 +8,7 @@ tail; the wearer's own ears are hidden; big glinting eyes and blush on the weare
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from .base import Style, register
@@ -32,12 +33,15 @@ class Costume(Style):
     costumes = tuple(COSTUMES)
 
     def look(self, species: str) -> Look:
-        return Look(
-            yarn=self.yarn(), head=54, head_even=4, body=36, body_even=3, body_top=30, sink=13,
-            arm=["mr 6", "9", "even 2", "8", "even 3"], arm_round=-1.5, arm_az=76, arm_dir=(0.35, -1, 0.5),
-            leg=["mr 6", "12", "even 1", "10", "even 3"], leg_round=3, leg_az=30,
-            eye_mm=11, eye_frac=0.56, eye_az=24, blush=True, muzzle_rel=0.34, muzzle_frac=0.68, pads=False,
+        L = Look(
+            yarn=self.yarn(), head=54, head_even=5, body=36, body_even=5, body_top=30, sink=11,
+            arm=["mr 6", "9", "even 2", "8", "even 3"], arm_round=-1.5, arm_az=78, arm_dir=(0.35, -1.0, 0.45),
+            leg=["mr 6", "12", "even 1", "10", "even 3"], leg_round=None, leg_az=30,
+            eye_mm=10.5, eye_frac=0.48, eye_az=24, blush=True, muzzle_rel=0.32, muzzle_frac=0.58, pads=False,
             tail=False, ear_rel=0.8)
+        if species == "bunny":
+            L = replace(L, muzzle_rel=0.0)
+        return L
 
     def build(self, species: str, palette: str | None = None, costume: str | None = None, **opts) -> dict:
         sp_ = self.check_species(species)
@@ -62,7 +66,7 @@ class Costume(Style):
                 p["colours"] = []
         Nb = info["Nb"]
         body = next(p for p in sp.s["parts"] if p["id"] == "body")
-        body["colours"] = [{"ellipse": {"center": [Nb * 0.45, 0], "radii": [Nb * 0.4, 46]}, "colour": cl}]
+        body["colours"] = [{"ellipse": {"center": [Nb * 0.48, 0], "radii": [Nb * 0.36, 44]}, "colour": cl}]
         # paws peek out of the sleeves in the wearer's colour
         for p in sp.s["parts"]:
             if p["id"] in ("arm", "leg"):
@@ -70,74 +74,111 @@ class Costume(Style):
 
         # ---- the hood. Default "snug" (refs 03, 07, 10): the head itself is worked in the costume colour with the
         # wearer's face as an oval colour zone, and a crocheted chain sewn round the face is the hood's rim. A
-        # separate worn hood ("worn") cannot narrow under the chin, so it stands off like a bell.
-        import math
+        # separate worn hood ("worn") stands off around the head with an opening around the face.
         head = next(p for p in sp.s["parts"] if p["id"] == "head")
         Nh, er = info["Nh"], info["eye_r"]
+        blo_r = info["blo_r"]
+        opening_from = None
         if opts.get("hood", "snug") == "worn":
+            # real back-to-front crocheted hood: magic ring at the back of the head, open circular rim framing the face
             M = info["M"]
-            H = m6(float(opts.get("hood_rel", 1.3)) * M, 36)
-            top = ["mr 6", f"inc 6 to {H - 24}", f"inc 6 to {H} every 2"]
-            k = n_rounds(top)
-            hood = top + [f"even {max(8, round(Nh * 1.0) - k)}"]
-            g = int(round(H * 0.44))
-            sp.part(id="hood", rounds=hood, colour=cm, end="open", stuff="none", opening={"from": k, "stitches": g})
-            sp.place(part="hood", on="head", at={"round": "start"}, wear=True, dir=[0, -1, 0.06], pad=2)
-            host, face = "hood", None
+            H = m6(float(opts.get("hood_rel", 1.22)) * M, 36)
+            hood = ["mr 6", f"inc 6 to {H}", "even 7", f"dec 6 to {M}"]
+            hood_N = n_rounds(hood)
+            sp.part(id="hood", rounds=hood, colour=cm, end="open", stuff="firm")
+            sp.place(part="hood", on="head", at={"round": round(Nh * 0.50, 1), "az": 180},
+                     wear=True, dir=[0, -0.05, 1.0], pad=0.2)
+            host = "hood"
+            opening_from = hood_N
+            fa = 64.0
+            face = (hood_N, 4.0, fa)
+            cue_N = hood_N
         else:
-            fc = er + 1.4                       # face oval: from ~2.6 rounds above the eyes down to the chin
-            fr = min(Nh - fc - 1.5, er - fc + 0.36 * Nh)
-            fa = 66.0
+            # keep face ellipse + rim strap cleanly above the sunk chin so nothing is buried in the body
+            round_mm = float(L.yarn.get("round_mm", 3.6))
+            chin_clear = Nh - L.sink / round_mm - 4.0
+            fc = er + 0.5
+            fr = max(3.6, min(chin_clear - fc - 0.5, fc - 5.8))
+            fa = 64.0
             head["colour"] = cm
-            head["colours"] = [{"ellipse": {"center": [fc, 0], "radii": [fr, fa]}, "colour": info["main"]}]
+            # keep colour ellipse slightly inside the crocheted rim strap so the strap hides stitch staircases cleanly
+            head["colours"] = [{"ellipse": {"center": [fc, 0], "radii": [fr - 0.30, fa - 3.0]}, "colour": info["main"]}]
             pts = []
             for i in range(25):
                 t = 2 * math.pi * i / 24
-                pts.append([round(fc - (fr + 0.6) * math.cos(t), 2), round((fa + 7) * math.sin(t), 1)])
-            sp.face(type="strap", on="head", points=pts, colour=cm, thickness_mm=4.2)
-            host, face = "head", (fc, fr, fa)
-        self._cue(sp, cos, C, host, face, Nh, cm, cl)
+                pts.append([round(fc - (fr + 0.20) * math.cos(t), 2), round((fa + 3.0) * math.sin(t), 1)])
+            sp.face(type="strap", on="head", points=pts, colour=cm, thickness_mm=4.4)
+            host, face, cue_N = "head", (fc, fr, fa), Nh
+        self._cue(sp, cos, C, host, face, cue_N, blo_r, cm, cl, opening_from=opening_from)
         return sp.s
 
-    def _cue(self, sp, cos, C, host, face, N, cm, cl):
+    def _cue(self, sp, cos, C, host, face, N, blo_r, cm, cl, opening_from=None):
         """The costume animal's cue on the hood (host = the head for a snug hood, the worn hood otherwise)."""
-        top = 1.5                                   # crown
-        fc, fr, fa = face if face else (N * 0.55, N * 0.3, 60)
-        brow = fc - fr                              # the rim's top
+        worn = opening_from is not None
+        top = 1.5                                   # crown on snug head
+        fc, fr, fa = face
+        brow = opening_from if worn else (fc - fr)
+        tail_r = blo_r + 1.5
         if cos == "shark":
-            # white teeth: small cones along the upper rim pointing down into the face, a fin on top, a tail fin
-            sp.part(id="tooth", rounds=["mr 3", "5", "7", "9"], colour=cl, end="open", stuff="light", squash=0.5)
-            import math
-            for i, t in enumerate((-62, -36, -12)):
-                tt = math.radians(t)
-                r = fc - (fr - 0.3) * math.cos(tt)
-                az = abs((fa - 3) * math.sin(tt))
-                sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": round(r, 1), "az": round(az, 1)},
-                         dir=[0.1 * (i - 1), -0.8, 1], mirror=True, sink=0.5)
+            # white teeth: crisp triangles emerging seamlessly from under the grey top hood rim, pointing straight down
+            tooth_rounds = ["mr 3", "5", "7", "9"] if worn else ["mr 3", "5", "7", "9", "11"]
+            sp.part(id="tooth", rounds=tooth_rounds, colour=cl, end="open", stuff="light", squash=0.55)
+            if worn:
+                # back-to-front worn hood: sew teeth directly inside the top arc of the circular front rim
+                r_tooth = max(2.0, N - 0.5)
+                for i, az in enumerate((46.0, 28.0, 10.0)):
+                    sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": r_tooth, "az": az},
+                             dir=[0.06 * (i - 1), -0.95, 0.35], mirror=True, sink=1.0)
+            else:
+                # snug hood: tooth base tucked right inside the grey rim strap curve (zero orange gap above),
+                # triangular tip following the forehead tangent cleanly in front of the orange brow above the eyes
+                for i, t in enumerate((-34, -20, -7)):
+                    tt = math.radians(t)
+                    r = fc - (fr + 0.65) * math.cos(tt)
+                    az = abs((fa + 2.5) * math.sin(tt))
+                    sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": round(r, 2), "az": round(az, 1)},
+                             dir=[0.06 * (i - 1), -0.78, 0.68], mirror=True, lift=2.2)
             sp.part(id="fin", rounds=["mr 4", "6", "8", "10", "12", "14", "16", "18", "20", "22", "even 1"], colour=cm,
                     end="open", stuff="light", flatten=0.8, bend={"deg": 35, "at": 6, "over": 3,
                                                                      "toward": [0, 0, -1]})
-            sp.place(part="fin", on=host, at={"round": top + 3, "az": 180}, dir=[0, 1, -0.25], front=[1, 0, 0])
+            fin_at = {"round": round(N * 0.60, 1), "az": 0} if worn else {"round": top + 3, "az": 180}
+            sp.place(part="fin", on=host, at=fin_at, dir=[0, 1, -0.25], front=[1, 0, 0])
             sp.part(id="tailfin", rounds=["mr 4", "8", "12", "16", "even 2", "14", "12"], colour=cm, end="open",
                     stuff="light", flatten=0.7)
-            sp.place(part="tailfin", on="body", at={"round": 5, "az": 180}, dir=[0, 0.5, -1], front=[1, 0, 0])
+            sp.place(part="tailfin", on="body", at={"round": tail_r, "az": 180}, dir=[0, 0.4, -1], front=[1, 0, 0])
         elif cos == "frog":
             sp.part(id="bump", rounds=["mr 6", "12", "18", "even 3", "15"], colour=cm, end="open", stuff="firm")
-            sp.place(part="bump", on=host, at={"round": top + 2.5, "az": 34}, dir=[0.35, 1, 0.3], mirror=True)
+            bump_at = {"round": round(N * 0.68, 1), "az": 34} if worn else {"round": top + 2.8, "az": 36}
+            sp.place(part="bump", on=host, at=bump_at, dir=[0.32, 0.9, 0.45], mirror=True)
+            # frog eyes sit on the front equator of the bump so they look straight forward at the viewer
             sp.part(id="bump_white", rounds=["mr 6", "12"], colour=sp.colour("white", "#ffffff"), end="open")
-            sp.place(part="bump_white", on="bump", at={"round": 1.5, "az": 0}, applique=True, mirror=True)
-            sp.face(type="safety_eye", on="bump", at={"round": 1.5, "az": 0}, size_mm=8, mirror=True, highlight=True)
+            sp.place(part="bump_white", on="bump", at={"round": 3.5, "az": 0}, applique=True, mirror=True)
+            sp.face(type="safety_eye", on="bump", at={"round": 3.5, "az": 0}, size_mm=8.5, mirror=True, highlight=True)
         elif cos == "bear":
             sp.part(id="hood_ear", preset="ear", kind="round", max=18, inner=cl, colour=cm)
-            sp.place(part="hood_ear", on=host, at={"round": top + 4, "az": 62}, mirror=True)
+            ear_at = {"round": round(N * 0.62, 1), "az": 56} if worn else {"round": top + 4, "az": 62}
+            sp.place(part="hood_ear", on=host, at=ear_at, mirror=True)
+            sp.part(id="costume_tail", rounds=["mr 6", "12", "even 2", "6"], colour=cm, end="closed", stuff="firm")
+            sp.place(part="costume_tail", on="body", at={"round": tail_r, "az": 180}, attach="end",
+                     dir=[0, 0.2, -1], sink=3)
         elif cos == "dino":
             spike = sp.colour("spike", C["spike"])
             sp.part(id="spike", rounds=["mr 4", "6", "8", "10", "12"], colour=spike, end="open", stuff="firm",
                     squash=0.6)
-            for i, (r, az) in enumerate([(max(2.5, brow - 2.5), 0), (1.2, 0), (2.5, 180), (6, 180), (9.5, 180),
-                                         (13, 180)]):
+            if worn:
+                pts = [(N - 1.5, 0), (N - 5.0, 0), (N - 8.5, 0), (N - 12.0, 0), (4.0, 0), (2.0, 180)]
+            else:
+                pts = [(max(2.5, brow - 2.0), 0), (1.2, 0), (2.5, 180), (6, 180), (9.5, 180), (min(N - 5, 13), 180)]
+            for i, (r, az) in enumerate(pts):
                 sp.place(part="spike", name=f"spike{i}", on=host, at={"round": r, "az": az}, sink=1.5)
+            sp.part(id="dino_tail", rounds=["mr 6", "9", "12", "15", "even 2", "18", "even 1"], colour=cm,
+                    end="open", stuff="firm")
+            sp.place(part="dino_tail", on="body", at={"round": tail_r, "az": 180}, dir=[0, 0.15, -1])
         elif cos == "bunny":
             sp.part(id="hood_ear", preset="ear", kind="long", max=18, length=9, inner=cl, colour=cm, stuff="light")
-            sp.place(part="hood_ear", on=host, at={"round": top + 2, "az": 34}, dir=[0.3, 1, -0.1], mirror=True,
-                     seam="flat")
+            ear_at = {"round": round(N * 0.60, 1), "az": 34} if worn else {"round": top + 2, "az": 34}
+            sp.place(part="hood_ear", on=host, at=ear_at, dir=[0.3, 1, -0.1], mirror=True, seam="flat")
+            sp.part(id="costume_tail", rounds=["mr 6", "12", "15", "even 1", "12", "6"], colour=cl, end="closed",
+                    stuff="firm")
+            sp.place(part="costume_tail", on="body", at={"round": tail_r, "az": 180}, attach="end",
+                     dir=[0, 0.2, -1], sink=3)

@@ -5,7 +5,7 @@ the rounds expand, the toy is placed (no exceptions), no unknown keys and no und
 """
 import unittest
 
-from . import stylekit
+from . import rounds as R, stylekit
 from .presets import expand
 from .stylekit._s0610_common import PALETTES, species_of
 from .toy import Toy
@@ -16,7 +16,13 @@ VARIANTS = {"clothes": [{"outfit": "sweater"}], "inobject": [{"container": "egg"
 
 
 def _flags(spec):
-    toy = Toy(expand(spec))
+    ex = expand(spec)
+    for p in ex["parts"]:
+        if "rounds" in p:
+            errs = R.check(R.expand(p["rounds"]))
+            if errs:
+                return [f"{p['id']}: {errs}"]
+    toy = Toy(ex)
     return [f for f in toy.flags if "unknown key" in f or "not defined" in f]
 
 
@@ -45,6 +51,17 @@ class StyleKit0610Tests(unittest.TestCase):
                 with self.subTest(style=s, **{k: str(v) for k, v in kw.items()}):
                     sp = stylekit.get(s).species[0]
                     self.assertEqual(_flags(stylekit.build(s, sp, **kw)), [])
+
+    def test_velvet_scales_eyes_and_sink(self):
+        dk = stylekit.build("pocket", "bear")
+        vl = stylekit.build("pocket", "bear", yarn="velvet")
+        ratio = vl["yarn"]["stitch_mm"] / dk["yarn"]["stitch_mm"]
+        dk_eye = next(f["size_mm"] for f in dk["face"] if f["type"] == "safety_eye")
+        vl_eye = next(f["size_mm"] for f in vl["face"] if f["type"] == "safety_eye")
+        self.assertAlmostEqual(vl_eye / dk_eye, ratio, places=1)
+        dk_sink = next(e["sink"] for e in dk["assembly"] if e["part"] == "head")
+        vl_sink = next(e["sink"] for e in vl["assembly"] if e["part"] == "head")
+        self.assertAlmostEqual(vl_sink / dk_sink, ratio, places=1)
 
 
 if __name__ == "__main__":

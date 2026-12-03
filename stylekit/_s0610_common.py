@@ -145,9 +145,22 @@ def deep(x):
     return copy.deepcopy(x)
 
 
+def nrounds(rounds_list: list) -> int:
+    """Exact number of expanded crochet rounds for a part's `rounds` list."""
+    from .. import rounds as R
+    return len(R.counts(rounds_list))
+
+
+def _scale_val(val, s: float, nd: int = 2):
+    if isinstance(val, (list, tuple)):
+        return [round(float(x) * s, nd) for x in val]
+    return round(float(val) * s, nd)
+
+
 def set_yarn(spec: dict, yarn: str | None):
     """`yarn`: a weight from skill/styles.json (Fingering, Sport, DK, Worsted, Bulky) or "velvet" (= Bulky chenille,
-    the plush yarn most loaf / pocket-hug sellers use). Same rounds, bigger stitches: the toy scales with the gauge."""
+    the plush yarn most loaf / pocket-hug sellers use). Same rounds, bigger stitches: scales gauge and mm-valued
+    details (eye/nose sizes, embroidery dimensions, assembly sink/pad/lift) proportionally to `stitch_mm`."""
     if not yarn:
         return spec
     from .. import styles as presets
@@ -156,5 +169,27 @@ def set_yarn(spec: dict, yarn: str | None):
     key = next((k for k in ys if k.lower() == key.lower()), None)
     if key is None:
         raise KeyError(f"yarn {yarn!r}: one of {', '.join(ys)} or velvet")
-    spec["yarn"] = dict(ys[key])
+    old_stitch = float((spec.get("yarn") or {}).get("stitch_mm", 4.0))
+    new_yarn = dict(ys[key])
+    spec["yarn"] = new_yarn
+    scale = float(new_yarn.get("stitch_mm", old_stitch)) / max(old_stitch, 1e-6)
+    if abs(scale - 1.0) > 1e-4:
+        for f in spec.get("face", []):
+            for k in ("size_mm", "width_mm", "height_mm", "thickness_mm", "lift_mm", "length_mm", "link_mm", "offset_mm"):
+                if k in f and f[k] is not None:
+                    f[k] = _scale_val(f[k], scale, 1 if k == "size_mm" else 2)
+        for e in spec.get("assembly", []):
+            for k in ("sink", "pad", "lift", "shift", "cup", "inset", "offset_mm"):
+                if k in e and e[k] is not None:
+                    e[k] = _scale_val(e[k], scale, 2)
+        for p in spec.get("parts", []):
+            if isinstance(p.get("cord"), dict):
+                for k in ("length_mm", "thickness_mm", "link_mm"):
+                    if k in p["cord"]:
+                        p["cord"][k] = _scale_val(p["cord"][k], scale, 2)
+            for z in p.get("colours", []):
+                if isinstance(z.get("patch"), dict):
+                    for k in ("size_mm", "offset_mm"):
+                        if k in z["patch"]:
+                            z["patch"][k] = _scale_val(z["patch"][k], scale, 1)
     return spec

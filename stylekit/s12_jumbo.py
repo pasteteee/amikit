@@ -15,7 +15,11 @@ from .base import Style, register
 from ._kit1115 import Look, Spec, animal, bean
 
 PALETTES = {
-    "bear": {"caramel": {"main": "#9c6235", "light": "#e9d3b0", "pad": "#e9d3b0"}},
+    "bear": {"caramel": {"main": "#c48a4f", "light": "#ecd2ad", "pad": "#ecd2ad", "nose": "#2b1a14"}},
+    "cat": {
+        "ginger": {"main": "#df8f4c", "light": "#f8ecdc", "pad": "#f8ecdc", "nose": "#e88b9c", "inner": "#f4c0c8"},
+        "grey": {"main": "#a7a4a3", "light": "#f3eee8", "pad": "#f4c9cf", "nose": "#f09aa8", "inner": "#f4c0c8"},
+    },
     "pig": {"pink": {"main": "#f4b3c0", "light": "#f19aac", "nose": "#c8667c", "pad": "#8d8a8c"}},
     "bunny": {"latte": {"main": "#b89c86", "light": "#f4ece2", "pad": "#f4ece2", "nose": "#f09aa8", "inner": "#c9b09b"}},
     "dog": {"cream": {"main": "#efe2cd", "light": "#fbf6ee", "ear": "#a8774f"}},
@@ -27,23 +31,29 @@ PALETTES = {
 class Jumbo(Style):
     id = "jumbo"
     number = 12
-    species = ("bear", "pig", "bunny", "dog", "penguin")
+    species = ("bear", "cat", "pig", "bunny", "dog", "penguin")
 
     def look(self, species: str) -> Look:
         L = Look(
-            yarn=self.yarn(), head=48, head_even=3, body=36, body_even=2, body_top=30, sink=20,
-            arm=["mr 6", "9", "even 2", "8", "even 4"], arm_round=-1.0, arm_az=74, arm_dir=(0.4, -1, 0.6),
-            leg=["mr 6", "12", "15", "even 1", "12", "even 2"], leg_round=2.5, leg_az=34,
-            eye_mm=20, eye_frac=0.5, eye_az=26, muzzle_rel=0.36, muzzle_frac=0.62, belly=False,
-            stuff_limbs="firm", ear_rel=1.15)
+            yarn=self.yarn(), head=54, head_even=4, body=42, body_even=5, body_top=36, sink=22,
+            arm=["mr 6", "12", "even 2", "10", "even 3"], arm_round=-1.5, arm_az=78, arm_dir=(0.45, -1.0, 0.55),
+            leg=["mr 6", "12", "18", "even 1", "15", "even 2"], leg_round=None, leg_az=34,
+            eye_mm=22, eye_frac=0.48, eye_az=25, muzzle_rel=0.36, muzzle_frac=0.60, belly=False,
+            stuff_limbs="firm", ear_rel=1.0)
         if species == "bunny":
-            L = replace(L, eye_mm=14, eye_az=30, muzzle_rel=0.0, ear_len=5, ear_stuff="light", ear_rel=1.2)
+            L = replace(L, eye_mm=20, eye_az=28, muzzle_rel=0.0, ear_stuff="light",
+                        ear_rounds=["mr 6", "12", "15", "even 4", "12", "even 2", "10"])
         if species == "bear":
-            L = replace(L, eye_mm=16, eye_az=24, ear_rounds=["mr 5", "10", "even 1", "8"])
+            L = replace(L, eye_mm=20, eye_az=24, ear_rounds=["mr 6", "12", "even 1", "10"])
+        if species == "cat":
+            L = replace(L, eye_mm=22, eye_az=25, muzzle_rel=0.0, ear_rel=0.82)
         if species == "dog":
-            L = replace(L, ear_kind="lop", ear_len=10)
+            L = replace(L, eye_mm=20, ear_kind="lop",
+                        ear_rounds=["mr 6", "10", "14", "even 3", "12", "even 2", "10"],
+                        ear_az=88, ear_round_frac=0.34, ear_dir=(1.0, 0.30, -0.05), ear_toward=(0.9, -1.0, 0.05),
+                        ear_relax=11, ear_clear=7.5)
         if species == "pig":
-            L = replace(L, eye_mm=22, eye_az=30, eye_frac=0.47, belly=False)
+            L = replace(L, eye_mm=22, eye_az=28, eye_frac=0.47, belly=False)
         if species == "penguin":
             L = replace(L, eye_mm=24, eye_frac=0.55, eye_az=26, blush=True, belly=True)
         return L
@@ -57,7 +67,7 @@ class Jumbo(Style):
         if opts.get("look"):
             L = replace(L, **opts["look"])
         if sp_ == "penguin":
-            bean(sp, sp_, L, B=48, even=7, pal=pal)
+            bean(sp, sp_, L, B=48, even=8, pal=pal)
         else:
             animal(sp, sp_, L, pal=pal)
         return sp.s

@@ -10,6 +10,7 @@ follows the head when its counts change.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 
 from ..rounds import counts
@@ -19,6 +20,15 @@ from ..rounds import counts
 
 def n_rounds(steps) -> int:
     return len(counts(steps))
+
+
+def blo_round(steps) -> int:
+    """1-indexed round number of the BLO crease (or the first widest round if no BLO)."""
+    for i, s in enumerate(steps):
+        if str(s).strip().lower().startswith("blo "):
+            return n_rounds(steps[:i]) + 1
+    c = counts(steps)
+    return c.index(max(c)) + 1
 
 
 def m6(x: float, lo: int = 12) -> int:
@@ -63,6 +73,8 @@ def body_pear(B: int, even: int, top: int, blo: bool = True) -> list[str]:
     while n - 6 >= top:
         n -= 6
         out += [str(n), "even 1"]
+    if n != top and top < n:
+        out.append(str(top))
     return out
 
 
@@ -142,8 +154,9 @@ class Look:
     arm_dir: tuple = (0.3, -1.0, 0.5)
     leg: list = field(default_factory=lambda: ["mr 6", "12", "18", "even 2", "15", "12", "even 7"])
     leg_mode: str = "forward"      # forward (sitting) | dangle (hanging from the bottom front) | none
-    leg_round: float = 3.5
+    leg_round: float | None = None  # None = auto blo_R + 1.2 (sits flat on the floor)
     leg_az: float = 34
+    leg_dir: tuple | None = None
     eye_mm: float = 9.0
     eye_frac: float = 0.44         # eye round / head rounds, from the crown
     eye_az: float = 26
@@ -154,6 +167,12 @@ class Look:
     ear_kind: str | None = None    # override the species ear (lop for jellycat)
     ear_rel: float = 1.0           # ear size factor
     ear_len: int | None = None
+    ear_az: float | None = None
+    ear_round_frac: float | None = None
+    ear_dir: tuple | None = None
+    ear_toward: tuple | None = None
+    ear_relax: float | None = None
+    ear_clear: float | None = None
     blush: bool = False
     pads: bool = True              # contrasting soles
     belly: bool = False
@@ -221,6 +240,7 @@ def animal(sp: Spec, species: str, L: Look, prefix: str = "", pos=None, pal: dic
     else:
         b_rounds = body_open(L.body, L.body_even, L.body_top, L.body_blo)
     Nb = n_rounds(b_rounds)
+    blo_r = blo_round(b_rounds)
     body = sp.part(id=P + "body", rounds=b_rounds, colour=main, end="open", stuff=L.stuff_body)
     if L.belly:
         body["colours"] = [{"ellipse": {"center": [Nb * 0.5, 0], "radii": [Nb * 0.42, 48]}, "colour": light}]
@@ -228,7 +248,6 @@ def animal(sp: Spec, species: str, L: Look, prefix: str = "", pos=None, pal: dic
     if pos is not None:
         root["pos"] = list(pos)
     if yaw:
-        import math
         root["front"] = [math.sin(math.radians(yaw)), 0, math.cos(math.radians(yaw))]
     sp.place(**root)
 
@@ -240,16 +259,12 @@ def animal(sp: Spec, species: str, L: Look, prefix: str = "", pos=None, pal: dic
              dir=[0, 1, L.head_tilt], sink=L.sink, sink_dir="axis")
 
     eye_r = round(L.eye_frac * Nh * 2) / 2
-    neck = Nb - 0.55 * L.sink / float(L.yarn.get("round_mm", 3.6))   # body round just under the chin
-    info = {"head": P + "head", "body": P + "body", "Nh": Nh, "Nb": Nb, "M": max(counts(h_rounds)), "neck": neck,
-            "eye_r": eye_r, "main": main, "light": light}
+    # body round cleanly below the sunk head chin so neck bows sit snug on the chest without clipping head/muzzle
+    neck = max(blo_r + 1.0, Nb - L.sink / float(L.yarn.get("round_mm", 3.6)) - 1.15)
+    info = {"head": P + "head", "body": P + "body", "Nh": Nh, "Nb": Nb, "blo_r": blo_r,
+            "M": max(counts(h_rounds)), "neck": neck, "eye_r": eye_r, "main": main, "light": light}
 
-    # ---- face: eyes
-    sp.face(type="safety_eye", on=P + "head", at={"round": eye_r, "az": L.eye_az}, size_mm=L.eye_mm,
-            mirror=True, highlight=L.eye_hl, sink=L.eye_sink)
-    _species_face(sp, species, L, info, P, main, light, nose_c, inner, ear_c, dark)
-
-    # ---- limbs
+    # ---- limbs (placed before face/ears so draped lop ears see the arms and drape cleanly around them)
     arm_r = L.arm_round if L.arm_round > 0 else Nb + L.arm_round
     sp.part(id=P + "arm", rounds=list(L.arm), colour=main, end="open", stuff=L.stuff_limbs,
             colours=[{"rounds": [1, 2], "colour": pad}] if (L.pads and species not in ("bunny", "duck")) else [])
@@ -259,14 +274,26 @@ def animal(sp: Spec, species: str, L: Look, prefix: str = "", pos=None, pal: dic
         leg = sp.part(id=P + "leg", rounds=list(L.leg), colour=main, end="open", stuff=L.stuff_limbs)
         if L.pads:
             leg["colours"] = [{"rounds": [1, 2 if max(counts(L.leg)[:3]) <= 12 else 3], "colour": pad}]
+        leg_r = (blo_r + 1.2) if L.leg_round is None else (max(L.leg_round, blo_r + 0.5) if L.body_blo else L.leg_round)
         if L.leg_mode == "forward":
-            sp.place(part=P + "leg", on=P + "body", at={"round": L.leg_round, "az": L.leg_az},
-                     dir=[0.35, -0.08, 1], mirror=True, seam="flat", seam_line=[1, 0, 0])
-        else:  # dangle: sewn at the front bottom edge, hanging down and a little forward
-            sp.place(part=P + "leg", on=P + "body", at={"round": L.leg_round, "az": L.leg_az},
-                     dir=[0.22, -0.3, 1], mirror=True, seam="flat", seam_line=[1, 0, 0])
+            ldir = list(L.leg_dir) if L.leg_dir is not None else [0.32, 0.0, 1.0]
+            sp.place(part=P + "leg", on=P + "body", at={"round": leg_r, "az": L.leg_az},
+                     dir=ldir, mirror=True, seam="flat", seam_line=[1, 0, 0])
+        else:  # dangle: sewn at the front bottom wall above BLO, resting forward on the floor
+            ldir = list(L.leg_dir) if L.leg_dir is not None else [0.22, -0.02, 1.0]
+            sp.place(part=P + "leg", on=P + "body", at={"round": leg_r, "az": L.leg_az},
+                     dir=ldir, mirror=True, seam="flat", seam_line=[1, 0, 0])
     if L.tail:
         _tail(sp, species, info, P, main, light)
+
+    # ---- face: eyes, ears, muzzle (auto-widen eye_az when muzzle is present so eyes never bite into muzzle)
+    eye_az = L.eye_az
+    if L.muzzle_rel > 0 and species in ("bear", "dog"):
+        min_az = 38 if info["M"] <= 30 else 33
+        eye_az = max(eye_az, min_az)
+    sp.face(type="safety_eye", on=P + "head", at={"round": eye_r, "az": eye_az}, size_mm=L.eye_mm,
+            mirror=True, highlight=L.eye_hl, sink=L.eye_sink)
+    _species_face(sp, species, L, info, P, main, light, nose_c, inner, ear_c, dark)
     return info
 
 
@@ -286,16 +313,32 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
         k = kind or "long"
         if k == "lop":
             ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                          length=L.ear_len or 26, inner=inner, colour=main)
+                          length=L.ear_len or 20, inner=inner, colour=main)
             if L.ear_rounds:
                 ear["rounds"] = list(L.ear_rounds)
-            sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 52}, mirror=True)
+            if L.ear_toward or L.ear_relax or L.ear_clear:
+                from ..presets import ear_rounds as _er
+                en = n_rounds(ear["rounds"]) if "rounds" in ear else n_rounds(
+                    _er("lop", int(0.36 * M * L.ear_rel), L.ear_len or 20))
+                b = {"drape": True, "deg": 90, "at": en, "over": 3,
+                     "relax_mm": L.ear_relax if L.ear_relax is not None else 6,
+                     "toward": list(L.ear_toward) if L.ear_toward is not None else [0.3, -1.0, 0.05]}
+                if L.ear_clear is not None:
+                    b["clear_mm"] = L.ear_clear
+                ear["bend"] = b
+            er_f = L.ear_round_frac if L.ear_round_frac is not None else 0.26
+            eaz = L.ear_az if L.ear_az is not None else 78
+            place_kw = {"dir": list(L.ear_dir)} if L.ear_dir is not None else {"dir": [1.0, 0.22, -0.05]}
+            sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
+                     mirror=True, sink=2.5, **place_kw)
         else:
-            sp.part(id=P + "ear", preset="ear", kind="long", max=m6(0.3 * M * L.ear_rel, 12),
-                    length=L.ear_len or 10, inner=inner, colour=main,
-                    **({"stuff": L.ear_stuff} if L.ear_stuff else {}))
+            ear = sp.part(id=P + "ear", preset="ear", kind="long", max=m6(0.3 * M * L.ear_rel, 12),
+                          length=L.ear_len or 10, inner=inner, colour=main,
+                          **({"stuff": L.ear_stuff} if L.ear_stuff else {}))
+            if L.ear_rounds:
+                ear["rounds"] = list(L.ear_rounds)
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.14 * 2) / 2, "az": 34},
-                     dir=[0.3, 1, -0.08], mirror=True, seam="flat")
+                     dir=[0.3, 1, -0.08], mirror=True, seam="flat", sink=2.0)
     elif species == "cat":
         sp.part(id=P + "ear", preset="ear", kind="pointed", max=int(0.3 * M * L.ear_rel), inner=inner, colour=main)
         sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 46},
@@ -309,27 +352,60 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 66}, dir=[0.65, 1, 0.05],
                      mirror=True)
         elif k == "lop":
+            from ..presets import ear_rounds as _er
             ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                          length=L.ear_len or 22, colour=ear_c)
+                          length=L.ear_len or 18, colour=ear_c)
             if L.ear_rounds:
                 ear["rounds"] = list(L.ear_rounds)
-            # short ears are sewn lower on the side so they hang beside the cheeks, not across the crown
-            at = {"round": round(Nh * (0.3 if L.ear_rounds else 0.2) * 2) / 2, "az": 76 if L.ear_rounds else 56}
-            sp.place(part=P + "ear", on=head, at=at, mirror=True)
+            en = n_rounds(ear["rounds"]) if "rounds" in ear else n_rounds(
+                _er("lop", int(0.36 * M * L.ear_rel), L.ear_len or 18))
+            tw = list(L.ear_toward) if L.ear_toward is not None else [0.55, -1.0, 0.08]
+            b = {"drape": True, "deg": 90, "at": en, "over": 3,
+                 "relax_mm": L.ear_relax if L.ear_relax is not None else 6, "toward": tw}
+            if L.ear_clear is not None:
+                b["clear_mm"] = L.ear_clear
+            ear["bend"] = b
+            er_f = L.ear_round_frac if L.ear_round_frac is not None else (0.32 if L.ear_rounds else 0.28)
+            eaz = L.ear_az if L.ear_az is not None else 84
+            ed = list(L.ear_dir) if L.ear_dir is not None else [1.0, 0.25, 0.0]
+            sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
+                     dir=ed, mirror=True, sink=2.5)
         else:
-            sp.part(id=P + "ear", preset="ear", kind="floppy", max=m6(0.33 * M * L.ear_rel, 12),
-                    length=L.ear_len or 3, hang=True, colour=ear_c)
-            sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.26 * 2) / 2, "az": 68},
-                     front=[0, -1, 0.45], mirror=True)
+            from ..presets import ear_rounds as _er
+            ear = sp.part(id=P + "ear", preset="ear", kind="floppy", max=m6(0.33 * M * L.ear_rel, 12),
+                          length=L.ear_len or 3, hang=True, colour=ear_c)
+            en = n_rounds(_er("floppy", m6(0.33 * M * L.ear_rel, 12), L.ear_len or 3))
+            tw = list(L.ear_toward) if L.ear_toward is not None else [0.55, -1.0, 0.1]
+            ear["bend"] = {"drape": True, "deg": 90, "at": en, "over": 3, "relax_mm": 6, "toward": tw}
+            eaz = L.ear_az if L.ear_az is not None else 82
+            er_f = L.ear_round_frac if L.ear_round_frac is not None else 0.30
+            ed = list(L.ear_dir) if L.ear_dir is not None else [1.0, 0.22, 0.0]
+            sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
+                     dir=ed, front=[0, -1, 0.45], mirror=True)
     elif species == "pig":
         sp.part(id=P + "ear", preset="ear", kind="pointed", max=int(0.26 * M * L.ear_rel), colour=main,
                 bend={"deg": 55, "at": 4, "over": 2, "toward": [0, -0.3, 1]})
         sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 50},
                  dir=[0.6, 1, 0.15], mirror=True)
     elif species == "elephant":
-        sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.5 * M * L.ear_rel),
-                length=L.ear_len or 18, inner=inner, colour=main)
-        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.36 * 2) / 2, "az": 74}, mirror=True)
+        from ..presets import ear_rounds as _er
+        ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.5 * M * L.ear_rel),
+                      length=L.ear_len or 14, inner=inner, colour=main)
+        if L.ear_rounds:
+            ear["rounds"] = list(L.ear_rounds)
+        en = n_rounds(ear["rounds"]) if "rounds" in ear else n_rounds(
+            _er("lop", int(0.5 * M * L.ear_rel), L.ear_len or 14))
+        tw = list(L.ear_toward) if L.ear_toward is not None else [0.7, -1.0, -0.05]
+        b = {"drape": True, "deg": 90, "at": en, "over": 3,
+             "relax_mm": L.ear_relax if L.ear_relax is not None else 6, "toward": tw}
+        if L.ear_clear is not None:
+            b["clear_mm"] = L.ear_clear
+        ear["bend"] = b
+        er_f = L.ear_round_frac if L.ear_round_frac is not None else 0.36
+        eaz = L.ear_az if L.ear_az is not None else 88
+        ed = list(L.ear_dir) if L.ear_dir is not None else [1.0, 0.18, -0.15]
+        sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
+                 dir=ed, mirror=True)
     elif species == "frog":
         bump = ["mr 6", "12", "18", "even 2", "15"]
         sp.part(id=P + "bump", rounds=bump, colour=main, end="open", stuff="firm")
@@ -360,7 +436,7 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
         mrs = muzzle(W)
         sp.part(id=P + "muzzle", rounds=mrs, colour=light, end="open", stuff="light")
         mr = round(L.muzzle_frac * Nh * 2) / 2
-        mr = max(mr, er + 2.0)
+        mr = max(mr, er + (2.5 if M > 30 else 2.0))
         sp.place(part=P + "muzzle", on=head, at={"round": mr, "az": 0}, dir=[0, -0.12, 1], sink=1)
         mz = P + "muzzle"
         nmz = n_rounds(mrs)
@@ -372,12 +448,13 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             sp.face(type="satin", on=mz, at={"round": 1.2, "az": 0}, width_mm=nw, height_mm=nw * 0.68,
                     shape="oval" if species == "bear" else "triangle", colour=nose_c, strands=9)
         if L.mouth:
-            # a short line from the nose and a small smile, kept off the muzzle's rim (a line on the rim reads as
-            # a seam or a frown)
-            rim = nmz - 1.2
-            mid = min(2.3, rim - 0.5)
-            sp.face(type="stitch", on=mz, points=[[1.5, 180], [mid, 180]], colour=dark, thickness_mm=1.2)
-            sp.face(type="stitch", on=mz, points=[[min(mid + 0.5, rim), 152], [mid, 180], [min(mid + 0.5, rim), 208]],
+            # short philtrum from the nose + genuine upward smile (smaller round & wider az = higher world Y)
+            rim = nmz - 0.9
+            mid = min(2.7, max(2.0, rim - 0.1))
+            cr = max(1.35, mid - 0.8)
+            sp.face(type="stitch", on=mz, points=[[1.4, 180], [mid, 180]], colour=dark, thickness_mm=1.2)
+            sp.face(type="stitch", on=mz,
+                    points=[[cr, 115], [mid - 0.22, 148], [mid, 180], [mid - 0.22, 212], [cr, 245]],
                     colour=dark, thickness_mm=1.2)
 
     if mz is None and species in ("cat", "bunny", "frog", "shark"):
@@ -395,46 +472,52 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
                                                          [nr + 0.5, 3.5], [nr, 7]], colour=dark, thickness_mm=1.2)
 
     if L.blush:
-        sp.face(type="blush", on=head, at={"round": er + 2, "az": L.eye_az + 16}, size_mm=L.eye_mm * 1.1,
+        sp.face(type="blush", on=head, at={"round": er + 2.0, "az": L.eye_az + 16}, size_mm=L.eye_mm * 1.05,
                 colour=sp.colour("blush", "#f39aa8"), mirror=True)
     if species == "cat":
-        sp.face(type="stitch", on=head, points=[[er + 1.8, 34], [er + 1.4, 46]], colour=dark, thickness_mm=0.9,
+        # place delicate cat whiskers cleanly outside the blush so they never slash across the pink cheek
+        w0 = (L.eye_az + 21) if L.blush else 34
+        w1 = w0 + 10
+        sp.face(type="stitch", on=head, points=[[er + 1.4, w0], [er + 1.0, w1]], colour=dark, thickness_mm=0.75,
+                mirror=True)
+        sp.face(type="stitch", on=head, points=[[er + 2.3, w0], [er + 2.5, w1]], colour=dark, thickness_mm=0.75,
                 mirror=True)
 
 
 def _tail(sp, species, info, P, main, light):
-    body, Nb = info["body"], info["Nb"]
+    body = info["body"]
+    tr = info.get("blo_r", 6) + 1.5
     if species in ("bear", "bunny", "pig", "duck"):
         if species == "pig":
             sp.part(id=P + "tail", cord={"length_mm": 40, "thickness_mm": 2.6, "curl_deg": 300, "link_mm": 3},
                     colour=main)
-            sp.place(part=P + "tail", on=body, at={"round": 6, "az": 180}, dir=[0, 0.3, -1], toward=[0, 1, 0])
+            sp.place(part=P + "tail", on=body, at={"round": tr, "az": 180}, dir=[0, 0.3, -1], toward=[0, 1, 0])
             return
         r = ["mr 6", "12", "even 2", "6"] if species != "bunny" else ["mr 6", "12", "18", "even 2", "12", "6"]
         sp.part(id=P + "tail", rounds=r, colour=light if species == "bunny" else main, end="closed", stuff="firm")
-        sp.place(part=P + "tail", on=body, at={"round": 6, "az": 180}, attach="end", dir=[0, 0.2, -1], sink=3)
+        sp.place(part=P + "tail", on=body, at={"round": tr, "az": 180}, attach="end", dir=[0, 0.2, -1], sink=3)
     elif species in ("cat", "dog"):
         r = ["mr 6", "9", "even 8"] if species == "cat" else ["mr 6", "9", "even 3"]
         sp.part(id=P + "tail", rounds=r, colour=main, end="open", stuff="light",
                 bend={"deg": 60, "at": 5, "over": 3, "toward": [0, 1, 0]} if species == "cat" else None)
         if species == "dog":
             sp.s["parts"][-1].pop("bend")
-        sp.place(part=P + "tail", on=body, at={"round": 6, "az": 180}, dir=[0.3, 0.4, -1])
+        sp.place(part=P + "tail", on=body, at={"round": tr, "az": 180}, dir=[0.3, 0.4, -1])
 
 
 def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: str = "", pos=None,
-         pal: dict | None = None) -> dict:
+         pal: dict | None = None, yaw: float = 0.0) -> dict:
     """One-piece bean animal (penguin, chick, duck): the face on the body, tiny wings / arms, flat feet."""
     P = prefix
     main = _c(sp, species, "main", P, pal)
     light = _c(sp, species, "light", P, pal)
     nose_c = _c(sp, species, "nose", P, pal)
     pad = _c(sp, species, "pad", P, pal)
-    dark = sp.colour("dark", "#2b1a14")
     B = m6(B, 24)
     r = ["mr 6", f"inc 6 to {B - 12}", f"inc 6 to {B} every 2", f"blo {B}", f"even {even}",
          f"dec 6 to {B - 12} every 2", "dec 6 to 6"]
     N = n_rounds(r)
+    blo_r = blo_round(r)
     # worked from the bottom: round 1 = the base, the crown is the last round
     er = round((1 - L.eye_frac * 0.62) * N * 2) / 2
     body = sp.part(id=P + "body", rounds=r, colour=main, end="closed", stuff="firm")
@@ -443,8 +526,11 @@ def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: st
     root = {"part": P + "body", "axis": [0, 1, 0]}
     if pos is not None:
         root["pos"] = list(pos)
+    if yaw:
+        root["front"] = [math.sin(math.radians(yaw)), 0, math.cos(math.radians(yaw))]
     sp.place(**root)
-    sp.face(type="safety_eye", on=P + "body", at={"round": er, "az": L.eye_az}, size_mm=L.eye_mm, mirror=True,
+    eye_az = max(L.eye_az, 30) if (species == "penguin" and B <= 30) else L.eye_az
+    sp.face(type="safety_eye", on=P + "body", at={"round": er, "az": eye_az}, size_mm=L.eye_mm, mirror=True,
             highlight=L.eye_hl, sink=L.eye_sink)
     if species == "duck":
         w = 14 if B >= 42 else 10
@@ -452,36 +538,43 @@ def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: st
                 stuff="light", flatten=0.55)
         sp.place(part=P + "beak", on=P + "body", at={"round": er - 1.8, "az": 0}, dir=[0, -0.1, 1], sink=1)
     elif species == "penguin":
-        sp.part(id=P + "beak", rounds=["mr 4", "8", "10", "even 1"], colour=nose_c, end="open", stuff="light",
-                squash=0.5)
+        beak_r = ["mr 4", "6", "even 1"] if B <= 30 else ["mr 4", "8", "10", "even 1"]
+        sp.part(id=P + "beak", rounds=beak_r, colour=nose_c, end="open", stuff="light", squash=0.5)
         sp.place(part=P + "beak", on=P + "body", at={"round": er - 1.5, "az": 0}, dir=[0, -0.15, 1], sink=1)
     # flippers lie on the sides: padded chain-oval appliques (a sewn-on cone sticks out like a fin)
     c = max(4, B // 9)
     sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6), str(2 * c + 12)], colour=main, end="open")
     sp.place(part=P + "wing", on=P + "body", at={"round": round(N * 0.5 * 2) / 2, "az": 86}, applique=True, pad=4,
              mirror=True, roll=-75)
-    sp.part(id=P + "foot", rounds=["ch 3", "12", "even 1"], colour=pad, end="open", stuff="none", flatten=0.8)
-    sp.place(part=P + "foot", on=P + "body", at={"round": 2.5, "az": 22}, dir=[0.15, -0.2, 1], mirror=True)
+    f_r = ["ch 3", "10", "even 1"] if B <= 30 else ["ch 3", "12", "even 1"]
+    # attach feet at the lower front edge (end of the flat base disc, NOT up at the bean equator)
+    foot_r = max(3.5, (B - 12) // 6 + 0.5)
+    sp.part(id=P + "foot", rounds=f_r, colour=pad, end="open", stuff="light", flatten=0.8)
+    sp.place(part=P + "foot", on=P + "body", at={"round": foot_r, "az": 31}, dir=[0.20, -0.05, 1], mirror=True)
     if L.blush:
         sp.face(type="blush", on=P + "body", at={"round": er - 2, "az": L.eye_az + 18}, size_mm=L.eye_mm,
                 colour=sp.colour("blush", "#f39aa8"), mirror=True)
-    return {"body": P + "body", "head": P + "body", "Nh": N, "Nb": N, "M": B, "eye_r": er, "main": main,
-            "light": light, "neck": N * 0.6}
+    return {"body": P + "body", "head": P + "body", "Nh": N, "Nb": N, "blo_r": blo_r, "M": B, "eye_r": er,
+            "main": main, "light": light, "neck": N * 0.6}
 
 
 def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None, pal: dict | None = None,
          yaw: float = 0.0, bonnet: str | None = None) -> dict:
     """A sitting duck: a teardrop body (round at the front, a raised tail point behind), a round head on its
     upper front, a wide flat bill, flat wings on the sides, flat orange feet."""
-    import math
     P = prefix
     main = _c(sp, "duck", "main", P, pal)
     bill = _c(sp, "duck", "nose", P, pal)
     feet = _c(sp, "duck", "pad", P, pal)
     B, H = m6(B, 24), m6(H, 24)
     # body worked from the tail: a cone that opens into a round front, closed at the chest
-    body = ["mr 6", "9", "12", "15", "18", f"inc 6 to {B - 12}", f"inc 6 to {B} every 2", f"even {max(2, B // 12)}",
-            f"dec 6 to {B - 12} every 2", "dec 6 to 6"]
+    if B <= 24:
+        body = ["mr 6", "9", "12", "15", "18", "24", "even 2", "18", "12", "6"]
+    elif B == 30:
+        body = ["mr 6", "9", "12", "15", "18", "24", "even 1", "30", "even 2", "24", "even 1", "18", "12", "6"]
+    else:
+        body = ["mr 6", "9", "12", "15", "18", f"inc 6 to {B - 12}", f"inc 6 to {B} every 2",
+                f"even {max(2, B // 12)}", f"dec 6 to {B - 12} every 2", "dec 6 to 6"]
     Nb = n_rounds(body)
     sp.part(id=P + "body", rounds=body, colour=main, end="closed", stuff="firm", flatten=0.12)
     root = {"part": P + "body", "axis": [0, 0.42, 1], "front": [0, 1, -0.42]}
@@ -489,7 +582,9 @@ def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None
         root["pos"] = list(pos)
     if yaw:
         y = math.radians(yaw)
-        root["axis"] = [round(math.sin(y), 3), 0.42, round(math.cos(y), 3)]
+        c, s = math.cos(y), math.sin(y)
+        root["axis"] = [round(s, 4), 0.42, round(c, 4)]
+        root["front"] = [round(-0.42 * s, 4), 1.0, round(-0.42 * c, 4)]
     sp.place(**root)
     head = ball(H, max(1, H // 12))
     Nh = n_rounds(head)
@@ -508,8 +603,9 @@ def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None
     sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6), str(2 * c + 12)], colour=main, end="open")
     sp.place(part=P + "wing", on=P + "body", at={"round": round(Nb * 0.5), "az": 92}, applique=True, pad=4,
              along="parent", mirror=True)
-    sp.part(id=P + "foot", rounds=["ch 3", "12", "even 1"], colour=feet, end="open", stuff="none", flatten=0.85)
-    sp.place(part=P + "foot", on=P + "body", at={"round": round(Nb * 0.8), "az": 160}, dir=[0.25, -0.35, 1],
+    f_r = ["ch 3", "10", "even 1"] if B <= 30 else ["ch 3", "12", "even 1"]
+    sp.part(id=P + "foot", rounds=f_r, colour=feet, end="open", stuff="light", flatten=0.85)
+    sp.place(part=P + "foot", on=P + "body", at={"round": round(Nb * 0.56), "az": 158}, dir=[0.22, -0.02, 1],
              mirror=True)
     if L.blush:
         sp.face(type="blush", on=P + "head", at={"round": er + 2, "az": 48}, size_mm=L.eye_mm, mirror=True,

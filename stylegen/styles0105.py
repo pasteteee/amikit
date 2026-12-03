@@ -2,8 +2,10 @@
 photos in project files style-references/01-mini .. 05-food (internal, never published)."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from . import species as S
-from .base import Host, Style, register
+from .base import Host, Style, n_rounds, register
 
 FINGERING = {"weight": "Fingering", "hook_mm": 2.0, "stitch_mm": 3.0, "round_mm": 2.7, "thickness_mm": 1.4}
 SPORT = {"weight": "Sport", "hook_mm": 2.25, "stitch_mm": 3.5, "round_mm": 3.2, "thickness_mm": 1.7}
@@ -19,35 +21,50 @@ def head_steps(M, even=None):
             "dec 6 to 6"]
 
 
+def _flat_face_sp(sp: S.Species) -> S.Species:
+    """Suppress 3D muzzles for flat food bodies (sushi/toast) while keeping a cute kawaii nose + mouth."""
+    if sp.muzzle == "none":
+        return sp
+    nose = sp.nose if sp.nose != "none" else ("oval" if sp.ear != "frog" else "none")
+    mouth = sp.mouth if sp.mouth != "none" else "u"
+    return replace(sp, muzzle="none", eye_lift=0.0, nose=nose, mouth=mouth)
+
+
 # --------------------------------------------------------------------------------------------- 01 mini
 @register
 class MiniKeychain(Style):
-    """01 Mini keychain, 4-6 cm, Fingering. 6 of the 10 references are a tiny chibi (separate head ~1.3x the
-    body, stubby limbs, small eyes set wide) hanging from a key ring; the rest are one bean. plan: chibi | bean."""
+    """01 Mini keychain, 4.5-5.5 cm, Fingering. Default one-piece bean charm with flat BLO base, stubby arms,
+    little flat feet, visible ears, big low eyes and a proportional metal key ring hanging above the crown loop.
+    plan: bean | chibi."""
     id = "mini"
     yarn = FINGERING
-    options = {"plan": "chibi", "ring": True}
+    options = {"plan": "bean", "ring": True}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
         sp = S.get(species, colours)
         spec = self.new_spec(sp, f"Mini {sp.title} Keychain")
         self.colour("main", sp.colours["main"])
+        limb_col = "dark" if "panda" in sp.marks else "main"
+        if limb_col == "dark":
+            self.colour("dark", sp.colours["dark"])
+
         if o["plan"] == "bean":
-            steps = ["mr 6", "inc 6 to 30", "inc 6 to 36 every 2", "even 7", "dec 6 to 30 every 2", "dec 6 to 6"]
+            steps = ["mr 6", "inc 6 to 36", "blo 36", "42", "even 7", "dec 6 to 36 every 2", "dec 6 to 6"]
             body = self.part("body", rounds=steps, colour="main", stuff="firm")
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
             S.body_marks(self, sp, body, host.n)
-            S.add_ears(self, sp, host, size=0.8)
-            S.add_face(self, sp, host, eye_from_top=host.n * 0.45, eye_az=26, eye_mm=6, blush_mm=5, mouth_k=0.6)
-            self.part("arm", rounds=["mr 5", "even 2"], colour="main", end="open", stuff="light")
-            self.place("arm", on="body", at={"round": host.r(host.n * 0.62), "az": 55}, dir=[-0.3, -0.4, 1],
+            ear_sz = 0.85 if sp.ear in ("long", "lop") else (0.95 if sp.ear == "pointed" and sp.ear_size > 1.1 else 1.05)
+            S.add_ears(self, sp, host, size=ear_sz, spread=1.08 if sp.ear == "pointed" else 1.0)
+            eye_f = 0.44 if sp.muzzle != "none" else 0.50
+            S.add_face(self, sp, host, eye_from_top=host.n * eye_f, eye_az=22, eye_mm=7, blush_mm=6, mouth_k=0.65)
+            self.part("arm", rounds=["mr 5", "even 2"], colour=limb_col, end="open", stuff="light")
+            self.place("arm", on="body", at={"round": host.r(host.n * 0.56), "az": 82}, dir=[0.9, -0.25, 0.2],
                        mirror=True, seam="flat")
-            self.part("foot", rounds=["mr 6", "9", "even 1"], colour="main", end="open", stuff="light",
-                      flatten=0.4)
-            self.place("foot", on="body", at={"round": 2.5, "az": 30}, dir=[0.3, -0.4, 1], mirror=True)
-            S.add_tail(self, sp, host, at_round=4, size=0.5)
+            self.part("foot", rounds=["mr 6", "even 1"], colour=limb_col, end="open", stuff="light", flatten=0.45)
+            self.place("foot", on="body", at={"round": 6.5, "az": 32}, dir=[0.15, -0.45, 0.82], mirror=True)
+            S.add_tail(self, sp, host, at_round=9.5, size=0.45)
             crown = "body"
         else:
             hs = head_steps(36, even=2)
@@ -55,97 +72,112 @@ class MiniKeychain(Style):
             body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
             self.place("body", axis=[0, 1, 0])
             self.part("head", rounds=hs, colour="main", stuff="firm")
-            self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=9,
+            self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=8,
                        sink_dir="axis")
             host = Host("head", hs, crown_at_start=True)
-            S.body_marks(self, sp, body, len(bs) + 4)
+            S.body_marks(self, sp, body, n_rounds(bs))
             if "cow_spots" in sp.marks:
                 body["colours"] = body.get("colours", [])[:1]
             S.add_ears(self, sp, host, size=1.0)
-            S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=27, eye_mm=6, blush_mm=5, mouth_k=0.6)
-            arm_col = "dark" if "panda" in sp.marks else "main"
-            self.part("arm", rounds=["mr 5", "6", "even 3"], colour=arm_col, end="open", stuff="light")
-            self.place("arm", on="body", at={"round": 7.5, "az": 68}, dir=[0.15, -1, 0.35], mirror=True,
+            S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=25, eye_mm=6, blush_mm=5, mouth_k=0.6)
+            self.part("arm", rounds=["mr 5", "6", "even 3"], colour=limb_col, end="open", stuff="light")
+            self.place("arm", on="body", at={"round": 6.5, "az": 76}, dir=[0.4, -0.85, 0.25], mirror=True,
                        seam="flat")
-            self.part("leg", rounds=["mr 6", "9", "even 2"], colour=arm_col, end="open", stuff="firm")
-            self.place("leg", on="body", at={"round": 2.2, "az": 38}, dir=[0.12, -1, 0.25], mirror=True)
-            S.add_tail(self, sp, Host("body", bs, False), at_round=3, size=0.45)
+            self.part("leg", rounds=["mr 6", "9", "even 2"], colour=limb_col, end="open", stuff="firm")
+            self.place("leg", on="body", at={"round": 2.5, "az": 44}, dir=[0.18, -1, 0.2], mirror=True)
+            S.add_tail(self, sp, Host("body", bs, False), at_round=3.5, size=0.45)
             crown = "head"
+
         if o.get("ring"):
             at = {"round": "start"} if crown == "head" else {"round": "end"}
-            self.part("loop", name_ru="петелька", name_en="hanging loop", colour="main", cord={"length_mm": 15, "thickness_mm": 1.6, "ring": True,
-                                                  "slip_back": False})
-            self.place("loop", on=crown, at=at, dir=[0, 1, 0], toward=[0, 0, 1])
+            # Crocheted crown loop tab lifts the metal split ring cleanly above the crown & ears
+            self.part("loop", name_ru="петелька", name_en="hanging loop", colour="main",
+                      rounds=["mr 4", "even 1"], end="open", stuff="none", flatten=0.65)
+            self.place("loop", on=crown, at=at, dir=[0, 1, 0])
             self.colour("metal", "#c9ccd3")
-            self.part("key_ring", name_ru="кольцо для ключей", name_en="key ring", colour="metal", cord={"length_mm": 82, "thickness_mm": 1.4, "ring": True,
-                                                       "metal": True})
-            self.place("key_ring", on=crown, at=at, dir=[0, 1, 0], toward=[1, 0, 0])
+            self.part("key_ring", name_ru="кольцо для ключей", name_en="key ring", colour="metal",
+                      cord={"length_mm": 52, "thickness_mm": 1.3, "ring": True, "metal": True})
+            self.place("key_ring", on="loop", at={"round": "start"}, dir=[0, 1, 0], toward=[1, 0, 0])
         return spec
 
 
 # ------------------------------------------------------------------------------------------ 02 longleg
 @register
 class LongLegged(Style):
-    """02 Long-legged, 20-32 cm, Sport. Round head on a small slim body; legs 1.3-1.6x the body height, arms about
-    the body's height, all thin tubes; small eyes set wide; contrast paws; stripes on the body or legs."""
+    """02 Long-legged, 20-32 cm, Sport. Round doll head on a slim pear body; long thin striped legs and arms;
+    grounded sitting pose with separated thighs and high-contrast stripes."""
     id = "longleg"
     yarn = SPORT
-    options = {"stripes": "body", "accent": "#e9e2d6", "paws": True, "leg_rounds": 24, "pose": "sit"}
+    options = {"stripes": "legs", "accent": "#c98b4b", "paws": True, "leg_rounds": 24, "pose": "sit"}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
         sp = S.get(species, colours)
         spec = self.new_spec(sp, f"Long-legged {sp.title}")
         self.colour("main", sp.colours["main"]); self.colour("light", sp.colours["light"])
-        acc = self.colour("accent", o["accent"])
-        hs = head_steps(54, even=3)
-        bs = ["mr 6", "inc 6 to 36", "even 5", "33", "even 2", "30", "even 2", "27", "even 1", "24"]
+        # Pick high-contrast default accent when coat itself is warm brown/orange
+        acc_hex = o["accent"]
+        if acc_hex == self.options["accent"] and sp.id in ("bear", "dog", "fox"):
+            acc_hex = "#f3e6d3"
+        acc = self.colour("accent", acc_hex)
+
+        hs = head_steps(48, even=6)
+        bs = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 6", "33", "even 1", "30",
+              "even 2", "27", "even 1", "24", "even 1", "21", "18"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
-        from .base import n_rounds
         nb = n_rounds(bs)
         if o["stripes"] == "body":
-            body["colours"] = [{"rounds": [r, r + 1], "colour": acc} for r in range(5, nb + 1, 4)]
-        S.body_marks(self, sp, body, nb)
+            body["colours"] = [{"rounds": [r, r + 1], "colour": acc} for r in range(7, nb + 1, 4)]
+        else:
+            S.body_marks(self, sp, body, nb)
+            if o["stripes"] == "legs":
+                # Matching shorts band at lower hip (matches 02-longleg reference)
+                body.setdefault("colours", []).append({"rounds": [1, 10], "colour": acc})
+
         self.part("head", rounds=hs, colour="main", stuff="firm")
-        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=7, sink_dir="axis")
+        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=5, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
-        S.add_ears(self, sp, host, size=1.2 if sp.ear in ("long", "lop") else 1.0 if sp.ear == "round" else 0.7)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=25, eye_mm=8, blush_mm=8)
+        S.add_ears(self, sp, host, size=1.15 if sp.ear in ("long", "lop") else 1.05)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=24, eye_mm=7.5, blush_mm=7)
+
         L = int(o["leg_rounds"])
-        leg = ["mr 6", "12", "15", "even 2", "12", "even 1", "11", f"even {L}"]
+        leg = ["mr 6", "12", "even 2", "10", f"even {L}"]
         paw = "light" if o["paws"] else "main"
         limb_col = "dark" if "panda" in sp.marks else "main"
-        lz = [{"rounds": [1, 5], "colour": paw}]
+        if limb_col == "dark":
+            self.colour("dark", sp.colours["dark"])
+        lz = [{"rounds": [1, 4], "colour": paw}]
         if o["stripes"] == "legs":
-            lz += [{"rounds": [r, r + 1], "colour": acc} for r in range(9, 7 + L, 4)]
+            lz += [{"rounds": [r, r + 1], "colour": acc} for r in range(6, 5 + L, 4)]
         self.part("leg", rounds=leg, colour=limb_col, end="open", stuff="light", colours=lz)
         if o["pose"] == "sit":
-            # sitting on the floor, legs straight out in front (the photo pose of most long-legged dolls)
-            self.place("leg", on="body", at={"round": 3.5, "az": 26}, dir=[0.12, -0.3, 1], mirror=True,
+            # Seated flat on the ground: legs project forward horizontally from separated hips (body_minY ~ 0)
+            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.14, 0.02, 1.0], mirror=True,
                        seam="flat")
         else:
-            self.place("leg", on="body", at={"round": 2.6, "az": 34}, dir=[0.08, -1, 0.06], mirror=True,
+            self.place("leg", on="body", at={"round": 5.0, "az": 38}, dir=[0.08, -1, 0.05], mirror=True,
                        seam="flat")
-        A = max(12, int(L * 0.6))
-        arm = ["mr 6", "10", "even 2", "9", f"even {A}"]
+
+        A = max(14, int(L * 0.65))
+        arm = ["mr 6", "9", "even 2", "8", f"even {A}"]
         self.part("arm", rounds=arm, colour=limb_col, end="open", stuff="light",
                   colours=[{"rounds": [1, 3], "colour": paw}])
-        self.place("arm", on="body", at={"round": nb - 1.5, "az": 80},
-                   dir=[0.25, -1, 0.25] if o["pose"] == "sit" else [0.22, -1, 0.05], mirror=True,
-                   seam="flat", avoid=True)
-        S.add_tail(self, sp, Host("body", bs, False), at_round=4, size=1.0)
+        self.place("arm", on="body", at={"round": nb - 2.0, "az": 84},
+                   dir=[0.36, -1.0, 0.12] if o["pose"] == "sit" else [0.3, -1.0, 0.05], mirror=True,
+                   seam="flat")
+        S.add_tail(self, sp, Host("body", bs, False), at_round=8.0, size=0.95)
         return spec
 
 
 # ------------------------------------------------------------------------------------------- 03 chibi
 @register
 class Chibi(Style):
-    """03 Chibi / kawaii, 10-15 cm, DK. Head 1.4-1.7x the body width and ~55 % of the height, wider than tall;
-    big shiny eyes low and wide; tiny body; stubby limbs; one accessory (bow)."""
+    """03 Chibi / kawaii, 10-15 cm, DK. Huge adorable rounded head on a compact sitting body with flat BLO base,
+    stubby arms below the chin, separated feet resting flat, big shiny low eyes, and an optional neck bow."""
     id = "chibi"
     yarn = DK
-    options = {"head": 60, "bow": None}
+    options = {"head": 60, "bow": "#f4b8cc"}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
@@ -153,159 +185,222 @@ class Chibi(Style):
         spec = self.new_spec(sp, f"Chibi {sp.title}")
         self.colour("main", sp.colours["main"])
         M = int(o["head"])
-        hs = head_steps(M, even=4)
-        bs = ["mr 6", "inc 6 to 36", "blo 36", "even 4", "33", "even 1", "30"]
+        hs = head_steps(M, even=6)
+        bs = ["mr 6", "inc 6 to 42", "blo 42", "even 5", "dec 6 to 36", "even 1"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
-        from .base import n_rounds
-        S.body_marks(self, sp, body, n_rounds(bs))
+        nb = n_rounds(bs)
+        S.body_marks(self, sp, body, nb)
+
         self.part("head", rounds=hs, colour="main", stuff="firm")
-        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=12, sink_dir="axis")
+        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=14, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
         S.add_ears(self, sp, host, size=1.0)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.6, eye_az=24, eye_mm=13, blush_mm=10)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=23, eye_mm=13, blush_mm=11)
+
         limb = "dark" if "panda" in sp.marks else "main"
+        if limb == "dark":
+            self.colour("dark", sp.colours["dark"])
         self.part("arm", rounds=["mr 6", "9", "even 2", "8"], colour=limb, end="open", stuff="light")
-        self.place("arm", on="body", at={"round": n_rounds(bs) - 1.5, "az": 55}, dir=[-0.1, -0.6, 1],
+        self.place("arm", on="body", at={"round": nb - 3.1, "az": 74}, dir=[0.75, -0.4, 0.5],
                    mirror=True, seam="flat")
-        self.part("leg", rounds=["mr 6", "12", "even 1", "10"], colour=limb, end="open", stuff="light",
-                  flatten=0.3)
-        self.place("leg", on="body", at={"round": 3, "az": 30}, dir=[0.3, -0.35, 1], mirror=True)
-        S.add_tail(self, sp, Host("body", bs, False), at_round=4, size=0.7)
+        self.part("leg", rounds=["mr 6", "12", "even 2", "10"], colour=limb, end="open", stuff="light",
+                  flatten=0.25)
+        self.place("leg", on="body", at={"round": 8.8, "az": 40}, dir=[0.24, -0.02, 1.0], mirror=True)
+        S.add_tail(self, sp, Host("body", bs, False), at_round=9.5, size=0.7)
+
         if o.get("bow"):
             self.colour("bow", o["bow"])
-            self.part("bow", colour="bow", flat={"width_st": 8, "rows": 4}, pinch=0.85)
-            ear_az = 44 if sp.ear in ("pointed", "pig") else 28 if sp.ear == "long" else 60
-            self.place("bow", on="head", at={"round": host.r(host.n * 0.2), "az": -ear_az + 12}, lift=1.5,
-                       roll=-30)
+            self.part("bow", colour="bow", flat={"width_st": 6, "rows": 3}, pinch=0.85)
+            self.place("bow", on="body", at={"round": nb - 4.6, "az": 0}, lift=0.2)
         return spec
 
 
 # -------------------------------------------------------------------------------------------- 04 mochi
 @register
 class Mochi(Style):
-    """04 Mochi ball, 6-10 cm (12-15 cm in chenille). ONE closed piece wider than tall with a flat base; tiny ears;
-    a tiny face in the lower half, eyes close together, big blush; no limbs (or tiny nubs)."""
+    """04 Mochi ball, 7-9 cm DK (12-14 cm in Bulky plush). ONE closed wide flattened piece with a flat BLO base,
+    cute upper-corner ears, low close-set kawaii face and big rosy blush; optional subtle nubs."""
     id = "mochi"
     yarn = DK
-    options = {"plush": False, "closed_eyes": False, "nubs": True}
+    options = {"plush": False, "closed_eyes": False, "nubs": False}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
         sp = S.get(species, colours)
-        if o["plush"]:
-            self.yarn = BULKY
-        spec = self.new_spec(sp, f"{sp.title} Mochi")
-        self.colour("main", sp.colours["main"])
-        steps = ["mr 6", "inc 6 to 54", "blo 54", "even 4", "dec 6 to 42 every 2", "dec 6 to 6"]
-        if o["plush"]:
-            steps = ["mr 6", "inc 6 to 30", "blo 30", "even 4", "dec 6 to 24 every 2", "dec 6 to 6"]
-        body = self.part("body", rounds=steps, colour="main", stuff="firm")
-        self.place("body", axis=[0, 1, 0])
-        host = Host("body", steps, crown_at_start=False)
-        if "cow_spots" in sp.marks:
-            S.body_marks(self, sp, body, host.n)
-        S.add_ears(self, sp, host, size=0.4 if sp.ear in ("long", "lop") else 0.6, spread=0.95)
-        em = 7 if not o["plush"] else 9
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.55, eye_az=20 if sp.muzzle == "none" else 26, eye_mm=em, blush_mm=em * 1.3,
-                   closed_eyes=o["closed_eyes"], mouth_k=0.8)
-        if o["nubs"]:
-            self.part("nub", rounds=["mr 5", "even 1"] if not o["plush"] else ["mr 5"], colour="main",
-                      end="open", stuff="light")
-            self.place("nub", on="body", at={"round": host.r(host.n * 0.8), "az": 38}, dir=[0.2, -0.3, 1],
-                       mirror=True)
-        S.add_tail(self, sp, host, at_round=7, size=0.4)
-        return spec
+        prev_yarn = self.yarn
+        self.yarn = BULKY if o["plush"] else DK
+        try:
+            spec = self.new_spec(sp, f"{sp.title} Mochi")
+            self.colour("main", sp.colours["main"])
+            if o["plush"]:
+                steps = ["mr 6", "inc 6 to 48", "blo 48", "even 3", "dec 6 to 36 every 2", "dec 6 to 6"]
+                blo_r = 9
+            else:
+                steps = ["mr 6", "inc 6 to 54", "blo 54", "even 4", "dec 6 to 42 every 2", "dec 6 to 6"]
+                blo_r = 10
+            body = self.part("body", rounds=steps, colour="main", stuff="firm")
+            self.place("body", axis=[0, 1, 0])
+            host = Host("body", steps, crown_at_start=False)
+            if "cow_spots" in sp.marks or "belly" in sp.marks:
+                S.body_marks(self, sp, body, host.n)
+            ear_sz = 0.55 if sp.ear in ("long", "lop") else (0.75 if o["plush"] else 0.85)
+            S.add_ears(self, sp, host, size=ear_sz, spread=0.98)
+            em = 14 if o["plush"] else 8
+            # Rounds 1..blo_r form the flat base disc; place face cleanly on the lower-middle visible front wall
+            eye_f = 0.41 if sp.muzzle == "cow" else (0.43 if sp.muzzle != "none" else 0.49)
+            S.add_face(self, sp, host, eye_from_top=host.n * eye_f,
+                       eye_az=19 if sp.muzzle == "none" else 26, eye_mm=em, blush_mm=em * 1.35,
+                       closed_eyes=o["closed_eyes"], mouth_k=0.85)
+            if o["nubs"]:
+                nub_col = "dark" if "panda" in sp.marks else "main"
+                if nub_col == "dark":
+                    self.colour("dark", sp.colours["dark"])
+                self.part("nub", rounds=["mr 5", "even 1"] if not o["plush"] else ["mr 5"], colour=nub_col,
+                          end="open", stuff="light")
+                self.place("nub", on="body", at={"round": blo_r + 1.0, "az": 36}, dir=[0.2, -0.1, 1.0],
+                           mirror=True)
+            S.add_tail(self, sp, host, at_round=blo_r + 2.0, size=0.7 if o["plush"] else 0.45)
+            return spec
+        finally:
+            self.yarn = prev_yarn
 
 
 # --------------------------------------------------------------------------------------------- 05 food
 @register
 class FoodHybrid(Style):
-    """05 Food hybrid, 8-14 cm, DK. The food IS the body (its own silhouette and colours); the animal is only ears,
-    a simple face and tiny paws on it. food: sushi | toast | strawberry."""
+    """05 Food hybrid, 8-14 cm, DK. The food IS the body (its own silhouette and colours); the animal is ears,
+    a simple kawaii face and tiny paws on it. food: toast | sushi | strawberry."""
     id = "food"
     yarn = DK
-    options = {"food": "sushi", "topping": "salmon"}
+    options = {"food": "toast", "topping": "salmon"}
 
     TOPPINGS = {"salmon": ("#ff8a5c", "#ffd9c4"), "tamago": ("#ffd84d", "#fff1a8"), "tuna": ("#e0485a", "#f59aa5")}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
         food = o["food"]
+        orig_main = (colours or {}).get("main", S.SPECIES[species].colours["main"])
         if food == "sushi":
             colours = {"main": "#fdfbf7", "light": "#ffffff", **(colours or {})}
         elif food == "toast":
-            colours = {"main": "#f7dfae", "light": "#fff1d2", **(colours or {})}
+            colours = {"main": "#fbf2dc", "light": "#fff8e8", **(colours or {})}
         sp = S.get(species, colours)
         spec = self.new_spec(sp, f"{sp.title} {food.title()}")
         self.colour("main", sp.colours["main"])
-        getattr(self, "_" + food)(sp, o)
+        if food == "sushi":
+            self._sushi(sp, o, orig_main)
+        elif food == "toast":
+            self._toast(sp, o)
+        elif food == "strawberry":
+            self._strawberry(sp, o)
+        else:
+            raise ValueError(f"unknown food {food!r}")
         return spec
 
-    def _sushi(self, sp, o):
-        steps = ["ch 10", "inc 6 to 44", "blo 44", "even 6", "dec 6 to 32 every 2", "dec 6 to 8"]
-        from .base import n_rounds
+    def _toast(self, sp, o):
+        # Upright golden-crust toast slice (W/H ~ 0.95) with gentle loaf-top shoulder puff and flat BLO base
+        steps = ["ch 8", "inc 6 to 40", "blo 40", "even 11", "46", "even 3", "40", "dec 6 to 16"]
         n = n_rounds(steps)
-        nori = self.colour("nori", "#2b2f2a")
-        body = self.part("body", rounds=steps, colour="main", stuff="firm",
-                         colours=[{"rounds": [3, n - 4], "az": [70, 290], "colour": nori}])
+        crust = self.colour("crust", "#d49547")
+        z = [{"rounds": [1, 7], "colour": crust},
+             {"rounds": [n - 4, n], "colour": crust},
+             {"rounds": [1, n], "az": [52, 128], "colour": crust},
+             {"rounds": [1, n], "az": [-128, -52], "colour": crust}]
+        self.part("body", rounds=steps, colour="main", stuff="medium", flatten=0.50, colours=z)
         self.place("body", axis=[0, 1, 0])
         host = Host("body", steps, crown_at_start=False)
+        S.add_ears(self, sp, host, size=0.90, colour="crust", inner=False)
+        for ear in (a for a in self.assembly if a["part"] in ("ear", "bump")):
+            if sp.ear in ("pointed", "pig"):
+                ear["at"]["round"] = host.r(host.n * 0.14)
+                ear["at"]["az"] = 48
+                ear["dir"] = [0.45, 1.0, 0.08]
+            elif sp.ear == "round":
+                ear["at"]["round"] = host.r(host.n * 0.14)
+                ear["at"]["az"] = 52
+        face_sp = _flat_face_sp(sp)
+        S.add_face(self, face_sp, host, eye_from_top=host.n * 0.56, eye_az=17, eye_mm=7.5, blush_mm=9, mouth_k=0.85)
+        # Melting butter pat nestled inside the top-right crumb (+az = toy's left = viewer's right)
+        self.colour("butter", "#ffe27a")
+        self.part("butter", flat={"width_st": 4, "rows": 3}, colour="butter")
+        self.place("butter", on="body", at={"round": host.r(host.n * 0.31), "az": 13}, lift=0.4, roll=-10)
+        # Tiny crust stub arms hugged gently on sides and little feet along the bottom crust
+        self.part("arm", rounds=["mr 5", "even 1"], colour="crust", end="open", stuff="light")
+        self.place("arm", on="body", at={"round": host.r(host.n * 0.56), "az": 86}, dir=[0.65, -0.55, 0.25],
+                   mirror=True, seam="flat")
+        self.part("paw", rounds=["mr 6", "even 1"], colour="crust", end="open", stuff="light", flatten=0.35)
+        self.place("paw", on="body", at={"round": 5.5, "az": 24}, dir=[0.08, -0.45, 0.75], mirror=True)
+
+    def _sushi(self, sp, o, animal_col):
+        steps = ["ch 10", "inc 6 to 44", "blo 44", "even 6", "dec 6 to 32 every 2", "dec 6 to 8"]
+        nori = self.colour("nori", "#2b2f2a")
+        # Narrow nori belt around the lower waist of the white rice block (never a black back cloak)
+        self.part("body", rounds=steps, colour="main", stuff="firm",
+                  colours=[{"rounds": [7, 9], "colour": nori}])
+        self.place("body", axis=[0, 1, 0])
+        host = Host("body", steps, crown_at_start=False)
+
         top, stripe = self.TOPPINGS[o["topping"]]
         self.colour("topping", top); self.colour("stripe", stripe)
-        self.part("topping", rounds=["ch 10", "inc 6 to 50"], colour="topping", end="open",
-                  stuff="none", colours=[{"rounds": [1, 5], "az": [a, a + 12], "colour": "stripe"}
-                                         for a in (-70, -25, 20, 65)])
-        self.place("topping", on="body", at={"round": "end"}, applique=True, pad=6, lift=1.0)
-        S.add_ears(self, sp, host, size=0.8)
-        for ear in (a for a in self.assembly if a["part"] == "ear" and sp.ear in ("pointed", "pig")):
-            ear["at"]["az"] = 34                          # ears forward, in front of the topping
-            ear["at"]["round"] = host.r(host.n * 0.22)
-            ear["dir"] = [0.45, 1, 0.35]
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.5, eye_az=24, eye_mm=8, blush_mm=8)
-        self.part("paw", rounds=["mr 6", "even 1"], colour="main", end="open", stuff="light")
-        self.place("paw", on="body", at={"round": 3.5, "az": 26}, dir=[0.2, -0.2, 1], mirror=True)
+        top_part = dict(rounds=["ch 10", "inc 6 to 38", "even 1"], colour="topping", end="open", stuff="none")
+        if o["topping"] == "salmon":
+            # Clean front-to-back salmon marbling stripes (only on salmon, never tamago/tuna)
+            top_part["colours"] = [
+                {"rounds": [1, 5], "az": [a, a + 9], "colour": "stripe"}
+                for a in (-44, -18, 9, 35, 136, 162, -171, -145)
+            ]
+        self.part("topping", **top_part)
+        self.place("topping", on="body", at={"round": "end"}, applique=True, pad=5, lift=1.0)
 
-    def _toast(self, sp, o):
-        steps = ["ch 12", "inc 6 to 48", "even 12", "dec 6 to 36 every 2", "dec 6 to 12"]
-        from .base import n_rounds
-        n = n_rounds(steps)
-        crust = self.colour("crust", "#b9773f")
-        z = [{"rounds": [1, 3], "colour": crust}, {"rounds": [n - 2, n], "colour": crust},
-             {"rounds": [1, n], "az": [72, 108], "colour": crust}, {"rounds": [1, n], "az": [-108, -72],
-                                                                     "colour": crust}]
-        self.part("body", rounds=steps, colour="main", stuff="medium", flatten=0.45, colours=z)
-        self.place("body", axis=[0, 1, 0])
-        host = Host("body", steps, crown_at_start=False)
-        S.add_ears(self, sp, host, size=0.8, colour="crust")
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.4, eye_az=22, eye_mm=8, blush_mm=8)
-        self.colour("butter", "#ffe27a")
-        self.part("butter", flat={"width_st": 5, "rows": 4}, colour="butter")
-        self.place("butter", on="body", at={"round": host.r(host.n * 0.72), "az": -24}, lift=1.2, roll=10)
-        self.part("paw", rounds=["mr 6", "even 1"], colour="crust", end="open", stuff="light")
-        self.place("paw", on="body", at={"round": 2.5, "az": 30}, dir=[0.2, -0.4, 1], mirror=True)
+        # Keep the animal's own coat colour for ears & paws, positioned cleanly visible above/beside the topping
+        self.colour("ear_col", animal_col)
+        S.add_ears(self, sp, host, size=0.85, colour="ear_col")
+        for ear in (a for a in self.assembly if a["part"] in ("ear", "bump", "horn")):
+            if sp.ear in ("pointed", "pig"):
+                ear["at"]["az"] = 42
+                ear["at"]["round"] = host.r(host.n * 0.24)
+                ear["dir"] = [0.5, 1.0, 0.35]
+            elif sp.ear == "round":
+                ear["at"]["az"] = 58
+                ear["at"]["round"] = host.r(host.n * 0.26)
+                ear["dir"] = [0.65, 1.0, 0.25]
+        face_sp = _flat_face_sp(sp)
+        S.add_face(self, face_sp, host, eye_from_top=host.n * 0.44, eye_az=22, eye_mm=7.5, blush_mm=8)
+        self.part("paw", rounds=["mr 6", "even 1"], colour="ear_col", end="open", stuff="light")
+        self.place("paw", on="body", at={"round": 6.5, "az": 28}, dir=[0.2, -0.1, 1.0], mirror=True)
 
     def _strawberry(self, sp, o):
         berry = self.colour("berry", "#e8414f")
-        bs = ["mr 6", "12", "18", "24", "30", "36", "42", "48", "54", "even 4", "48", "42"]
-        from .base import n_rounds
+        # Plump tapered strawberry silhouette with sturdy flat sitting base
+        bs = ["mr 6", "12", "18", "24", "30", "blo 30", "36", "even 1", "42", "even 2", "48",
+              "even 3", "42", "36"]
         nb = n_rounds(bs)
         self.part("body", rounds=bs, colour="berry", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
-        hs = head_steps(48, even=3)
+        hs = head_steps(48, even=4)
         self.part("head", rounds=hs, colour="main", stuff="firm")
-        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=4, sink_dir="axis")
+        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=8, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
         S.add_ears(self, sp, host, size=1.0)
         S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=24, eye_mm=10, blush_mm=9)
-        leaf = self.colour("leaf", "#4fae4a")
-        self.part("calyx", rounds=["ring 42", "inc 6 to 60", "shells 5 every 4"], colour="leaf", end="open",
+        # Cute leafy calyx draping gently over the berry shoulder (snug, never a giant UFO disc)
+        self.colour("leaf", "#4fae4a")
+        self.part("calyx", rounds=["ring 36", "42", "shells 5 dc every 4"], colour="leaf", end="open",
                   stuff="none")
-        self.place("calyx", on="body", at={"round": "end"}, around=True)
+        self.place("calyx", on="body", at={"round": "end"}, around=True, fall=True)
+        # Cute little paws peeking out over the berry rim
+        limb = "dark" if "panda" in sp.marks else "main"
+        if limb == "dark":
+            self.colour("dark", sp.colours["dark"])
+        self.part("paw", rounds=["mr 6", "even 2"], colour=limb, end="open", stuff="light")
+        self.place("paw", on="body", at={"round": nb - 1.5, "az": 48}, dir=[0.15, -0.25, 1.0], mirror=True,
+                   seam="flat")
+        # Clean seeds only on the visible sides of the strawberry
         self.colour("seed", "#ffe9a8")
         k = 0
-        for r in range(3, nb - 2, 3):
-            for a in range(-150 + (r % 2) * 22, 180, 45):
+        for r in range(8, nb - 2, 3):
+            for a in range(-150 + (r % 2) * 30, 180, 60):
                 k += 1
-                self.add_face(type="satin", on="body", at={"round": r + 0.5, "az": a}, width_mm=2.2, height_mm=3.2,
-                              shape="oval", colour="seed", thickness_mm=1.0, id=f"seed{k}")
+                self.add_face(type="satin", on="body", at={"round": r + 0.5, "az": a}, width_mm=2.0, height_mm=3.0,
+                              shape="oval", colour="seed", thickness_mm=0.9, strands=5, id=f"seed{k}")

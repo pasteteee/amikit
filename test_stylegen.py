@@ -5,10 +5,12 @@ from amikit import rounds
 from amikit.stylegen import REGISTRY, SPECIES, make
 from amikit.toy import Toy
 
-CASES = [("mini", "cat", {}), ("mini", "panda", {}), ("mini", "bunny", {"plan": "bean"}),
-         ("longleg", "fox", {}), ("longleg", "dog", {"stripes": "legs"}), ("chibi", "cow", {}),
-         ("chibi", "bunny", {}), ("mochi", "frog", {}), ("mochi", "pig", {"plush": True}),
-         ("food", "cat", {}), ("food", "cat", {"food": "toast"}), ("food", "bunny", {"food": "strawberry"})]
+CASES = [("mini", "cat", {}), ("mini", "panda", {}), ("mini", "bunny", {"plan": "chibi"}),
+         ("longleg", "fox", {}), ("longleg", "dog", {"stripes": "body"}), ("chibi", "cow", {}),
+         ("chibi", "bunny", {"bow": None}), ("mochi", "frog", {"closed_eyes": True}),
+         ("mochi", "panda", {"closed_eyes": True}), ("mochi", "pig", {"plush": True}),
+         ("food", "cat", {}), ("food", "cat", {"food": "sushi"}), ("food", "bear", {"food": "sushi", "topping": "tamago"}),
+         ("food", "bunny", {"food": "strawberry"})]
 
 
 class StyleGen(unittest.TestCase):
@@ -34,6 +36,14 @@ class StyleGen(unittest.TestCase):
     def test_mini_has_key_ring(self):
         spec = make("mini", "cat")
         self.assertTrue(any(p.get("cord", {}).get("metal") for p in spec["parts"]))
+
+    def test_mochi_plush_does_not_mutate_yarn(self):
+        from amikit.stylegen.styles0105 import Mochi
+        m = Mochi()
+        s1 = m.build("cat", plush=True)
+        s2 = m.build("cat", plush=False)
+        self.assertEqual(s1["yarn"]["weight"], "Bulky chenille")
+        self.assertEqual(s2["yarn"]["weight"], "DK")
 
 
 if __name__ == "__main__":

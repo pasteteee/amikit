@@ -63,6 +63,50 @@ class StyleKit1115(unittest.TestCase):
                                           p["id"].endswith(("head", "body")))["rounds"]))
             self.assertLess(baby, 0.7 * head)
 
+    def test_quality_invariants(self):
+        # cat is available in both jumbo and jellycat
+        self.assertIn("cat", stylekit.species("jumbo"))
+        self.assertIn("cat", stylekit.species("jellycat"))
+        # grounded sitting bodies, smiling muzzles & zero collision/drape flags across styles + variants
+        checks = [
+            ("costume", "cat", {}),
+            ("costume", "bear", {}),
+            ("costume", "cat", {"hood": "worn"}),
+            ("jumbo", "bear", {}),
+            ("jumbo", "cat", {}),
+            ("jumbo", "dog", {}),
+            ("jumbo", "penguin", {}),
+            ("jellycat", "bunny", {}),
+            ("jellycat", "bear", {}),
+            ("jellycat", "cat", {}),
+            ("family", "bear", {}),
+            ("family", "bear", {"where": "front"}),
+            ("family", "duck", {}),
+            ("family", "penguin", {}),
+            ("classic", "bear", {}),
+            ("classic", "dog", {}),
+            ("classic", "pig", {}),
+        ]
+        for sid, sp, opts in checks:
+            with self.subTest(style=sid, species=sp, opts=opts):
+                spec = stylekit.build(sid, sp, **opts)
+                toy = Toy(spec)
+                parts = toy.build(ku=3, kv=3)
+                self.assertEqual(toy.flags, [])
+                by = {p["name"]: p for p in parts if "face_item" not in p}
+                self.assertLessEqual(float(by["body"]["V"][:, 1].min()), 1.5)
+                for bkey in ("baby_body", "baby1_body"):
+                    if bkey in by:
+                        self.assertLessEqual(float(by[bkey]["V"][:, 1].min()), 1.5)
+                if "muzzle" in toy.inst:
+                    mz = toy.inst["muzzle"]
+                    for fi in spec["face"]:
+                        if fi.get("on") == "muzzle" and fi.get("type") == "stitch" and len(fi["points"]) >= 3:
+                            ys = [float(mz.point(r, az)[0][1]) for r, az in fi["points"]]
+                            mid = len(ys) // 2
+                            self.assertGreater(ys[0], ys[mid], "muzzle mouth must smile upward")
+                            self.assertGreater(ys[-1], ys[mid], "muzzle mouth must smile upward")
+
 
 if __name__ == "__main__":
     unittest.main()
