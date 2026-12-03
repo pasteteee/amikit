@@ -132,19 +132,22 @@ sink 5.
   - eyes inside a same-colour patch (they vanish).
 - A face mask that follows the eyes is a `mask` motif with `"anchor": "eyes"`, `drape: true`.
 
-## 8. Ears: always by construction, never a flat plate
+## 8. Ears: always by construction, plush and well-seated (never flat plates or horizontal wings)
 
 | Kind | Part | Entry |
 | --- | --- | --- |
-| Round (bear, mouse, panda) | `{"rounds": ["mr 6", "12", "18", "even 1", "dec 6 to 6"], "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": true, "colour": "tan"}]}` | `{"at": {"round": 6, "az": 66}, "dir": [0.6, 1, 0], "mirror": true, "attach": "edge", "face": [0.15, 0.25, 1], "sink": 6}` |
-| Pointed (cat, fox) | `{"preset": "ear", "kind": "pointed", "max": 19, "inner": "pink"}` | upright, az 40-60, `dir [0.5, 1, 0.12]` |
-| Floppy (dog) | `{"preset": "ear", "kind": "floppy", "max": 18, "length": 3, "hang": true}` | `{"at": {"round": 27, "az": 68}, "mirror": true, "front": [0, -1, 0.45], "toward": [0.05, -1, 0]}` |
-| Lop bunny | `{"preset": "ear", "kind": "lop", "inner": "pink"}` | sewn on the head's upper side pointing out (`dir [1, 0.2, -0.1]`) |
-| Long upright bunny | spoon 0.3, 3 extra even rounds | slight V |
+| Round (bear, mouse, panda) | `{"rounds": ["mr 6", "12", "18", "even 1", "dec 6 to 6"], "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": true, "colour": "tan"}]}` | `{"at": {"round": 6.5, "az": 72}, "dir": [0.68, 0.95, 0], "mirror": true, "attach": "edge", "face": [0.15, 0.25, 1], "sink": 6}` |
+| Koala (large side ears) | `{"preset": "ear", "kind": "round", "max": 24}` + cream `inner_ear` applique | `{"at": {"round": 0.34*N, "az": 82}, "dir": [0.95, 0.32, 0.04], "face": [0.22, 0.12, 1], "mirror": true}` |
+| Pointed (cat, fox) | `{"preset": "ear", "kind": "pointed", "max": 19, "inner": "pink", "stuff": "light"}` | upright, az 42-56, `dir [0.5, 1, 0.12]`, `sink: 2.2` (soft rounded tip, seamless head join) |
+| Floppy (dog) | `{"preset": "ear", "kind": "floppy", "max": 16, "length": 5, "hang": true}` (defaults `stuff: "light"`, drapes past eyes — never `length: 2-3`!) | `{"at": {"round": 0.25*N, "az": 80}, "dir": [0.95, 0.16, 0.06], "front": [0, -1, 0.45], "mirror": true, "sink": 2}` |
+| Lop bunny | `{"preset": "ear", "kind": "lop", "length": 18, "inner": "pink"}` (defaults `stuff: "light"`, soft plump drape) | `{"at": {"round": 0.28*N, "az": 84}, "dir": [1.0, 0.22, -0.02], "front": [0, -1, 0.45], "mirror": true, "sink": 2.5}` |
+| Long upright bunny | `{"preset": "ear", "kind": "long", "length": 10, "inner": "pink", "stuff": "light"}` | slight V (`az 30-34`, `dir [0.28, 1, -0.06]`, `sink: 2`) |
 
-- Ears that fan out like wings mean the hanging ear is missing `front` / `toward`, as in the floppy row above.
-- Mickey ears mean the dish ears are fully on top: move them to az 65-80, sink ~0.55 x the radius.
-- Don't shrink the ears of fennecs, bats, deer or bunnies because a score says so.
+- Hanging ears (`lop` / `floppy` with `hang: true`) MUST have `front: [0, -1, 0.45]` (now defaulted by the preset) and `stuff: "light"` so they drape as soft plump leaves hugging the cheeks — never flat wings or stiff pipes.
+- Short dog ears (`length: 2-3`) end before gravity bends them and look like horizontal wings: use `length: 5-7` so tips hang past eye level.
+- Never place lop ears behind the head (`az >= 95` or `dir[2] <= -0.15`): keep `az 80-86` so they frame the cheeks in 3/4 and front views.
+- Mickey ears mean round dish ears sit too high: place bear/panda/mouse at `az 68-74` (`round ~0.25*N`), and koala wide on the sides at `az 82-86` (`round ~0.34*N`).
+- Don't shrink the ears of fennecs, bats, deer, koalas or bunnies because a score says so.
 
 ## 9. Accessories: use these, don't invent primitives
 

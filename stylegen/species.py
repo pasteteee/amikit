@@ -67,7 +67,7 @@ SPECIES = {
                     ["belly"]),
     "penguin": Species("penguin", "penguin", "Penguin", PALETTE["penguin"], "none", 1.0, "bill", "none", "none", "ball",
                        ["belly", "penguin_face"]),
-    "koala": Species("koala", "koala", "Koala", PALETTE["koala"], "round", 1.12, "none", "koala", "u", "ball",
+    "koala": Species("koala", "koala", "Koala", PALETTE["koala"], "koala", 1.18, "none", "koala", "u", "ball",
                      ["belly"]),
     "mouse": Species("mouse", "mouse", "Mouse", PALETTE["mouse"], "round", 1.15, "none", "tri", "w", "tube",
                      ["belly"]),
@@ -79,15 +79,19 @@ SPECIES = {
 
 
 def small_cone(em, colour, inner):
-    """A small pointed ear (keychains, mochi, food): a cone worked from mr 4 by +2 a round, left open and pressed
-    flat (flatten 0.75), with the inside coloured. The spoon preset crumples on 4-5 rounds of thin yarn."""
-    steps, n = ["mr 4"], 4
-    while n + 2 <= em:
-        n += 2
+    """A small pointed ear (keychains, mochi, food): soft rounded tip (mr 5, not needle-sharp mr 4) with full
+    height (5 rounds at 15 st) and gentle flattening (0.55) for plush cat/fox ears."""
+    start = 5
+    step = 3 if em >= 12 else 2
+    steps, n = [f"mr {start}"], start
+    while n + step <= em:
+        n += step
         steps.append(str(n))
-    p = dict(colour=colour, rounds=steps, end="open", stuff="none", flatten=0.75)
+    if n < em:
+        steps.append(str(em))
+    p = dict(colour=colour, rounds=steps, end="open", stuff="light", flatten=0.55)
     if inner:
-        p["colours"] = [{"inner": True, "colour": inner, "from": 2, "width": 0.5}]
+        p["colours"] = [{"inner": True, "colour": inner, "from": 2, "width": 0.50}]
     return p
 
 
@@ -133,10 +137,23 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         else:
             st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c)
         st.place("ear", on=host.id, at={"round": host.r(min(0.32 * N, ear_round(host, em, 0.12 * N + 0.6))), "az": 44 * spread},
-                 dir=[0.5, 1, 0.12], mirror=True, sink=1)
+                 dir=[0.5, 1, 0.12], mirror=True, sink=(1.2 if em <= 15 else 2.2))
         if "ear_tips" in sp.marks:
             st.colour("dark", sp.colours["dark"])
             st.parts[-1].setdefault("colours", []).append({"rounds": [1, 2], "colour": "dark"})
+    elif k == "koala":
+        # Koala ears: large, plush, wide side-framing round ears (NOT small Mickey ears on top of the crown)
+        rm = max(18, int(round(0.38 * M * sz))) if M >= 42 else 18
+        rm = int(round(rm / 6)) * 6
+        steps = ["mr 6", f"inc 6 to {rm}", "even 1", str(rm - max(2, rm // 6))]
+        st.part("ear", colour=c, preset="ear", kind="round", rounds=steps)
+        st.place("ear", on=host.id, at={"round": host.r(max(3.5, 0.34 * N)), "az": min(88.0, 82 * spread)},
+                 dir=[0.95, 0.32, 0.04], face=[0.22, 0.12, 1.0], mirror=True)
+        if inner:
+            st.colour("inner", sp.colours["inner"])
+            st.part("inner_ear", rounds=["mr 6", "12"] if rm >= 18 else ["mr 6"], colour="inner", end="open",
+                    stuff="none")
+            st.place("inner_ear", on="ear", at={"round": "start"}, applique=True, mirror=True, lift=0.6)
     elif k == "round":
         if M < 48:
             # small head (keychain): shallow dish cup with inner colour kept for non-panda bears
@@ -148,18 +165,18 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                 st.colour("inner", sp.colours["inner"])
                 ep["colours"] = [{"rounds": [1, 1], "colour": "inner"}]
             st.part("ear", **ep)
-            st.place("ear", on=host.id, at={"round": host.r(max(3.0, 0.22 * N)), "az": 58 * spread},
-                     dir=[0.55, 1, 0.05], mirror=True)
+            st.place("ear", on=host.id, at={"round": host.r(max(3.0, 0.24 * N)), "az": 66 * spread},
+                     dir=[0.65, 0.95, 0.05], mirror=True)
             return
-        rm = max(12, int(round(0.27 * M * sz)))
+        rm = max(12, int(round(0.28 * M * sz)))
         rm = rm if rm <= 12 else int(round(rm / 6)) * 6
         steps = ["mr 6", str(rm)] if rm <= 12 else ["mr 6", f"inc 6 to {rm}"]
         st.part("ear", colour=("dark" if "panda" in sp.marks else c), preset="ear", kind="round",
                 rounds=steps + ["even 1", str(rm - max(1, rm // 6))])
         if "panda" in sp.marks:
             st.colour("dark", sp.colours["dark"])
-        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.2 * N)), "az": 60 * spread},
-                 dir=[0.6, 1, 0], mirror=True)
+        st.place("ear", on=host.id, at={"round": host.r(max(3.0, 0.24 * N)), "az": 68 * spread},
+                 dir=[0.68, 0.95, 0.0], mirror=True)
         if "panda" not in sp.marks and inner:
             st.colour("inner", sp.colours["inner"])
             st.part("inner_ear", rounds=["mr 6"] if rm < 18 else ["mr 6", "12"], colour="inner", end="open",
@@ -187,10 +204,12 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                  dir=[0.75, 0.45, -0.1], front=[0, -1, 0.45], mirror=True)
     elif k == "floppy":
         st.colour("dark", sp.colours["dark"])
-        st.part("ear", colour="dark", preset="ear", kind="floppy", max=_ear_max("floppy", M, sz),
-                length=max(2, int(round(N * 0.12 * sz))), hang=True)
-        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.22 * N)), "az": 78 * spread},
-                 dir=[1.0, 0.28, 0.05], front=[0, -1, 0.45], mirror=True)
+        # long enough to actually drape down past eye level alongside the cheeks (not short horizontal wings!)
+        flen = max(4, int(round(N * 0.26 * sz)))
+        st.part("ear", colour="dark", preset="ear", kind="floppy", max=max(12, min(18, _ear_max("floppy", M, sz))),
+                length=flen, hang=True)
+        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.24 * N)), "az": min(84.0, 78 * spread)},
+                 dir=[0.95, 0.14, 0.06], front=[0, -1, 0.45], mirror=True, sink=2.0)
     elif k == "pig":
         em = _ear_max("pointed", M, 0.75 * sz)
         if em <= 15:

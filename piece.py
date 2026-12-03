@@ -18,7 +18,7 @@ from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
-SPOON_PUFF = {"none": 0.0, "light": 0.9, "medium": 1.6, "firm": 2.2}
+SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
 
 
 def stitch_height(fu, fv):
@@ -248,7 +248,7 @@ class PieceDef:
         else:
             r = self.r_t(t); z = self.z_t(t)
         if self.spoon > 0:
-            x, y = self._spoon(r, th)
+            x, y = self._spoon(r, th, t)
         else:
             x, y = self._section(r, th)
         # uniform flattening along local x (an unstuffed ear pressed flat)
@@ -395,12 +395,18 @@ class PieceDef:
         """(half-width W, layer gap g, sag D) of the spoon section at round parameter t (arrays)."""
         return self.spoon_dims_from_r(self.r_t(np.asarray(t, float)))
 
-    def _spoon(self, r, th):
+    def _spoon(self, r, th, t=None):
         """Cross-section of a spoon-pressed cup: a stadium of two fabric layers `g` apart (rounded folds at the
         sides, stitches spread evenly along the fabric), its mid-line bowed back by D at the centre so the front
         is concave and the back convex. th = 0 is the centre of the front wall (local +x)."""
         r = np.asarray(r, float)
-        W, g, D = self.spoon_dims_from_r(r)
+        gap = self.spoon_gap()
+        if t is not None and self.bend and self.bend.get("drape") and self.stuff != "none":
+            # A lightly stuffed hanging ear is left unstuffed in the top ~3.5 rounds sewn to the head so the
+            # seam folds neatly against the scalp instead of bulging into it, then swells smoothly below the fold.
+            w = _smoothstep((float(self.N) - np.asarray(t, float)) / 3.5)
+            gap = 3.0 * self.thick * (1.0 + w * SPOON_PUFF.get(self.stuff, 0.0))
+        W, g, D = self.spoon_dims_from_r(r, gap=gap)
         Ls = np.maximum(2 * (W - g / 2), 0.0)
         x, y = _stadium_arr(g / 2, Ls, th)
         # _stadium puts th = 0 at the start of a straight side (x = +g/2, y = 0 .. L/2): centre front
@@ -408,10 +414,11 @@ class PieceDef:
         x = x - D * (1 - u * u) + D / 3.0                  # bowed back in the middle, centred on the axis
         return x, y
 
-    def spoon_dims_from_r(self, r):
+    def spoon_dims_from_r(self, r, gap=None):
         r = np.asarray(r, float)
         P = 2 * np.pi * r + 2 * self.oval                 # the round's length of fabric
-        g = np.minimum(self.spoon_gap(), P / np.pi)       # near the magic ring the section is just a round tube
+        g0 = self.spoon_gap() if gap is None else gap
+        g = np.minimum(g0, P / np.pi)                     # near the magic ring the section is just a round tube
         Ls = np.maximum(P - np.pi * g, 0.0) / 2           # straight length of each wall before bowing
         k = 0.42 * self.spoon                             # sag of the mid-line / half-width
         for _ in range(4):                                # a bowed wall is longer than its chord: keep the length

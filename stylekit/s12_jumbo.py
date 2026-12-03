@@ -51,7 +51,7 @@ class Jumbo(Style):
             L = replace(L, eye_mm=20, ear_kind="lop",
                         ear_rounds=["mr 6", "10", "14", "even 3", "12", "even 2", "10"],
                         ear_az=88, ear_round_frac=0.34, ear_dir=(1.0, 0.30, -0.05), ear_toward=(0.9, -1.0, 0.05),
-                        ear_relax=11, ear_clear=7.5)
+                        ear_relax=11, ear_clear=None)
         if species == "pig":
             L = replace(L, eye_mm=22, eye_az=28, eye_frac=0.47, belly=False)
         if species == "penguin":

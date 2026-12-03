@@ -2517,15 +2517,20 @@ def _press_text(part, lang):
     pct = int(round(100 * float(part["spoon"])))
     if part.get("stuff", "none") != "none":
         # a plump spoon: a thin layer of stuffing between the walls, the front still pressed into a hollow
+        draped = bool((part.get("bend") or {}).get("drape"))
         if ru:
+            seam_tip = (" Набивку распределите в нижней части, оставляя последние 3 ряда у края тонкими, "
+                        "чтобы ушко мягко сгибалось у шва.") if draped else ""
             return (f"Набейте {STUFF_RU[part['stuff']]} — тонким слоем, только чтобы стенки разошлись: ушко ≈ "
-                    f"{_mm(d.get('layers', 0), lang)} толщиной, с толстыми круглыми краями. Затем сформируйте «ложечку»: "
+                    f"{_mm(d.get('layers', 0), lang)} толщиной, с толстыми круглыми краями.{seam_tip} Затем сформируйте «ложечку»: "
                     f"вдавите переднюю стенку к задней — спереди вогнутая ложечка глубиной ≈ "
                     f"{_mm(d.get('depth', 0), lang)}, сзади выпуклая спинка; ширина ≈ {_mm(d.get('width', 0), lang)}. "
                     f"Край отверстия не складывайте в прямую линию: он остаётся дугой, вогнутой вперёд."
                     f"<!-- (spoon {pct} %) -->")
+        seam_tip = (" Keep the stuffing in the lower part so the last 3 rounds near the edge stay thin and "
+                    "fold smoothly at the seam.") if draped else ""
         return (f"Stuff it {STUFF_EN[part['stuff']]} — a thin layer, just enough to hold the walls apart: the ear about "
-                f"{_mm(d.get('layers', 0), lang)} thick, with thick rounded edges. Then shape it into a spoon: push the "
+                f"{_mm(d.get('layers', 0), lang)} thick, with thick rounded edges.{seam_tip} Then shape it into a spoon: push the "
                 f"front wall toward the back wall — a concave spoon about {_mm(d.get('depth', 0), lang)} deep in front, "
                 f"a rounded back; about {_mm(d.get('width', 0), lang)} wide. Keep the opening a curve, hollow side "
                 f"forward, not a straight line.<!-- (spoon {pct} %) -->")

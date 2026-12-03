@@ -1269,8 +1269,18 @@ class Toy:
         n = int(np.ceil(L / ds)) + 1
         relax = float(b.get("relax_mm", 14.0))
         kmax = 1.0 / float(b.get("min_radius_mm", 7.0))
-        clear = float(b.get("clear_mm", 0.5 * p.thick + 2.6))
-        fixed = float(b.get("seam_mm", 1.2 * float(p.z_t(p.M) - p.z_t(p.M - 1))))
+        if getattr(p, "spoon", 0) > 0:
+            half_th = 0.5 * p.spoon_gap()
+            tw = inst.lp.get("drape_twist")
+            if tw is not None and tw[1] < 0.5:
+                # Untwisted spoon ear (shows a contrasting inner face): its angled width projects toward the head.
+                w_mid = float(np.percentile(p.spoon_dims_from_r(p.rb)[0], 75))
+                half_th = float(np.hypot(half_th * np.cos(bphi), 0.85 * w_mid * np.sin(bphi)))
+        else:
+            half_th = 0.5 * p.thick
+        min_clear = half_th + 1.55 * p.thick
+        clear = max(float(b["clear_mm"]), min_clear) if "clear_mm" in b else min_clear
+        fixed = float(b.get("seam_mm", 0.7 * float(p.z_t(p.M) - p.z_t(p.M - 1))))
         g = -WORLD_Y
         phi_g = float(np.arctan2(g @ bdir, g @ dd))
         others = [o for o in self.inst.values() if o is not inst and o.placed and o.app is None
@@ -1292,7 +1302,9 @@ class Toy:
             return np.min(np.stack(out), axis=0)
 
         s = np.arange(n) * ds
-        ramp = 2.5 * clear
+        # Reach full clearance over ~1.6 * clear (d(need)/ds ~ 0.62 < 1 so a single ds step can keep up)
+        # while capping at ~3.0 rounds so thick ears don't stay under-cleared down the cheek.
+        ramp = min(1.6 * clear, 3.0 * p.h)
 
         def walk(clear):
             phi = np.zeros(n); ax = np.zeros(n); az = np.zeros(n)
@@ -1326,13 +1338,20 @@ class Toy:
                             else:
                                 lo_a = mid
                         cur = hi_a
+                    else:
+                        # No single ds step can reach `need` yet: steer toward the greatest clearance instead of
+                        # dropping into the head under gravity.
+                        cur = float(cands[int(np.argmax(sds))])
                 phi[i] = cur
                 ax[i] = ax[i - 1] + ds * np.sin(cur)
                 az[i] = az[i - 1] + ds * np.cos(cur)
-            # bending stiffness: smooth the angle along the length (the seam end stays put)
-            ker = np.exp(-0.5 * (np.arange(-12, 13) / 5.0) ** 2); ker /= ker.sum()
-            ph_s = np.convolve(np.pad(phi, 12, mode="edge"), ker, mode="valid")
-            ph_s[s <= fixed] = 0.0
+            # bending stiffness: smooth the angle along the length with a C1 cubic ramp from 0 at the seam
+            # (replaces the old hard clamp `ph_s[s <= fixed] = 0.0`, which created a sharp pipe-elbow kink)
+            ker = np.exp(-0.5 * (np.arange(-10, 11) / 3.8) ** 2); ker /= ker.sum()
+            ph_s = np.convolve(np.pad(phi, 10, mode="edge"), ker, mode="valid")
+            blend_len = max(fixed * 2.2, 2.0)
+            u = np.clip(s / blend_len, 0.0, 1.0)
+            ph_s = ph_s * (u * u * (3.0 - 2.0 * u))
             ax = np.concatenate([[0.0], np.cumsum(ds * np.sin(ph_s[1:]))])
             az = np.concatenate([[0.0], np.cumsum(ds * np.cos(ph_s[1:]))])
             inst.lp["drape_table"] = (s, ph_s, ax, az)

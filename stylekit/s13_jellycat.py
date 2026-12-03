@@ -41,26 +41,26 @@ class Jellycat(Style):
             yarn=self.yarn(), head=48, head_even=6, body=42, body_even=12, body_top=24, body_kind="pear",
             sink=10, head_tilt=0.02,
             arm=["mr 6", "9", "even 2", "8", "even 10"], arm_round=-2.0, arm_az=82, arm_dir=(0.45, -1.0, 0.22),
-            leg=["mr 6", "12", "even 1", "10", "even 6"], leg_mode="dangle", leg_round=None, leg_az=26,
-            leg_dir=(0.22, -0.08, 1.0),
+            leg=["mr 6", "12", "15", "even 1", "12", "10", "even 5"], leg_mode="dangle", leg_round=None, leg_az=26,
+            leg_dir=(0.24, -0.04, 1.0),
             eye_mm=7.5, eye_hl=False, eye_frac=0.58, eye_az=21, eye_sink=0.35, muzzle_rel=0.0, mouth=False,
             pads=True, tail=False, stuff_limbs="light", stuff_body="medium", ear_kind="lop", ear_rel=0.9,
-            ear_az=90, ear_round_frac=0.32, ear_dir=(1.0, 0.22, -0.05), ear_toward=(0.75, -1.0, -0.02),
-            ear_relax=16, ear_clear=18.0,
-            # graceful drooping bashful leaf (14 st wide, 22 rounds -> ~1.3-1.4x head height)
-            ear_rounds=["mr 6", "9", "12", "14", "even 5", "13", "even 4", "12", "even 3", "11", "even 2", "10",
+            ear_stuff="light", ear_az=85, ear_round_frac=0.28, ear_dir=(1.0, 0.22, -0.02),
+            ear_toward=(0.24, -1.0, 0.04), ear_relax=9.0, ear_clear=None,
+            # soft plush drooping bashful bunny leaf hugging the cheek (16 st wide, 21 rounds)
+            ear_rounds=["mr 6", "10", "14", "16", "even 5", "15", "even 3", "14", "even 3", "12", "even 2", "10",
                         "even 1"])
         if species == "dog":
             L = replace(L, muzzle_rel=0.30, mouth=False, pads=False,
-                        ear_rounds=["mr 6", "10", "13", "15", "even 4", "14", "even 3", "12", "even 2", "10"],
-                        ear_az=88, ear_round_frac=0.28, ear_dir=(1.0, 0.26, -0.05), ear_toward=(0.85, -1.0, 0.05),
-                        ear_relax=8, ear_clear=None)
+                        ear_rounds=["mr 6", "10", "14", "16", "even 5", "14", "even 3", "12", "even 2", "10"],
+                        ear_stuff="light", ear_az=84, ear_round_frac=0.26, ear_dir=(0.98, 0.20, 0.04),
+                        ear_toward=(0.24, -1.0, 0.08), ear_relax=7.5, ear_clear=None)
         if species == "cat":
             L = replace(L, muzzle_rel=0.0, mouth=False, pads=False, ear_kind=None, ear_rounds=None, ear_rel=0.85)
         if species == "elephant":
             L = replace(L, ear_len=13, ear_rel=0.95, ear_rounds=None, pads=False,
-                        ear_az=94, ear_round_frac=0.38, ear_dir=(1.0, 0.28, -0.25), ear_toward=(1.0, -0.5, -0.2),
-                        ear_relax=24, ear_clear=19.0)
+                        ear_stuff="light", ear_az=90, ear_round_frac=0.38, ear_dir=(1.0, 0.08, -0.14),
+                        ear_toward=(0.72, -0.70, -0.10), ear_relax=16.0, ear_clear=11.0)
         if species == "bear":
             L = replace(L, muzzle_rel=0.32, ear_kind=None, ear_rounds=None, ear_rel=0.85, pads=False)
         return L

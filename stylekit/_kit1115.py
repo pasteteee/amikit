@@ -308,12 +308,13 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             ear["rounds"] = list(L.ear_rounds)
         elif em < 18:    # the preset's smallest dish is 18 st: write a small dish explicitly (babies)
             ear["rounds"] = ["mr 6", str(em), "even 1", str(em - 1), str(em - 3)]
-        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.24 * 2) / 2, "az": 70}, mirror=True)
+        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.27 * 2) / 2, "az": 73}, mirror=True)
     elif species == "bunny":
         k = kind or "long"
         if k == "lop":
-            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                          length=L.ear_len or 20, inner=inner, colour=main)
+            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.32 * M * L.ear_rel),
+                          length=L.ear_len or 18, inner=inner, colour=main,
+                          **({"stuff": L.ear_stuff} if L.ear_stuff else {}))
             if L.ear_rounds:
                 ear["rounds"] = list(L.ear_rounds)
             if L.ear_toward or L.ear_relax or L.ear_clear:
@@ -330,7 +331,7 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             eaz = L.ear_az if L.ear_az is not None else 78
             place_kw = {"dir": list(L.ear_dir)} if L.ear_dir is not None else {"dir": [1.0, 0.22, -0.05]}
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
-                     mirror=True, sink=2.5, **place_kw)
+                     front=[0, -1, 0.55], mirror=True, sink=2.5, **place_kw)
         else:
             ear = sp.part(id=P + "ear", preset="ear", kind="long", max=m6(0.3 * M * L.ear_rel, 12),
                           length=L.ear_len or 10, inner=inner, colour=main,
@@ -353,8 +354,9 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
                      mirror=True)
         elif k == "lop":
             from ..presets import ear_rounds as _er
-            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.36 * M * L.ear_rel),
-                          length=L.ear_len or 18, colour=ear_c)
+            ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.32 * M * L.ear_rel),
+                          length=L.ear_len or 16, colour=ear_c,
+                          **({"stuff": L.ear_stuff} if L.ear_stuff else {}))
             if L.ear_rounds:
                 ear["rounds"] = list(L.ear_rounds)
             en = n_rounds(ear["rounds"]) if "rounds" in ear else n_rounds(
@@ -389,8 +391,9 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
                  dir=[0.6, 1, 0.15], mirror=True)
     elif species == "elephant":
         from ..presets import ear_rounds as _er
-        ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.5 * M * L.ear_rel),
-                      length=L.ear_len or 14, inner=inner, colour=main)
+        ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.48 * M * L.ear_rel),
+                      length=L.ear_len or 14, inner=inner, colour=main,
+                      **({"stuff": L.ear_stuff} if L.ear_stuff else {}))
         if L.ear_rounds:
             ear["rounds"] = list(L.ear_rounds)
         en = n_rounds(ear["rounds"]) if "rounds" in ear else n_rounds(
@@ -405,7 +408,7 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
         eaz = L.ear_az if L.ear_az is not None else 88
         ed = list(L.ear_dir) if L.ear_dir is not None else [1.0, 0.18, -0.15]
         sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
-                 dir=ed, mirror=True)
+                 dir=ed, front=[0.2, 0.0, 1.0], mirror=True)
     elif species == "frog":
         bump = ["mr 6", "12", "18", "even 2", "15"]
         sp.part(id=P + "bump", rounds=bump, colour=main, end="open", stuff="firm")

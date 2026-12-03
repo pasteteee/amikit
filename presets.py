@@ -26,15 +26,15 @@ import numpy as np
 PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.38, "lop": 0.38}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
 # how far each ear construction is pressed (spoon / dish amount)
-EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.45), "lop": ("spoon", 0.5)}
+EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.35)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
-INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.55, "lop": 0.5}
-# a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it lies over the
-# head and hangs under its own weight (2026-10-08 bunny: replaced the stiff plank + fold of a bent ear)
-HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 6, "toward": [0.3, -1, 0.05]}
-HANG_DIR = [1.0, 0.2, -0.1]
+INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.38}
+# a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it arches gently
+# off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
+HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 8.5, "toward": [0.18, -1.0, 0.06]}
+HANG_DIR = [1.0, 0.22, -0.02]
 
 
 def _mult(x, k, lo):
@@ -100,19 +100,19 @@ def ear_rounds(kind, M, length=None):
         k = max(1, M // 6)
         return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), f"even 2", str(M - 2 * k)]
     if kind == "lop":
-        # a long soft ear: a rounded tip (+3/+4 per round, not +6), widest a third down, then narrowing slowly to
-        # the seam (an oval leaf, never a plank of equal rounds)
-        M = max(16, int(round(M)))
-        L = int(length or 26)
+        # a soft plush lop ear: rounded tip (+3/+4 per round), widest a third down, tapering gently to the seam
+        # (default 18 rounds: drapes down to chin/shoulder cleanly without crashing into arms like 26-round wings)
+        M = max(14, int(round(M)))
+        L = int(length or 18)
         up = [6]
         while up[-1] < M:
-            up.append(min(M, up[-1] + (4 if up[-1] < 14 else 3 if up[-1] < M - 3 else 1 if M - up[-1] == 1 else 2)))
+            up.append(min(M, up[-1] + (4 if up[-1] < 12 else 3 if up[-1] < M - 3 else 1 if M - up[-1] == 1 else 2)))
         steps = ["mr 6"] + [str(n) for n in up[1:]]
-        rest = max(L - len(up), 6)
-        flat = max(2, rest // 4)
+        rest = max(L - len(up), 5)
+        flat = max(2, rest // 3)
         steps.append(f"even {flat}")
         n, left = M, rest - flat
-        lo = max(10, int(round(M * 0.55)))
+        lo = max(9, int(round(M * 0.62)))
         nsteps = max(1, (M - lo) // 2)
         gap = max(1, (left - nsteps) // nsteps)
         while n - 2 >= lo and left > 0:
@@ -122,10 +122,11 @@ def ear_rounds(kind, M, length=None):
                 steps.append(f"even {g}"); left -= g
         return steps
     if kind == "floppy":
+        # a dog floppy ear: soft teardrop long enough to drape down past eye level (default 5 even rounds, not 3)
         M = _mult(M, 6, 12)
-        L = int(length or 3)
+        L = int(length or 5)
         k = max(1, M // 6)
-        return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), str(M - 2 * k), "even 1"]
+        return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), "even 1", str(M - 2 * k), "even 1"]
     raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, long, floppy)")
 
 
@@ -167,7 +168,10 @@ def expand(spec):
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
             p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length")))
             p.setdefault("end", "open")
-            p.setdefault("stuff", "none")
+            # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
+            # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
+            is_hang = ek == "lop" or (ek in ("long", "floppy") and bool(p.get("hang")))
+            p.setdefault("stuff", "light" if is_hang else "none")
             key, amount = EAR_PRESS[ek]
             if "spoon" not in p and "dish" not in p:
                 p[key] = amount
@@ -177,12 +181,15 @@ def expand(spec):
                 p.setdefault("colours", []).insert(0, {"inner": True, "colour": p["inner"]})
                 if key == "spoon" and p.get("spoon") == amount:
                     p["spoon"] = INNER_SPOON.get(ek, amount)
-            if (ek == "lop" or (ek in ("long", "floppy") and p.get("hang"))) and "bend" not in p:
-                from .rounds import expand as _exp
-                b = dict(HANG_BEND); b["at"] = len(_exp(p["rounds"]))
-                b["toward"] = list(HANG_BEND["toward"])
-                p["bend"] = b
+            if is_hang:
                 hang_parts.add(p["id"])
+                if "bend" not in p:
+                    from .rounds import expand as _exp
+                    b = dict(HANG_BEND); b["at"] = len(_exp(p["rounds"]))
+                    b["toward"] = list(HANG_BEND["toward"])
+                    if ek == "floppy":
+                        b["relax_mm"] = 6.0
+                    p["bend"] = b
             if p.get("dish"):
                 from .rounds import counts
                 c = counts(p["rounds"])
@@ -195,6 +202,8 @@ def expand(spec):
     for e in out.get("assembly", []):
         if e.get("part") in hang_parts and not e.get("applique"):
             e.setdefault("dir", list(HANG_DIR))
+            e.setdefault("front", [0, -1, 0.45])
+            e.setdefault("sink", 2.0)
         if e.get("part") in dish_parts and not e.get("applique"):
             e.setdefault("attach", "edge")
             e.setdefault("face", [0.1, 0.25, 1.0])

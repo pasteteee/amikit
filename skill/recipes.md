@@ -67,9 +67,9 @@ collection.
 - **Prop:** a closed firm ball `mr 6, 12, 18, 24, even 3, 18, 12, 6` at round 9.5-10, az 0, `attach: "end"`, sink 5
   (+ a chain-cord thread with `curl_deg` 160).
 - **Cat ears:** `{"preset": "ear", "kind": "pointed", "max": 19, "inner": "<pink>"}` at round 27.5, az 42,
-  `dir [0.5,1,0.12]`, sink 1.
-- **Dog ears:** `{"preset": "ear", "kind": "floppy", "max": 18, "length": 3, "hang": true}` at round 27, az 68,
-  `front [0,-1,0.45]`, `toward [0.05,-1,0]`.
+  `dir [0.5,1,0.12]`, sink 2.0 (soft rounded tip from mr 5-6, never needle-sharp mr 4 floating on top).
+- **Dog ears:** `{"preset": "ear", "kind": "floppy", "max": 18, "length": 5, "hang": true}` at round 27, az 74,
+  `front [0,-1,0.45]` (preset defaults `stuff: "light"` + soft cheek-hugging drape past eye level).
 - **The species cue** is one crochet feature: a bill, a crown, spikes, a comb, tusks.
 
 ---
@@ -197,15 +197,16 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 
 | Kind | Construction | Numbers that worked |
 | --- | --- | --- |
-| Round (bear, mouse, panda, quokka) | `dish` 0.5-0.7 + entry `attach: "edge"`, `face` ~[0.15, 0.25, 1]; close the back (`dec 6 to 6`, `end: "closed"`) so it is coat colour | teddy `mr 6, 12, 18, even 1, dec 6 to 6`, dish 0.5, `inner` zone, round 6, az 66, sink 6; small `mr 5, 10, even 1-2, 8`, dish 0.7, az ~80, sink ~8 |
+| Round (bear, mouse, panda, quokka) | `dish` 0.5-0.7 + entry `attach: "edge"`, `face` ~[0.15, 0.25, 1]; close the back (`dec 6 to 6`, `end: "closed"`) so it is coat colour | teddy `mr 6, 12, 18, even 1, dec 6 to 6`, dish 0.5, `inner` zone, round 6, az 68-73, sink 6; small `mr 5, 10, even 1-2, 8`, dish 0.7, az ~80, sink ~8 |
+| Koala | wide plush `dish` 0.5 side-framing ears (`max` ~0.42x head, cream `inner` zone) | `attach: "edge"`, round ~0.34x head N, az 82-88, `dir [0.95, 0.32, 0.04]`, `face [0.22, 0.12, 1.0]` (never small top bear ears) |
 | Tiny (capybara) | small dish | `mr 4, 8, even 2, 7` at az 80 |
-| Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 4-6, +3 per round to the widest (rounded tip) | bean cat: preset `pointed` max 19 at round 27.5, az 42; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel |
+| Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 5-6 (soft rounded tip, avoid sharp mr 4 on chibi/mochi), +3 per round to the widest | bean cat: preset `pointed` max 19 at round 27.5, az 42, sink 2-2.5; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel |
 | Folded kitten ear | spoon 0.4 cone `mr 6 -> 26` + inner zone, `bend` 80 at round 4 with drape | `dir [0.8,1,0.3]`, `front [-0.2,-0.5,1]`, az 66 (dish ears made it a mouse) |
 | Bat ears (French bulldog) | pointed preset `mr 6`, +3-4/round to 30, `even 5`, `stuff: light`, pink `inner` | dir [0.55, 1, 0.08] at az 60; shorter or wider reads as a fox or a chihuahua |
 | Halloween bat | `mr 4, inc 2 to 10, inc 3 to 25 every 2, even 4`, spoon 0.45, light | reject `cute`'s "shrink ears" |
 | Huge (fennec) | cone `mr 4, inc 3 to 13, inc 3 to 37 every 2`, spoon 0.55 + `inner` | dir ~[1.05, 1, -0.3]; reject "shrink ears" |
 | Long (bunny, upright) | spoon 0.3, ~3 more even rounds than you think (the fold eats length); ears in a slight V | |
-| Floppy / lop (dog, lop bunny) | preset `floppy` + `hang: true` (or kind `lop`): `bend.drape`, it hangs by its own weight | entry `front [0,-1,0.45]`, `toward [0.05,-1,0]`; ear ~25 % bigger than a plank ear; oval-leaf rounds (rounded tip, widest a third down, slow taper to ~55 %); `twist` 1 lies flat (dog), 0 shows a coloured inside (lop bunny) |
+| Floppy / lop (dog, lop bunny) | preset `floppy` + `hang: true` (`length: 5-7`) or kind `lop` (`length: 16-20`): `bend.drape` + `stuff: "light"` default (soft plush leaf, tapered thin over top 3 rounds at the seam) | entry `front [0,-1,0.45]` (never omit on custom bends, else ear folds edgewise!), `az` 78-86, `sink` 2.0-2.5; `twist` 1 lies flat (dog), 0 shows a coloured inside (lop bunny, `front [0,-1,0.55]`) |
 | Fawn | big light spoon ears **sideways** (`dir [1,0.25,-0.1]`) | upright reads as a chihuahua |
 
 - **Plump ears (`"stuff": "light"`)** give thick, soft edges. They won on drop puppy ears, the chinchilla and lop
