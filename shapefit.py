@@ -44,6 +44,7 @@ UPRIGHT = {"head", "body"}          # worked around a vertical axis
 SURFACE_KINDS = {"marking", "face_feature"}           # drawn on a part, not a solid of their own
 SURFACE_ATTACH = {"colour_zone", "embroidered"}
 FLAT = {"ear", "clothing"}          # flat-ish pieces get a thickness
+TOWARD_PARENT = {"leg"}             # a leg (a wide boot) runs into the body, whatever its outline's long side
 
 
 # ------------------------------------------------------------------------------------------------ camera
@@ -272,6 +273,12 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
         c = uv - uv.mean(0)
         w, V = np.linalg.eigh(c.T @ c)
         axis2 = V[:, -1]
+        if parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[0] and kind not in FLAT)):
+            # a squat piece (a foot wider than tall): its long side says nothing; it points at its parent
+            pc = view.project(np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) *
+                              np.asarray(parent["profile"])[:, 0].mean())
+            pc_uv = np.array([(pc[0] - view.x0) * view.s, (view.y0 - pc[1]) * view.s])
+            axis2 = _unit(pc_uv - uv.mean(0))
     centre2 = uv.mean(0)                                      # the axis line passes through the outline's centroid
     rows, perp, t0, t1 = _slices_2d(uv - centre2, axis2, step_mm)
     # start end
@@ -407,6 +414,9 @@ def fit_voxels(part, P, parent=None, step_mm=2.0, views=None, voxel=1.5):
         C = (P - c).T @ (P - c)
         w, V = np.linalg.eigh(C)
         a3 = V[:, -1]
+        if parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[-2] and kind not in FLAT)):
+            pc = np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) * np.asarray(parent["profile"])[:, 0].mean()
+            a3 = _unit(pc - c)
     t = (P - c) @ a3
     start = START.get(kind, START["default"])
     if start == "top":
