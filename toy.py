@@ -10,6 +10,7 @@ import copy
 import hashlib
 import json
 import threading
+import os
 from collections import OrderedDict
 import numpy as np
 from scipy.spatial import cKDTree
@@ -478,6 +479,9 @@ def _owner_offsets(fu, fv):
             best = np.where(m, h, best); bi = np.where(m, di, bi); bj = np.where(m, dj, bj)
     return bi, bj
 
+_NECK_DEFAULT = os.environ.get("AMIKIT_NECK", "seam")   # "blend" once validated across toys
+
+
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
@@ -591,7 +595,7 @@ class Toy:
                  "opening", "form_fit"},
         "entry": {"part", "on", "at", "attach", "dir", "start_mm", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
-                  "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
+                  "conform_parent", "neck", "neck_span", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "iris", "pupil", "colour", "shape",
@@ -839,7 +843,25 @@ class Toy:
         if at.get("round") == "end" and not parent.p.closed and e.get("conform_parent", True):
             self._conform(parent, inst, float(parent.p.N), e.get("conform_span", 1.6))
             parent.invalidate()
+        elif (at.get("round") == "end" and parent.p.closed and attach == "end" and e.get("neck", _NECK_DEFAULT) == "blend"
+              and float(pdef.rb.max()) >= 0.8 * float(parent.p.rb.max())):
+            self._neck(parent, inst, e.get("neck_span", 2.5))
         self.inst[inst.name] = inst
+
+    def _neck(self, parent, child, span):
+        """A big piece (a head) sewn onto the closed top of its parent (a body): the stuffing fills the neck, so the
+        parent's last round outside the child is pulled onto the child's surface, blended over `span` rounds below -
+        no shelf under the head's overhang, the outline flows from head into body as designers' toys do."""
+        ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+        w = float(parent.p.w)
+        for r in range(int(parent.p.N) - 1, 1, -1):
+            sd, _, _ = child.signed_distance(parent.base(np.full_like(ths, float(r)), ths, with_corr=True))
+            if np.all(sd > 0.5 * w):
+                if np.median(sd) > 3.0 * w:          # the child stands clear of the parent: nothing to fill
+                    return
+                self._conform(parent, child, float(r), span)
+                parent.invalidate()
+                return
 
     def _join(self, e, inst, parent, at):
         """`join: "crochet"` (no-sew): the piece's flattened opening is worked into a round of the parent - k
