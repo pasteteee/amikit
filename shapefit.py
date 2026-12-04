@@ -173,7 +173,29 @@ def load_partmap(d, height_mm=200.0, trust=None, slack=0.025, az_override=None):
             mids = [(np.where(m[y])[0].min() + np.where(m[y])[0].max()) / 2 for y in rows]
             v.x0 = float(np.median(mids)) if mids else float(np.where(m)[1].mean())
     _register(views, sils, parts, pm)
+    _wrap_kinds(parts)
     return views, sils, parts
+
+
+def _wrap_kinds(parts):
+    """Garments that wrap the toy are fitted like what they wrap: a costume or hoodie worn on the body as an
+    upright body (start bottom, axis up), a hood as a head (start top, axis down). Small worn things (a scarf)
+    stay flat pieces."""
+    by = {p["id"]: p for p in parts}
+    root = next((p for p in parts if not p.get("parent")), None)
+
+    def area(p):
+        return max((float(m.sum()) for m in p["masks"].values()), default=0.0)
+    for p in parts:
+        if p.get("kind") not in ("clothing",) or not p["masks"]:
+            continue
+        pid = str(p.get("id", "")).lower()
+        if "hood" in pid and "hoodie" not in pid:
+            p["_orig_kind"], p["kind"] = p["kind"], "head"
+            continue
+        par = by.get(p.get("parent"))
+        if p.get("attach") == "worn" and par is not None and par is root and area(p) >= 0.35 * max(area(root), 1.0):
+            p["_orig_kind"], p["kind"] = p["kind"], "body"
 
 
 def _core_mask(parts, vid):
@@ -779,6 +801,8 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
             f = fit_anchored(p, views, pm_main, parent, layers.get(p.get("parent")), step_mm)
             entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
             entry.update(f)
+            if p.get("_orig_kind"):
+                entry["fit_as"], entry["kind"] = p["kind"], p["_orig_kind"]
             if bad:
                 entry["views_left_out"] = bad
             fitted[p["id"]] = entry
@@ -803,6 +827,8 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
             f = fit_single(p, views[vid], p["masks"][vid], parent, layers.get(p.get("parent")), step_mm)
         entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
         entry.update(f)
+        if p.get("_orig_kind"):
+            entry["fit_as"], entry["kind"] = p["kind"], p["_orig_kind"]
         if p.get("_skip_views"):
             entry["views_left_out"] = list(p["_skip_views"])
         fitted[p["id"]] = entry
@@ -986,6 +1012,7 @@ def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=
     else:
         reg = {}
         fitted = fit(views, sils, parts, step_mm, voxel_mm)
+    spines(fitted, views, parts, main)
     sc = score(fitted, views, sils, parts)
     pm = json.loads((Path(partmap_dir) / "partmap.json").read_text(encoding="utf-8"))
     imgs = {}
@@ -1097,6 +1124,120 @@ def turntable(fitted, out_png, azs=(0, 45, 90, 180, 270), el=3.0, size=420, heig
     for i, t in enumerate(tiles):
         sheet.paste(t, (i * size, 0))
     sheet.save(out_png)
+
+
+
+
+# ------------------------------------------------------------------------------------------------ spines
+SPINE_KINDS = {"leg", "arm", "tail", "tentacle"}
+
+
+def _skeleton_path(mask):
+    """Longest path through the outline's skeleton (pixels, ordered), with the distance to the edge at each."""
+    from skimage.morphology import skeletonize
+    m = ndimage.binary_closing(ndimage.binary_fill_holes(mask), iterations=2)
+    lab, n = ndimage.label(m)
+    if n > 1:
+        m = lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1)
+    sk = skeletonize(m)
+    dt = ndimage.distance_transform_edt(m)
+    ys, xs = np.nonzero(sk)
+    if len(ys) < 3:
+        return None, None
+    idx = {(y, x): i for i, (y, x) in enumerate(zip(ys, xs))}
+    nb = [[idx[(y + dy, x + dx)] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+           if (dy or dx) and (y + dy, x + dx) in idx] for y, x in zip(ys, xs)]
+
+    def bfs(s):
+        from collections import deque
+        dist = np.full(len(ys), -1.0)
+        prev = np.full(len(ys), -1)
+        dist[s] = 0
+        q = deque([s])
+        while q:
+            i = q.popleft()
+            for j in nb[i]:
+                if dist[j] < 0:
+                    dist[j] = dist[i] + math.hypot(ys[i] - ys[j], xs[i] - xs[j])
+                    prev[j] = i
+                    q.append(j)
+        return dist, prev
+    d0, _ = bfs(0)
+    a = int(np.argmax(d0))
+    da, prev = bfs(a)
+    b = int(np.argmax(da))
+    path = [b]
+    while path[-1] != a:
+        path.append(int(prev[path[-1]]))
+    P = np.stack([xs[path], ys[path]], 1).astype(float)
+    # the skeleton stops short of the round ends: extend each end by its radius along the end direction
+    out = [P]
+    for end, inner in ((0, min(5, len(P) - 1)), (-1, max(-6, -len(P)))):
+        dvec = P[end] - P[inner]
+        nrm = np.linalg.norm(dvec)
+        if nrm > 0:
+            r = dt[int(P[end, 1]), int(P[end, 0])]
+            ext = P[end] + dvec / nrm * r * 0.85
+            out.insert(0 if end == 0 else len(out), ext[None])
+    P = np.concatenate(out)
+    R = np.array([dt[min(int(round(y)), m.shape[0] - 1), min(int(round(x)), m.shape[1] - 1)] for x, y in P])
+    return P, R
+
+
+def _resample(P, R, step):
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    if seg[-1] <= 0:
+        return P, R, seg
+    s = np.linspace(0, seg[-1], max(3, int(seg[-1] / step) + 1))
+    Q = np.stack([np.interp(s, seg, P[:, k]) for k in range(P.shape[1])], 1)
+    return Q, np.interp(s, seg, R), s
+
+
+def spines(fitted, views, parts, main=None, step_mm=3.0, curl=1.2):
+    """Centre line of each tube-like part (leg, arm, tail, tentacle) traced along its outline's skeleton in the view
+    that shows most of it, lifted to 3D at the part's own depth. A part whose path is clearly longer than its
+    chord (path / chord >= curl) is curled: the engine sweeps a tube along the spine instead of a straight
+    generalized cylinder. Points run from the attached end to the tip (the crochet still starts at the tip)."""
+    by = {p["id"]: p for p in parts}
+    for pid, f in fitted.items():
+        p = by.get(pid)
+        if p is None or f.get("kind") not in SPINE_KINDS and "tentacle" not in pid:
+            continue
+        vis = {k: p["visible"].get(k, p["masks"][k]) for k in p["masks"]}
+        if not vis:
+            continue
+        vid = max(vis, key=lambda k: float(vis[k].sum()) * views[k].s ** 2)
+        v = views[vid]
+        P, R = _skeleton_path(p["masks"][vid])
+        if P is None:
+            continue
+        # depth: the fitted solid's mean depth in this view
+        S = surface(f)
+        d = float(np.mean(v.depth(S.reshape(-1, 3))))
+        X = v.unproject(P, d)
+        Rm = R * v.s
+        # order from the attach end
+        att = np.asarray(f.get("attach_mm", f["frame"]["origin_mm"]), float)
+        if np.linalg.norm(X[0] - att) < np.linalg.norm(X[-1] - att):
+            X, Rm = X[::-1], Rm[::-1]
+        X, Rm, s = _resample(X, Rm, step_mm)
+        if len(X) >= 7:   # skeleton pixels zig-zag: smooth the line, keep its ends
+            Xs = ndimage.uniform_filter1d(X, 5, axis=0, mode="nearest")
+            Xs[0], Xs[-1] = X[0], X[-1]
+            X, Rm, s = _resample(Xs, Rm, step_mm)
+        k = max(1, len(X) // 12)
+        Rm = ndimage.uniform_filter1d(Rm, 2 * k + 1, mode="nearest")
+        path, chord = float(s[-1]), float(np.linalg.norm(X[-1] - X[0]))
+        bend = 0.0
+        if len(X) >= 3:
+            T = np.diff(X, axis=0)
+            T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+            bend = float(np.degrees(np.arccos(np.clip((T[1:] * T[:-1]).sum(1), -1, 1))).sum())
+        f["spine"] = {"view": vid, "order": "attach_to_tip", "points_mm": [[round(float(c), 2) for c in x] for x in X],
+                      "radius_mm": [round(float(r), 2) for r in Rm], "path_mm": round(path, 1),
+                      "chord_mm": round(chord, 1), "turn_deg": round(bend, 1),
+                      "curled": bool(chord > 0 and (path / chord >= curl or bend >= 120))}
+    return fitted
 
 
 if __name__ == "__main__":

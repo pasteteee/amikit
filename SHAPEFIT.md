@@ -32,3 +32,16 @@ drawn on) is a generalised cylinder, the form a piece worked in rounds takes:
   views (each shifted up to 3 px, outlines +-2 px) IoU 0.94-0.96, widths within 2 mm. Weakest: a part whose axis is
   oblique to every view (tail leaning back) is up to 7 mm too deep; a 3/4 view fixes that.
 - Guide fox, one view (az 18): reprojection IoU 0.979 on that view (self-consistency only; the depth is a prior).
+
+
+## Worn pieces, spines and dark yarns
+
+- A worn clothing piece covering at least a third of the root's outline (a bee costume, a hoodie) is fitted as the body
+  (`fit_as: "body"`: start bottom, vertical axis); a hood is fitted as a head (`fit_as: "head"`: start top, axis down).
+  `kind` keeps the labeler's kind.
+- Tube parts (leg, arm, tail, tentacle) get `spine`: the outline's skeleton in the view that shows most of the part,
+  lifted to 3D at the part's mean depth, ordered attach → tip, every 3 mm, with `radius_mm` per point,
+  `path_mm`, `chord_mm`, `turn_deg` and `curled` (path/chord >= 1.2 or turn >= 120 deg). The engine sweeps a tube
+  along a curled spine. The spine is planar in its view (one depth), so it bends in that view's plane only.
+- Palette: a colour far darker than another of the same hue but nearly as saturated is a separate yarn
+  (dark brown socks), not a shadow.
