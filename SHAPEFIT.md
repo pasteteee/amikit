@@ -55,3 +55,13 @@ drawn on) is a generalised cylinder, the form a piece worked in rounds takes:
   the cap do not split it. A stem seen in several views is measured in its clearest view only.
 - Heads, bodies and shells get per-slice depth (ry) and forward offset (cy) from the most side-on view, kept when it
   fits the other views better (`depth_from`: view and blend).
+
+## Generic garments, 3D spines, batch
+
+- Garment shells are found by coverage, not names: clothing covering >= half of a head parent is a head shell; worn
+  clothing covering >= 35 % of its body is a body shell ("hood" in the id still marks a hood).
+- Curled spines get depth: offsets at 5 control points along the spine toward the traced view's camera are searched to
+  cover the part's outline in the other views (`depth_from_views`, `other_views_iou`). `iou_straight` / `iou_tube`
+  compare the straight profile with the tube; `render_tube` says which one matches the pictures better.
+- `python -m amikit.shapefit <folder of part maps> <out> --batch` fits every `<slug>/partmap.json` into
+  `<out>/<slug>/` and writes `summary.json` (trusts front and q34 when present).

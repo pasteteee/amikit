@@ -295,16 +295,24 @@ def _wrap_kinds(parts):
         if p.get("kind") not in ("clothing",) or not p["masks"]:
             continue
         pid = str(p.get("id", "")).lower()
-        if "hood" in pid and "hoodie" not in pid:
+        par = by.get(p.get("parent"))
+        # a garment over the head (a hood, a hat that covers it): by name or by covering much of a head parent
+        if ("hood" in pid and "hoodie" not in pid) or (
+                par is not None and par.get("kind") == "head" and p.get("attach") in ("worn", "sewn", None)
+                and area(p) >= 0.5 * max(area(par), 1.0)):
             p["_orig_kind"], p["kind"] = p["kind"], "head"
             continue
-        par = by.get(p.get("parent"))
-        if p.get("attach") == "worn" and par is not None and par is root and area(p) >= 0.35 * max(area(root), 1.0):
+        if par is not None and par.get("kind") != "body" and par is not root:
+            continue
+        body = par if par is not None else root
+        if p.get("attach") == "worn" and body is not None and area(p) >= 0.35 * max(area(body), 1.0):
             p["_orig_kind"], p["kind"] = p["kind"], "body"
-            _shell_masks(p, root, [q for q in parts if q.get("parent") == root["id"] and q.get("kind") == "leg"])
+            _shell_masks(p, body, [q for q in parts if q.get("parent") == body["id"] and q.get("kind") == "leg"])
     for p in parts:
-        if p.get("_orig_kind") and p["kind"] == "head":
-            head = next((q for q in parts if q.get("kind") == "head" and q is not p), None)
+        if p.get("_orig_kind") and p["kind"] == "head" and p.get("_orig_kind") == "clothing":
+            par = by.get(p.get("parent"))
+            head = par if par is not None and par.get("kind") == "head" else next(
+                (q for q in parts if q.get("kind") == "head" and q is not p), None)
             _shell_masks(p, head, [])
 
 
@@ -475,8 +483,36 @@ def frame_of(part):
     return np.asarray(part["frame"]["origin_mm"], float), a, f, part_left(a, f)
 
 
+def _tube(sp, n_az):
+    """Round tube along a curled spine (parallel-transported rings), ends closed by the first/last ring."""
+    X = np.asarray(sp["points_mm"], float)
+    R = np.asarray(sp["radius_mm"], float)
+    T = np.gradient(X, axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    ref = np.array([0.0, 1.0, 0.0]) if abs(T[0, 1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    n = np.cross(T[0], ref)
+    n /= np.linalg.norm(n)
+    N = [n]
+    for i in range(1, len(X)):
+        n = N[-1] - (N[-1] @ T[i]) * T[i]
+        n /= max(np.linalg.norm(n), 1e-9)
+        N.append(n)
+    N = np.array(N)
+    B = np.cross(T, N)
+    az = np.radians(np.linspace(0, 360, n_az, endpoint=False))
+    # round ends: the first and last ring shrink to a point
+    R = R.copy()
+    R[0] *= 0.35
+    R[-1] *= 0.35
+    return (X[:, None] + R[:, None, None] * (np.cos(az)[None, :, None] * N[:, None] + np.sin(az)[None, :, None] * B[:, None]))
+
+
 def surface(part, n_az=48, n_s=None):
-    """Mesh points (n_s, n_az, 3) of a fitted part (ends closed by its first/last slice)."""
+    """Mesh points (n_s, n_az, 3) of a fitted part (ends closed by its first/last slice); a curled part is the
+    tube along its spine."""
+    sp = part.get("spine")
+    if sp and sp.get("curled") and sp.get("render_tube", True) and USE_SPINE and len(sp.get("points_mm", [])) >= 3:
+        return _tube(sp, n_az)
     o, a, f, l = frame_of(part)
     prof = np.asarray(part["profile"], float)
     if n_s is not None and len(prof) != n_s:
@@ -1254,7 +1290,27 @@ def main(argv=None):
     ap.add_argument("--no-zones", action="store_true")
     ap.add_argument("--az", default="", help="azimuth overrides, e.g. front=18,q34=40")
     ap.add_argument("--trust", default="", help="comma-separated view ids to trust exactly; the others get slack")
+    ap.add_argument("--batch", action="store_true",
+                    help="partmap is a folder of part maps (<slug>/partmap.json): fit each into out/<slug>/")
     a = ap.parse_args(argv)
+    if a.batch:
+        summary = {}
+        for sub in sorted(Path(a.partmap).iterdir()):
+            if not (sub / "partmap.json").exists():
+                continue
+            pm = json.loads((sub / "partmap.json").read_text(encoding="utf-8"))
+            ids = [v["id"] for v in pm["views"]]
+            trust = set(a.trust.split(",")) if a.trust else {i for i in ids if i in ("front", "q34")} or None
+            try:
+                js = run(sub, Path(a.out) / sub.name, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones,
+                         trust=trust)
+                summary[sub.name] = js["iou"]["views"]
+            except Exception as e:      # one broken part map must not stop the batch
+                summary[sub.name] = {"error": f"{type(e).__name__}: {e}"}
+            print(sub.name, summary[sub.name], flush=True)
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        (Path(a.out) / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+        return
     js = run(a.partmap, a.out, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones,
              trust=set(a.trust.split(",")) if a.trust else None,
              az_override={k: float(v) for k, v in (x.split("=") for x in a.az.split(",") if x)} or None)
@@ -1330,6 +1386,7 @@ def turntable(fitted, out_png, azs=(0, 45, 90, 180, 270), el=3.0, size=420, heig
 
 # ------------------------------------------------------------------------------------------------ spines
 SPINE_KINDS = {"leg", "arm", "tail", "tentacle"}
+USE_SPINE = True
 
 
 def _skeleton_path(mask):
@@ -1393,6 +1450,45 @@ def _resample(P, R, step):
     return Q, np.interp(s, seg, R), s
 
 
+def _spine_depth(f, p, views, v, n_ctrl=5):
+    """The spine is traced in one view at one depth; the other views tell how it bends toward or away from that
+    view's camera. Depth offsets at a few control points along the spine (smoothly interpolated) are searched to
+    best cover the part's outline in the other views; the traced view does not change."""
+    sp = f["spine"]
+    X0 = np.asarray(sp["points_mm"], float)
+    others = {k: m for k, m in p["masks"].items() if k != sp["view"] and abs(float(views[k].right @ v.t)) > 0.3}
+    if not others:
+        return
+    sv, sm = _small(views, others)
+    tpos = np.linspace(0, 1, len(X0))
+    cpos = np.linspace(0, 1, n_ctrl)
+
+    def build(c):
+        dz = np.interp(tpos, cpos, c)
+        return dict(sp, points_mm=(X0 + dz[:, None] * v.t).tolist(), curled=True, render_tube=True)
+
+    def cost(c):
+        g = dict(f, spine=build(c))
+        return float(np.mean([iou(rasterise(g, sv[k], sm[k].shape), sm[k]) for k in sv]))
+    c = np.zeros(n_ctrl)
+    best = cost(c)
+    for step in (24.0, 12.0, 6.0, 3.0):
+        improved = True
+        while improved:
+            improved = False
+            for i in range(1, n_ctrl):      # the attached end stays on the body
+                for d in (step, -step):
+                    y = c.copy()
+                    y[i] += d
+                    q = cost(y)
+                    if q > best + 1e-4:
+                        best, c, improved = q, y, True
+    nb = build(c)
+    sp["points_mm"] = [[round(float(x), 2) for x in r] for r in nb["points_mm"]]
+    sp["depth_from_views"] = sorted(others)
+    sp["other_views_iou"] = round(best, 4)
+
+
 def spines(fitted, views, parts, main=None, step_mm=3.0, curl=1.2):
     """Centre line of each tube-like part (leg, arm, tail, tentacle) traced along its outline's skeleton in the view
     that shows most of it, lifted to 3D at the part's own depth. A part whose path is clearly longer than its
@@ -1437,6 +1533,19 @@ def spines(fitted, views, parts, main=None, step_mm=3.0, curl=1.2):
                       "radius_mm": [round(float(r), 2) for r in Rm], "path_mm": round(path, 1),
                       "chord_mm": round(chord, 1), "turn_deg": round(bend, 1),
                       "curled": bool(chord > 0 and (path / chord >= curl or bend >= 120))}
+        if f["spine"]["curled"] and len(p["masks"]) >= 2:
+            _spine_depth(f, p, views, v)
+        if f["spine"]["curled"]:
+            # does the tube match the pictures better than the straight profile? (mean part IoU over its views)
+            def mean_iou(use):
+                sp = f["spine"]
+                f["spine"] = dict(sp, curled=use)
+                r = [iou(rasterise(f, views[k], m.shape), m) for k, m in p["masks"].items()]
+                f["spine"] = sp
+                return float(np.mean(r)) if r else 0.0
+            a0, a1 = mean_iou(False), mean_iou(True)
+            f["spine"]["iou_straight"], f["spine"]["iou_tube"] = round(a0, 4), round(a1, 4)
+            f["spine"]["render_tube"] = a1 >= a0 - 0.02
     return fitted
 
 
