@@ -38,8 +38,11 @@ def get(style: str) -> Style:
     return REGISTRY[sid]()
 
 
-def build(style: str, species: str, **opts) -> dict:
-    return get(style).build(species, **opts)
+def build(style: str, species: str, friendly: bool = True, **opts) -> dict:
+    """friendly: see stylegen.make (amikit.friendly)."""
+    from ..friendly import friendly_face
+    spec = get(style).build(species, **opts)
+    return friendly_face(spec) if friendly else spec
 
 
 def species(style: str) -> list[str]:

@@ -2144,7 +2144,8 @@ class Toy:
         aspect = f.get("aspect", 1.0)       # oval eyes: taller than wide
         up = _norm(WORLD_Y - (WORLD_Y @ n) * n)
         side = np.cross(n, up)
-        Mx = np.stack([side * r, up * r * aspect, n * r * 0.85], axis=1)
+        # a safety eye is a low glossy dome on its shank, not a ball: ~0.6 of its radius stands proud
+        Mx = np.stack([side * r, up * r * aspect, n * r * 0.68], axis=1)
         V = S["V"] @ Mx.T + c
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
         C = np.tile(col, (len(V), 1))
@@ -2163,7 +2164,10 @@ class Toy:
             # print and the reflection read as one catchlight instead of two on opposite sides
             k = 1.0 if hl is True else float(hl)
             sgn = 1.0 if side @ np.array([1.0, 0, 0]) > 0 else -1.0     # u_s < 0: the big dot toward -X
-            for (u_s, u_u, rad) in ((-0.30, 0.33, 0.29 * k), (0.32, -0.28, 0.12 * k)):
+            # one printed catchlight (two equal dots read as a cartoon; the AI-photo look has one), plus a
+            # small second dot only when asked (`highlight: 2`)
+            dots = [(-0.30, 0.33, 0.27 * min(k, 1.0))] + ([(0.32, -0.28, 0.11)] if k >= 2 else [])
+            for (u_s, u_u, rad) in dots:
                 u = np.array([u_s * sgn, u_u, 0.0]); u[2] = np.sqrt(max(1 - u[0] ** 2 - u[1] ** 2, 0.05))
                 p0 = c + Mx @ u
                 nn = _norm(np.linalg.solve(Mx.T, u)) if abs(np.linalg.det(Mx)) > 1e-9 else n
