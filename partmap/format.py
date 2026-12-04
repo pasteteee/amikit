@@ -22,7 +22,7 @@ SCHEMA = "amikit.partmap/1"
 
 KINDS = ("body", "head", "ear", "arm", "leg", "tail", "muzzle", "face_feature", "marking", "clothing",
          "clothing_detail", "accessory", "horn", "wing", "fin", "other")
-ATTACH = ("root", "sewn", "worn", "part_of", "embroidered", "colour_zone", "glued")
+ATTACH = ("root", "sewn", "worn", "part_of", "embroidered", "colour_zone", "glued", "held")
 SIDES = ("left", "right", "center")
 VISIBILITY = ("full", "partial", "hidden")
 VIEW_IDS = ("front", "q34", "side_l", "back", "side_r", "q34_r", "top")

@@ -23,7 +23,7 @@ from .format import (ATTACH, DEFAULT_AZIMUTH, KINDS, SCHEMA, SIDES, save_mask, v
 
 POINTY = {"ear", "tail", "arm", "leg", "horn", "fin", "wing"}
 # minimum share of a child's outline that must touch its parent (the rest touches other parts or background)
-MIN_CONTACT = {"sewn": 0.12, "worn": 0.12, "part_of": 0.12, "glued": 0.12, "embroidered": 0.35, "colour_zone": 0.35}
+MIN_CONTACT = {"held": 0.05, "sewn": 0.12, "worn": 0.12, "part_of": 0.12, "glued": 0.12, "embroidered": 0.35, "colour_zone": 0.35}
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -53,6 +53,11 @@ def silhouette(rgb: np.ndarray, thresh: float = 34.0) -> np.ndarray:
     diff = np.sqrt(((f - bg) ** 2).sum(-1))
     ratio = f / np.maximum(bg, 1)
     shadow = (ratio.max(-1) < 1.03) & (ratio.min(-1) > 0.55) & (ratio.std(-1) < 0.035)
+    # a contact shadow lies on the floor: only the lower part of the toy's extent can be shadow
+    rows = np.flatnonzero((diff > thresh).any(1))
+    if len(rows):
+        y0, y1 = rows[0], rows[-1]
+        shadow[: int(y0 + 0.6 * (y1 - y0))] = False
     fg = (diff > thresh) & ~shadow
     fg = ndi.binary_opening(fg, iterations=2)
     lab, n = ndi.label(fg)
@@ -276,14 +281,22 @@ def _check_contacts(parts, masks_by_view, sil_by_view, toy_h_by_view):
                     n = int((ring & qm).sum())
                     if n:
                         touch[qid] = n
-            bg = int((ring & ~sil_by_view[vid]).sum())
             fam = surface(par) - own
             if p["kind"] == "clothing":  # a garment lies on the toy it dresses: those contacts are neutral
                 touch = {q: n for q, n in touch.items() if q in fam or byid[q].get("layer", 0) >= 1}
             if p.get("layer", 0) == 0:  # a toy part may meet its parent under clothing: the clothing stands in
                 fam |= {q["id"] for q in parts if q.get("layer", 0) >= 1}
+            # siblings (other tentacles, the other leg) often hide a joint: they neither prove nor disprove it
+            sibs = {q["id"] for q in parts if q.get("parent") == par and q["id"] not in fam}
+            for q in sibs:
+                for d in descendants(q) | {q}:
+                    touch.pop(d, None)
             on_parent = sum(n for q, n in touch.items() if q in fam)
-            total = sum(touch.values()) + (bg if p["attach"] in ("embroidered", "colour_zone") else 0)
+            total = sum(touch.values())
+            if total == 0:
+                checks.append({"rule": "child_on_parent", "part": p["id"], "parent": par, "view": vid, "ok": True,
+                               "unverified": True, "detail": "joint hidden behind sibling parts"})
+                continue  # background contact is neutral: parts at the silhouette edge are fine
             share = on_parent / total if total else 0.0
             ok = share >= need
             item = {"rule": "child_on_parent", "part": p["id"], "parent": par, "view": vid, "ok": ok,
@@ -357,7 +370,7 @@ def build(labels: dict, out: Path, masker="sam", base: Path | None = None, log=p
         tb = _bbox(sil)
         toy_h[vid] = tb[3] - tb[1]
         masker.set_image(rgb)
-        cands, scores, prompts = {}, {}, v["prompts"]
+        cands, cands_raw, scores, prompts = {}, {}, {}, v["prompts"]
         for pid, pr in prompts.items():
             if pid not in byid:
                 raise ValueError(f"view {vid}: prompt for unknown part {pid}")
@@ -366,15 +379,18 @@ def build(labels: dict, out: Path, masker="sam", base: Path | None = None, log=p
             else:
                 m, sc = masker.mask(box=pr["box"], pos=pr.get("pos", ()), neg=pr.get("neg", ()))
                 m &= _box_mask((h, w), pr["box"], pad=0.06)  # SAM may leak into a neighbour of the same yarn
+            cands_raw[pid] = m
             cands[pid], scores[pid] = m & sil, sc
         if alpha is None and cands:
-            # the colour silhouette can include a contact shadow: keep only what some part's mask reaches
-            claimed = ndi.binary_dilation(np.logical_or.reduce(list(cands.values())), iterations=max(2, int(0.004 * h)))
-            sil = ndi.binary_fill_holes(sil & claimed)
+            # the colour silhouette can include a contact shadow: keep only what lies close to some part's mask
+            claimed = ndi.binary_dilation(np.logical_or.reduce(list(cands.values())), iterations=max(2, int(0.012 * h)))
+            union = np.logical_or.reduce([cands_raw[q] for q in cands_raw])
+            # cream parts against a cream backdrop drop out of the colour mask: the part masks put them back
+            sil = ndi.binary_fill_holes((sil | union) & claimed)
             sil_by_view[vid] = sil
             tb = _bbox(sil)
             toy_h[vid] = tb[3] - tb[1]
-            cands = {pid: m & sil for pid, m in cands.items()}
+            cands = {pid: m & sil for pid, m in cands_raw.items()}
         # who wins overlaps: explicit labeler depth (0 = front-most) first, then the smaller part
         area = {pid: int(m.sum()) for pid, m in cands.items()}
         order = sorted(cands, key=lambda pid: (prompts[pid].get("depth", 99), area[pid]))

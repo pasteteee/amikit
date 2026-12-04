@@ -1,0 +1,1178 @@
+{
+ "toy": "bear-in-a-bee-costume",
+ "labeler": "claude (agent, by eye on a 100 px grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "label": "bear body (under the costume)"
+  },
+  {
+   "id": "head",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "muzzle",
+   "kind": "muzzle",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "cream muzzle"
+  },
+  {
+   "id": "nose",
+   "kind": "face_feature",
+   "parent": "muzzle",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "embroidered",
+   "label": "closed embroidered eye"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "embroidered",
+   "label": "closed embroidered eye"
+  },
+  {
+   "id": "blush_l",
+   "kind": "marking",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "blush_r",
+   "attach": "colour_zone"
+  },
+  {
+   "id": "blush_r",
+   "kind": "marking",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "blush_l",
+   "attach": "colour_zone"
+  },
+  {
+   "id": "ear_l",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "ear_r",
+   "attach": "sewn",
+   "label": "round ear with cream inner"
+  },
+  {
+   "id": "ear_r",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "ear_l",
+   "attach": "sewn",
+   "label": "round ear with cream inner"
+  },
+  {
+   "id": "antenna_l",
+   "kind": "accessory",
+   "parent": "head",
+   "layer": 1,
+   "side": "left",
+   "pair": "antenna_r",
+   "attach": "sewn",
+   "label": "black bee antenna",
+   "placement": "top of the head between the ears"
+  },
+  {
+   "id": "antenna_r",
+   "kind": "accessory",
+   "parent": "head",
+   "layer": 1,
+   "side": "right",
+   "pair": "antenna_l",
+   "attach": "sewn",
+   "label": "black bee antenna",
+   "placement": "top of the head between the ears"
+  },
+  {
+   "id": "costume",
+   "kind": "clothing",
+   "parent": "body",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "worn",
+   "label": "yellow-black striped bee sweater"
+  },
+  {
+   "id": "wing",
+   "kind": "wing",
+   "parent": "costume",
+   "layer": 2,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "pale blue bee wing",
+   "placement": "on the back of the sweater"
+  },
+  {
+   "id": "sleeve_l",
+   "kind": "clothing",
+   "parent": "costume",
+   "layer": 1,
+   "side": "left",
+   "pair": "sleeve_r",
+   "attach": "part_of"
+  },
+  {
+   "id": "sleeve_r",
+   "kind": "clothing",
+   "parent": "costume",
+   "layer": 1,
+   "side": "right",
+   "pair": "sleeve_l",
+   "attach": "part_of"
+  },
+  {
+   "id": "paw_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "paw_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "paw_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "paw_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn",
+   "label": "leg with cream foot pad"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn",
+   "label": "leg with cream foot pad"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/in/bear-in-a-bee-costume.png",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      270,
+      240,
+      705,
+      560
+     ],
+     "pos": [
+      [
+       490,
+       330
+      ],
+      [
+       600,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       360,
+       490
+      ],
+      [
+       400,
+       120
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      300,
+      440,
+      430,
+      540
+     ],
+     "pos": [
+      [
+       385,
+       495
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      315,
+      470,
+      360,
+      505
+     ],
+     "pos": [
+      [
+       337.5,
+       487.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      272,
+      415,
+      315,
+      447
+     ],
+     "pos": [
+      [
+       293.5,
+       431.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      400,
+      430,
+      485,
+      462
+     ],
+     "pos": [
+      [
+       442.5,
+       446.0
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      475,
+      465,
+      545,
+      520
+     ],
+     "pos": [
+      [
+       510.0,
+       492.5
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      310,
+      145,
+      435,
+      285
+     ],
+     "pos": [
+      [
+       340,
+       200
+      ],
+      [
+       345,
+       260
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      530,
+      145,
+      695,
+      305
+     ],
+     "pos": [
+      [
+       610,
+       220
+      ]
+     ]
+    },
+    "antenna_r": {
+     "box": [
+      355,
+      55,
+      450,
+      248
+     ],
+     "pos": [
+      [
+       380,
+       100
+      ],
+      [
+       420,
+       200
+      ]
+     ]
+    },
+    "antenna_l": {
+     "box": [
+      460,
+      55,
+      535,
+      250
+     ],
+     "pos": [
+      [
+       510,
+       90
+      ],
+      [
+       490,
+       200
+      ]
+     ]
+    },
+    "costume": {
+     "box": [
+      235,
+      525,
+      680,
+      790
+     ],
+     "pos": [
+      [
+       480,
+       600
+      ],
+      [
+       480,
+       660
+      ]
+     ],
+     "neg": [
+      [
+       300,
+       800
+      ],
+      [
+       440,
+       800
+      ]
+     ]
+    },
+    "wing": {
+     "box": [
+      660,
+      485,
+      805,
+      655
+     ],
+     "pos": [
+      [
+       730,
+       570
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      228,
+      610,
+      310,
+      760
+     ],
+     "pos": [
+      [
+       265,
+       700
+      ]
+     ]
+    },
+    "sleeve_l": {
+     "box": [
+      535,
+      640,
+      672,
+      790
+     ],
+     "pos": [
+      [
+       590,
+       700
+      ]
+     ]
+    },
+    "paw_l": {
+     "box": [
+      535,
+      775,
+      620,
+      855
+     ],
+     "pos": [
+      [
+       577.5,
+       815.0
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      225,
+      690,
+      385,
+      860
+     ],
+     "pos": [
+      [
+       300,
+       770
+      ],
+      [
+       340,
+       720
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      380,
+      715,
+      540,
+      890
+     ],
+     "pos": [
+      [
+       440,
+       800
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/out/bear-in-a-bee-costume-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      285,
+      240,
+      710,
+      560
+     ],
+     "pos": [
+      [
+       500,
+       330
+      ],
+      [
+       620,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       360,
+       490
+      ],
+      [
+       420,
+       120
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      300,
+      440,
+      415,
+      540
+     ],
+     "pos": [
+      [
+       365,
+       500
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      308,
+      470,
+      348,
+      505
+     ],
+     "pos": [
+      [
+       328.0,
+       487.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      285,
+      418,
+      315,
+      447
+     ],
+     "pos": [
+      [
+       300.0,
+       432.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      400,
+      430,
+      470,
+      462
+     ],
+     "pos": [
+      [
+       435.0,
+       446.0
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      455,
+      465,
+      525,
+      520
+     ],
+     "pos": [
+      [
+       490.0,
+       492.5
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      340,
+      145,
+      445,
+      265
+     ],
+     "pos": [
+      [
+       365,
+       200
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      535,
+      145,
+      685,
+      305
+     ],
+     "pos": [
+      [
+       620,
+       215
+      ]
+     ]
+    },
+    "antenna_r": {
+     "box": [
+      368,
+      58,
+      460,
+      248
+     ],
+     "pos": [
+      [
+       385,
+       90
+      ],
+      [
+       430,
+       200
+      ]
+     ]
+    },
+    "antenna_l": {
+     "box": [
+      465,
+      55,
+      530,
+      250
+     ],
+     "pos": [
+      [
+       512,
+       85
+      ],
+      [
+       490,
+       200
+      ]
+     ]
+    },
+    "costume": {
+     "box": [
+      245,
+      535,
+      685,
+      790
+     ],
+     "pos": [
+      [
+       480,
+       600
+      ],
+      [
+       470,
+       660
+      ]
+     ],
+     "neg": [
+      [
+       310,
+       800
+      ],
+      [
+       440,
+       810
+      ]
+     ]
+    },
+    "wing": {
+     "box": [
+      665,
+      490,
+      810,
+      655
+     ],
+     "pos": [
+      [
+       740,
+       570
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      245,
+      615,
+      320,
+      760
+     ],
+     "pos": [
+      [
+       280,
+       700
+      ]
+     ]
+    },
+    "sleeve_l": {
+     "box": [
+      520,
+      640,
+      680,
+      790
+     ],
+     "pos": [
+      [
+       565,
+       700
+      ]
+     ]
+    },
+    "paw_l": {
+     "box": [
+      515,
+      780,
+      600,
+      855
+     ],
+     "pos": [
+      [
+       557.5,
+       817.5
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      240,
+      690,
+      395,
+      870
+     ],
+     "pos": [
+      [
+       300,
+       780
+      ],
+      [
+       350,
+       730
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      365,
+      715,
+      530,
+      895
+     ],
+     "pos": [
+      [
+       440,
+       810
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "side_r": {
+   "image": "/mnt/project-files/ai-previews/views/out/bear-in-a-bee-costume-side.jpg",
+   "azimuth_deg": -90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      298,
+      240,
+      735,
+      565
+     ],
+     "pos": [
+      [
+       450,
+       350
+      ],
+      [
+       550,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       700,
+       490
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      668,
+      440,
+      737,
+      540
+     ],
+     "pos": [
+      [
+       700,
+       495
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      713,
+      468,
+      737,
+      507
+     ],
+     "pos": [
+      [
+       725.0,
+       487.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      635,
+      430,
+      690,
+      467
+     ],
+     "pos": [
+      [
+       662.5,
+       448.5
+      ]
+     ]
+    },
+    "blush_r": {
+     "box": [
+      600,
+      468,
+      660,
+      527
+     ],
+     "pos": [
+      [
+       630.0,
+       497.5
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      395,
+      145,
+      510,
+      325
+     ],
+     "pos": [
+      [
+       440,
+       240
+      ]
+     ]
+    },
+    "antenna_r": {
+     "box": [
+      520,
+      55,
+      570,
+      250
+     ],
+     "pos": [
+      [
+       545,
+       150
+      ]
+     ]
+    },
+    "costume": {
+     "box": [
+      325,
+      540,
+      690,
+      860
+     ],
+     "pos": [
+      [
+       450,
+       600
+      ],
+      [
+       420,
+       800
+      ]
+     ],
+     "neg": [
+      [
+       600,
+       820
+      ]
+     ]
+    },
+    "wing": {
+     "box": [
+      200,
+      490,
+      352,
+      690
+     ],
+     "pos": [
+      [
+       270,
+       590
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      530,
+      675,
+      640,
+      800
+     ],
+     "pos": [
+      [
+       580,
+       740
+      ]
+     ]
+    },
+    "paw_r": {
+     "box": [
+      530,
+      780,
+      650,
+      862
+     ],
+     "pos": [
+      [
+       590.0,
+       821.0
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      610,
+      690,
+      742,
+      877
+     ],
+     "pos": [
+      [
+       690,
+       800
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/out/bear-in-a-bee-costume-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      280,
+      235,
+      705,
+      560
+     ],
+     "pos": [
+      [
+       490,
+       400
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      263,
+      155,
+      415,
+      305
+     ],
+     "pos": [
+      [
+       330,
+       230
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      560,
+      155,
+      712,
+      305
+     ],
+     "pos": [
+      [
+       640,
+       230
+      ]
+     ]
+    },
+    "antenna_l": {
+     "box": [
+      395,
+      55,
+      470,
+      240
+     ],
+     "pos": [
+      [
+       430,
+       150
+      ]
+     ]
+    },
+    "antenna_r": {
+     "box": [
+      500,
+      55,
+      585,
+      240
+     ],
+     "pos": [
+      [
+       545,
+       150
+      ]
+     ]
+    },
+    "costume": {
+     "box": [
+      290,
+      535,
+      700,
+      825
+     ],
+     "pos": [
+      [
+       480,
+       650
+      ],
+      [
+       400,
+       780
+      ]
+     ]
+    },
+    "wing": {
+     "box": [
+      640,
+      515,
+      790,
+      680
+     ],
+     "pos": [
+      [
+       715,
+       595
+      ]
+     ]
+    },
+    "sleeve_l": {
+     "box": [
+      240,
+      630,
+      320,
+      760
+     ],
+     "pos": [
+      [
+       280,
+       700
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      668,
+      670,
+      745,
+      760
+     ],
+     "pos": [
+      [
+       705,
+       720
+      ]
+     ]
+    },
+    "paw_l": {
+     "box": [
+      235,
+      735,
+      292,
+      792
+     ],
+     "pos": [
+      [
+       263.5,
+       763.5
+      ]
+     ]
+    },
+    "paw_r": {
+     "box": [
+      700,
+      735,
+      752,
+      787
+     ],
+     "pos": [
+      [
+       726.0,
+       761.0
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      300,
+      800,
+      690,
+      872
+     ],
+     "pos": [
+      [
+       500,
+       850
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  }
+ }
+}

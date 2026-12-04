@@ -1,0 +1,1162 @@
+{
+ "toy": "woodland-fox",
+ "labeler": "claude (agent, by eye on a 100 px grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null
+  },
+  {
+   "id": "head",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "face_mask",
+   "kind": "marking",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "white face mask and cheeks"
+  },
+  {
+   "id": "blush_l",
+   "kind": "marking",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "pink cheek circle"
+  },
+  {
+   "id": "ear_l",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "ear_r",
+   "attach": "sewn",
+   "label": "tall ear with brown tip"
+  },
+  {
+   "id": "ear_r",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "ear_l",
+   "attach": "sewn",
+   "label": "tall ear with brown tip"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "nose",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "mouth",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "embroidered"
+  },
+  {
+   "id": "belly",
+   "kind": "marking",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "white chest"
+  },
+  {
+   "id": "arm_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "arm_r",
+   "attach": "sewn",
+   "label": "arm with brown paw"
+  },
+  {
+   "id": "arm_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "arm_l",
+   "attach": "sewn",
+   "label": "arm with brown paw"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "tail",
+   "kind": "tail",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "tail with white tip, curling up at the toy's right side"
+  },
+  {
+   "id": "mushroom",
+   "kind": "accessory",
+   "parent": "arm_l",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "held",
+   "label": "red fly-agaric mushroom with white stem and spots",
+   "placement": "held in front of the belly by the paws"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/in/woodland-fox.png",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      285,
+      245,
+      755,
+      565
+     ],
+     "pos": [
+      [
+       450,
+       330
+      ],
+      [
+       700,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       420,
+       500
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      290,
+      400,
+      715,
+      590
+     ],
+     "pos": [
+      [
+       400,
+       520
+      ],
+      [
+       620,
+       520
+      ],
+      [
+       410,
+       578
+      ]
+     ],
+     "neg": [
+      [
+       450,
+       330
+      ],
+      [
+       380,
+       650
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      282,
+      85,
+      475,
+      335
+     ],
+     "pos": [
+      [
+       330,
+       150
+      ],
+      [
+       350,
+       240
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      495,
+      85,
+      705,
+      370
+     ],
+     "pos": [
+      [
+       650,
+       160
+      ],
+      [
+       590,
+       250
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      280,
+      405,
+      345,
+      480
+     ],
+     "pos": [
+      [
+       312.5,
+       442.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      478,
+      425,
+      555,
+      500
+     ],
+     "pos": [
+      [
+       516.5,
+       462.5
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      350,
+      505,
+      400,
+      545
+     ],
+     "pos": [
+      [
+       375.0,
+       525.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      385,
+      568,
+      445,
+      590
+     ],
+     "pos": [
+      [
+       415.0,
+       579.0
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      560,
+      475,
+      650,
+      550
+     ],
+     "pos": [
+      [
+       605.0,
+       512.5
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      325,
+      540,
+      735,
+      875
+     ],
+     "pos": [
+      [
+       650,
+       650
+      ],
+      [
+       600,
+       820
+      ]
+     ],
+     "neg": [
+      [
+       480,
+       690
+      ]
+     ]
+    },
+    "belly": {
+     "box": [
+      340,
+      595,
+      580,
+      830
+     ],
+     "pos": [
+      [
+       380,
+       650
+      ],
+      [
+       380,
+       760
+      ]
+     ],
+     "neg": [
+      [
+       410,
+       540
+      ],
+      [
+       420,
+       580
+      ]
+     ]
+    },
+    "mushroom": {
+     "box": [
+      415,
+      615,
+      645,
+      835
+     ],
+     "pos": [
+      [
+       500,
+       690
+      ],
+      [
+       530,
+       790
+      ]
+     ]
+    },
+    "tail": {
+     "box": [
+      208,
+      545,
+      350,
+      690
+     ],
+     "pos": [
+      [
+       250,
+       620
+      ],
+      [
+       320,
+       580
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      287,
+      685,
+      365,
+      750
+     ],
+     "pos": [
+      [
+       326.0,
+       717.5
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      470,
+      742,
+      545,
+      785
+     ],
+     "pos": [
+      [
+       507.5,
+       763.5
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      335,
+      795,
+      450,
+      875
+     ],
+     "pos": [
+      [
+       392.5,
+       835.0
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      460,
+      825,
+      610,
+      905
+     ],
+     "pos": [
+      [
+       535.0,
+       865.0
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/out/woodland-fox-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      290,
+      250,
+      760,
+      560
+     ],
+     "pos": [
+      [
+       600,
+       350
+      ],
+      [
+       720,
+       430
+      ]
+     ],
+     "neg": [
+      [
+       400,
+       520
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      285,
+      400,
+      700,
+      565
+     ],
+     "pos": [
+      [
+       380,
+       520
+      ],
+      [
+       650,
+       525
+      ]
+     ],
+     "neg": [
+      [
+       600,
+       350
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      320,
+      85,
+      490,
+      330
+     ],
+     "pos": [
+      [
+       370,
+       200
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      490,
+      90,
+      665,
+      380
+     ],
+     "pos": [
+      [
+       620,
+       200
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      280,
+      395,
+      328,
+      465
+     ],
+     "pos": [
+      [
+       304.0,
+       430.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      430,
+      418,
+      498,
+      490
+     ],
+     "pos": [
+      [
+       464.0,
+       454.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      313,
+      490,
+      355,
+      528
+     ],
+     "pos": [
+      [
+       334.0,
+       509.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      345,
+      553,
+      410,
+      574
+     ],
+     "pos": [
+      [
+       377.5,
+       563.5
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      505,
+      470,
+      600,
+      545
+     ],
+     "pos": [
+      [
+       552.5,
+       507.5
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      300,
+      540,
+      725,
+      860
+     ],
+     "pos": [
+      [
+       650,
+       650
+      ],
+      [
+       600,
+       800
+      ]
+     ],
+     "neg": [
+      [
+       470,
+       680
+      ]
+     ]
+    },
+    "belly": {
+     "box": [
+      335,
+      590,
+      560,
+      820
+     ],
+     "pos": [
+      [
+       365,
+       620
+      ],
+      [
+       370,
+       760
+      ]
+     ],
+     "neg": [
+      [
+       380,
+       540
+      ],
+      [
+       380,
+       570
+      ]
+     ]
+    },
+    "mushroom": {
+     "box": [
+      370,
+      600,
+      590,
+      820
+     ],
+     "pos": [
+      [
+       470,
+       670
+      ],
+      [
+       480,
+       780
+      ]
+     ]
+    },
+    "tail": {
+     "box": [
+      228,
+      545,
+      345,
+      690
+     ],
+     "pos": [
+      [
+       265,
+       610
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      275,
+      670,
+      350,
+      725
+     ],
+     "pos": [
+      [
+       312.5,
+       697.5
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      415,
+      725,
+      480,
+      765
+     ],
+     "pos": [
+      [
+       447.5,
+       745.0
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      320,
+      770,
+      425,
+      860
+     ],
+     "pos": [
+      [
+       372.5,
+       815.0
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      425,
+      810,
+      545,
+      895
+     ],
+     "pos": [
+      [
+       485.0,
+       852.5
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/out/woodland-fox-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      285,
+      240,
+      750,
+      565
+     ],
+     "pos": [
+      [
+       600,
+       350
+      ],
+      [
+       650,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       350,
+       510
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      285,
+      440,
+      610,
+      565
+     ],
+     "pos": [
+      [
+       330,
+       510
+      ],
+      [
+       560,
+       520
+      ]
+     ],
+     "neg": [
+      [
+       600,
+       350
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      490,
+      85,
+      590,
+      370
+     ],
+     "pos": [
+      [
+       540,
+       200
+      ],
+      [
+       540,
+       300
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      400,
+      85,
+      490,
+      280
+     ],
+     "pos": [
+      [
+       440,
+       170
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      340,
+      410,
+      400,
+      480
+     ],
+     "pos": [
+      [
+       370.0,
+       445.0
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      295,
+      385,
+      322,
+      445
+     ],
+     "pos": [
+      [
+       308.5,
+       415.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      258,
+      473,
+      292,
+      512
+     ],
+     "pos": [
+      [
+       275.0,
+       492.5
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      400,
+      465,
+      495,
+      545
+     ],
+     "pos": [
+      [
+       447.5,
+       505.0
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      330,
+      540,
+      725,
+      850
+     ],
+     "pos": [
+      [
+       600,
+       650
+      ],
+      [
+       620,
+       800
+      ]
+     ],
+     "neg": [
+      [
+       380,
+       680
+      ]
+     ]
+    },
+    "mushroom": {
+     "box": [
+      288,
+      592,
+      485,
+      812
+     ],
+     "pos": [
+      [
+       380,
+       660
+      ],
+      [
+       400,
+       780
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      355,
+      800,
+      500,
+      885
+     ],
+     "pos": [
+      [
+       420,
+       850
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      318,
+      758,
+      357,
+      832
+     ],
+     "pos": [
+      [
+       337.5,
+       795.0
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/out/woodland-fox-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "head": {
+     "box": [
+      290,
+      240,
+      700,
+      540
+     ],
+     "pos": [
+      [
+       500,
+       400
+      ],
+      [
+       450,
+       300
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      275,
+      85,
+      465,
+      330
+     ],
+     "pos": [
+      [
+       350,
+       200
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      535,
+      85,
+      720,
+      330
+     ],
+     "pos": [
+      [
+       650,
+       200
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      320,
+      520,
+      690,
+      830
+     ],
+     "pos": [
+      [
+       500,
+       650
+      ],
+      [
+       450,
+       780
+      ]
+     ]
+    },
+    "tail": {
+     "box": [
+      650,
+      395,
+      805,
+      605
+     ],
+     "pos": [
+      [
+       760,
+       440
+      ],
+      [
+       680,
+       550
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      250,
+      540,
+      355,
+      700
+     ],
+     "pos": [
+      [
+       300,
+       630
+      ]
+     ]
+    },
+    "mushroom": {
+     "box": [
+      192,
+      520,
+      330,
+      725
+     ],
+     "pos": [
+      [
+       230,
+       580
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      345,
+      780,
+      480,
+      870
+     ],
+     "pos": [
+      [
+       412.5,
+       825.0
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      515,
+      790,
+      655,
+      875
+     ],
+     "pos": [
+      [
+       585.0,
+       832.5
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  }
+ }
+}
