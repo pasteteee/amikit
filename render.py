@@ -329,12 +329,14 @@ class Renderer:
         self.ss = ssaa
         self.use_calibration = True      # calibrate.py measures the raw transfer curve with this off
         self.bump = 1.0                  # per-pixel stitch relief strength (0 = the mesh's own relief only)
-        self.exposure = 0.58
-        self.leg_r, self.ply_n, self.ply_tilt, self.leg_open, self.ply_depth = 0.31, 4.5, 0.9, 0.40, 0.05
-        self.leg_y0, self.leg_y1, self.row_drop, self.relief_light = 0.18, 0.86, 0.20, 0.3
-        self.cav_min = 0.85
+        # tuned side by side with the AI preview photos (chunky cotton sc, clear V columns, bright studio light)
+        self.exposure = 0.66
+        self.leg_r, self.ply_n, self.ply_tilt, self.leg_open, self.ply_depth = 0.35, 4.5, 0.9, 0.44, 0.14
+        self.leg_y0, self.leg_y1, self.row_drop, self.relief_light = 0.18, 0.86, 0.30, 0.7
+        self.cav_min = 0.6
         self.prof_k = 1.2
-        self.stagger = 1.0
+        self.stagger = 0.0
+        self.shadow_k = 0.8              # contact shadow radius x the toy's radius (transparent previews)
         self.relief_k = 1.6              # per-pixel relief height x the mesh's relief amplitude (plump yarn)
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
@@ -522,7 +524,7 @@ class Renderer:
         for k_ in ("leg_r", "ply_n", "ply_tilt", "leg_open", "ply_depth", "leg_y0", "leg_y1", "row_drop", "relief_light", "cav_min", "prof_k", "stagger"):
             if k_ in p:
                 p[k_].value = float(getattr(self, k_))
-        p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * 1.5)
+        p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * getattr(self, "shadow_k", 1.5))
         p["frame_px"].value = float(S)
         self.vao.render(moderngl.TRIANGLES)
         if transparent:

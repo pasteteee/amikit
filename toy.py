@@ -446,6 +446,38 @@ class Instance:
             del self._kd
 
 
+
+# where one round's colour meets the next, the boundary follows the yarn, not the stitch grid: every point of the
+# fabric shows the strand lying on top there - a leg of its own stitch, or a leg of a neighbouring stitch (the
+# next round's V legs reach down between this round's top corners, side neighbours overlap a little). Same
+# single-crochet leg model as the renderer's stitch shader (render.STITCH_GLSL defaults).
+_OWN_LEG = dict(y0=0.18, y1=0.86, open=0.44, r=0.35, row_drop=0.30)
+
+
+def _owner_offsets(fu, fv):
+    """For fabric coordinates inside a stitch cell (fu, fv in 0..1), the (di, dj) of the stitch whose strand is on
+    top there: di along the round (-1, 0, 1), dj across rounds (-1 previous round, 1 next round)."""
+    g = _OWN_LEG
+    best = np.full(fu.shape, -9.0); bi = np.zeros(fu.shape, int); bj = np.zeros(fu.shape, int)
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            qx, qy = fu - di, fv - dj
+            h = np.full(fu.shape, -1.0)
+            for sg in (-1.0, 1.0):
+                p0 = np.array([0.5 + sg * 0.04, g["y0"]]); p1 = np.array([0.5 + sg * g["open"], g["y1"]])
+                d = p1 - p0; L2 = d @ d
+                s_ = np.clip(((qx - p0[0]) * d[0] + (qy - p0[1]) * d[1]) / L2, 0.0, 1.0)
+                ex, ey = qx - p0[0] - s_ * d[0], qy - p0[1] - s_ * d[1]
+                R = g["r"] * (0.78 + 0.22 * np.sin(np.pi * s_))
+                x = np.sqrt(ex * ex + ey * ey) / R
+                h = np.maximum(h, np.where(x < 1.0, 1.0 - x * x, -1.0))
+            dy = (qy - 0.98) / 0.16
+            h = np.maximum(h, np.where((np.abs(dy) < 1) & (qx > -0.05) & (qx < 1.05), np.sqrt(np.clip(1 - dy * dy, 0, 1)) * 0.55, -1.0))
+            h = h - abs(dj) * g["row_drop"] - abs(di) * 0.03
+            m = h > best
+            best = np.where(m, h, best); bi = np.where(m, di, bi); bj = np.where(m, dj, bj)
+    return bi, bj
+
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
@@ -2013,8 +2045,29 @@ class Toy:
                     X = X + Nn * (bump * 1.25 * w * relief)[..., None]
                     roff = roff + Nn * (bump * 1.25 * w * relief)[..., None]
                     amp = np.where(bump > 0, 0.0, amp)          # (a popcorn is shaded by its own geometry)
-            cr = chart[min(b, p.N) - 1]
-            C = np.array([self.colours.get(cr[k], np.array([0.8, 0.2, 0.8])) for k in range(n)])[j]
+            # colour of the strand on top at each point (boundaries follow the V legs, see _owner_offsets)
+            rnd = min(b, p.N)
+            di, dj = _owner_offsets(fu, Vv)
+            pal = {}
+            def _rgb(name):
+                if name not in pal:
+                    pal[name] = self.colours.get(name, np.array([0.8, 0.2, 0.8]))
+                return pal[name]
+            rows = {}
+            for o in (-1, 0, 1):
+                ro = rnd + o
+                if 1 <= ro <= p.N:
+                    rows[o] = (p.counts[ro - 1], np.array([_rgb(c) for c in chart[ro - 1]]))
+            pos = (U + LEAN * T) / n                       # fraction of the way round, in this round's columns
+            C = rows[0][1][j]
+            for o in (-1, 1):
+                if o not in rows:
+                    continue
+                n2, cols2 = rows[o]
+                k2 = np.mod(np.floor(pos * n2).astype(int) + di, n2)
+                C = np.where((dj == o)[..., None], cols2[k2], C)
+            k0 = np.mod(j + di, n)
+            C = np.where(((dj == 0) & (di != 0))[..., None], rows[0][1][k0], C)
             verts.append(X.reshape(-1, 3)); cols.append(C.reshape(-1, 3))
             amps.append((np.zeros_like(T) if rib else np.broadcast_to(amp, T.shape)).reshape(-1))
             roffs.append(roff.reshape(-1, 3))
