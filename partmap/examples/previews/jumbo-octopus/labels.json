@@ -1,0 +1,884 @@
+{
+ "toy": "jumbo-octopus",
+ "labeler": "claude (agent, by eye on a 100 px grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "label": "egg-shaped mantle (head and body in one)"
+  },
+  {
+   "id": "spot",
+   "kind": "marking",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "pale blue spot on the crown"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "blush_l",
+   "kind": "marking",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "blush_r",
+   "attach": "sewn",
+   "label": "pink felt cheek circle"
+  },
+  {
+   "id": "blush_r",
+   "kind": "marking",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "blush_l",
+   "attach": "sewn",
+   "label": "pink felt cheek circle"
+  },
+  {
+   "id": "mouth",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "embroidered"
+  },
+  {
+   "id": "tentacle_front_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "tentacle_front_r",
+   "attach": "sewn",
+   "label": "curled tentacle (front l); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_front_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "tentacle_front_l",
+   "attach": "sewn",
+   "label": "curled tentacle (front r); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_side_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "tentacle_side_r",
+   "attach": "sewn",
+   "label": "curled tentacle (side l); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_side_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "tentacle_side_l",
+   "attach": "sewn",
+   "label": "curled tentacle (side r); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_back_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "tentacle_back_r",
+   "attach": "sewn",
+   "label": "curled tentacle (back l); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_back_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "tentacle_back_l",
+   "attach": "sewn",
+   "label": "curled tentacle (back r); identity across views is a best guess"
+  },
+  {
+   "id": "tentacle_raised_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": null,
+   "attach": "sewn",
+   "label": "curled tentacle (raised l); identity across views is a best guess"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/in/jumbo-octopus.png",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "body": {
+     "box": [
+      230,
+      125,
+      785,
+      760
+     ],
+     "pos": [
+      [
+       500,
+       300
+      ],
+      [
+       500,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       300,
+       780
+      ],
+      [
+       700,
+       780
+      ]
+     ]
+    },
+    "spot": {
+     "box": [
+      563,
+      143,
+      617,
+      192
+     ],
+     "pos": [
+      [
+       590.0,
+       167.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      322,
+      482,
+      405,
+      565
+     ],
+     "pos": [
+      [
+       363.5,
+       523.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      585,
+      482,
+      665,
+      565
+     ],
+     "pos": [
+      [
+       625.0,
+       523.5
+      ]
+     ]
+    },
+    "blush_r": {
+     "box": [
+      265,
+      535,
+      370,
+      665
+     ],
+     "pos": [
+      [
+       317.5,
+       600.0
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      625,
+      525,
+      740,
+      665
+     ],
+     "pos": [
+      [
+       682.5,
+       595.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      440,
+      596,
+      540,
+      627
+     ],
+     "pos": [
+      [
+       490.0,
+       611.5
+      ]
+     ]
+    },
+    "tentacle_front_r": {
+     "box": [
+      215,
+      660,
+      490,
+      865
+     ],
+     "pos": [
+      [
+       400,
+       780
+      ],
+      [
+       280,
+       720
+      ]
+     ]
+    },
+    "tentacle_front_l": {
+     "box": [
+      525,
+      675,
+      750,
+      875
+     ],
+     "pos": [
+      [
+       620,
+       800
+      ],
+      [
+       700,
+       730
+      ]
+     ]
+    },
+    "tentacle_side_r": {
+     "box": [
+      90,
+      650,
+      250,
+      815
+     ],
+     "pos": [
+      [
+       150,
+       740
+      ]
+     ]
+    },
+    "tentacle_back_r": {
+     "box": [
+      170,
+      560,
+      270,
+      700
+     ],
+     "pos": [
+      [
+       215,
+       610
+      ]
+     ]
+    },
+    "tentacle_side_l": {
+     "box": [
+      740,
+      640,
+      905,
+      820
+     ],
+     "pos": [
+      [
+       840,
+       740
+      ]
+     ]
+    },
+    "tentacle_raised_l": {
+     "box": [
+      780,
+      400,
+      900,
+      640
+     ],
+     "pos": [
+      [
+       850,
+       460
+      ],
+      [
+       800,
+       600
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/out/jumbo-octopus-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "body": {
+     "box": [
+      250,
+      128,
+      790,
+      700
+     ],
+     "pos": [
+      [
+       520,
+       300
+      ],
+      [
+       520,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       300,
+       760
+      ],
+      [
+       560,
+       790
+      ]
+     ]
+    },
+    "spot": {
+     "box": [
+      565,
+      145,
+      632,
+      195
+     ],
+     "pos": [
+      [
+       598.5,
+       170.0
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      288,
+      470,
+      352,
+      545
+     ],
+     "pos": [
+      [
+       320.0,
+       507.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      515,
+      480,
+      598,
+      560
+     ],
+     "pos": [
+      [
+       556.5,
+       520.0
+      ]
+     ]
+    },
+    "blush_r": {
+     "box": [
+      255,
+      510,
+      335,
+      640
+     ],
+     "pos": [
+      [
+       295.0,
+       575.0
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      560,
+      528,
+      695,
+      660
+     ],
+     "pos": [
+      [
+       627.5,
+       594.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      388,
+      583,
+      480,
+      617
+     ],
+     "pos": [
+      [
+       434.0,
+       600.0
+      ]
+     ]
+    },
+    "tentacle_front_r": {
+     "box": [
+      165,
+      640,
+      450,
+      840
+     ],
+     "pos": [
+      [
+       350,
+       760
+      ],
+      [
+       220,
+       700
+      ]
+     ]
+    },
+    "tentacle_front_l": {
+     "box": [
+      475,
+      675,
+      660,
+      870
+     ],
+     "pos": [
+      [
+       560,
+       800
+      ],
+      [
+       620,
+       710
+      ]
+     ]
+    },
+    "tentacle_side_r": {
+     "box": [
+      95,
+      620,
+      255,
+      780
+     ],
+     "pos": [
+      [
+       140,
+       700
+      ]
+     ]
+    },
+    "tentacle_back_r": {
+     "box": [
+      230,
+      560,
+      300,
+      650
+     ],
+     "pos": [
+      [
+       260,
+       600
+      ]
+     ]
+    },
+    "tentacle_side_l": {
+     "box": [
+      720,
+      640,
+      865,
+      830
+     ],
+     "pos": [
+      [
+       790,
+       760
+      ]
+     ]
+    },
+    "tentacle_raised_l": {
+     "box": [
+      785,
+      400,
+      925,
+      620
+     ],
+     "pos": [
+      [
+       860,
+       460
+      ],
+      [
+       800,
+       580
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/out/jumbo-octopus-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "body": {
+     "box": [
+      240,
+      130,
+      780,
+      740
+     ],
+     "pos": [
+      [
+       520,
+       300
+      ],
+      [
+       650,
+       500
+      ]
+     ],
+     "neg": [
+      [
+       400,
+       780
+      ],
+      [
+       700,
+       780
+      ]
+     ]
+    },
+    "spot": {
+     "box": [
+      468,
+      148,
+      552,
+      200
+     ],
+     "pos": [
+      [
+       510.0,
+       174.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      275,
+      465,
+      335,
+      540
+     ],
+     "pos": [
+      [
+       305.0,
+       502.5
+      ]
+     ]
+    },
+    "blush_l": {
+     "box": [
+      315,
+      525,
+      435,
+      645
+     ],
+     "pos": [
+      [
+       375.0,
+       585.0
+      ]
+     ]
+    },
+    "tentacle_front_r": {
+     "box": [
+      130,
+      600,
+      245,
+      740
+     ],
+     "pos": [
+      [
+       180,
+       650
+      ]
+     ]
+    },
+    "tentacle_front_l": {
+     "box": [
+      155,
+      640,
+      385,
+      850
+     ],
+     "pos": [
+      [
+       260,
+       780
+      ],
+      [
+       330,
+       690
+      ]
+     ]
+    },
+    "tentacle_side_l": {
+     "box": [
+      375,
+      670,
+      530,
+      880
+     ],
+     "pos": [
+      [
+       450,
+       800
+      ]
+     ]
+    },
+    "tentacle_back_l": {
+     "box": [
+      570,
+      665,
+      830,
+      860
+     ],
+     "pos": [
+      [
+       700,
+       800
+      ],
+      [
+       620,
+       710
+      ]
+     ]
+    },
+    "tentacle_raised_l": {
+     "box": [
+      740,
+      590,
+      895,
+      780
+     ],
+     "pos": [
+      [
+       840,
+       700
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/out/jumbo-octopus-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "prompts": {
+    "body": {
+     "box": [
+      235,
+      125,
+      785,
+      750
+     ],
+     "pos": [
+      [
+       500,
+       300
+      ],
+      [
+       500,
+       500
+      ]
+     ],
+     "neg": [
+      [
+       350,
+       780
+      ],
+      [
+       650,
+       780
+      ]
+     ]
+    },
+    "tentacle_back_l": {
+     "box": [
+      235,
+      685,
+      480,
+      870
+     ],
+     "pos": [
+      [
+       330,
+       800
+      ],
+      [
+       420,
+       720
+      ]
+     ]
+    },
+    "tentacle_back_r": {
+     "box": [
+      525,
+      680,
+      760,
+      880
+     ],
+     "pos": [
+      [
+       650,
+       820
+      ],
+      [
+       580,
+       720
+      ]
+     ]
+    },
+    "tentacle_side_l": {
+     "box": [
+      100,
+      640,
+      260,
+      810
+     ],
+     "pos": [
+      [
+       160,
+       740
+      ]
+     ]
+    },
+    "tentacle_side_r": {
+     "box": [
+      745,
+      640,
+      910,
+      815
+     ],
+     "pos": [
+      [
+       850,
+       740
+      ]
+     ]
+    },
+    "tentacle_front_l": {
+     "box": [
+      170,
+      568,
+      262,
+      665
+     ],
+     "pos": [
+      [
+       215,
+       610
+      ]
+     ]
+    },
+    "tentacle_front_r": {
+     "box": [
+      752,
+      575,
+      842,
+      665
+     ],
+     "pos": [
+      [
+       795,
+       615
+      ]
+     ]
+    }
+   },
+   "coord_size": [
+    1000,
+    1000
+   ]
+  }
+ }
+}

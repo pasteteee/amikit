@@ -62,7 +62,7 @@ replaces SAM with an exact polygon.
 | `views[].coverage` | share of the silhouette covered by part masks (1.0) |
 | `parts[].kind` | body, head, ear, arm, leg, tail, muzzle, face_feature, marking, clothing, clothing_detail, accessory, horn, wing, fin, other |
 | `parts[].parent` | the part it is attached to or worn on. The body is the only root |
-| `parts[].attach` | root, sewn, worn (garment on the toy), part_of (piece of a garment), embroidered, colour_zone, glued |
+| `parts[].attach` | root, sewn, worn (garment on the toy), part_of (piece of a garment), embroidered, colour_zone, glued, held (an accessory in a paw) |
 | `parts[].layer` | 0 is the toy, 1 is clothing, 2 is something on clothing |
 | `parts[].side`, `ordinal`, `pair` | the toy's own left/right. `ordinal` matches paired parts across views (left 0, right 1) |
 | `parts[].views[v].mask` | visible pixels (PNG, image size, 0/255) |
@@ -71,7 +71,7 @@ replaces SAM with an exact polygon.
 | `parts[].views[v].depth` | number of parts in front of it (0 means nothing hides it) |
 | `parts[].views[v].occluded_by` | ids of the parts that hide some of it |
 | `parts[].views[v].landmarks` | pixel points. All parts get `c` (centroid). Parts with a parent get `base_c` (where they meet it). Ears, tails, limbs, fins and horns get `tip`. A head also gets `eye_l`, `eye_r`, `nose`, `mouth`, `mouth_l` and `mouth_r` from its face features. Labeler-given points are added |
-| `checks[]` | `child_on_parent` checks that a part's outline touches its parent enough (sewn ≥ 12 %, embroidered/colour zone ≥ 35 %, failures name `mostly_on`); `pair` checks mirror pairs |
+| `checks[]` | `child_on_parent` checks that a part's outline touches its parent enough (held ≥ 5 %, sewn ≥ 12 %, embroidered/colour zone ≥ 35 %, failures name `mostly_on`). Sibling parts and background contact are neutral. A garment's contact with the toy it covers is neutral too. A joint hidden behind siblings gives `unverified: true`. `pair` checks mirror pairs |
 
 ```python
 from amikit.partmap import load
@@ -83,6 +83,10 @@ print(pm.tree())
 ```
 
 ## Examples (`examples/`)
+* `previews/<toy>/labels.json`: the 4-view AI previews (front, q34, side, back) of fox, woodland-fox (a mushroom
+  `held` by a paw), chibi-cat-frog-hoodie (frog eyes on the hood, kitten ears through it), bear-in-a-bee-costume
+  (wing on the sweater, antennae on the head) and jumbo-octopus (tentacles; which tentacle is which across views
+  is a best guess). The tables are in `previews/<toy>.py`; `python previews/<toy>.py` rewrites the labels.
 * `fox-guide`: the guide fox, one q34 view (cut-out). It has 16 parts and all checks pass.
 * `kitten-shark`: the AI preview of the kitten in a shark hoodie. It has 20 parts, and the teeth sit on the hood rim
   (45 % of their outline on the hood), so the check passes.

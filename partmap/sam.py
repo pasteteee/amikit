@@ -66,9 +66,28 @@ class Sam:
             "input_boxes": (np.array(box if box is not None else [0, 0, self.w, self.h], np.float32) * s).reshape(1, 1, 4),
         }
         iou, masks, _ = self.dec.run(None, feeds)
-        k = int(np.argmax(iou[0, 0]))
-        low = masks[0, 0, k]  # logits at SIZE/4
-        up = np.asarray(Image.fromarray(low.astype(np.float32), "F").resize((SIZE, SIZE), Image.BILINEAR))
-        up = up[: self.nh, : self.nw]
-        full = np.asarray(Image.fromarray(up, "F").resize((self.w, self.h), Image.BILINEAR))
-        return full > 0, float(iou[0, 0, k])
+        best, best_score, best_iou = None, -1.0, 0.0
+        for k in range(masks.shape[2]):
+            low = masks[0, 0, k]  # logits at SIZE/4
+            up = np.asarray(Image.fromarray(low.astype(np.float32), "F").resize((SIZE, SIZE), Image.BILINEAR))
+            up = up[: self.nh, : self.nw]
+            m = np.asarray(Image.fromarray(up, "F").resize((self.w, self.h), Image.BILINEAR)) > 0
+            # SAM's own quality guess, times how well the mask fills the labeller's box (a part fills its box)
+            score = float(iou[0, 0, k]) * (_box_agreement(m, box) if box is not None else 1.0)
+            if score > best_score:
+                best, best_score, best_iou = m, score, float(iou[0, 0, k])
+        return best, best_iou
+
+
+def _box_agreement(m: np.ndarray, box) -> float:
+    """IoU of the mask's bounding box with the prompt box."""
+    ys, xs = np.nonzero(m)
+    if len(xs) == 0:
+        return 0.0
+    a = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+    b = box
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
