@@ -75,6 +75,10 @@ def _form(p):
     elif p.get("thickness_mm"):
         f["thickness_mm"] = float(p["thickness_mm"])
         f["stuff"] = "none" if kind in ("clothing", "scarf", "bandana") else "light"
+    elif kind in ("wing",):
+        # a wing is a flat double layer, whatever its outline's depth guess says
+        f["thickness_mm"] = 4.0
+        f["stuff"] = "light"
     elif kind in ("ear",):
         f["stuff"] = "light"
     else:
@@ -222,7 +226,7 @@ def _measured_extent(p, colour):
     return float(a[:, 0].min()), float(a[:, 0].max()), float(a[:, 1].min()), float(a[:, 1].max())
 
 
-def _designed_zones(p, face, light="sand", dark="chocolate"):
+def _designed_zones(p, face, light="sand", dark="chocolate", pal_names=()):
     """Clean, symmetric colour zones in the places the measured (one-view, noisy) zones show, drawn the way a
     designer writes them: a face mask = a cheek band from the eyes' height to the chin with a narrow V of the main
     colour coming down to the nose; a belly = a wide oval; an ear = a dark tip and a light inner triangle on its
@@ -265,6 +269,28 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
     if kind == "tail":
         ext = _measured_extent(p, light)
         return [{"s_mm": [0.0, min(ext[1], 0.3 * L) if ext else 0.3 * L], "colour": light}]
+    if kind in ("clothing",) and "yellow" in [z.get("colour") for z in (p.get("colour_zones") or {}).get("zones", [])] \
+            and any(c in pal_names for c in ("black", "chocolate")):
+        # a bee costume: even yellow / black stripes, a few rounds each, over the middle of the piece
+        blk = "black" if "black" in pal_names else "chocolate"
+        n = max(3, int(round(0.8 * L / 11.0)))
+        a, b = 0.1 * L, 0.9 * L
+        edges = np.linspace(a, b, n + 1)
+        return [{"s_mm": [round(float(edges[i]), 1), round(float(edges[i + 1]), 1)], "colour": "yellow" if i % 2 == 0 else blk}
+                for i in range(n)]
+    if "mushroom" in p["id"] or kind == "mushroom":
+        prof = np.asarray(p["profile"], float)
+        r = np.maximum(prof[:, 1], prof[:, 2])
+        s_cap0 = float(prof[int(np.argmax(r)), 0]) - 0.25 * L
+        cap_at_end = float(prof[int(np.argmax(r)), 0]) > 0.5 * L
+        lo, hi = (max(0.0, s_cap0), L) if cap_at_end else (0.0, min(L, s_cap0 + 0.5 * L))
+        red = (p.get("colour_zones") or {}).get("main_colour", "red")
+        out = [{"s_mm": [0.0, L], "colour": light}, {"s_mm": [round(lo, 1), round(hi, 1)], "colour": red}]
+        sc = 0.5 * (lo + hi)
+        for az in (0, 72, 144, -72, -144, 36):
+            out.append({"shape_s": _ellipse_poly(sc + (0.12 * (hi - lo) if az % 72 else 0), az, 0.12 * (hi - lo), 14, 12),
+                        "colour": light})
+        return out
     if kind in ("clothing", "scarf", "bandana", "leg"):
         return []
     return None
@@ -319,7 +345,7 @@ def _face(items, byid, stitch_mm=5.6):
         if t == "safety_eye":
             out.append({"type": "safety_eye", "on": on, "at": {"s_mm": f["s_mm"], "az": f["az_deg"]},
                         "size_mm": f.get("size_mm", 12), "highlight": True, "sink": 0.45})
-        elif t in ("brow", "mouth", "line", "stitch"):
+        elif t in ("brow", "mouth", "line", "stitch", "embroidered_eye"):
             pts = f.get("line") or []
             if len(pts) >= 2:
                 out.append({"type": "stitch", "on": on, "points_s": [[float(s), float(a)] for s, a in pts],
@@ -389,7 +415,7 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
                 "form": _form(p)}
         part["end"] = part["form"]["end"]
         part["stuff"] = part["form"]["stuff"]
-        z = _designed_zones(p, sf.get("face", []), light=light, dark=dark) if clean_zones else None
+        z = _designed_zones(p, sf.get("face", []), light=light, dark=dark, pal_names=tuple(colours)) if clean_zones else None
         if z is None:
             z = _zones(p)
         if z:
