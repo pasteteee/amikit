@@ -243,7 +243,7 @@ def _legal(c, c0):
     return c
 
 
-def profile_moves(part: dict):
+def profile_moves(part: dict, k: float = 1.0):
     """(label, new rounds, width factor, length factor) for one reshapeable part."""
     R = _expand(part)
     n = np.array([r.n for r in R], float)
@@ -254,18 +254,18 @@ def profile_moves(part: dict):
     w = n / n.max()
     imax = int(np.argmax(n))
     # loops are kept by index; only moves that keep the number of rounds may keep blo/flo rounds exactly
-    for f, lab in ((1.08, "wider"), (0.93, "narrower")):
+    for f, lab in ((1 + 0.08 * k, "wider"), (1 - 0.07 * k, "narrower")):
         c = _legal(n * (1 + (f - 1) * w ** 2), n[0])
         out.append((lab, _write(first, R, c), f, 1.0))
     L = len(n)
     s = np.linspace(0, 1, L)
-    for g, lab in ((0.8, "widest toward start"), (1.25, "widest toward end")):
+    for g, lab in ((0.8 ** k, "widest toward start"), (1.25 ** k, "widest toward end")):
         c = _legal(np.interp(s ** g, s, n), n[0])
         out.append((lab, _write(first, R, c), 1.0, 1.0))
     for side in ("start", "end"):
         ramp = np.clip((imax - np.arange(L)) / max(imax, 1), 0, 1) if side == "start" else \
             np.clip((np.arange(L) - imax) / max(L - 1 - imax, 1), 0, 1)
-        for f, lab in ((0.88, "taper"), (1.1, "fill")):
+        for f, lab in ((1 - 0.12 * k, "taper"), (1 + 0.1 * k, "fill")):
             c = _legal(n * (1 - (1 - f) * ramp), n[0])
             out.append((f"{lab} {side}", _write(first, R, c), 1.0, 1.0))
     plateau = [i for i in range(1, L) if n[i] >= 0.95 * n.max()]
@@ -344,29 +344,36 @@ def face_locks(spec: dict):
             eyes.add(on)
         else:
             feats.add(on)
-    return feats - eyes, eyes
+    on = {e["part"]: e.get("on") for e in spec.get("assembly", [])}
+    dirs = set()
+    for p in eyes:                      # the eyes' part and what carries it (a face patch on a hood) keep their tilt
+        seen = set()
+        while p and p not in seen and on.get(p):
+            dirs.add(p); seen.add(p); p = on.get(p)
+    return feats - eyes, dirs
 
 
-def placement_moves(e: dict, lock_all: bool, lock_dir: bool):
+def placement_moves(e: dict, lock_all: bool, lock_dir: bool, k: float = 1.0):
     if lock_all:
         return []
     mv = []
     at = e.get("at") or {}
     if isinstance(at.get("round"), (int, float)):
-        for d in (-1.0, 1.0):
+        for d in (-round(k), round(k)):
             mv.append((f"round {d:+g}", dict(e, at=dict(at, round=round(float(at["round"]) + d, 2)))))
     if isinstance(at.get("az"), (int, float)):
-        for d in (-8.0, 8.0):
+        for d in (-8.0 * k, 8.0 * k):
             mv.append((f"az {d:+g}", dict(e, at=dict(at, az=round(float(at["az"]) + d, 2)))))
-    if e.get("dir") is not None and not lock_dir:
+    pole = at.get("round") in ("end", "start")         # stacked on the parent's pole (a head, a cap): stays upright
+    if e.get("dir") is not None and not lock_dir and not pole:
         dv = np.asarray(e["dir"], float)
         for name, ax in (("x", [1, 0, 0]), ("y", [0, 1, 0]), ("z", [0, 0, 1])):
             if abs(np.dot(dv / np.linalg.norm(dv), ax)) > 0.97:
                 continue
-            for d in (-10.0, 10.0):
+            for d in (-10.0 * k, 10.0 * k):
                 mv.append((f"dir {name}{d:+g}", dict(e, dir=[round(float(x), 4) for x in _rot(ax, d) @ dv])))
     if isinstance(e.get("sink"), (int, float)):
-        for d in (-2.0, 2.0):
+        for d in (-2.0 * k, 2.0 * k):
             mv.append((f"sink {d:+g}", dict(e, sink=round(max(0.0, float(e["sink"]) + d), 2))))
     return mv
 
@@ -400,7 +407,8 @@ def fit(spec: dict, views, passes: int = 2, budget: int = 400, shape=True, place
     def better(s):
         return s is not None and np.mean(s) > np.mean(s0) + MIN_GAIN and min(np.array(s) - np.array(base)) > -DROP
 
-    for _ in range(passes):
+    for ps in range(passes):
+        k = 2.5 if ps == 0 and passes > 1 else 1.0      # coarse first: big turns / reshapes escape local optima
         n_before = len(steps)
         for pid in order:
             part = next((p for p in best["parts"] if p["id"] == pid), None)
@@ -409,7 +417,7 @@ def fit(spec: dict, views, passes: int = 2, budget: int = 400, shape=True, place
             if shape and pid not in locked and reshapeable(part):
                 for _k in range(3):
                     took = False
-                    for lab, rounds, fw, fl in profile_moves(part):
+                    for lab, rounds, fw, fl in profile_moves(part, k):
                         if evals >= budget:
                             break
                         if not (WIDTH_LIMITS[0] <= wf[pid] * fw <= WIDTH_LIMITS[1]
@@ -436,7 +444,7 @@ def fit(spec: dict, views, passes: int = 2, budget: int = 400, shape=True, place
                 for _k in range(3):
                     e = best["assembly"][i]
                     took = False
-                    for lab, ne in placement_moves(e, pid in locked, pid in dir_locked):
+                    for lab, ne in placement_moves(e, pid in locked, pid in dir_locked, k):
                         if evals >= budget:
                             break
                         cand = copy.deepcopy(best)
@@ -448,7 +456,7 @@ def fit(spec: dict, views, passes: int = 2, budget: int = 400, shape=True, place
                             break
                     if not took:
                         break
-        if len(steps) == n_before or evals >= budget:
+        if (len(steps) == n_before and k == 1.0) or evals >= budget:
             break
     sc.close()
     log(f"after {['%.3f' % x for x in s0]} mean {np.mean(s0):.3f} ({evals} builds)")
@@ -460,7 +468,7 @@ def main(argv=None):
     ap.add_argument("spec"), ap.add_argument("out")
     ap.add_argument("--views", nargs="*", default=[], help="picture:azimuth (without --partmap)")
     ap.add_argument("--partmap", help="part-map folder: its silhouettes and part masks are the concept")
-    ap.add_argument("--passes", type=int, default=2)
+    ap.add_argument("--passes", type=int, default=3)
     ap.add_argument("--budget", type=int, default=400)
     ap.add_argument("--no-shape", action="store_true")
     ap.add_argument("--no-place", action="store_true")

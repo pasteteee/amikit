@@ -38,7 +38,7 @@ _FS = """
 #version 330
 uniform vec3 cam; uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_dir;
 uniform sampler2D shadow_map; uniform float shadow_texel; uniform float exposure; uniform vec3 bg_col; uniform float floor_fade;
-uniform float transparent; uniform float relief_k; uniform float leg_r; uniform float ply_n; uniform float ply_tilt; uniform float leg_open; uniform float ply_depth; uniform float leg_y0; uniform float leg_y1; uniform float row_drop; uniform float relief_light; uniform float cav_min; uniform float prof_k; uniform float stagger; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px;
+uniform float transparent; uniform float relief_k; uniform float leg_r; uniform float ply_n; uniform float ply_tilt; uniform float leg_open; uniform float ply_depth; uniform float leg_y0; uniform float leg_y1; uniform float row_drop; uniform float relief_light; uniform float cav_min; uniform float prof_k; uniform float stagger; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px; uniform float soft_look;
 in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in float v_ao; in float v_h; in float v_mat; in vec4 v_ls;
 in vec3 v_nb; in vec2 v_uv; in float v_amp;
 out vec4 frag;
@@ -85,7 +85,7 @@ void main(){
     cavity = sy.w;
     // seen from afar (a stitch ~10 px or less) a photo shows the fabric as a fine even texture: calm the relief
     far_k = smoothstep(0.05, 0.14, fw);
-    float hw = v_amp * relief_k * mix(1.0, 0.55, far_k) * (hpx - 0.45);
+    float hw = v_amp * relief_k * mix(1.0, 0.55, far_k) * mix(1.0, 0.72, soft_look) * (hpx - 0.45);
     nb_keep = Nb;
     vec3 dpdx = dFdx(v_pos), dpdy = dFdy(v_pos);
     float dhdx = dFdx(hw), dhdy = dFdy(hw);
@@ -97,7 +97,13 @@ void main(){
   }
   if(dot(N,V) < 0.0 && v_mat < 3.5) N = -N;
   vec3 alb = to_lin(v_col);
-  float sh = mix(0.56, 1.0, shadow());   // big soft boxes: shadows are soft and never black (photo-studio look)
+  // soft look (AI-photo yarn): colours a touch lighter and calmer, studio shadows lifted
+  if(v_mat < 0.5 || v_mat > 2.5 && v_mat < 3.5){
+    float lum = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+    alb = mix(alb, vec3(lum), 0.03 * soft_look);
+    alb = mix(alb, vec3(1.0), 0.015 * soft_look);
+  }
+  float sh = mix(mix(0.56, 0.62, soft_look), 1.0, shadow());   // big soft boxes: shadows are soft and never black (photo-studio look)
   float ao = v_ao;
   vec3 col;
   vec3 keyc = vec3(1.0,0.96,0.90)*2.35; vec3 fillc = vec3(0.95,0.93,0.98)*0.72; vec3 rimc = vec3(1.0,0.97,0.93)*0.75;
@@ -117,8 +123,8 @@ void main(){
     // a groove keeps ~45 % of the light and turns a deeper, more saturated shade of the yarn
     vec3 deep = pow(max(yalb, vec3(1e-4)), vec3(1.35));
     vec3 base = mix(yalb, deep, cv * 0.55);
-    float occl = mix(1.0, cav_min, cv * cv) * mix(1.0, ao, 0.55);
-    col = base * (keyc*dk*sh + fillc*df + amb*1.22) * occl;
+    float occl = mix(1.0, mix(cav_min, 0.8, soft_look), cv * cv) * mix(1.0, ao, mix(0.55, 0.32, soft_look));
+    col = base * (keyc*dk*sh + fillc*df + amb*mix(1.22, 0.86, soft_look)) * occl;
     // strands are lit by the key across their own roundness more than the soft studio shows on big forms
     if(st){
       vec3 nbf = (dot(nb_keep, V) < 0.0) ? -nb_keep : nb_keep;
@@ -128,12 +134,18 @@ void main(){
     // sheen: cotton plies catch the key light as soft streaks across the strand
     vec3 H = normalize(key_dir + V);
     float sheen = pow(max(dot(N, H), 0.0), 9.0) * (st ? crown_ply : 0.4);
-    col += mix(yalb, vec3(1.0), 0.45) * keyc * sheen * 0.075 * sh * ao;
+    col += mix(yalb, vec3(1.0), 0.45) * keyc * sheen * mix(0.075, 0.11, soft_look) * sh * ao;
+    // soft look: a broad satin sheen over the forms (mercerised cotton in a photo), not only on the plies
+    col += mix(yalb, vec3(1.0), 0.6) * keyc * pow(max(dot(nb_keep, H), 0.0), 6.0) * 0.045 * soft_look * sh * ao;
     // nap: short fibres light up along the silhouette
     vec3 nbv = st ? ((dot(nb_keep, V) < 0.0) ? -nb_keep : nb_keep) : N;
     float fres = pow(1.0 - max(dot(nbv, V), 0.0), 3.0);
     float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.8) * fres;
     col += mix(yalb, vec3(1.0, 0.97, 0.93), 0.4) * (fres * 0.14 * (1.0 - cv) + rim * 0.30) * ao;
+    // soft look: fuzz - loose fibres catch light where the surface turns away, broken up like a halo of nap
+    float fz = vnoise(gl_FragCoord.xy * 0.9) * 0.6 + vnoise(gl_FragCoord.xy * 0.23) * 0.4;
+    float edge = pow(1.0 - max(dot(nbv, V), 0.0), 2.0);
+    col += mix(yalb, vec3(1.0, 0.98, 0.95), 0.25) * edge * (0.05 + 0.16 * fz) * soft_look * mix(0.6, 1.0, ao);
   } else if(v_mat < 1.5){
     // glossy plastic (safety eyes, noses)
     float dk = max(dot(N,key_dir),0.0);
@@ -145,6 +157,12 @@ void main(){
     float soft = smoothstep(0.80, 0.97, dot(R, normalize(key_dir+vec3(0.0,0.3,0.0))))*0.6*sh;
     float env = 0.015 + 0.35*pow(1.0-max(dot(N,V),0.0),5.0);
     col += vec3(1.0)*(spec + soft*0.2) + mix(gnd,sky,R.y*0.5+0.5)*env*ao*1.5;
+    // soft look: the big round catchlight of a toy photo's softbox, sharp-edged, upper side of the eye
+    // fixed to the camera (photographers place it there): up and a little to the side of the eye's centre
+    vec3 cdir = normalize(V + normalize(cross(V, vec3(0.0, 1.0, 0.0))) * 0.28 + vec3(0.0, 0.62, 0.0));
+    float cl = smoothstep(0.952, 0.962, dot(N, cdir));
+    float cl2 = smoothstep(0.985, 0.99, dot(N, normalize(V - normalize(cross(V, vec3(0.0, 1.0, 0.0))) * 0.25 - vec3(0.0, 0.42, 0.0))));
+    col = mix(col, vec3(1.0), clamp((cl + 0.6 * cl2) * soft_look, 0.0, 1.0));
     // a glass / acrylic eye: the key light refracts through the dome and lights the iris on the far side
     // (the warm glow low in a brown eye of a photo); a black eye shows almost none of it
     vec3 kf = normalize(key_dir - dot(key_dir, V) * V);
@@ -179,7 +197,9 @@ void main(){
     col = mix(fl, to_lin(bg_col), fade);
   }
   // filmic-ish tone map; exposure calibrated so a lit front surface shows the yarn's photo colour
-  if(v_mat < 3.5) col *= exposure;
+  if(v_mat < 3.5) col *= exposure * (1.0 + 0.2 * soft_look);
+  // soft look: the warm grade of a studio toy photo (whites read cream, not blue-white)
+  if(v_mat < 3.5) col *= mix(vec3(1.0), vec3(1.0, 0.965, 0.9), soft_look);
   // linear up to 0.8, then a soft shoulder: yarn colours come out as entered (see calibrate.py)
   vec3 hi = 0.8 + 0.2*(1.0 - exp(-(col-0.8)/0.2));
   col = mix(col, hi, step(0.8, col));
@@ -341,7 +361,11 @@ class Renderer:
         self.prof_k = 1.2
         self.stagger = 0.0
         self.shadow_k = 0.8              # contact shadow radius x the toy's radius (transparent previews)
+        self.soft_look = float(_os.environ.get("AMIKIT_LOOK_SOFT", "1"))   # 0 = the classic look
         self.relief_k = 1.6              # per-pixel relief height x the mesh's relief amplitude (plump yarn)
+        if self.soft_look > 0:
+            # soft look: plump smooth strands (a photo's yarn reads as round bulbs, not as ply grain)
+            self.ply_depth, self.leg_r, self.prof_k = 0.06, 0.38, 0.85
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
         self.ctx.enable(moderngl.DEPTH_TEST)
@@ -526,6 +550,8 @@ class Renderer:
         p["bg_col"].value = tuple(bgc); p["exposure"].value = float(self.exposure); p["floor_fade"].value = float(self.radius * 3.2)
         p["transparent"].value = 1.0 if transparent else 0.0
         p["relief_k"].value = float(self.relief_k)
+        if "soft_look" in p:
+            p["soft_look"].value = float(self.soft_look)
         for k_ in ("leg_r", "ply_n", "ply_tilt", "leg_open", "ply_depth", "leg_y0", "leg_y1", "row_drop", "relief_light", "cav_min", "prof_k", "stagger"):
             if k_ in p:
                 p[k_].value = float(getattr(self, k_))
