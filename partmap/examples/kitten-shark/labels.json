@@ -1,0 +1,52 @@
+{
+ "toy": "kitten-shark",
+ "labeler": "claude (agent, by eye on a 1024 grid)",
+ "parts": [
+  {"id": "body", "label": "kitten body (hidden under the hoodie)", "kind": "body", "colour": "#e8a868"},
+  {"id": "head", "label": "kitten head (face seen in the hood opening)", "kind": "head", "parent": "body", "attach": "sewn", "colour": "#e8a868"},
+  {"id": "eye_l", "label": "left eye", "kind": "face_feature", "parent": "head", "side": "left", "pair": "eye_r", "colour": "#101010"},
+  {"id": "eye_r", "label": "right eye", "kind": "face_feature", "parent": "head", "side": "right", "pair": "eye_l", "colour": "#101010"},
+  {"id": "nose", "label": "pink nose", "kind": "face_feature", "parent": "head", "attach": "embroidered", "colour": "#f0a0b0"},
+  {"id": "mouth", "label": "embroidered w mouth", "kind": "face_feature", "parent": "head", "attach": "embroidered", "colour": "#101010"},
+  {"id": "whiskers_l", "label": "left whiskers", "kind": "face_feature", "parent": "head", "attach": "embroidered", "side": "left", "colour": "#101010"},
+  {"id": "paw_l", "label": "left paw (kitten hand out of the sleeve)", "kind": "arm", "parent": "body", "side": "left", "pair": "paw_r", "colour": "#e8a868"},
+  {"id": "paw_r", "label": "right paw (kitten hand out of the sleeve)", "kind": "arm", "parent": "body", "side": "right", "pair": "paw_l", "colour": "#e8a868"},
+  {"id": "foot_l", "label": "left foot sole", "kind": "leg", "parent": "body", "side": "left", "pair": "foot_r", "colour": "#e8a868"},
+  {"id": "foot_r", "label": "right foot sole", "kind": "leg", "parent": "body", "side": "right", "pair": "foot_l", "colour": "#e8a868"},
+  {"id": "hoodie", "label": "shark onesie torso", "kind": "clothing", "parent": "body", "attach": "worn", "layer": 1, "colour": "#6f8496"},
+  {"id": "hoodie_belly", "label": "white shark belly", "kind": "marking", "parent": "hoodie", "attach": "colour_zone", "layer": 1, "colour": "#f4f2ee"},
+  {"id": "hood", "label": "shark hood", "kind": "clothing", "parent": "hoodie", "attach": "part_of", "layer": 1, "colour": "#6f8496", "placement": "worn over the kitten head, face opening at the front"},
+  {"id": "teeth", "label": "white shark teeth", "kind": "clothing_detail", "parent": "hood", "attach": "sewn", "layer": 2, "colour": "#f4f2ee", "placement": "a row along the TOP rim of the hood's face opening, pointing down onto the forehead"},
+  {"id": "fin", "label": "dorsal fin", "kind": "fin", "parent": "hood", "attach": "sewn", "layer": 2, "colour": "#6f8496", "placement": "top of the hood, centre line"},
+  {"id": "sleeve_l", "label": "left sleeve", "kind": "clothing", "parent": "hoodie", "attach": "part_of", "layer": 1, "side": "left", "pair": "sleeve_r", "colour": "#6f8496"},
+  {"id": "sleeve_r", "label": "right sleeve", "kind": "clothing", "parent": "hoodie", "attach": "part_of", "layer": 1, "side": "right", "pair": "sleeve_l", "colour": "#6f8496"},
+  {"id": "trouser_l", "label": "left onesie leg", "kind": "clothing", "parent": "hoodie", "attach": "part_of", "layer": 1, "side": "left", "pair": "trouser_r", "colour": "#6f8496"},
+  {"id": "trouser_r", "label": "right onesie leg", "kind": "clothing", "parent": "hoodie", "attach": "part_of", "layer": 1, "side": "right", "pair": "trouser_l", "colour": "#6f8496"}
+ ],
+ "views": {
+  "q34": {
+   "image": "q34.webp", "azimuth_deg": 30, "elevation_deg": 8, "camera": {"fov_deg": 25},
+   "prompts": {
+    "fin": {"box": [508, 86, 652, 275], "pos": [[600, 160], [560, 240]]},
+    "hood": {"box": [266, 262, 784, 614], "pos": [[710, 430], [560, 300], [285, 470], [480, 595]], "neg": [[450, 450], [600, 450]]},
+    "teeth": {"box": [304, 332, 602, 400], "pos": [[330, 368], [393, 357], [460, 362], [522, 370], [572, 378]], "neg": [[450, 415], [430, 320]]},
+    "head": {"box": [294, 352, 682, 592], "pos": [[450, 530], [600, 430], [340, 520]], "neg": [[393, 357], [522, 370]]},
+    "eye_r": {"box": [297, 401, 356, 478], "pos": [[326, 440]]},
+    "eye_l": {"box": [477, 413, 557, 491], "pos": [[516, 452]]},
+    "nose": {"box": [382, 465, 433, 512], "pos": [[408, 485]]},
+    "mouth": {"box": [378, 510, 446, 546], "pos": [[395, 530], [430, 530]]},
+    "whiskers_l": {"box": [606, 466, 662, 528], "pos": [[635, 485], [635, 518]]},
+    "hoodie": {"box": [330, 598, 712, 902], "pos": [[610, 700], [400, 640], [600, 860]]},
+    "hoodie_belly": {"box": [378, 662, 582, 872], "pos": [[450, 740], [440, 840]]},
+    "sleeve_r": {"box": [304, 622, 402, 762], "pos": [[350, 680]]},
+    "paw_r": {"box": [302, 722, 354, 772], "pos": [[325, 748]]},
+    "sleeve_l": {"box": [618, 636, 714, 800], "pos": [[668, 715]]},
+    "paw_l": {"box": [626, 762, 706, 830], "pos": [[665, 797]]},
+    "trouser_r": {"box": [328, 762, 442, 862], "pos": [[385, 810]]},
+    "foot_r": {"box": [270, 773, 347, 874], "pos": [[305, 825]]},
+    "trouser_l": {"box": [518, 782, 600, 906], "pos": [[575, 848]]},
+    "foot_l": {"box": [460, 803, 572, 914], "pos": [[515, 858]]}
+   }
+  }
+ }
+}
