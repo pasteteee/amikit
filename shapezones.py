@@ -36,7 +36,12 @@ def _same_yarn(c1, c2, de):
     if min(ch1, ch2) < 12:
         return np.linalg.norm(c1 - c2) < de
     dh = abs((math.degrees(math.atan2(c1[2], c1[1]) - math.atan2(c2[2], c2[1])) + 180) % 360 - 180)
-    return dh < 14 and max(ch1, ch2) / min(ch1, ch2) < 2.0
+    lr = max(c1[0], c2[0]) / max(min(c1[0], c2[0]), 1.0)
+    cr = max(ch1, ch2) / min(ch1, ch2)
+    if lr > 2.5 and cr < 0.5 * lr:
+        # far darker but nearly as saturated: a dark yarn (brown socks under cream), not a shadow
+        return False
+    return dh < 14 and cr < 2.0
 
 
 def _palette(imgs, views, parts, k=14, seed=0, merge_de=16.0):
@@ -73,7 +78,7 @@ def _lit(Xi, fallback):
     return np.median(Xi[lum >= np.percentile(lum, 60)], 0)
 
 
-def _palette_anchored(imgs, views, parts, anchors, seed=0, far_de=28.0, k_extra=4):
+def _palette_anchored(imgs, views, parts, anchors, seed=0, far_de=24.0, k_extra=5):
     """Palette seeded by the part map's colours: every toy pixel goes to the nearest named colour by hue and
     chroma (lightness counts a quarter, so the shade of a yarn stays that yarn); pixels far from all of them form
     extra colours (a tail tip the labeler did not name). Each colour = the lit 40 % of its pixels."""
@@ -93,7 +98,7 @@ def _palette_anchored(imgs, views, parts, anchors, seed=0, far_de=28.0, k_extra=
     lab = d.argmin(1)
     far = d.min(1) > far_de
     cols = [X[(lab == i) & ~far] for i in range(len(A))]
-    if far.sum() > 0.01 * len(X):
+    if far.sum() > 0.004 * len(X):
         Lf, Xf = L[far], X[far]
         rng = np.random.default_rng(seed)
         C = Lf[rng.choice(len(Lf), min(k_extra, len(Lf)), replace=False)]
@@ -101,7 +106,7 @@ def _palette_anchored(imgs, views, parts, anchors, seed=0, far_de=28.0, k_extra=
             lf = np.argmin((((Lf[:, None] - C[None]) * w) ** 2).sum(-1), 1)
             C = np.array([Lf[lf == i].mean(0) if (lf == i).any() else C[i] for i in range(len(C))])
         for i in range(len(C)):
-            if (lf == i).sum() > 0.01 * len(X):
+            if (lf == i).sum() > 0.004 * len(X):
                 cols.append(Xf[lf == i])
     nl = _yarn_names()
     pal = {}

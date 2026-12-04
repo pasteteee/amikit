@@ -173,7 +173,174 @@ def load_partmap(d, height_mm=200.0, trust=None, slack=0.025, az_override=None):
             mids = [(np.where(m[y])[0].min() + np.where(m[y])[0].max()) / 2 for y in rows]
             v.x0 = float(np.median(mids)) if mids else float(np.where(m)[1].mean())
     _register(views, sils, parts, pm)
+    _wrap_kinds(parts)
+    parts = _split_two_tone(parts, pm, d)
     return views, sils, parts
+
+
+def _split_two_tone(parts, pm, d, min_de=35.0, min_frac=0.15):
+    """An accessory of two clearly different yarns in two blocks (a mushroom: red cap, cream stem) is two crochet
+    pieces: split by colour in every view. The more saturated block is the cap (sewn onto the stem); the stem keeps
+    the accessory's parent."""
+    from .shapezones import _lab, _smooth
+    paths = {}
+    for v in pm["views"]:
+        ip = v.get("image")
+        if not ip:
+            continue
+        for cand in (ip, str(Path(d) / ip), ip.replace("/mnt/attach/project-files", "/mnt/project-files")):
+            if Path(cand).exists():
+                paths[v["id"]] = cand
+                break
+    out = []
+    for p in parts:
+        if p.get("kind") != "accessory" or not p["masks"] or not paths:
+            out.append(p)
+            continue
+        vid = max((k for k in p["visible"] if k in paths), key=lambda k: p["visible"][k].sum(), default=None)
+        if vid is None:
+            out.append(p)
+            continue
+        imgs = {}
+
+        def lab_of(k):
+            if k not in imgs:
+                imgs[k] = _lab(_smooth(np.asarray(Image.open(paths[k]).convert("RGB"), float)).reshape(-1, 3)).reshape(
+                    *p["visible"][k].shape, 3)
+            return imgs[k]
+        L = lab_of(vid)[p["visible"][vid]]
+        C = L[[np.argmin(L[:, 0]), np.argmax(L[:, 0])]].copy()
+        for _ in range(20):
+            lab = np.argmin(((L[:, None] - C[None]) ** 2).sum(-1), 1)
+            C = np.array([L[lab == i].mean(0) if (lab == i).any() else C[i] for i in range(2)])
+        frac = np.bincount(lab, minlength=2) / len(L)
+        if np.linalg.norm(C[0] - C[1]) < min_de or frac.min() < min_frac:
+            out.append(p)
+            continue
+        cap_i = int(np.argmax(np.hypot(C[:, 1], C[:, 2])))
+        base = p["id"]
+        cap = {k: v for k, v in p.items() if k not in ("masks", "visible", "surface_visible", "_occ", "front_of_parent")}
+        named = "mushroom" in base.lower()
+        cap["colour"] = None
+        stem = dict(cap)
+        stem.update(id=base + ("_stem" if named else "_1"), split_from=base)
+        cap.update(id=base + ("_cap" if named else "_2"), parent=stem["id"], attach="sewn", split_from=base)
+        if named:   # a mushroom stands upright: the cap is a dome worked from its top, the stem from its foot
+            cap["_orig_kind"], cap["kind"] = cap["kind"], "head"
+            stem["_orig_kind"], stem["kind"] = stem["kind"], "body"
+        for q in (stem, cap):
+            q["masks"], q["visible"], q["surface_visible"], q["front_of_parent"] = {}, {}, {}, {}
+        for k, vm in p["visible"].items():
+            if k not in paths or not vm.any():
+                continue
+            Lk = lab_of(k)
+            dd = ((Lk[..., None, :] - C[None, None]) ** 2).sum(-1)
+            is_cap = (np.argmin(dd, -1) == cap_i) & vm
+            is_cap = ndimage.binary_opening(is_cap, iterations=2)
+            lb, n = ndimage.label(is_cap)
+            if n > 1:
+                is_cap = lb == (np.argmax(np.bincount(lb.ravel())[1:]) + 1)
+            is_stem = vm & ~ndimage.binary_dilation(is_cap, iterations=1)
+            is_stem = ndimage.binary_opening(is_stem, iterations=2)
+            lb, n = ndimage.label(is_stem)
+            if n > 1:
+                is_stem = lb == (np.argmax(np.bincount(lb.ravel())[1:]) + 1)
+            # a stem joins the cap and is a real block, not a spot on the cap seen through
+            if is_stem.sum() < 0.08 * vm.sum() or not (ndimage.binary_dilation(is_cap, iterations=4) & is_stem).any():
+                is_stem = np.zeros_like(vm)
+            for q, m in ((cap, is_cap), (stem, is_stem)):
+                if m.sum() > 30:
+                    q["masks"][k] = m
+                    q["visible"][k] = m
+                    q["surface_visible"][k] = m
+                    q["front_of_parent"][k] = p["front_of_parent"].get(k, True)
+        if len(stem["masks"]) > 1:
+            # a stem seen beside a hand in a couple of views: its clearest view alone (thin parts misregister)
+            best = max(stem["masks"], key=lambda k: stem["masks"][k].sum())
+            for key in ("masks", "visible", "surface_visible", "front_of_parent"):
+                stem[key] = {best: stem[key][best]}
+        if not stem["masks"] or not cap["masks"]:
+            # one block is only spots or a hand in front: not two pieces
+            out.append(p)
+            continue
+        out += [q for q in (stem, cap) if q["masks"]]
+    return out
+
+
+def _mushroom_stems(fitted):
+    """A mushroom whose stem the pictures never show (a paw holds it): the cap is measured, the stem is estimated
+    from the cap (radius 0.4 of the cap's, length 0.6 of its width) and marked as not seen."""
+    for f in fitted.values():
+        fid = str(f.get("id", "")).lower()
+        if "mushroom" not in fid or fid.endswith(("_cap", "_stem")):
+            continue
+        prof = np.asarray(f["profile"], float)
+        r = float(max(prof[:, 1].max(), prof[:, 2].max()))
+        f["role"] = "cap"
+        f["stem_estimate"] = {"seen": False, "radius_mm": round(0.4 * r, 1), "length_mm": round(1.2 * r, 1),
+                              "note": "stem hidden in every view; sewn under the cap's centre"}
+    return fitted
+
+
+def _wrap_kinds(parts):
+    """Garments that wrap the toy are fitted like what they wrap: a costume or hoodie worn on the body as an
+    upright body (start bottom, axis up), a hood as a head (start top, axis down). Small worn things (a scarf)
+    stay flat pieces."""
+    by = {p["id"]: p for p in parts}
+    root = next((p for p in parts if not p.get("parent")), None)
+
+    def area(p):
+        return max((float(m.sum()) for m in p["masks"].values()), default=0.0)
+    for p in parts:
+        if p.get("kind") not in ("clothing",) or not p["masks"]:
+            continue
+        pid = str(p.get("id", "")).lower()
+        par = by.get(p.get("parent"))
+        # a garment over the head (a hood, a hat that covers it): by name or by covering much of a head parent
+        if ("hood" in pid and "hoodie" not in pid) or (
+                par is not None and par.get("kind") == "head" and p.get("attach") in ("worn", "sewn", None)
+                and area(p) >= 0.5 * max(area(par), 1.0)):
+            p["_orig_kind"], p["kind"] = p["kind"], "head"
+            continue
+        if par is not None and par.get("kind") != "body" and par is not root:
+            continue
+        body = par if par is not None else root
+        if p.get("attach") == "worn" and body is not None and area(p) >= 0.35 * max(area(body), 1.0):
+            p["_orig_kind"], p["kind"] = p["kind"], "body"
+            _shell_masks(p, body, [q for q in parts if q.get("parent") == body["id"] and q.get("kind") == "leg"])
+    for p in parts:
+        if p.get("_orig_kind") and p["kind"] == "head" and p.get("_orig_kind") == "clothing":
+            par = by.get(p.get("parent"))
+            head = par if par is not None and par.get("kind") == "head" else next(
+                (q for q in parts if q.get("kind") == "head" and q is not p), None)
+            _shell_masks(p, head, [])
+
+
+def _shell_masks(p, inner, legs):
+    """A garment worn around a part is a shell: its outline is the garment plus what it wraps (the body or head
+    under it), and where a leg hides its lower edge, the upper half of that leg (where the body goes on behind it).
+    Convex hull per view, like a head or body."""
+    from skimage.morphology import convex_hull_image
+    for vid, m in list(p["masks"].items()):
+        if m is None or not m.any():
+            continue
+        u = m.copy()
+        im = (inner or {}).get("masks", {}).get(vid) if inner else None
+        if im is not None:
+            u |= im
+        cols = np.where(m.any(0))[0]
+        for q in legs:
+            lm = q.get("visible", {}).get(vid)
+            if lm is None or not lm.any():
+                continue
+            ys = np.where(lm.any(1))[0]
+            half = lm.copy()
+            half[int((ys.min() + ys.max()) / 2):] = False
+            half[:, :cols.min()] = False
+            half[:, cols.max() + 1:] = False
+            u |= half
+        p["masks"][vid] = convex_hull_image(u)
+        p["_shell"] = True
 
 
 def _core_mask(parts, vid):
@@ -316,8 +483,36 @@ def frame_of(part):
     return np.asarray(part["frame"]["origin_mm"], float), a, f, part_left(a, f)
 
 
+def _tube(sp, n_az):
+    """Round tube along a curled spine (parallel-transported rings), ends closed by the first/last ring."""
+    X = np.asarray(sp["points_mm"], float)
+    R = np.asarray(sp["radius_mm"], float)
+    T = np.gradient(X, axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    ref = np.array([0.0, 1.0, 0.0]) if abs(T[0, 1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    n = np.cross(T[0], ref)
+    n /= np.linalg.norm(n)
+    N = [n]
+    for i in range(1, len(X)):
+        n = N[-1] - (N[-1] @ T[i]) * T[i]
+        n /= max(np.linalg.norm(n), 1e-9)
+        N.append(n)
+    N = np.array(N)
+    B = np.cross(T, N)
+    az = np.radians(np.linspace(0, 360, n_az, endpoint=False))
+    # round ends: the first and last ring shrink to a point
+    R = R.copy()
+    R[0] *= 0.35
+    R[-1] *= 0.35
+    return (X[:, None] + R[:, None, None] * (np.cos(az)[None, :, None] * N[:, None] + np.sin(az)[None, :, None] * B[:, None]))
+
+
 def surface(part, n_az=48, n_s=None):
-    """Mesh points (n_s, n_az, 3) of a fitted part (ends closed by its first/last slice)."""
+    """Mesh points (n_s, n_az, 3) of a fitted part (ends closed by its first/last slice); a curled part is the
+    tube along its spine."""
+    sp = part.get("spine")
+    if sp and sp.get("curled") and sp.get("render_tube", True) and USE_SPINE and len(sp.get("points_mm", [])) >= 3:
+        return _tube(sp, n_az)
     o, a, f, l = frame_of(part)
     prof = np.asarray(part["profile"], float)
     if n_s is not None and len(prof) != n_s:
@@ -722,11 +917,73 @@ def fit_anchored(p, views, main, parent, parent_layer, step_mm):
                 if c > best + 1e-4:
                     best, x = c, y
     g = _variant(f, *x, t)
+    if p.get("kind") in UPRIGHT:
+        g, best = _refine_depth(g, sv, sm, cost_fn=lambda h: _cost_views(h, sv, sm), base=best)
     g["method"] = "anchored"
     g["views"] = [main] + list(others)
     g["anchored"] = {"main": main, "depth_scale": round(x[0], 3), "shift_mm": round(x[1], 2), "tilt_deg": round(x[2], 1),
                      "other_views_iou": round(best, 4)}
     return g
+
+
+def _cost_views(g, sv, sm):
+    sc, ws = 0.0, 0.0
+    for vid, v in sv.items():
+        sc += v.weight * iou(rasterise(g, v, sm[vid].shape), sm[vid])
+        ws += v.weight
+    return sc / max(ws, 1e-9)
+
+
+def _refine_depth(g, sv, sm, cost_fn, base):
+    """A head or body is not one ellipse scaled: per slice, the most side-on view gives its depth (ry) and how far
+    its middle sits forward (cy) - a fox head is deep at the cheeks and shallow at the crown. The main view's width
+    (rx, cx) stays. Kept only if the other views fit better."""
+    o, a, fr, l = frame_of(g)
+    vid = max(sv, key=lambda k: abs(float(sv[k].right @ fr)) * sv[k].weight ** 0.5)
+    v, m = sv[vid], sm[vid]
+    ca, cb = float(v.right @ l), float(v.right @ fr)
+    if abs(cb) < 0.5:
+        return g, base
+    prof = np.asarray(g["profile"], float).copy()
+    if prof.shape[1] < 5:
+        prof = np.concatenate([prof, np.zeros((len(prof), 5 - prof.shape[1]))], 1)
+    new = prof.copy()
+    ok = np.zeros(len(prof), bool)
+    for i, (sv_, rx, ry, cx, cy) in enumerate(prof):
+        c3 = o + sv_ * a + cx * l + cy * fr
+        x, y = v.project(c3)
+        yi = int(round(y))
+        if not (0 <= yi < m.shape[0]):
+            continue
+        xs = np.where(m[yi])[0]
+        if len(xs) < 2:
+            continue
+        # the run of the row that holds the predicted centre (or the nearest one)
+        runs = np.split(xs, np.where(np.diff(xs) > 1)[0] + 1)
+        run = min(runs, key=lambda r: 0 if r[0] <= x <= r[-1] else min(abs(r[0] - x), abs(r[-1] - x)))
+        h = (run[-1] - run[0] + 1) / 2 * v.s
+        uc = ((run[0] + run[-1]) / 2 - v.x0) * v.s
+        du = uc - float(c3 @ v.right)
+        ry2 = (h ** 2 - (rx * ca) ** 2) / cb ** 2
+        if ry2 <= 0:
+            continue
+        new[i, 2] = float(np.clip(math.sqrt(ry2), 0.6 * ry, 1.5 * ry))
+        new[i, 4] = cy + float(np.clip(du / cb, -0.3 * ry, 0.3 * ry))
+        ok[i] = True
+    if ok.sum() < 3:
+        return g, base
+    for k in (2, 4):
+        new[~ok, k] = np.interp(np.where(~ok)[0], np.where(ok)[0], new[ok, k])
+        new[:, k] = ndimage.uniform_filter1d(new[:, k], 3, mode="nearest")
+    best_g, best = g, base
+    for w in (1.0, 0.6, 0.3):
+        h = dict(g)
+        h["profile"] = (prof * (1 - w) + new * w).tolist()
+        c = cost_fn(h)
+        if c > best + 1e-4:
+            best_g, best = h, c
+            best_g["depth_from"] = {"view": vid, "blend": w}
+    return best_g, best
 
 
 def _spread_deg(views, vids):
@@ -779,6 +1036,8 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
             f = fit_anchored(p, views, pm_main, parent, layers.get(p.get("parent")), step_mm)
             entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
             entry.update(f)
+            if p.get("_orig_kind"):
+                entry["fit_as"], entry["kind"] = p["kind"], p["_orig_kind"]
             if bad:
                 entry["views_left_out"] = bad
             fitted[p["id"]] = entry
@@ -803,6 +1062,8 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
             f = fit_single(p, views[vid], p["masks"][vid], parent, layers.get(p.get("parent")), step_mm)
         entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
         entry.update(f)
+        if p.get("_orig_kind"):
+            entry["fit_as"], entry["kind"] = p["kind"], p["_orig_kind"]
         if p.get("_skip_views"):
             entry["views_left_out"] = list(p["_skip_views"])
         fitted[p["id"]] = entry
@@ -986,6 +1247,8 @@ def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=
     else:
         reg = {}
         fitted = fit(views, sils, parts, step_mm, voxel_mm)
+    spines(fitted, views, parts, main)
+    _mushroom_stems(fitted)
     sc = score(fitted, views, sils, parts)
     pm = json.loads((Path(partmap_dir) / "partmap.json").read_text(encoding="utf-8"))
     imgs = {}
@@ -1027,7 +1290,27 @@ def main(argv=None):
     ap.add_argument("--no-zones", action="store_true")
     ap.add_argument("--az", default="", help="azimuth overrides, e.g. front=18,q34=40")
     ap.add_argument("--trust", default="", help="comma-separated view ids to trust exactly; the others get slack")
+    ap.add_argument("--batch", action="store_true",
+                    help="partmap is a folder of part maps (<slug>/partmap.json): fit each into out/<slug>/")
     a = ap.parse_args(argv)
+    if a.batch:
+        summary = {}
+        for sub in sorted(Path(a.partmap).iterdir()):
+            if not (sub / "partmap.json").exists():
+                continue
+            pm = json.loads((sub / "partmap.json").read_text(encoding="utf-8"))
+            ids = [v["id"] for v in pm["views"]]
+            trust = set(a.trust.split(",")) if a.trust else {i for i in ids if i in ("front", "q34")} or None
+            try:
+                js = run(sub, Path(a.out) / sub.name, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones,
+                         trust=trust)
+                summary[sub.name] = js["iou"]["views"]
+            except Exception as e:      # one broken part map must not stop the batch
+                summary[sub.name] = {"error": f"{type(e).__name__}: {e}"}
+            print(sub.name, summary[sub.name], flush=True)
+        Path(a.out).mkdir(parents=True, exist_ok=True)
+        (Path(a.out) / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+        return
     js = run(a.partmap, a.out, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones,
              trust=set(a.trust.split(",")) if a.trust else None,
              az_override={k: float(v) for k, v in (x.split("=") for x in a.az.split(",") if x)} or None)
@@ -1097,6 +1380,173 @@ def turntable(fitted, out_png, azs=(0, 45, 90, 180, 270), el=3.0, size=420, heig
     for i, t in enumerate(tiles):
         sheet.paste(t, (i * size, 0))
     sheet.save(out_png)
+
+
+
+
+# ------------------------------------------------------------------------------------------------ spines
+SPINE_KINDS = {"leg", "arm", "tail", "tentacle"}
+USE_SPINE = True
+
+
+def _skeleton_path(mask):
+    """Longest path through the outline's skeleton (pixels, ordered), with the distance to the edge at each."""
+    from skimage.morphology import skeletonize
+    m = ndimage.binary_closing(ndimage.binary_fill_holes(mask), iterations=2)
+    lab, n = ndimage.label(m)
+    if n > 1:
+        m = lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1)
+    sk = skeletonize(m)
+    dt = ndimage.distance_transform_edt(m)
+    ys, xs = np.nonzero(sk)
+    if len(ys) < 3:
+        return None, None
+    idx = {(y, x): i for i, (y, x) in enumerate(zip(ys, xs))}
+    nb = [[idx[(y + dy, x + dx)] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+           if (dy or dx) and (y + dy, x + dx) in idx] for y, x in zip(ys, xs)]
+
+    def bfs(s):
+        from collections import deque
+        dist = np.full(len(ys), -1.0)
+        prev = np.full(len(ys), -1)
+        dist[s] = 0
+        q = deque([s])
+        while q:
+            i = q.popleft()
+            for j in nb[i]:
+                if dist[j] < 0:
+                    dist[j] = dist[i] + math.hypot(ys[i] - ys[j], xs[i] - xs[j])
+                    prev[j] = i
+                    q.append(j)
+        return dist, prev
+    d0, _ = bfs(0)
+    a = int(np.argmax(d0))
+    da, prev = bfs(a)
+    b = int(np.argmax(da))
+    path = [b]
+    while path[-1] != a:
+        path.append(int(prev[path[-1]]))
+    P = np.stack([xs[path], ys[path]], 1).astype(float)
+    # the skeleton stops short of the round ends: extend each end by its radius along the end direction
+    out = [P]
+    for end, inner in ((0, min(5, len(P) - 1)), (-1, max(-6, -len(P)))):
+        dvec = P[end] - P[inner]
+        nrm = np.linalg.norm(dvec)
+        if nrm > 0:
+            r = dt[int(P[end, 1]), int(P[end, 0])]
+            ext = P[end] + dvec / nrm * r * 0.85
+            out.insert(0 if end == 0 else len(out), ext[None])
+    P = np.concatenate(out)
+    R = np.array([dt[min(int(round(y)), m.shape[0] - 1), min(int(round(x)), m.shape[1] - 1)] for x, y in P])
+    return P, R
+
+
+def _resample(P, R, step):
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    if seg[-1] <= 0:
+        return P, R, seg
+    s = np.linspace(0, seg[-1], max(3, int(seg[-1] / step) + 1))
+    Q = np.stack([np.interp(s, seg, P[:, k]) for k in range(P.shape[1])], 1)
+    return Q, np.interp(s, seg, R), s
+
+
+def _spine_depth(f, p, views, v, n_ctrl=5):
+    """The spine is traced in one view at one depth; the other views tell how it bends toward or away from that
+    view's camera. Depth offsets at a few control points along the spine (smoothly interpolated) are searched to
+    best cover the part's outline in the other views; the traced view does not change."""
+    sp = f["spine"]
+    X0 = np.asarray(sp["points_mm"], float)
+    others = {k: m for k, m in p["masks"].items() if k != sp["view"] and abs(float(views[k].right @ v.t)) > 0.3}
+    if not others:
+        return
+    sv, sm = _small(views, others)
+    tpos = np.linspace(0, 1, len(X0))
+    cpos = np.linspace(0, 1, n_ctrl)
+
+    def build(c):
+        dz = np.interp(tpos, cpos, c)
+        return dict(sp, points_mm=(X0 + dz[:, None] * v.t).tolist(), curled=True, render_tube=True)
+
+    def cost(c):
+        g = dict(f, spine=build(c))
+        return float(np.mean([iou(rasterise(g, sv[k], sm[k].shape), sm[k]) for k in sv]))
+    c = np.zeros(n_ctrl)
+    best = cost(c)
+    for step in (24.0, 12.0, 6.0, 3.0):
+        improved = True
+        while improved:
+            improved = False
+            for i in range(1, n_ctrl):      # the attached end stays on the body
+                for d in (step, -step):
+                    y = c.copy()
+                    y[i] += d
+                    q = cost(y)
+                    if q > best + 1e-4:
+                        best, c, improved = q, y, True
+    nb = build(c)
+    sp["points_mm"] = [[round(float(x), 2) for x in r] for r in nb["points_mm"]]
+    sp["depth_from_views"] = sorted(others)
+    sp["other_views_iou"] = round(best, 4)
+
+
+def spines(fitted, views, parts, main=None, step_mm=3.0, curl=1.2):
+    """Centre line of each tube-like part (leg, arm, tail, tentacle) traced along its outline's skeleton in the view
+    that shows most of it, lifted to 3D at the part's own depth. A part whose path is clearly longer than its
+    chord (path / chord >= curl) is curled: the engine sweeps a tube along the spine instead of a straight
+    generalized cylinder. Points run from the attached end to the tip (the crochet still starts at the tip)."""
+    by = {p["id"]: p for p in parts}
+    for pid, f in fitted.items():
+        p = by.get(pid)
+        if p is None or f.get("kind") not in SPINE_KINDS and "tentacle" not in pid:
+            continue
+        vis = {k: p["visible"].get(k, p["masks"][k]) for k in p["masks"]}
+        if not vis:
+            continue
+        vid = max(vis, key=lambda k: float(vis[k].sum()) * views[k].s ** 2)
+        v = views[vid]
+        P, R = _skeleton_path(p["masks"][vid])
+        if P is None:
+            continue
+        # depth: the fitted solid's mean depth in this view
+        S = surface(f)
+        d = float(np.mean(v.depth(S.reshape(-1, 3))))
+        X = v.unproject(P, d)
+        Rm = R * v.s
+        # order from the attach end
+        att = np.asarray(f.get("attach_mm", f["frame"]["origin_mm"]), float)
+        if np.linalg.norm(X[0] - att) < np.linalg.norm(X[-1] - att):
+            X, Rm = X[::-1], Rm[::-1]
+        X, Rm, s = _resample(X, Rm, step_mm)
+        if len(X) >= 7:   # skeleton pixels zig-zag: smooth the line, keep its ends
+            Xs = ndimage.uniform_filter1d(X, 5, axis=0, mode="nearest")
+            Xs[0], Xs[-1] = X[0], X[-1]
+            X, Rm, s = _resample(Xs, Rm, step_mm)
+        k = max(1, len(X) // 12)
+        Rm = ndimage.uniform_filter1d(Rm, 2 * k + 1, mode="nearest")
+        path, chord = float(s[-1]), float(np.linalg.norm(X[-1] - X[0]))
+        bend = 0.0
+        if len(X) >= 3:
+            T = np.diff(X, axis=0)
+            T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+            bend = float(np.degrees(np.arccos(np.clip((T[1:] * T[:-1]).sum(1), -1, 1))).sum())
+        f["spine"] = {"view": vid, "order": "attach_to_tip", "points_mm": [[round(float(c), 2) for c in x] for x in X],
+                      "radius_mm": [round(float(r), 2) for r in Rm], "path_mm": round(path, 1),
+                      "chord_mm": round(chord, 1), "turn_deg": round(bend, 1),
+                      "curled": bool(chord > 0 and path >= 3.0 * float(np.median(Rm)) and (path / chord >= curl or bend >= 150))}
+        if f["spine"]["curled"] and len(p["masks"]) >= 2:
+            _spine_depth(f, p, views, v)
+        if f["spine"]["curled"]:
+            # does the tube match the pictures better than the straight profile? (mean part IoU over its views)
+            def mean_iou(use):
+                sp = f["spine"]
+                f["spine"] = dict(sp, curled=use)
+                r = [iou(rasterise(f, views[k], m.shape), m) for k, m in p["masks"].items()]
+                f["spine"] = sp
+                return float(np.mean(r)) if r else 0.0
+            a0, a1 = mean_iou(False), mean_iou(True)
+            f["spine"]["iou_straight"], f["spine"]["iou_tube"] = round(a0, 4), round(a1, 4)
+            f["spine"]["render_tube"] = a1 >= a0 - 0.02
+    return fitted
 
 
 if __name__ == "__main__":
