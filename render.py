@@ -7,6 +7,10 @@ import numpy as np
 import moderngl
 from PIL import Image
 
+# the one backdrop colour of every render (the guide fox's cream); set AMIKIT_BACKGROUND to change it everywhere
+import os as _os
+BACKGROUND = _os.environ.get("AMIKIT_BACKGROUND", "#FBF3E7")
+
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
@@ -473,7 +477,7 @@ class Renderer:
         return np.clip(ao, 0, 1) ** 0.8
 
     # render -----------------------------------------------------------------------------------------------
-    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg="#f3ece2", fit=1.0, target=None, radius=None,
+    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg=None, fit=1.0, target=None, radius=None,
                transparent=False):
         """target / radius (optional): frame a part of the scene (a head close-up) instead of the whole toy.
         transparent: RGBA image - the toy opaque, the backdrop clear, the floor reduced to its soft contact
@@ -511,6 +515,7 @@ class Renderer:
         col_rb = ctx.renderbuffer((S, S)); dep_rb = ctx.depth_renderbuffer((S, S))
         fbo = ctx.framebuffer(color_attachments=[col_rb], depth_attachment=dep_rb)
         fbo.use()
+        bg = bg or BACKGROUND
         bgc = np.array([int(bg[i:i + 2], 16) for i in (1, 3, 5)]) / 255.0
         fbo.clear(*bgc, 0.0 if transparent else 1.0)
         stex.use(0)

@@ -109,6 +109,13 @@ def _zones(p):
     return out
 
 
+def _albedo(hx, k=1.15):
+    if not (isinstance(hx, str) and hx.startswith("#") and len(hx) == 7):
+        return hx
+    c = [min(255, int(round(int(hx[i:i + 2], 16) * k))) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(c)
+
+
 def _ellipse_poly(sc, ac, rs, ra, n=24):
     t = np.linspace(0, 2 * np.pi, n, endpoint=False)
     return [[round(float(sc + rs * np.sin(a)), 2), round(float(ac + ra * np.cos(a)), 2)] for a in t]
@@ -146,9 +153,9 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
         s_e = float(np.mean([f["s_mm"] for f in eyes]))
         size = float(np.mean([f.get("size_mm", 12) for f in eyes]))
         half = 0.5 * abs(eyes[0]["az_deg"] - eyes[1]["az_deg"])
-        s_top, s_bot = s_e - 0.35 * size, min(L - 1.0, ext[1])
+        s_top, s_bot = s_e - 0.6 * size, min(L - 1.0, ext[1])
         s_nose = s_e + 0.55 * size
-        A_top, A_bot = half + 32, half + 62
+        A_top, A_bot = half + 40, half + 75
         v = 0.4 * half
         poly = [[s_top, -A_top], [s_top, -v], [s_nose, 0.0], [s_top, v], [s_top, A_top],
                 [0.5 * (s_top + s_bot), 0.5 * (A_top + A_bot) + 10], [s_bot, A_bot], [s_bot, -A_bot],
@@ -158,17 +165,17 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
         ext = _measured_extent(p, light)
         if ext is None:
             return None
-        s0, s1 = ext[0], ext[1]
-        ra = max(abs(ext[2]), abs(ext[3]), 40.0)
+        s0, s1 = min(ext[0], 0.1 * L), max(ext[1], 0.92 * L)
+        ra = max(abs(ext[2]), abs(ext[3]), 60.0)
         return [{"shape_s": _ellipse_poly(0.5 * (s0 + s1), 0.0, 0.5 * (s1 - s0), ra), "colour": light}]
     if kind == "ear":
         return [{"s_mm": [0.0, 0.3 * L], "colour": dark},
-                {"shape_s": [[0.3 * L, -12.0], [0.3 * L, 12.0], [0.92 * L, 55.0], [0.92 * L, -55.0]], "colour": light}]
+                {"shape_s": [[0.28 * L, -18.0], [0.28 * L, 18.0], [0.95 * L, 70.0], [0.95 * L, -70.0]], "colour": light}]
     if kind == "arm":
         return [{"s_mm": [0.5 * L, L], "colour": p.get("colour_zones", {}).get("zones", [{}])[0].get("colour", "orange")}]
     if kind == "tail":
         ext = _measured_extent(p, light)
-        return [{"s_mm": [0.0, min(ext[1], 0.3 * L) if ext else 0.3 * L], "colour": light}]
+        return [{"s_mm": [0.0, min(ext[1], 0.4 * L) if ext else 0.4 * L], "colour": light}]
     if kind in ("clothing", "scarf", "bandana", "leg"):
         return []
     return None
@@ -244,7 +251,9 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True):
     Y = YARNS.get(yarn, yarn) if isinstance(yarn, str) else yarn
     parts = sf["parts"]
     byid = {p["id"]: p for p in parts}
-    colours = dict(sf.get("palette", {}))
+    # the palette is measured from shaded pixels of the picture: the yarn itself is lighter (the renderer shades it
+    # again); lifted by the ratio the hand-tuned fox's colours have to the same measured pixels (~1.15)
+    colours = {k: _albedo(v) for k, v in sf.get("palette", {}).items()}
     colours.setdefault("blush", "#f19a9a")
     colours.setdefault("dark", "#2b201c")
     if "brown" not in colours:
@@ -335,9 +344,16 @@ def main(argv=None):
     ap.add_argument("out")
     ap.add_argument("--yarn", default="worsted")
     ap.add_argument("--name")
+    ap.add_argument("--no-cute", action="store_true", help="skip the cute finishing pass (face + pose)")
     a = ap.parse_args(argv)
     sf = json.load(open(a.shapefit))
     spec = convert(sf, a.yarn, a.name or Path(a.out).stem)
+    if not a.no_cute:
+        from .cute import cute
+        hd = next((p for p in sf["parts"] if p.get("kind") == "head"), None)
+        # the pose was measured from the picture: only the face is finished here (pose knobs stay available)
+        spec = cute(spec, {"head_len_mm": float(max(r[0] for r in hd["profile"])) if hd else 90.0,
+                           "head_roll_deg": 0.0, "head_sink_mm": 0.0, "feet_out_deg": 0.0})
     Path(a.out).write_text(json.dumps(spec, indent=1, ensure_ascii=False))
     from .toy import Toy
     toy = Toy(spec)
