@@ -95,10 +95,12 @@ def cute(spec, opts=None):
             face.append({"type": "stitch", "on": on, "colour": "brown", "thickness_mm": 1.6,
                          "points_s": [[round(s_n + 0.15 * size, 2), round(az_c, 2)], [round(s_m - 0.1 * size, 2), round(az_c, 2)]]})
         if o["blush"]:
+            old_b = [f.get("size_mm", 0) for f in spec.get("face", []) if f.get("type") == "blush" and f.get("on", "head") == on]
+            bsz = max([0.75 * size] + [float(x) for x in old_b if isinstance(x, (int, float))])
             for sg in (-1, 1):
                 face.append({"type": "blush", "on": on, "at": {"s_mm": round(s_e + 0.75 * size, 2),
                                                                  "az": round(az_c + sg * half * 1.45, 2)},
-                             "size_mm": round(0.75 * size, 1), "aspect": 0.65, "colour": "blush", "strength": 0.8})
+                             "size_mm": round(bsz, 1), "aspect": 0.65, "colour": "blush", "strength": 0.8})
     spec["face"] = face
     # pose
     asm = spec.get("assembly", [])
