@@ -1149,8 +1149,8 @@ class Toy:
                 v = inst.R.T @ tw
                 inst.lp["bend_phi"] = float(np.arctan2(v[1], v[0]))
             elif inst.p.bend.get("toward_az") is not None:
-                # the bend's direction in the piece's own frame (az: 0 = its front reference, +90 = toward its
-                # left), as every az; written by formfit from a measured centre line; mirrored with the pair
+                # the bend's direction as an az on the piece (0 = its front reference, +90 = toward the toy's
+                # left), like every az; written by formfit from a measured centre line; mirrored with the pair
                 inst.lp["bend_phi"] = float(inst.theta(float(inst.p.bend["toward_az"])))
             if inst.p.bend.get("drape") and (inst.p.spoon > 0 or inst.p.flatten >= 0.3):
                 # a pressed ear is a strip of two fabric layers: it folds only across its width (about its weak
