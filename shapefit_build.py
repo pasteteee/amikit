@@ -136,8 +136,11 @@ def _stubby_leg(p):
 def _albedo(hx, k=1.15):
     if not (isinstance(hx, str) and hx.startswith("#") and len(hx) == 7):
         return hx
-    c = [min(255, int(round(int(hx[i:i + 2], 16) * k))) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(c)
+    c = np.array([min(255.0, int(hx[i:i + 2], 16) * k) for i in (1, 3, 5)])
+    if c.mean() > 200:
+        # a light yarn picks up the warm light and the surroundings in the picture: it is whiter than it looks
+        c = c + 0.45 * (c.mean() - c)
+    return "#%02x%02x%02x" % tuple(int(round(x)) for x in c)
 
 
 def _ellipse_poly(sc, ac, rs, ra, n=24):
@@ -199,7 +202,7 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
         return [{"s_mm": [0.5 * L, L], "colour": p.get("colour_zones", {}).get("zones", [{}])[0].get("colour", "orange")}]
     if kind == "tail":
         ext = _measured_extent(p, light)
-        return [{"s_mm": [0.0, min(ext[1], 0.4 * L) if ext else 0.4 * L], "colour": light}]
+        return [{"s_mm": [0.0, min(ext[1], 0.5 * L) if ext else 0.5 * L], "colour": light}]
     if kind in ("clothing", "scarf", "bandana", "leg"):
         return []
     return None
@@ -300,7 +303,7 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
         if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm") and tie_point:
             # a kerchief seen as a band round the neck: the band as measured, plus its point hanging on the chest
             # (the one-view outline cannot separate the point from the band behind the chin)
-            W = int(np.clip(round(0.6 * float(p.get("length_mm", 60)) / float(Y["stitch_mm"])), 7, 15))
+            W = int(np.clip(round(0.85 * float(p.get("length_mm", 60)) / float(Y["stitch_mm"])), 7, 15))
             spec["parts"].append({"id": p["id"] + "_point", "motif": {"kind": "triangle", "width": W},
                                   "colour": cz.get("main_colour", p.get("colour", "main"))})
             extra_motifs.append((p["id"] + "_point", p.get("parent", "body")))
