@@ -109,6 +109,30 @@ def _zones(p):
     return out
 
 
+def _stubby_leg(p):
+    """A standing leg as designers make it: a short upright stub on an oval sole (longer front to back), the size of
+    the measured leg, standing on the ground under where the measured foot is. The one-view outline of a leg is a
+    foot seen at a slant; a stub with a flat oval sole is what reads as that foot."""
+    from . import shapefit as SF
+    P = SF.surface(p).reshape(-1, 3)
+    prof = np.asarray(p["profile"], float)
+    r = float(np.percentile(np.maximum(prof[:, 1], prof[:, 2]), 90))
+    ground = float(P[:, 1].min())
+    low = P[P[:, 1] < ground + 0.5 * r]
+    cxz = low.mean(0)
+    top = float(P[:, 1].max())
+    L = max(top - ground, 1.4 * r)
+    fr = np.asarray(p["frame"]["front"], float)
+    fr = np.array([fr[0], 0.0, fr[2]]); fr /= max(np.linalg.norm(fr), 1e-9)
+    ax = np.array([0.0, 1.0, 0.0])
+    q = dict(p)
+    q["frame"] = {"origin_mm": [float(cxz[0]), ground, float(cxz[2])], "axis": ax.tolist(), "front": fr.tolist(),
+                  "left": np.cross(ax, fr).tolist()}
+    q["profile"] = [[0.0, 0.0, 0.0, 0.0, 0.0], [1.2, 0.85 * r, 1.05 * r, 0.0, 0.0], [3.0, 0.95 * r, 1.15 * r, 0.0, 0.0],
+                    [0.35 * L, 0.95 * r, 1.1 * r, 0.0, 0.0], [L, 0.85 * r, 0.9 * r, 0.0, 0.0]]
+    return q
+
+
 def _albedo(hx, k=1.15):
     if not (isinstance(hx, str) and hx.startswith("#") and len(hx) == 7):
         return hx
@@ -245,7 +269,7 @@ def _face(items, byid, stitch_mm=5.6):
     return out
 
 
-def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True):
+def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stubby_legs=True):
     """shapefit/1 dict -> amikit spec (parts with `form` + `"rounds": "auto"`, placed as measured)."""
     from .toy import Toy
     Y = YARNS.get(yarn, yarn) if isinstance(yarn, str) else yarn
@@ -261,6 +285,9 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True):
     extra_motifs = []
     spec = {"name": name or "shapefit_toy", "title": name or "Toy from the AI views", "yarn": Y,
             "colours": colours, "parts": [], "assembly": [], "face": []}
+    if stubby_legs:
+        parts = [_stubby_leg(p) if p.get("kind") == "leg" and p.get("profile") else p for p in parts]
+        byid = {p["id"]: p for p in parts}
     for p in parts:
         cz = p.get("colour_zones") or {}
         if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm") and not p.get("profile"):
