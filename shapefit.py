@@ -44,6 +44,7 @@ UPRIGHT = {"head", "body"}          # worked around a vertical axis
 SURFACE_KINDS = {"marking", "face_feature"}           # drawn on a part, not a solid of their own
 SURFACE_ATTACH = {"colour_zone", "embroidered"}
 FLAT = {"ear", "clothing"}          # flat-ish pieces get a thickness
+TOWARD_PARENT = {"leg"}             # a leg (a wide boot) runs into the body, whatever its outline's long side
 
 
 # ------------------------------------------------------------------------------------------------ camera
@@ -177,10 +178,19 @@ def part_front(axis):
     return _unit(f)
 
 
+def part_left(axis, front):
+    """The part's az +90 direction: the toy's left (+x) side of the part (SPEC.md), whichever way its axis runs.
+    axis x front when that points to +x (an upward axis), else front x axis (a head worked top -> neck)."""
+    left = np.cross(_unit(axis), _unit(front))
+    if left[0] < -1e-9 or (abs(left[0]) <= 1e-9 and left[1] < 0):
+        left = -left
+    return left
+
+
 def frame_of(part):
     a = _unit(part["frame"]["axis"])
     f = _unit(part["frame"]["front"])
-    return np.asarray(part["frame"]["origin_mm"], float), a, f, np.cross(a, f)
+    return np.asarray(part["frame"]["origin_mm"], float), a, f, part_left(a, f)
 
 
 def surface(part, n_az=48, n_s=None):
@@ -263,6 +273,12 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
         c = uv - uv.mean(0)
         w, V = np.linalg.eigh(c.T @ c)
         axis2 = V[:, -1]
+        if parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[0] and kind not in FLAT)):
+            # a squat piece (a foot wider than tall): its long side says nothing; it points at its parent
+            pc = view.project(np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) *
+                              np.asarray(parent["profile"])[:, 0].mean())
+            pc_uv = np.array([(pc[0] - view.x0) * view.s, (view.y0 - pc[1]) * view.s])
+            axis2 = _unit(pc_uv - uv.mean(0))
     centre2 = uv.mean(0)                                      # the axis line passes through the outline's centroid
     rows, perp, t0, t1 = _slices_2d(uv - centre2, axis2, step_mm)
     # start end
@@ -291,7 +307,7 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
     a3 = _unit(axis2[0] * view.right + axis2[1] * view.up)
     n3 = _unit(perp[0] * view.right + perp[1] * view.up)
     front = part_front(a3)
-    left = np.cross(a3, front)
+    left = part_left(a3, front)
     k = DEPTH_RATIO.get(kind, DEPTH_RATIO["default"])
     # seen half-width w = sqrt((rx n.left)^2 + (ry n.front)^2), ry = k rx
     den = math.sqrt((n3 @ left) ** 2 + (k * (n3 @ front)) ** 2) or 1.0
@@ -323,7 +339,7 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
             depth = hit
     origin = view.unproject(start_xy, depth) + float(rows[0, 2]) * 0  # start end of the centre line
     prof = np.stack([s_vals, rx, ry, cxs, cys], 1)
-    out = {"frame": {"origin_mm": origin.tolist(), "axis": a3.tolist(), "front": front.tolist()},
+    out = {"frame": {"origin_mm": origin.tolist(), "axis": a3.tolist(), "front": front.tolist(), "left": left.tolist()},
            "profile": prof, "start": start, "method": "single_view", "views": [view.id],
            "depth_ratio_prior": k}
     if attach is not None:
@@ -398,6 +414,9 @@ def fit_voxels(part, P, parent=None, step_mm=2.0, views=None, voxel=1.5):
         C = (P - c).T @ (P - c)
         w, V = np.linalg.eigh(C)
         a3 = V[:, -1]
+        if parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[-2] and kind not in FLAT)):
+            pc = np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) * np.asarray(parent["profile"])[:, 0].mean()
+            a3 = _unit(pc - c)
     t = (P - c) @ a3
     start = START.get(kind, START["default"])
     if start == "top":
@@ -412,7 +431,7 @@ def fit_voxels(part, P, parent=None, step_mm=2.0, views=None, voxel=1.5):
     if flip:
         a3, t = -a3, -t
     front = part_front(a3)
-    left = np.cross(a3, front)
+    left = part_left(a3, front)
     t0, t1 = t.min(), t.max()
     n = max(int(math.ceil((t1 - t0) / step_mm)), 2)
     edges = np.linspace(t0, t1, n + 1)
@@ -426,7 +445,7 @@ def fit_voxels(part, P, parent=None, step_mm=2.0, views=None, voxel=1.5):
         rows.append(((edges[i] + edges[i + 1]) / 2 - t0,) + _slice_ellipse(ql, qf, left, front, views, voxel))
     prof = np.array(rows)
     origin = c + t0 * a3
-    out = {"frame": {"origin_mm": origin.tolist(), "axis": a3.tolist(), "front": front.tolist()},
+    out = {"frame": {"origin_mm": origin.tolist(), "axis": a3.tolist(), "front": front.tolist(), "left": left.tolist()},
            "profile": prof, "start": start, "method": "visual_hull", "voxels": int(len(P))}
     if parent is not None:
         out["attach_mm"] = (c + t1 * a3).tolist()
@@ -519,7 +538,7 @@ def to_json(fitted, height_mm, scores=None, meta=None):
         if "thickness_mm" in g:
             g["thickness_mm"] = round(g["thickness_mm"], 2)
         parts.append({k: v for k, v in g.items() if v is not None})
-    out = {"format": FORMAT, "units": "mm", "frame": "x = toy's left, y = up, z = front; az 0 = part front, +90 = axis x front",
+    out = {"format": FORMAT, "units": "mm", "frame": "x = toy's left, y = up, z = front; az 0 = part front, +90 = frame.left (always the toy's left side of the part)",
            "profile_columns": ["s_mm", "rx_mm", "ry_mm", "cx_mm", "cy_mm"], "height_mm": height_mm, "parts": parts}
     if scores:
         out["iou"] = scores
@@ -559,6 +578,42 @@ def overlay(fitted, views, sils, parts, image_paths, out_png):
     sheet.save(out_png)
 
 
+def _face_forward(fitted, face):
+    """Turn the head's frame so the face (the eyes' midpoint) is at az 0; the turn is kept as the head's yaw_deg
+    (+ = the face looks toward the toy's left). Zones and face items on the head are re-measured from it."""
+    eyes = [f for f in face if f.get("type") == "safety_eye"]
+    if len(eyes) != 2:
+        return
+    hid = eyes[0]["on"]
+    h = fitted.get(hid)
+    if h is None:
+        return
+    phi = float(np.mean([e["az_deg"] for e in eyes]))
+    a = _unit(h["frame"]["axis"])
+    f = _unit(h["frame"]["front"])
+    l = part_left(a, f)
+    r = math.radians(phi)
+    f2 = math.cos(r) * f + math.sin(r) * l
+    h["frame"]["front"] = _unit(f2).tolist()
+    h["frame"]["left"] = part_left(a, f2).tolist()
+    h["yaw_deg"] = round(phi, 1)
+
+    def wrap(x):
+        return round((x - phi + 180) % 360 - 180, 1)
+    for it in face:
+        if it.get("on") != hid:
+            continue
+        if "az_deg" in it:
+            it["az_deg"] = wrap(it["az_deg"])
+        if "line" in it:
+            it["line"] = [[s, wrap(az)] for s, az in it["line"]]
+    for z in (h.get("colour_zones") or {}).get("zones", []):
+        z["shape"] = [[[s, wrap(az)] for s, az in poly] for poly in z["shape"]]
+    cz = h.get("colour_zones")
+    if cz and "seen_az" in cz:
+        cz["seen_az"] = [wrap(x) for x in cz["seen_az"]]
+
+
 def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=True):
     views, sils, parts = load_partmap(partmap_dir, height_mm)
     fitted = fit(views, sils, parts, step_mm, voxel_mm)
@@ -574,6 +629,7 @@ def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=
             fitted[pid]["colour_zones"] = zz
         meta["face"] = z.get("face", [])
         meta["palette"] = z.get("palette", {})
+        _face_forward(fitted, meta["face"])
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     js = to_json(fitted, height_mm, sc, meta)

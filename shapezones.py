@@ -99,7 +99,8 @@ def map_pixels(f, view, xy):
     o = np.asarray(f["frame"]["origin_mm"], float)
     a = np.asarray(f["frame"]["axis"], float)
     fr = np.asarray(f["frame"]["front"], float)
-    le = np.cross(a, fr)
+    from .shapefit import part_left
+    le = part_left(a, fr)
     P0 = view.unproject(xy, view.depth(o))
     # s: along the axis as seen in the picture (an axis tilted toward the camera is foreshortened)
     a2 = np.array([a @ view.right, a @ view.up])
