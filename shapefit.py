@@ -273,7 +273,17 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
         c = uv - uv.mean(0)
         w, V = np.linalg.eigh(c.T @ c)
         axis2 = V[:, -1]
-        if parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[0] and kind not in FLAT)):
+        if parent is not None and kind == "ear":
+            # an ear: from its point (the pixel farthest from the head's centre) to the middle of its base (the
+            # pixels nearest to the head); the outline's long side runs across a slanted triangle
+            pc = view.project(np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) *
+                              np.asarray(parent["profile"])[:, 0].mean())
+            pc_uv = np.array([(pc[0] - view.x0) * view.s, (view.y0 - pc[1]) * view.s])
+            dist = np.linalg.norm(uv - pc_uv, axis=1)
+            tip = uv[np.argmax(dist)]
+            base = uv[dist <= np.percentile(dist, 15)].mean(0)
+            axis2 = _unit(base - tip)
+        elif parent is not None and (kind in TOWARD_PARENT or (w[-1] < 1.8 * w[0] and kind not in FLAT)):
             # a squat piece (a foot wider than tall): its long side says nothing; it points at its parent
             pc = view.project(np.asarray(parent["frame"]["origin_mm"]) + _unit(parent["frame"]["axis"]) *
                               np.asarray(parent["profile"])[:, 0].mean())
