@@ -22,13 +22,14 @@ _VS = """
 #version 330
 uniform mat4 mvp;
 uniform mat4 light_mvp;
+uniform float stitch_scale;
 in vec3 in_pos; in vec3 in_nrm; in vec3 in_col; in float in_ao; in float in_h; in float in_mat;
 in vec3 in_nb; in vec2 in_uv; in float in_amp;
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out float v_ao; out float v_h; out float v_mat; out vec4 v_ls;
 out vec3 v_nb; out vec2 v_uv; out float v_amp;
 void main(){
   v_pos=in_pos; v_nrm=in_nrm; v_col=in_col; v_ao=in_ao; v_h=in_h; v_mat=in_mat;
-  v_nb=in_nb; v_uv=in_uv; v_amp=in_amp;
+  v_nb=in_nb; v_uv=in_uv * stitch_scale; v_amp=in_amp / stitch_scale;
   v_ls = light_mvp*vec4(in_pos,1.0);
   gl_Position = mvp*vec4(in_pos,1.0);
 }
@@ -366,6 +367,8 @@ class Renderer:
         if self.soft_look > 0:
             # soft look: plump smooth strands (a photo's yarn reads as round bulbs, not as ply grain)
             self.ply_depth, self.leg_r, self.prof_k = 0.06, 0.38, 0.85
+        # stitch_scale < 1 draws fewer, bigger stitches than the pattern has (the AI previews' chunky yarn look)
+        self.stitch_scale = float(_os.environ.get("AMIKIT_STITCH_SCALE", "0.62" if self.soft_look > 0 else "1"))
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
         self.ctx.enable(moderngl.DEPTH_TEST)
@@ -550,6 +553,8 @@ class Renderer:
         p["bg_col"].value = tuple(bgc); p["exposure"].value = float(self.exposure); p["floor_fade"].value = float(self.radius * 3.2)
         p["transparent"].value = 1.0 if transparent else 0.0
         p["relief_k"].value = float(self.relief_k)
+        if "stitch_scale" in p:
+            p["stitch_scale"].value = float(self.stitch_scale)
         if "soft_look" in p:
             p["soft_look"].value = float(self.soft_look)
         for k_ in ("leg_r", "ply_n", "ply_tilt", "leg_open", "ply_depth", "leg_y0", "leg_y1", "row_drop", "relief_light", "cav_min", "prof_k", "stagger"):
