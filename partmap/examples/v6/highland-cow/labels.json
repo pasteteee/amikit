@@ -1,0 +1,902 @@
+{
+ "toy": "highland-cow",
+ "labeler": "claude (agent, by eye on a 1000-unit grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null
+  },
+  {
+   "id": "head",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "muzzle",
+   "kind": "muzzle",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "pink oval muzzle with nostrils"
+  },
+  {
+   "id": "hair",
+   "kind": "other",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "curly yarn-loop fringe on the crown"
+  },
+  {
+   "id": "ruff",
+   "kind": "other",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "curly yarn-loop ruff around the neck",
+   "placement": "neck seam"
+  },
+  {
+   "id": "ear_l",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "ear_r",
+   "attach": "sewn",
+   "label": "round ear with pink inner"
+  },
+  {
+   "id": "ear_r",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "ear_l",
+   "attach": "sewn",
+   "label": "round ear with pink inner"
+  },
+  {
+   "id": "horn_l",
+   "kind": "horn",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "horn_r",
+   "attach": "sewn",
+   "label": "cream horn"
+  },
+  {
+   "id": "horn_r",
+   "kind": "horn",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "horn_l",
+   "attach": "sewn",
+   "label": "cream horn"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "arm_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "arm_r",
+   "attach": "sewn",
+   "label": "front leg with brown hoof"
+  },
+  {
+   "id": "arm_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "arm_l",
+   "attach": "sewn",
+   "label": "front leg with brown hoof"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn",
+   "label": "hind leg with brown hoof"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn",
+   "label": "hind leg with brown hoof"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/highland-cow-front.jpg",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      240,
+      240,
+      735,
+      600
+     ],
+     "pos": [
+      [
+       300,
+       400
+      ],
+      [
+       680,
+       420
+      ],
+      [
+       460,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       470,
+       530
+      ],
+      [
+       480,
+       200
+      ]
+     ]
+    },
+    "hair": {
+     "box": [
+      290,
+      85,
+      700,
+      340
+     ],
+     "pos": [
+      [
+       480,
+       200
+      ],
+      [
+       350,
+       250
+      ],
+      [
+       620,
+       250
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      345,
+      435,
+      610,
+      600
+     ],
+     "pos": [
+      [
+       470,
+       530
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      90,
+      240,
+      280,
+      430
+     ],
+     "pos": [
+      [
+       170,
+       340
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      705,
+      290,
+      895,
+      480
+     ],
+     "pos": [
+      [
+       810,
+       390
+      ]
+     ]
+    },
+    "horn_r": {
+     "box": [
+      165,
+      100,
+      300,
+      290
+     ],
+     "pos": [
+      [
+       210,
+       190
+      ]
+     ]
+    },
+    "horn_l": {
+     "box": [
+      695,
+      155,
+      845,
+      325
+     ],
+     "pos": [
+      [
+       790,
+       230
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      335,
+      385,
+      390,
+      440
+     ],
+     "pos": [
+      [
+       362.5,
+       412.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      578,
+      410,
+      635,
+      465
+     ],
+     "pos": [
+      [
+       606.5,
+       437.5
+      ]
+     ]
+    },
+    "ruff": {
+     "box": [
+      245,
+      500,
+      720,
+      640
+     ],
+     "pos": [
+      [
+       300,
+       540
+      ],
+      [
+       460,
+       620
+      ],
+      [
+       680,
+       560
+      ]
+     ],
+     "neg": [
+      [
+       470,
+       560
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      205,
+      560,
+      750,
+      900
+     ],
+     "pos": [
+      [
+       450,
+       780
+      ],
+      [
+       700,
+       650
+      ],
+      [
+       250,
+       650
+      ]
+     ],
+     "neg": [
+      [
+       380,
+       740
+      ],
+      [
+       560,
+       740
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      320,
+      680,
+      450,
+      800
+     ],
+     "pos": [
+      [
+       380,
+       740
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      500,
+      690,
+      630,
+      805
+     ],
+     "pos": [
+      [
+       560,
+       740
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      205,
+      760,
+      355,
+      905
+     ],
+     "pos": [
+      [
+       280,
+       840
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      600,
+      765,
+      750,
+      910
+     ],
+     "pos": [
+      [
+       670,
+       840
+      ]
+     ]
+    }
+   }
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/highland-cow-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      235,
+      235,
+      745,
+      600
+     ],
+     "pos": [
+      [
+       290,
+       420
+      ],
+      [
+       700,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       420,
+       520
+      ],
+      [
+       450,
+       200
+      ]
+     ]
+    },
+    "hair": {
+     "box": [
+      255,
+      75,
+      715,
+      345
+     ],
+     "pos": [
+      [
+       450,
+       200
+      ],
+      [
+       600,
+       250
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      300,
+      425,
+      540,
+      600
+     ],
+     "pos": [
+      [
+       420,
+       520
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      125,
+      235,
+      260,
+      410
+     ],
+     "pos": [
+      [
+       190,
+       330
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      715,
+      305,
+      875,
+      495
+     ],
+     "pos": [
+      [
+       790,
+       400
+      ]
+     ]
+    },
+    "horn_r": {
+     "box": [
+      185,
+      100,
+      300,
+      300
+     ],
+     "pos": [
+      [
+       230,
+       200
+      ]
+     ]
+    },
+    "horn_l": {
+     "box": [
+      675,
+      160,
+      845,
+      330
+     ],
+     "pos": [
+      [
+       770,
+       260
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      295,
+      385,
+      345,
+      435
+     ],
+     "pos": [
+      [
+       320.0,
+       410.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      515,
+      412,
+      575,
+      467
+     ],
+     "pos": [
+      [
+       545.0,
+       439.5
+      ]
+     ]
+    },
+    "ruff": {
+     "box": [
+      250,
+      500,
+      710,
+      620
+     ],
+     "pos": [
+      [
+       280,
+       560
+      ],
+      [
+       650,
+       550
+      ]
+     ],
+     "neg": [
+      [
+       420,
+       560
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      185,
+      550,
+      760,
+      910
+     ],
+     "pos": [
+      [
+       700,
+       650
+      ],
+      [
+       620,
+       750
+      ]
+     ],
+     "neg": [
+      [
+       320,
+       720
+      ],
+      [
+       480,
+       740
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      260,
+      660,
+      385,
+      775
+     ],
+     "pos": [
+      [
+       320,
+       720
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      420,
+      680,
+      540,
+      790
+     ],
+     "pos": [
+      [
+       480,
+       740
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      180,
+      730,
+      315,
+      870
+     ],
+     "pos": [
+      [
+       245,
+       800
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      495,
+      770,
+      640,
+      910
+     ],
+     "pos": [
+      [
+       560,
+       840
+      ]
+     ]
+    }
+   }
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/highland-cow-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      225,
+      250,
+      735,
+      545
+     ],
+     "pos": [
+      [
+       480,
+       330
+      ],
+      [
+       550,
+       450
+      ]
+     ],
+     "neg": [
+      [
+       280,
+       450
+      ]
+     ]
+    },
+    "hair": {
+     "box": [
+      245,
+      65,
+      725,
+      330
+     ],
+     "pos": [
+      [
+       400,
+       180
+      ],
+      [
+       650,
+       240
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      220,
+      370,
+      360,
+      540
+     ],
+     "pos": [
+      [
+       290,
+       440
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      570,
+      300,
+      700,
+      470
+     ],
+     "pos": [
+      [
+       630,
+       380
+      ]
+     ]
+    },
+    "horn_l": {
+     "box": [
+      500,
+      105,
+      655,
+      300
+     ],
+     "pos": [
+      [
+       560,
+       230
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      330,
+      355,
+      380,
+      410
+     ],
+     "pos": [
+      [
+       355.0,
+       382.5
+      ]
+     ]
+    },
+    "ruff": {
+     "box": [
+      320,
+      480,
+      735,
+      580
+     ],
+     "pos": [
+      [
+       450,
+       540
+      ],
+      [
+       700,
+       500
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      300,
+      555,
+      770,
+      890
+     ],
+     "pos": [
+      [
+       650,
+       700
+      ],
+      [
+       580,
+       600
+      ]
+     ],
+     "neg": [
+      [
+       300,
+       760
+      ],
+      [
+       450,
+       820
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      265,
+      660,
+      330,
+      820
+     ],
+     "pos": [
+      [
+       290,
+       760
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      315,
+      680,
+      400,
+      790
+     ],
+     "pos": [
+      [
+       350,
+       730
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      370,
+      750,
+      560,
+      890
+     ],
+     "pos": [
+      [
+       420,
+       830
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

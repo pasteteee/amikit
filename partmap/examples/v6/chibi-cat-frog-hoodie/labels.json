@@ -1,0 +1,1109 @@
+{
+ "toy": "chibi-cat-frog-hoodie",
+ "labeler": "claude (agent, by eye on a 1000-unit grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "label": "kitten body (under the onesie)"
+  },
+  {
+   "id": "head",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "kitten face in the hood opening"
+  },
+  {
+   "id": "ear_l",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "ear_r",
+   "attach": "sewn",
+   "label": "kitten ear through the hood"
+  },
+  {
+   "id": "ear_r",
+   "kind": "ear",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "ear_l",
+   "attach": "sewn",
+   "label": "kitten ear through the hood"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "nose",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "mouth",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "embroidered"
+  },
+  {
+   "id": "arm_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "arm_r",
+   "attach": "sewn",
+   "label": "cream paw out of the sleeve"
+  },
+  {
+   "id": "arm_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "arm_l",
+   "attach": "sewn",
+   "label": "cream paw out of the sleeve"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn",
+   "label": "cream foot"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn",
+   "label": "cream foot"
+  },
+  {
+   "id": "hoodie",
+   "kind": "clothing",
+   "parent": "body",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "worn",
+   "label": "green frog onesie"
+  },
+  {
+   "id": "hood",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "part_of",
+   "label": "frog hood over the kitten head"
+  },
+  {
+   "id": "frog_eye_l",
+   "kind": "clothing_detail",
+   "parent": "hood",
+   "layer": 2,
+   "side": "left",
+   "pair": "frog_eye_r",
+   "attach": "sewn",
+   "label": "frog eye bump on the hood"
+  },
+  {
+   "id": "frog_eye_r",
+   "kind": "clothing_detail",
+   "parent": "hood",
+   "layer": 2,
+   "side": "right",
+   "pair": "frog_eye_l",
+   "attach": "sewn",
+   "label": "frog eye bump on the hood"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/chibi-cat-frog-hoodie-front.jpg",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "frog_eye_r": {
+     "box": [
+      312,
+      90,
+      525,
+      275
+     ],
+     "pos": [
+      [
+       420,
+       230
+      ],
+      [
+       340,
+       200
+      ]
+     ]
+    },
+    "frog_eye_l": {
+     "box": [
+      525,
+      118,
+      740,
+      300
+     ],
+     "pos": [
+      [
+       600,
+       260
+      ],
+      [
+       700,
+       220
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      220,
+      205,
+      305,
+      300
+     ],
+     "pos": [
+      [
+       260,
+       260
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      715,
+      250,
+      820,
+      370
+     ],
+     "pos": [
+      [
+       770,
+       300
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      215,
+      190,
+      785,
+      600
+     ],
+     "pos": [
+      [
+       250,
+       420
+      ],
+      [
+       750,
+       420
+      ],
+      [
+       500,
+       285
+      ]
+     ],
+     "neg": [
+      [
+       500,
+       450
+      ]
+     ]
+    },
+    "head": {
+     "box": [
+      285,
+      310,
+      700,
+      600
+     ],
+     "pos": [
+      [
+       500,
+       380
+      ],
+      [
+       420,
+       560
+      ],
+      [
+       640,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       250,
+       420
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      320,
+      415,
+      400,
+      500
+     ],
+     "pos": [
+      [
+       360.0,
+       457.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      580,
+      450,
+      660,
+      530
+     ],
+     "pos": [
+      [
+       620.0,
+       490.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      460,
+      460,
+      515,
+      500
+     ],
+     "pos": [
+      [
+       487.5,
+       480.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      435,
+      510,
+      530,
+      537
+     ],
+     "pos": [
+      [
+       482.5,
+       523.5
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      250,
+      590,
+      720,
+      880
+     ],
+     "pos": [
+      [
+       470,
+       620
+      ],
+      [
+       660,
+       720
+      ],
+      [
+       470,
+       790
+      ]
+     ],
+     "neg": [
+      [
+       390,
+       710
+      ],
+      [
+       560,
+       710
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      340,
+      655,
+      445,
+      765
+     ],
+     "pos": [
+      [
+       390,
+       710
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      510,
+      660,
+      610,
+      765
+     ],
+     "pos": [
+      [
+       560,
+       710
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      275,
+      765,
+      410,
+      890
+     ],
+     "pos": [
+      [
+       340,
+       830
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      525,
+      770,
+      690,
+      895
+     ],
+     "pos": [
+      [
+       600,
+       840
+      ]
+     ]
+    }
+   }
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/chibi-cat-frog-hoodie-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "frog_eye_r": {
+     "box": [
+      305,
+      80,
+      505,
+      265
+     ],
+     "pos": [
+      [
+       400,
+       220
+      ],
+      [
+       330,
+       200
+      ]
+     ]
+    },
+    "frog_eye_l": {
+     "box": [
+      505,
+      105,
+      730,
+      305
+     ],
+     "pos": [
+      [
+       580,
+       260
+      ],
+      [
+       700,
+       220
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      245,
+      195,
+      320,
+      290
+     ],
+     "pos": [
+      [
+       280,
+       250
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      705,
+      240,
+      820,
+      385
+     ],
+     "pos": [
+      [
+       760,
+       310
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      225,
+      180,
+      795,
+      610
+     ],
+     "pos": [
+      [
+       250,
+       420
+      ],
+      [
+       740,
+       420
+      ],
+      [
+       500,
+       300
+      ]
+     ],
+     "neg": [
+      [
+       480,
+       450
+      ]
+     ]
+    },
+    "head": {
+     "box": [
+      265,
+      310,
+      700,
+      610
+     ],
+     "pos": [
+      [
+       480,
+       380
+      ],
+      [
+       430,
+       570
+      ],
+      [
+       630,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       740,
+       420
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      280,
+      415,
+      360,
+      495
+     ],
+     "pos": [
+      [
+       320.0,
+       455.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      525,
+      455,
+      610,
+      535
+     ],
+     "pos": [
+      [
+       567.5,
+       495.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      400,
+      460,
+      455,
+      505
+     ],
+     "pos": [
+      [
+       427.5,
+       482.5
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      380,
+      510,
+      470,
+      545
+     ],
+     "pos": [
+      [
+       425.0,
+       527.5
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      255,
+      580,
+      730,
+      900
+     ],
+     "pos": [
+      [
+       620,
+       700
+      ],
+      [
+       650,
+       800
+      ],
+      [
+       400,
+       640
+      ]
+     ],
+     "neg": [
+      [
+       345,
+       695
+      ],
+      [
+       485,
+       715
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      295,
+      650,
+      395,
+      740
+     ],
+     "pos": [
+      [
+       345,
+       695
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      445,
+      665,
+      525,
+      765
+     ],
+     "pos": [
+      [
+       485,
+       715
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      250,
+      750,
+      365,
+      880
+     ],
+     "pos": [
+      [
+       300,
+       820
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      465,
+      775,
+      590,
+      900
+     ],
+     "pos": [
+      [
+       520,
+       840
+      ]
+     ]
+    }
+   }
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/chibi-cat-frog-hoodie-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "frog_eye_l": {
+     "box": [
+      415,
+      100,
+      600,
+      285
+     ],
+     "pos": [
+      [
+       460,
+       155
+      ],
+      [
+       540,
+       220
+      ]
+     ]
+    },
+    "frog_eye_r": {
+     "box": [
+      340,
+      95,
+      420,
+      250
+     ],
+     "pos": [
+      [
+       380,
+       210
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      585,
+      215,
+      685,
+      365
+     ],
+     "pos": [
+      [
+       630,
+       290
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      300,
+      230,
+      760,
+      600
+     ],
+     "pos": [
+      [
+       600,
+       400
+      ],
+      [
+       680,
+       500
+      ],
+      [
+       520,
+       300
+      ]
+     ],
+     "neg": [
+      [
+       380,
+       450
+      ]
+     ]
+    },
+    "head": {
+     "box": [
+      260,
+      290,
+      470,
+      570
+     ],
+     "pos": [
+      [
+       380,
+       350
+      ],
+      [
+       330,
+       520
+      ]
+     ],
+     "neg": [
+      [
+       600,
+       400
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      355,
+      410,
+      430,
+      495
+     ],
+     "pos": [
+      [
+       392.5,
+       452.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      260,
+      380,
+      295,
+      450
+     ],
+     "pos": [
+      [
+       277.5,
+       415.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      285,
+      420,
+      315,
+      460
+     ],
+     "pos": [
+      [
+       300.0,
+       440.0
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      295,
+      570,
+      695,
+      870
+     ],
+     "pos": [
+      [
+       550,
+       700
+      ],
+      [
+       600,
+       800
+      ],
+      [
+       450,
+       620
+      ]
+     ],
+     "neg": [
+      [
+       360,
+       670
+      ],
+      [
+       365,
+       820
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      330,
+      630,
+      395,
+      705
+     ],
+     "pos": [
+      [
+       365,
+       670
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      288,
+      620,
+      345,
+      705
+     ],
+     "pos": [
+      [
+       310,
+       660
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      330,
+      770,
+      405,
+      870
+     ],
+     "pos": [
+      [
+       365,
+       820
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      255,
+      715,
+      330,
+      830
+     ],
+     "pos": [
+      [
+       285,
+       770
+      ]
+     ]
+    }
+   }
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/chibi-cat-frog-hoodie-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "frog_eye_l": {
+     "box": [
+      300,
+      90,
+      500,
+      230
+     ],
+     "pos": [
+      [
+       400,
+       160
+      ]
+     ]
+    },
+    "frog_eye_r": {
+     "box": [
+      510,
+      95,
+      710,
+      230
+     ],
+     "pos": [
+      [
+       610,
+       160
+      ]
+     ]
+    },
+    "ear_l": {
+     "box": [
+      205,
+      210,
+      330,
+      345
+     ],
+     "pos": [
+      [
+       260,
+       260
+      ]
+     ]
+    },
+    "ear_r": {
+     "box": [
+      650,
+      215,
+      790,
+      350
+     ],
+     "pos": [
+      [
+       730,
+       260
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      230,
+      200,
+      775,
+      595
+     ],
+     "pos": [
+      [
+       500,
+       400
+      ],
+      [
+       300,
+       450
+      ],
+      [
+       700,
+       450
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      290,
+      570,
+      720,
+      885
+     ],
+     "pos": [
+      [
+       500,
+       720
+      ],
+      [
+       500,
+       830
+      ]
+     ],
+     "neg": [
+      [
+       285,
+       735
+      ],
+      [
+       720,
+       735
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      250,
+      680,
+      320,
+      790
+     ],
+     "pos": [
+      [
+       285,
+       735
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      690,
+      685,
+      755,
+      790
+     ],
+     "pos": [
+      [
+       720,
+       735
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

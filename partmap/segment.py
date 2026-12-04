@@ -148,6 +148,22 @@ def _hull_mask(m: np.ndarray) -> np.ndarray:
     return _poly_mask(m.shape, pts[hull.vertices]) | m
 
 
+def _fill_small_holes(m: np.ndarray, frac: float) -> np.ndarray:
+    """Fill holes smaller than frac of the mask area; a big enclosed gap (between a cloud and a cap on a wire)
+    is real background."""
+    holes = ndi.binary_fill_holes(m) & ~m
+    lab, n = ndi.label(holes)
+    if n == 0:
+        return m
+    sizes = ndi.sum(holes, lab, range(1, n + 1))
+    return m | np.isin(lab, 1 + np.flatnonzero(sizes < frac * m.sum()))
+
+
+def area_of(pr) -> float:
+    b = pr.get("box") or [0, 0, 0, 0]
+    return (b[2] - b[0]) * (b[3] - b[1])
+
+
 def _ring(m: np.ndarray, r: int) -> np.ndarray:
     return ndi.binary_dilation(m, iterations=r) & ~m
 
@@ -383,10 +399,18 @@ def build(labels: dict, out: Path, masker="sam", base: Path | None = None, log=p
             cands[pid], scores[pid] = m & sil, sc
         if alpha is None and cands:
             # the colour silhouette can include a contact shadow: keep only what lies close to some part's mask
-            claimed = ndi.binary_dilation(np.logical_or.reduce(list(cands.values())), iterations=max(2, int(0.012 * h)))
             union = np.logical_or.reduce([cands_raw[q] for q in cands_raw])
+            if not isinstance(masker, BoxMasker):
+                # the whole toy as one SAM object: catches cream patches that no part mask and no colour test keeps
+                bx = [pr["box"] for pr in prompts.values() if pr.get("box")]
+                ub = [min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(b[3] for b in bx)]
+                big = sorted(prompts, key=lambda q: -area_of(prompts[q]))[:4]
+                pts = [prompts[q]["pos"][0] for q in big if prompts[q].get("pos")]
+                whole, _ = masker.mask(box=ub, pos=pts)
+                union |= whole & _box_mask((h, w), ub, pad=0.02)
             # cream parts against a cream backdrop drop out of the colour mask: the part masks put them back
-            sil = ndi.binary_fill_holes((sil | union) & claimed)
+            claimed = ndi.binary_dilation(union, iterations=max(2, int(0.012 * h)))
+            sil = _fill_small_holes((sil | union) & claimed, 0.005)
             sil_by_view[vid] = sil
             tb = _bbox(sil)
             toy_h[vid] = tb[3] - tb[1]
