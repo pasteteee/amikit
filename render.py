@@ -362,7 +362,7 @@ class Renderer:
         self.prof_k = 1.2
         self.stagger = 0.0
         self.shadow_k = 0.8              # contact shadow radius x the toy's radius (transparent previews)
-        self.soft_look = float(_os.environ.get("AMIKIT_LOOK_SOFT", "1"))   # 0 = the classic look
+        self.soft_look = float(_os.environ.get("AMIKIT_LOOK_SOFT", "0"))   # 0 = the classic look
         self.relief_k = 1.6              # per-pixel relief height x the mesh's relief amplitude (plump yarn)
         if self.soft_look > 0:
             # soft look: plump smooth strands (a photo's yarn reads as round bulbs, not as ply grain)
