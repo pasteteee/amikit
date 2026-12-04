@@ -768,7 +768,15 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
             if main in bad:
                 bad.remove(main)
             p["masks"] = {k: m for k, m in p["masks"].items() if k not in bad}
-            f = fit_anchored(p, views, main, parent, layers.get(p.get("parent")), step_mm)
+            # the part's own main view: the trusted one, unless another view shows clearly more of it
+            # (a tail half hidden behind the body from the front is whole from the side)
+            def seen_mm2(k):
+                return float(p["visible"][k].sum()) * views[k].s ** 2
+            pm_main = main
+            alt = max(p["masks"], key=seen_mm2)
+            if alt != main and seen_mm2(alt) > 1.25 * seen_mm2(main) and p.get("kind") not in UPRIGHT:
+                pm_main = alt
+            f = fit_anchored(p, views, pm_main, parent, layers.get(p.get("parent")), step_mm)
             entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
             entry.update(f)
             if bad:

@@ -40,6 +40,86 @@ def _same_yarn(c1, c2, de):
 
 
 def _palette(imgs, views, parts, k=14, seed=0, merge_de=16.0):
+    anchors = _anchor_colours(parts)
+    if len(anchors) >= 2:
+        return _palette_anchored(imgs, views, parts, anchors, seed)
+    return _palette_kmeans(imgs, views, parts, k, seed, merge_de)
+
+
+def _anchor_colours(parts):
+    """The yarn colours the part map names (one per part, from the labeler), merged when nearly equal."""
+    out = []
+    for p in parts:
+        h = p.get("colour")
+        if p.get("kind") == "face_feature" or not (isinstance(h, str) and h.startswith("#") and len(h) == 7):
+            continue
+        c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+        if all(np.linalg.norm(_lab(c[None])[0] - _lab(o[None])[0]) > 10 for o in out):
+            out.append(c)
+    return out
+
+
+def _yarn_names():
+    from .custom import PALETTE
+    names = {n: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float) for n, (h, _) in PALETTE.items()}
+    names.update({"orange": np.array([218, 99, 55.0]), "sage": np.array([154, 160, 127.0])})
+    return {n: _lab(v[None])[0] for n, v in names.items()}
+
+
+def _lit(Xi, fallback):
+    if len(Xi) < 5:
+        return Xi.mean(0) if len(Xi) else fallback
+    lum = Xi @ np.array([0.299, 0.587, 0.114])
+    return np.median(Xi[lum >= np.percentile(lum, 60)], 0)
+
+
+def _palette_anchored(imgs, views, parts, anchors, seed=0, far_de=28.0, k_extra=4):
+    """Palette seeded by the part map's colours: every toy pixel goes to the nearest named colour by hue and
+    chroma (lightness counts a quarter, so the shade of a yarn stays that yarn); pixels far from all of them form
+    extra colours (a tail tip the labeler did not name). Each colour = the lit 40 % of its pixels."""
+    X = []
+    for vid, path in imgs.items():
+        a = _smooth(np.asarray(Image.open(path).convert("RGB"), float))
+        m = np.zeros(a.shape[:2], bool)
+        for p in parts:
+            if vid in p["visible"]:
+                m |= p["visible"][vid]
+        X.append(a[m][:: max(1, int(m.sum() // 40000))])
+    X = np.concatenate(X)
+    L = _lab(X)
+    w = np.array([0.25, 1.0, 1.0])
+    A = _lab(np.stack(anchors))
+    d = np.sqrt((((L[:, None] - A[None]) * w) ** 2).sum(-1))
+    lab = d.argmin(1)
+    far = d.min(1) > far_de
+    cols = [X[(lab == i) & ~far] for i in range(len(A))]
+    if far.sum() > 0.01 * len(X):
+        Lf, Xf = L[far], X[far]
+        rng = np.random.default_rng(seed)
+        C = Lf[rng.choice(len(Lf), min(k_extra, len(Lf)), replace=False)]
+        for _ in range(20):
+            lf = np.argmin((((Lf[:, None] - C[None]) * w) ** 2).sum(-1), 1)
+            C = np.array([Lf[lf == i].mean(0) if (lf == i).any() else C[i] for i in range(len(C))])
+        for i in range(len(C)):
+            if (lf == i).sum() > 0.01 * len(X):
+                cols.append(Xf[lf == i])
+    nl = _yarn_names()
+    pal = {}
+    for Xi in cols:
+        if len(Xi) < 0.003 * len(X):
+            continue
+        c = _lit(Xi, X[0])
+        cl = _lab(c[None])[0]
+        if any(np.linalg.norm((cl - _lab(v[None])[0]) * w) < 10 for v in pal.values()):
+            continue
+        n = min(nl, key=lambda q: np.linalg.norm(nl[q] - cl))
+        while n in pal:
+            n = n + "_2"
+        pal[n] = c
+    return pal
+
+
+def _palette_kmeans(imgs, views, parts, k=14, seed=0, merge_de=16.0):
     """The toy's yarn colours: k-means in Lab on smoothed pixels, clusters closer than merge_de merged, each named
     by the nearest common yarn shade."""
     from .custom import PALETTE
@@ -93,7 +173,8 @@ def _palette(imgs, views, parts, k=14, seed=0, merge_de=16.0):
 def _classify(rgb, pal):
     keys = list(pal)
     P = _lab(np.stack([pal[k] for k in keys]))
-    return np.array(keys, object)[np.argmin(((_lab(rgb)[:, None] - P[None]) ** 2).sum(-1), 1)]
+    w = np.array([0.25, 1.0, 1.0])
+    return np.array(keys, object)[np.argmin((((_lab(rgb)[:, None] - P[None]) * w) ** 2).sum(-1), 1)]
 
 
 def _slice_at(f, s):
@@ -158,6 +239,8 @@ def _part_zones(f, p, view, rgb, pal, face_px):
     cls = _classify(rgb[ys[sub], xs[sub]], pal)
     s, az, ok = map_pixels(f, view, xy)
     xy, cls, s, az = xy[ok], cls[ok], s[ok], az[ok]
+    if len(cls) < 10:
+        return None
     L = float(np.asarray(f["profile"])[-1, 0])
     ns, na = int(math.ceil(L / S_STEP)) + 1, int(360 / AZ_STEP)
     si = np.clip((s / S_STEP).astype(int), 0, ns - 1)
@@ -275,6 +358,54 @@ def _face(fh, ph, view, rgb):
     return items, face_px
 
 
+def _face_from_partmap(fitted, parts, view):
+    """Face items from the part map's face features (and blush markings) in one view, mapped onto the fitted part
+    that carries them (a nose on a bear's muzzle, an octopus' eyes on its body)."""
+    items, px = [], None
+    for p in parts:
+        pid = str(p.get("id", ""))
+        kind = p.get("kind")
+        if not (kind == "face_feature" or (kind == "marking" and pid.startswith("blush"))):
+            continue
+        m = p["visible"].get(view.id)
+        if m is None or m.sum() < 6:
+            continue
+        host = fitted.get(p.get("parent"))
+        if host is None:
+            continue
+        px = m.copy() if px is None else (px | m)
+        ys, xs = np.where(m)
+        c = np.array([[xs.mean(), ys.mean()]])
+        s, az, _ = map_pixels(host, view, c)
+        size = round(float(2 * math.sqrt(m.sum() / math.pi) * view.s), 1)
+        base = {"on": host["id"], "s_mm": round(float(s[0]), 1), "az_deg": round(float(az[0]), 1), "size_mm": size,
+                "from": pid}
+        if pid.startswith("eye"):
+            if p.get("attach") == "embroidered":
+                order = np.argsort(xs)
+                idx = order[np.linspace(0, len(order) - 1, 6).astype(int)]
+                ss, aa, _ = map_pixels(host, view, np.stack([xs[idx], ys[idx]], 1).astype(float))
+                items.append({"type": "embroidered_eye", "on": host["id"], "from": pid,
+                              "line": [[round(float(a), 1), round(float(b), 1)] for a, b in zip(ss, aa)]})
+            else:
+                items.append(dict(base, type="safety_eye"))
+        elif pid.startswith("nose"):
+            items.append(dict(base, type="nose"))
+        elif pid.startswith("mouth"):
+            order = np.argsort(xs)
+            idx = order[np.linspace(0, len(order) - 1, 8).astype(int)]
+            ss, aa, _ = map_pixels(host, view, np.stack([xs[idx], ys[idx]], 1).astype(float))
+            items.append({"type": "mouth", "on": host["id"], "from": pid,
+                          "line": [[round(float(a), 1), round(float(b), 1)] for a, b in zip(ss, aa)]})
+        elif pid.startswith("blush"):
+            items.append(dict(base, type="blush"))
+        else:
+            items.append(dict(base, type=pid))
+    if px is not None:
+        px = ndimage.binary_dilation(px, iterations=3)
+    return items, px
+
+
 def extract(fitted, views, parts, imgs, prefer=None):
     pal = _palette(imgs, views, parts)
     by = {p["id"]: p for p in parts}
@@ -290,7 +421,14 @@ def extract(fitted, views, parts, imgs, prefer=None):
         hv = [v for v in by[head["id"]]["visible"] if v in rgbs]
         vid = prefer if prefer in hv else max(hv, key=lambda v: by[head["id"]]["visible"][v].sum(), default=None)
         if vid:
+            pm_face, pm_px = _face_from_partmap(fitted, parts, views[vid])
             face, face_px[vid] = _face(head, by[head["id"]], views[vid], raw[vid])
+            if pm_face:
+                # the part map's own eyes / nose / mouth / blush win; the detector adds what it lacks (brows)
+                have = {it["type"] for it in pm_face} | {"mouth"}
+                face = pm_face + [it for it in face if it["type"] not in have and not
+                                  (it["type"] == "safety_eye" and "embroidered_eye" in have)]
+                face_px[vid] |= pm_px
     for pid, f in fitted.items():
         p = by[pid]
         cand = [v for v in p["visible"] if v in rgbs]
