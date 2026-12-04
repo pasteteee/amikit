@@ -31,7 +31,10 @@ CLOSED_END = {"head", "nose", "muzzle"}          # kinds whose end (at the paren
 
 
 def _form(p):
+    ls = _local_sign(p)
     prof = [list(map(float, r)) + [0.0] * (5 - len(r)) for r in p["profile"]]
+    for r in prof:
+        r[3] *= ls
     prof.sort(key=lambda r: r[0])
     kind = p.get("kind", p["id"])
     # the start (top / bottom / tip) is a magic ring: a pole at s = 0
@@ -50,25 +53,85 @@ def _form(p):
     else:
         f["stuff"] = "firm"
     if p.get("bends"):
-        f["bends"] = p["bends"]
+        f["bends"] = [[b[0], b[1], ls * b[2]] for b in p["bends"]]
     return f
+
+
+def _sign(p):
+    """shapefit's az runs toward axis x front; the spec's toward the toy's left: -1 where they differ (a piece
+    whose axis points down: head from the top, ears and arms from the tip)."""
+    from .formfit import frame_az_sign
+    fr = p["frame"]
+    if "left" in fr:                      # (since 2026-12-04 16:30 shapefit writes az +90 = frame.left = toy's left)
+        return 1.0
+    return frame_az_sign(fr["axis"], fr.get("front"))
+
+
+def _local_sign(p):
+    """The sign that takes shapefit's left-going quantities (cx, bend az) into the piece's own frame (y = axis x
+    front), in which formfit works."""
+    from .formfit import frame_az_sign
+    fr = p["frame"]
+    return frame_az_sign(fr["axis"], fr.get("front")) if "left" in fr else 1.0
 
 
 def _zones(p):
     cz = p.get("colour_zones") or {}
     out = []
+    sg = _sign(p)
     for z in cz.get("zones", []):
         shapes = z.get("shape") or []
         if shapes and isinstance(shapes[0][0], (int, float)):
             shapes = [shapes]
         for poly in shapes:
             if len(poly) >= 3:
-                out.append({"shape_s": [[float(s), float(a)] for s, a in poly], "colour": z["colour"]})
+                out.append({"shape_s": [[float(s), sg * float(a)] for s, a in poly], "colour": z["colour"]})
     return out
 
 
-def _face(items):
+def _face(items, byid, stitch_mm=5.6):
+    """Face items -> spec. Eyes, blush and nose come from the measured positions; the embroidered mouth and brows
+    are drawn from the eyes (a small smile under the nose, short relaxed arcs over the eyes), because traced
+    mouth / brow lines from an AI picture are point clouds, not stitch paths."""
     out = []
+    eyes = [f for f in items if f.get("type") == "safety_eye"]
+    sg = {pid: _sign(p) for pid, p in byid.items()}
+    items = [dict(f, az_deg=sg.get(f.get("on", "head"), 1.0) * float(f["az_deg"])) if "az_deg" in f else f
+             for f in items]
+    if len(eyes) == 2:
+        on = eyes[0].get("on", "head")
+        e = sorted([f for f in items if f.get("type") == "safety_eye"], key=lambda f: f["az_deg"])
+        az_c = 0.5 * (e[0]["az_deg"] + e[1]["az_deg"])
+        s_e = 0.5 * (e[0]["s_mm"] + e[1]["s_mm"])
+        size = 0.5 * (e[0].get("size_mm", 12) + e[1].get("size_mm", 12))
+        half = 0.5 * abs(e[1]["az_deg"] - e[0]["az_deg"])
+        # both eyes at one height, symmetric about the face's centre line (a cute face is calm and even)
+        items = [f for f in items if f.get("type") not in ("safety_eye", "brow", "mouth")]
+        for k, sgn in ((0, -1), (1, 1)):
+            items.append({"type": "safety_eye", "on": on, "s_mm": s_e, "az_deg": az_c + sgn * half,
+                          "size_mm": size})
+        s_n = s_e + 0.75 * size
+        if not any(f.get("type") == "nose" for f in items):
+            items.append({"type": "nose", "on": on, "s_mm": s_n, "az_deg": az_c, "size_mm": 0.8 * size,
+                          "colour": "brown"})
+        s_m = s_n + 0.55 * size
+        wa = 0.45 * half
+        items.append({"type": "mouth", "on": on, "colour": "brown",
+                      "line": [[s_m - 0.15 * size, az_c - wa], [s_m + 0.12 * size, az_c - wa / 2],
+                               [s_m - 0.05 * size, az_c], [s_m + 0.12 * size, az_c + wa / 2],
+                               [s_m - 0.15 * size, az_c + wa]]})
+        items.append({"type": "mouth", "on": on, "colour": "brown",
+                      "line": [[s_n + 0.2 * size, az_c], [s_m - 0.05 * size, az_c]]})
+        for k, sgn in ((0, -1), (1, 1)):
+            ea = az_c + sgn * half
+            bw = 0.28 * half
+            items.append({"type": "brow", "on": on, "colour": "brown",
+                          "line": [[s_e - 1.05 * size, ea - bw], [s_e - 1.18 * size, ea],
+                                   [s_e - 1.05 * size, ea + bw]]})
+        if not any(f.get("type") == "blush" for f in items):
+            for sgn in (-1, 1):
+                items.append({"type": "blush", "on": on, "s_mm": s_e + 0.8 * size,
+                              "az_deg": az_c + sgn * half * 1.55, "size_mm": 0.55 * size})
     for f in items:
         t = f.get("type")
         on = f.get("on", "head")
@@ -105,6 +168,13 @@ def convert(sf, yarn="worsted", name=None):
             "colours": colours, "parts": [], "assembly": [], "face": []}
     for p in parts:
         cz = p.get("colour_zones") or {}
+        if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm"):
+            # a kerchief / bandana: a crocheted triangle laid over the chest like cloth (SPEC.md motifs), not a
+            # pressed tube; the foundation chain about as long as the measured piece
+            W = int(np.clip(round(float(p.get("length_mm", 60)) / float(Y["stitch_mm"])), 7, 21))
+            spec["parts"].append({"id": p["id"], "motif": {"kind": "triangle", "width": W},
+                                  "colour": cz.get("main_colour", p.get("colour", "main"))})
+            continue
         part = {"id": p["id"], "rounds": "auto", "colour": cz.get("main_colour", p.get("colour", "main")),
                 "form": _form(p)}
         part["end"] = part["form"]["end"]
@@ -139,12 +209,16 @@ def convert(sf, yarn="worsted", name=None):
             X = np.array(p.get("attach_mm") or (np.array(fr["origin_mm"]) +
                                                np.array(fr["axis"]) * float(p["profile"][-1][0])), float)
             at = toy._locate_on(toy.inst[par], X)
+            if any(q["id"] == pid and "motif" in q for q in spec["parts"]):
+                # the kerchief's long edge round the neck, its point down the chest, centred on the front
+                top = toy.inst[par].p.N
+                spec["assembly"].append({"part": pid, "on": par, "at": {"round": round(top - 1.2, 2), "az": 0},
+                                         "applique": True, "drape": True, "roll": 180})
+                continue
             e = {"part": pid, "on": par, "at": at, "dir": [-float(x) for x in fr["axis"]],
                  "front": [float(x) for x in fr["front"]]}
-            if p.get("attach") == "worn":
-                e["notes"] = "worn clothing measured as a flat piece"
             spec["assembly"].append(e)
-    spec["face"] = _face(sf.get("face", []))
+    spec["face"] = _face(sf.get("face", []), byid, float(Y["stitch_mm"]))
     return spec
 
 

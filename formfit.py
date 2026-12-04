@@ -273,15 +273,24 @@ def _folds(T: Target, bounds, max_round):
     z = np.array([float(np.interp(A, T.S, T.sl)) for A in bounds])
     r = np.array([float(T.at_arc(A, T.R)) for A in bounds])
     out = []
+    # a turn spread over two rounds counts too (a flat-bottomed head's rounded edge)
+    for i in range(2, len(bounds) - 2):
+        v1 = np.array([r[i] - r[i - 2], z[i] - z[i - 2]]); v2 = np.array([r[i + 2] - r[i], z[i + 2] - z[i]])
+        if np.linalg.norm(v1) < 1e-6 or np.linalg.norm(v2) < 1e-6:
+            continue
+        c = float(v1 @ v2 / (np.linalg.norm(v1) * np.linalg.norm(v2)))
+        if np.degrees(np.arccos(np.clip(c, -1, 1))) > 62 and r[i] > 0.5 * T.R.max() and 2 <= i + 1 <= max_round:
+            if not any(abs(i + 1 - o) <= 2 for o in out):
+                out.append(i + 1)
     for i in range(1, len(bounds) - 1):
         v1 = np.array([r[i] - r[i - 1], z[i] - z[i - 1]]); v2 = np.array([r[i + 1] - r[i], z[i + 1] - z[i]])
         if np.linalg.norm(v1) < 1e-6 or np.linalg.norm(v2) < 1e-6:
             continue
         c = float(v1 @ v2 / (np.linalg.norm(v1) * np.linalg.norm(v2)))
         if np.degrees(np.arccos(np.clip(c, -1, 1))) > 38 and r[i] > 2.5 * T.R.max() / 10:
-            if 2 <= i + 1 <= max_round:
+            if 2 <= i + 1 <= max_round and not any(abs(i + 1 - o) <= 2 for o in out):
                 out.append(i + 1)
-    return out
+    return sorted(out)
 
 
 def _part_from(T: Target, counts, start, chain, oval_axis, closed, stuff, flatten, blo=()):
@@ -328,13 +337,16 @@ def fit(form, yarn=None, iters=6, verbose=False):
     if flat:
         qq = 1.0 / q                           # short / long half-axis
         flatten = float(np.clip((1 - qq) / (1 + 0.571 * qq), 0.0, 0.92))
-    elif q > 1.15 and T.closed_start:
+    elif q > 1.06 and T.closed_start:
+        # a chain-oval start: its straight part (chain - 2 stitches) is the difference of the long and short
+        # half-axes x 2 (a stadium of the same width and depth); worth it from 2 straight stitches on
         k0, k1 = int(0.2 * NS), int(0.8 * NS)
         a = np.maximum(T.w, T.d)[k0:k1]; b = np.minimum(T.w, T.d)[k0:k1]
         Lo = float(np.median(2 * (a - b)))
-        chain = max(3, int(round(Lo / w)) + 2)
-        start = "ch"
-        oval_axis = long_axis
+        if Lo >= 1.5 * w:
+            chain = max(3, int(round(Lo / w)) + 2)
+            start = "ch"
+            oval_axis = long_axis
     # flatten presses along local x (front): a piece wider front-to-back is pressed side to side instead
     roll = 90 if (flat and long_axis == "front") else 0
 
@@ -374,8 +386,11 @@ def fit(form, yarn=None, iters=6, verbose=False):
         # correct: built boundary radius vs target radius at the same fraction of the meridian
         a_b = pdef._arc(np.arange(pdef.M + 1, dtype=float))
         A_end = float(T.S[-1]); a_end = float(a_b[-1])
-        frac = a_b / max(a_end, 1e-9)
-        Rt = np.array([T.at_arc(f * A_end, T.R) for f in frac])
+        # compare at the same fraction of the length along the axis (what a silhouette shows): the radius the
+        # stuffed piece reaches at each boundary's height vs the measured radius at that height
+        zb = pdef.zb - pdef.zb[0]
+        frac = zb / max(float(zb[-1]), 1e-9)
+        Rt = np.interp(frac, T.sl / max(T.sl[-1], 1e-9), T.R)
         Rb = pdef.rb + (pdef.oval / np.pi if pdef.oval > 0 else 0.0)
         idx = np.arange(1, 1 + len(counts))
         ratio = np.where(Rb[idx] > 0.8, Rt[idx] / np.maximum(Rb[idx], 0.8), 1.0)
@@ -523,18 +538,38 @@ def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
     starts): max, 95th percentile and mean of the symmetric nearest-surface distance, in mm."""
     A = piece_points(pdef, roll, bend)
     B = T.dense()
-    # start pole at the origin on both, axis +z
-    A0 = A - pdef.local_points(np.array([0.0]), np.array([0.0]))[0] * np.array([0, 0, 1.0])
-    R = np.eye(3); tvec = B.mean(0) - A0.mean(0)
+    A0 = A
     tb = cKDTree(B)
-    for _ in range(icp):
+
+    def rot_to(a, b):
+        a = a / np.linalg.norm(a); b = b / np.linalg.norm(b)
+        v = np.cross(a, b); c = float(a @ b)
+        if np.linalg.norm(v) < 1e-9:
+            return np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+        K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+        return np.eye(3) + K + K @ K * (1 / (1 + c))
+
+    # start from the identity and from the rotations that line up the start or the end segments (a piece bent
+    # near its seam is turned as a whole relative to the measured one: ICP alone does not cross a big angle)
+    nA = max(len(A0) // 6, 1)
+    ca = A0[:nA].mean(0), A0[-nA:].mean(0)
+    cb = T.C[:NS // 6].mean(0), T.C[-NS // 6:].mean(0)
+    mid_a, mid_b = A0[len(A0) // 2 - nA // 2: len(A0) // 2 + nA // 2].mean(0), T.C[NS // 2]
+    inits = [np.eye(3), rot_to(mid_a - ca[0], mid_b - cb[0]), rot_to(ca[1] - mid_a, cb[1] - mid_b)]
+    best = None
+    for R in inits:
+        tvec = B.mean(0) - (A0 @ R.T).mean(0)
+        for _ in range(icp):
+            X = A0 @ R.T + tvec
+            _, j = tb.query(X)
+            R, tvec = _kabsch(A0, B[j])
         X = A0 @ R.T + tvec
-        _, j = tb.query(X)
-        R, tvec = _kabsch(A0, B[j])
-    X = A0 @ R.T + tvec
-    d1, _ = tb.query(X)
-    d2, _ = cKDTree(X).query(B)
-    d = np.concatenate([d1, d2])
+        d1, _ = tb.query(X)
+        d2, _ = cKDTree(X).query(B)
+        d = np.concatenate([d1, d2])
+        if best is None or d.mean() < best.mean():
+            best = d
+    d = best
     return {"max_mm": round(float(d.max()), 2), "p95_mm": round(float(np.percentile(d, 95)), 2),
             "mean_mm": round(float(d.mean()), 2)}
 
@@ -543,7 +578,7 @@ def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
 # spec hook: a part with "form" and "rounds": "auto"
 
 _CACHE: dict = {}
-_VERSION = "formfit-1"            # bump when fit() changes, so cached fits are redone
+_VERSION = "formfit-6"            # bump when fit() changes, so cached fits are redone
 
 
 def round_of_s(s_b, s):
@@ -595,6 +630,30 @@ def _s_to_rounds(spec, pid, s_b):
                 at_fix(z["patch"].get("at"))
 
 
+def frame_az_sign(axis, front=None):
+    """+1 when az (toward the toy's left) runs the same way as the frame's own angle (toward axis x front) on a
+    piece whose start -> end axis is `axis`, else -1 (toy.Instance.set_frame's rule)."""
+    from .toy import Instance
+    inst = Instance(None, "_")
+    inst.set_frame(np.asarray(axis, float), None if front is None else np.asarray(front, float))
+    return float(inst.az_sign)
+
+
+def _entry_az_sign(spec, pid):
+    for e in spec.get("assembly", []):
+        if e.get("part") != pid:
+            continue
+        if "on" not in e:
+            return frame_az_sign(e.get("axis", [0, 1, 0]), e.get("front"))
+        if "dir" not in e:
+            return 1.0
+        d = np.asarray(e["dir"], float)
+        part = next((q for q in spec["parts"] if q.get("id") == pid), {})
+        attach = "start" if e.get("wear") else e.get("attach", "end")
+        return frame_az_sign(-d if attach == "end" else d, e.get("front"))
+    return 1.0
+
+
 def expand_forms(spec):
     """Parts that carry a measured `form` and `"rounds": "auto"` get their rounds and techniques fitted (the form
     is kept only as a record; the geometry is the written rounds'). Returns (spec, reports); a spec without such
@@ -638,6 +697,12 @@ def expand_forms(spec):
         p["form_fit"] = {k: rep[k] for k in ("max_mm", "p95_mm", "mean_mm")}
         p.pop("form")
         _s_to_rounds(spec, p["id"], rep["s_bounds"])
+        if fitted.get("bend") and "toward_az" in fitted["bend"]:
+            # fitted in the piece's own frame (angle from its front reference toward axis x front); the spec's az
+            # runs toward the toy's left, which is the other way round on a piece whose frame is left-handed there
+            sg = _entry_az_sign(spec, p["id"])
+            fitted["bend"]["toward_az"] = round(((fitted["bend"]["toward_az"] * sg) + 180) % 360 - 180, 1)
+            p["bend"] = fitted["bend"]
         if roll:
             for e in spec.get("assembly", []):
                 if e.get("part") == p["id"] and "roll" not in e:
