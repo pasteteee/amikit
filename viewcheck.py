@@ -39,10 +39,22 @@ def _fg_ai(im):
     return ndimage.binary_fill_holes(m)
 
 
-def _place(mask_src, box_dst, shape):
+def _xc_top(mask, frac=0.7):
+    """Horizontal centre of the top part of a mask (a ground shadow or a tail out to one side at the bottom does
+    not shift it)."""
+    ys, xs = np.where(mask)
+    y0, y1 = ys.min(), ys.max()
+    m = ys < y0 + frac * (y1 - y0)
+    return 0.5 * (xs[m].min() + xs[m].max())
+
+
+def _place(mask_src, box_dst, shape, xc_src=None, xc_dst=None):
     ys, xs = np.where(mask_src)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max(), ys.max()
     bx0, by0, bx1, by1 = box_dst
+    if xc_src is not None and xc_dst is not None:
+        x0 = x1 = xc_src
+        bx0 = bx1 = xc_dst
     sc = (by1 - by0) / max(y1 - y0, 1)
     H, W = shape
     yy, xx = np.mgrid[0:H, 0:W]
@@ -66,7 +78,8 @@ def check(spec, views, out=None, size=700):
         im = r.render(float(az), 3.0, fov=16, transparent=True)
         mb_src = np.asarray(im)[..., 3] > 128
         ys, xs = np.where(ma)
-        mb = _place(mb_src, (xs.min(), ys.min(), xs.max(), ys.max()), ma.shape)
+        # same height and top; centred on the top 70 % (the AI picture's ground shadow is not the toy)
+        mb = _place(mb_src, (xs.min(), ys.min(), xs.max(), ys.max()), ma.shape, _xc_top(mb_src), _xc_top(ma))
         iou = float((ma & mb).sum() / max((ma | mb).sum(), 1))
         rows.append((Path(path).name, float(az), iou))
         if out:
