@@ -65,7 +65,14 @@ def _form(p):
         ds = max(1.0, 0.1 * min(prof[-1][1], prof[-1][2]))   # the hidden neck closes where it was measured
         prof.append([prof[-1][0] + ds, 0.0, 0.0, prof[-1][3], prof[-1][4]])
     f = {"profile": [[round(x, 2) for x in r] for r in prof], "end": "closed" if closed_end else "open"}
-    if p.get("thickness_mm"):
+    pr = np.asarray(prof, float)
+    big = np.maximum(pr[:, 1], pr[:, 2]) > 1.0
+    q = float(np.median(np.minimum(pr[big, 1], pr[big, 2]) / np.maximum(pr[big, 1], pr[big, 2]))) if big.any() else 1.0
+    if p.get("thickness_mm") and q > 0.45:
+        # a shell (a hoodie, a costume, a hood): thickness_mm is its fabric, not a flat piece's depth; it is built as
+        # the solid it covers or rounds, lightly stuffed (what is under it fills it)
+        f["stuff"] = "light"
+    elif p.get("thickness_mm"):
         f["thickness_mm"] = float(p["thickness_mm"])
         f["stuff"] = "none" if kind in ("clothing", "scarf", "bandana") else "light"
     elif kind in ("ear",):
@@ -133,6 +140,56 @@ def _stubby_leg(p):
     return q
 
 
+SHADING = {"grey", "gray", "white", "black", "shadow"}
+
+
+def _normalise_parts(sf):
+    """What a shapefit leaves to the engine:
+    - a body that is never seen (a hoodie covers it in every view): the worn piece that covers it is built as the
+      body (a stuffed root), and what was on the body goes on it;
+    - main colours read off as shading (grey / white on a coloured toy) or missing: the colour most of its sibling
+      pieces of the same kind have, else its parent's."""
+    import copy
+    parts = copy.deepcopy(sf["parts"])
+    ids = {p["id"] for p in parts}
+    missing = {p.get("parent") for p in parts if p.get("parent") and p.get("parent") not in ids}
+    for m in missing:
+        cover = [p for p in parts if p.get("parent") == m and p.get("attach") == "worn" and p.get("profile")]
+        if not cover:
+            continue
+        c = max(cover, key=lambda p: max(max(r[1], r[2]) for r in p["profile"]) * p["profile"][-1][0])
+        c["parent"] = None
+        c["attach"] = "root"
+        c["kind"] = "body"
+        c.pop("thickness_mm", None)
+        for p in parts:
+            if p.get("parent") == m:
+                p["parent"] = c["id"]
+        for p in parts:
+            if p.get("attach") == "part_of":
+                p["attach"] = "sewn"
+    by = {p["id"]: p for p in parts}
+
+    def main(p):
+        return (p.get("colour_zones") or {}).get("main_colour") or p.get("colour")
+    for p in parts:
+        mc = main(p)
+        if mc and mc not in SHADING:
+            continue
+        sib = [main(q) for q in parts if q is not p and q.get("kind") == p.get("kind") and q.get("parent") == p.get("parent")]
+        sib = [c for c in sib if c and c not in SHADING]
+        if sib:
+            new = max(set(sib), key=sib.count)
+        else:
+            par = by.get(p.get("parent"))
+            new = main(par) if par else None
+        if new:
+            p.setdefault("colour_zones", {})["main_colour"] = new
+    # roots first in the list (the first part without a parent is placed by its frame)
+    parts.sort(key=lambda p: 0 if not p.get("parent") else 1)
+    return parts
+
+
 def _albedo(hx, k=1.15):
     if not (isinstance(hx, str) and hx.startswith("#") and len(hx) == 7):
         return hx
@@ -190,8 +247,8 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
         return [{"shape_s": [[round(s, 2), round(a, 2)] for s, a in poly], "colour": light}]
     if kind == "body":
         ext = _measured_extent(p, light)
-        if ext is None:
-            return None
+        if ext is None or (ext[1] - ext[0]) < 0.3 * L or (ext[3] - ext[2]) < 50:
+            return []                       # no belly patch (a cheek or a highlight is not one)
         s0, s1 = min(ext[0], 0.1 * L), max(ext[1], 0.92 * L)
         ra = max(abs(ext[2]), abs(ext[3]), 60.0)
         return [{"shape_s": _ellipse_poly(0.5 * (s0 + s1), 0.0, 0.5 * (s1 - s0), ra), "colour": light}]
@@ -281,7 +338,7 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
     """shapefit/1 dict -> amikit spec (parts with `form` + `"rounds": "auto"`, placed as measured)."""
     from .toy import Toy
     Y = YARNS.get(yarn, yarn) if isinstance(yarn, str) else yarn
-    parts = sf["parts"]
+    parts = _normalise_parts(sf)
     byid = {p["id"]: p for p in parts}
     # the palette is measured from shaded pixels of the picture: the yarn itself is lighter (the renderer shades it
     # again); lifted by the ratio the hand-tuned fox's colours have to the same measured pixels (~1.15)
@@ -292,7 +349,13 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
     def lum(h):
         return sum(int(h[i:i + 2], 16) * w for i, w in ((1, .3), (3, .59), (5, .11)))
     pal = {k: v for k, v in colours.items() if isinstance(v, str) and v.startswith("#")}
-    light = max(pal, key=lambda k: lum(pal[k])) if pal else "sand"
+    def shading(k):
+        # a grey-ish light colour named white / grey is how a picture's highlights and shadows read, not a yarn
+        h = pal[k]
+        c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+        return k in SHADING and (max(c) - min(c) < 20 and lum(h) < 238)
+    cand = [k for k in pal if not shading(k)] or list(pal)
+    light = max(cand, key=lambda k: lum(pal[k])) if pal else "sand"
     dark = min(pal, key=lambda k: lum(pal[k])) if pal else "chocolate"
     colours.setdefault("blush", "#f19a9a")
     colours.setdefault("dark", "#2b201c")
@@ -301,7 +364,9 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
     extra_motifs = []
     spec = {"name": name or "shapefit_toy", "title": name or "Toy from the AI views", "yarn": Y,
             "colours": colours, "parts": [], "assembly": [], "face": []}
-    if stubby_legs:
+    legs = [p for p in parts if p.get("kind") == "leg" and p.get("profile")]
+    if stubby_legs and len(legs) == 2:
+        # (two standing legs; eight tentacles stay as measured)
         parts = [_stubby_leg(p) if p.get("kind") == "leg" and p.get("profile") else p for p in parts]
         byid = {p["id"]: p for p in parts}
     for p in parts:
