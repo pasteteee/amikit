@@ -590,7 +590,7 @@ class Toy:
     KNOWN = {
         "toy": {"name", "title", "title_ru", "yarn", "colours", "colour_names_ru", "parts", "assembly", "face", "notes", "version",
                 "subject", "construction"},
-        "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
+        "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis", "section",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "motif", "split",
                  "opening", "form_fit"},
         "entry": {"part", "on", "at", "attach", "dir", "start_mm", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
