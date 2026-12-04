@@ -199,10 +199,15 @@ def _designed_zones(p, face, light="sand", dark="chocolate"):
         return [{"s_mm": [0.0, 0.3 * L], "colour": dark},
                 {"shape_s": [[0.28 * L, -18.0], [0.28 * L, 18.0], [0.95 * L, 70.0], [0.95 * L, -70.0]], "colour": light}]
     if kind == "arm":
-        return [{"s_mm": [0.5 * L, L], "colour": p.get("colour_zones", {}).get("zones", [{}])[0].get("colour", "orange")}]
+        # a paw: the free end (the start, at the tip) in the dark colour, the rest in the arm's main colour
+        main = (p.get("colour_zones") or {}).get("main_colour", "orange")
+        if main == dark:
+            zs = (p.get("colour_zones") or {}).get("zones") or [{}]
+            return [{"s_mm": [0.45 * L, L], "colour": zs[0].get("colour", "orange")}]
+        return [{"s_mm": [0.0, 0.42 * L], "colour": dark}]
     if kind == "tail":
         ext = _measured_extent(p, light)
-        return [{"s_mm": [0.0, min(ext[1], 0.5 * L) if ext else 0.5 * L], "colour": light}]
+        return [{"s_mm": [0.0, min(ext[1], 0.3 * L) if ext else 0.3 * L], "colour": light}]
     if kind in ("clothing", "scarf", "bandana", "leg"):
         return []
     return None
@@ -280,7 +285,15 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
     byid = {p["id"]: p for p in parts}
     # the palette is measured from shaded pixels of the picture: the yarn itself is lighter (the renderer shades it
     # again); lifted by the ratio the hand-tuned fox's colours have to the same measured pixels (~1.15)
-    colours = {k: _albedo(v) for k, v in sf.get("palette", {}).items()}
+    # (shapefit now samples the lit pixels: no lift then)
+    lift = 1.0 if sf.get("palette_lit", True) else 1.15
+    colours = {k: _albedo(v, lift) if lift != 1.0 else v for k, v in sf.get("palette", {}).items()}
+
+    def lum(h):
+        return sum(int(h[i:i + 2], 16) * w for i, w in ((1, .3), (3, .59), (5, .11)))
+    pal = {k: v for k, v in colours.items() if isinstance(v, str) and v.startswith("#")}
+    light = max(pal, key=lambda k: lum(pal[k])) if pal else "sand"
+    dark = min(pal, key=lambda k: lum(pal[k])) if pal else "chocolate"
     colours.setdefault("blush", "#f19a9a")
     colours.setdefault("dark", "#2b201c")
     if "brown" not in colours:
@@ -311,7 +324,7 @@ def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True, stu
                 "form": _form(p)}
         part["end"] = part["form"]["end"]
         part["stuff"] = part["form"]["stuff"]
-        z = _designed_zones(p, sf.get("face", [])) if clean_zones else None
+        z = _designed_zones(p, sf.get("face", []), light=light, dark=dark) if clean_zones else None
         if z is None:
             z = _zones(p)
         if z:
