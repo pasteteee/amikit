@@ -349,7 +349,7 @@ def main(argv=None):
     sf = json.load(open(a.shapefit))
     spec = convert(sf, a.yarn, a.name or Path(a.out).stem)
     if not a.no_cute:
-        from .cute import cute
+        from .cutepass import cute
         hd = next((p for p in sf["parts"] if p.get("kind") == "head"), None)
         # the pose was measured from the picture: only the face is finished here (pose knobs stay available)
         spec = cute(spec, {"head_len_mm": float(max(r[0] for r in hd["profile"])) if hd else 90.0,
