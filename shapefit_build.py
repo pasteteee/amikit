@@ -215,8 +215,20 @@ def convert(sf, yarn="worsted", name=None):
                 spec["assembly"].append({"part": pid, "on": par, "at": {"round": round(top - 1.2, 2), "az": 0},
                                          "applique": True, "drape": True, "roll": 180})
                 continue
-            e = {"part": pid, "on": par, "at": at, "dir": [-float(x) for x in fr["axis"]],
+            # the piece leaves its parent along its own end tangent (for a bent piece that is not the chord from
+            # start to end): the engine keeps the part next to the seam along `dir` and bends the free part
+            ax = np.asarray(fr["axis"], float); fo = np.asarray(fr["front"], float)
+            from .formfit import Target
+            tg = Target(next(q for q in spec["parts"] if q["id"] == pid)["form"])
+            tl = tg.T[-max(3, len(tg.T) // 12):].mean(0)
+            t_end = tl[0] * fo + tl[1] * np.cross(ax, fo) + tl[2] * ax
+            t_end /= np.linalg.norm(t_end)
+            e = {"part": pid, "on": par, "at": at, "dir": [round(-float(x), 4) for x in t_end],
                  "front": [float(x) for x in fr["front"]]}
+            if next(q for q in spec["parts"] if q["id"] == pid)["end"] == "closed":
+                # attach_mm is where the measured piece meets its parent: press it in only a little (the default
+                # 12 % of its radius would sink a head ~7 mm below where it was seen)
+                e["sink"] = 2.0
             spec["assembly"].append(e)
     spec["face"] = _face(sf.get("face", []), byid, float(Y["stitch_mm"]))
     return spec

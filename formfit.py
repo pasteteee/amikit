@@ -320,7 +320,7 @@ def _counts_for(T: Target, bounds, w, start, chain_len):
     return n
 
 
-def fit(form, yarn=None, iters=6, verbose=False):
+def fit(form, yarn=None, iters=10, verbose=False):
     """Fit one target. Returns (part spec, report dict)."""
     yarn = dict(DEFAULT_YARN, **(yarn or {}))
     w, h = float(yarn["stitch_mm"]), float(yarn["round_mm"])
@@ -372,7 +372,13 @@ def fit(form, yarn=None, iters=6, verbose=False):
         except RoundError as ex:                    # (should not happen: counts are legal)
             raise RuntimeError(f"formfit: illegal rounds {part['rounds']}: {ex}")
         rep = deviation(T, pdef, roll=roll)
-        score = rep["p95_mm"] + 0.5 * rep["mean_mm"]
+        # the silhouette counts: the length and the widest radius must match too (ICP alone centres a piece that is
+        # too long and reports half the error at each end)
+        L_b = float(pdef.zb.max() - pdef.zb.min())
+        L_t = float(np.linalg.norm(T.C[-1] - T.C[0])) if not T.form.get("spine") else float(T.sl[-1])
+        Rb_max = float(pdef.rb.max() + pdef.oval / np.pi)
+        rep["len_mm"] = [round(L_b, 1), round(L_t, 1)]
+        score = rep["p95_mm"] + 0.5 * rep["mean_mm"] + 0.5 * abs(L_b - L_t) + 0.5 * abs(Rb_max - float(T.R.max()))
         if verbose:
             print(it, part["rounds"], rep)
         if best is None or score < best[0]:
@@ -382,7 +388,7 @@ def fit(form, yarn=None, iters=6, verbose=False):
             if T.closed_end:
                 s_b = s_b[:len(counts) + 1] + [round(T.s1, 2)]
             rep = dict(rep, s_bounds=s_b[:pdef.M + 1])
-            best = (score, part, rep, pdef)
+            best = (score, part, rep, pdef, h_scale, gain.copy())
         # correct: built boundary radius vs target radius at the same fraction of the meridian
         a_b = pdef._arc(np.arange(pdef.M + 1, dtype=float))
         A_end = float(T.S[-1]); a_end = float(a_b[-1])
@@ -404,7 +410,37 @@ def fit(form, yarn=None, iters=6, verbose=False):
             h_scale *= float(np.clip(ratio_len, 0.75, 1.3)) ** 0.8
         else:
             h_scale *= float(np.clip(a_end / max(A_end, 1e-9), 0.8, 1.25))
-    _, part, rep, pdef = best
+    # the loop corrects radius and length one after the other; finish with a small search over the round spacing
+    # (fewer, more widely spaced rounds = a shorter, rounder piece for the same widths)
+    hs0, g0 = best[4], best[5]
+    for m in (0.82, 0.88, 0.94, 1.06, 1.12, 1.2):
+        bounds = _march(T, h, closed, hs0 * m)
+        raw = _counts_for(T, bounds, w, start, chain or 0)
+        if len(raw) < 1:
+            continue
+        g = np.interp(np.linspace(0, 1, len(raw)), np.linspace(0, 1, len(g0)), g0)
+        n_want = raw * g
+        if start == "ch":
+            n_want = np.maximum(n_want, 2 * chain)
+            n_want[0] = 2 * chain
+        counts = _legal(n_want, "mr" if start == "mr" else start)
+        blo = _folds(T, bounds, len(counts)) if stuff != "none" else []
+        cand = _part_from(T, counts, start, chain, oval_axis, closed, stuff, flatten, blo)
+        try:
+            pd_ = PieceDef("fit", cand, yarn)
+        except RoundError:
+            continue
+        rp = deviation(T, pd_, roll=roll)
+        L_b = float(pd_.zb.max() - pd_.zb.min())
+        L_t = float(np.linalg.norm(T.C[-1] - T.C[0])) if not T.form.get("spine") else float(T.sl[-1])
+        rp["len_mm"] = [round(L_b, 1), round(L_t, 1)]
+        sc = rp["p95_mm"] + 0.5 * rp["mean_mm"] + 0.5 * abs(L_b - L_t) + \
+            0.5 * abs(float(pd_.rb.max() + pd_.oval / np.pi) - float(T.R.max()))
+        if sc < best[0]:
+            s_b = [round(float(T.at_arc(A, np.linspace(T.s0, T.s1, NS))), 2) for A in bounds]
+            rp["s_bounds"] = s_b[:pd_.M + 1]
+            best = (sc, cand, rp, pd_, hs0 * m, g0)
+    _, part, rep, pdef = best[:4]
     # a bent centre line -> bend / bend.then / coil, in rounds of the fitted piece
     bend = fit_bend(T, pdef)
     if bend:
@@ -417,7 +453,7 @@ def fit(form, yarn=None, iters=6, verbose=False):
             tries.append((deviation(T, PieceDef("fit", part, yarn), roll=roll, bend=b), b))
         rep_b, b = min(tries, key=lambda x: x[0]["p95_mm"])
         if rep_b["p95_mm"] <= rep["p95_mm"] + 0.3:
-            part["bend"], rep = b, dict(rep_b, s_bounds=rep["s_bounds"])
+            part["bend"], rep = b, dict(rep_b, s_bounds=rep["s_bounds"], len_mm=rep["len_mm"])
         else:
             part.pop("bend")
     if roll:
@@ -578,7 +614,7 @@ def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
 # spec hook: a part with "form" and "rounds": "auto"
 
 _CACHE: dict = {}
-_VERSION = "formfit-6"            # bump when fit() changes, so cached fits are redone
+_VERSION = "formfit-8"            # bump when fit() changes, so cached fits are redone
 
 
 def round_of_s(s_b, s):
