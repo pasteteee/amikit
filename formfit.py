@@ -1,0 +1,663 @@
+"""A measured shape -> crochet rounds + real techniques, and how far the written piece is from the shape.
+
+The outline reconstruction (`amikit.shapefit/1`) measures every piece of a toy as slices along an axis: half-width
+side to side (rx), half-depth front to back (ry), the slice centre's drift (cx, cy) and bends of the centre line.
+This module turns one such target into a normal part spec that a crocheter can make:
+
+- stitch counts from each slice's perimeter / stitch width, rounds spaced by the surface (meridian) arc / round
+  height, a magic ring at a pole, a chain ring at an open start, a chain oval when the slices are oval;
+- the techniques the engine already models and writes into the pattern: stuffing level, `flatten` (a pressed,
+  unstuffed or flat piece), `bend` / `bend.then` (a bent centre line) and `coil` (a spiral tail);
+- the counts are corrected against the engine's own stuffed profile (profile.solve: stuffing bulges a run of equal
+  rounds), so the piece *as the pattern makes it* matches the measured radii, not the raw perimeters.
+
+The 3D model is always the engine's piece built from the written rounds; the target is only what it is fitted to.
+`deviation()` compares the two surfaces after a rigid alignment and reports the max / 95th percentile / mean
+distance in mm; a part more than one stitch off is flagged ("this shape needs another piece or another technique").
+
+    python -m amikit.formfit target.json [--yarn DK] [--out fit.json]      # one target -> part + report
+
+Target (one part; the keys of a shapefit/1 part):
+    {"profile": [[s_mm, rx, ry, cx, cy], ...],   # cx, cy optional (centre drift toward left / front)
+     "bends": [[s_mm, deg, toward_az], ...],      # optional: the centre line turns by deg toward az after s
+     "spine": [[x, y, z], ...],                   # optional instead of cx/cy/bends: the centre line itself
+                                                  #   (local frame: x = front, y = left, z = along the axis)
+     "stuff": "firm"|"medium"|"light"|"none",     # optional (default firm when both ends close, else none)
+     "thickness_mm": 4,                           # optional: a flat piece (ear, fin, collar)
+     "end": "closed"|"open"}                      # optional: whether the end (s max) is closed
+Local frame of a piece (piece.py): +z from the start to the end, x = the front reference (az 0), y = left (az +90).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+from scipy.spatial import cKDTree
+
+from .piece import PieceDef
+from .rounds import expand, RoundError
+
+DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
+NTH = 96            # samples round a slice
+NS = 241            # stations along a target
+
+
+def ellipse_perimeter(a, b):
+    """Ramanujan's second approximation (exact for circles, < 0.04 % off for any ellipse)."""
+    a = np.maximum(np.asarray(a, float), 0.0); b = np.maximum(np.asarray(b, float), 0.0)
+    s = a + b
+    hh = np.where(s > 1e-12, ((a - b) / np.maximum(s, 1e-12)) ** 2, 0.0)
+    return np.pi * s * (1 + 3 * hh / (10 + np.sqrt(4 - 3 * hh)))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# target surface
+
+
+def _rmf(P):
+    """Tangents and rotation-minimising frames (double reflection) along a polyline; the first normal is local x
+    (the front reference) made square to the first tangent."""
+    d = np.gradient(P, axis=0)
+    T = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-12)
+    n0 = np.array([1.0, 0, 0]) - T[0][0] * T[0]
+    if np.linalg.norm(n0) < 1e-6:
+        n0 = np.array([0, 1.0, 0]) - T[0][1] * T[0]
+    N = [n0 / np.linalg.norm(n0)]
+    for i in range(len(P) - 1):
+        v1 = P[i + 1] - P[i]
+        c1 = v1 @ v1
+        if c1 < 1e-18:
+            N.append(N[-1]); continue
+        nL = N[-1] - (2 / c1) * (v1 @ N[-1]) * v1
+        tL = T[i] - (2 / c1) * (v1 @ T[i]) * v1
+        v2 = T[i + 1] - tL
+        c2 = v2 @ v2
+        n = nL - (2 / c2) * (v2 @ nL) * v2 if c2 > 1e-18 else nL
+        n = n - (n @ T[i + 1]) * T[i + 1]
+        N.append(n / max(np.linalg.norm(n), 1e-12))
+    N = np.array(N)
+    B = np.cross(T, N)
+    return T, N, B
+
+
+class Target:
+    """A measured piece: slices (half-width w along local y, half-depth d along local x) round a centre line."""
+
+    def __init__(self, form):
+        prof = np.array(form["profile"], float)
+        prof = prof[np.argsort(prof[:, 0])]
+        if prof.shape[1] < 5:
+            prof = np.hstack([prof, np.zeros((len(prof), 5 - prof.shape[1]))])
+        s, w, d, cx, cy = prof.T
+        self.s0, self.s1 = float(s[0]), float(s[-1])
+        L = self.s1 - self.s0
+        self.form = form
+        self.thickness = form.get("thickness_mm")
+        u = np.linspace(0.0, 1.0, NS)
+        su = self.s0 + u * L
+        # measured slices are noisy (a traced outline, 1-2 mm apart): smooth them over ~ half a round so the surface
+        # arc (which sets the number of rounds) is not inflated by jitter; the ends keep their values (poles)
+        sig = float(form.get("smooth_mm", 2.0))
+        if sig > 0 and len(s) > 4:
+            def sm(v):
+                v = np.asarray(v, float)
+                K = np.exp(-0.5 * ((s[:, None] - s[None, :]) / sig) ** 2)
+                out = (K @ v) / K.sum(1)
+                out[0], out[-1] = v[0], v[-1]
+                return out
+            w, d, cx, cy = sm(w), sm(d), sm(cx), sm(cy)
+        ip = (lambda v: PchipInterpolator(s, v)(su)) if len(s) > 2 else (lambda v: np.interp(su, s, v))
+        self.w = np.maximum(ip(w), 0.0)
+        self.d = np.maximum(ip(d), 0.0)
+        if self.thickness:
+            self.d = np.minimum(self.d, float(self.thickness) / 2) if np.all(self.d > 0) else self.d
+        self.closed_start = bool(form.get("closed_start", w[0] + d[0] < 0.6))
+        self.closed_end = form.get("end", "closed" if w[-1] + d[-1] < 0.6 else "open") == "closed"
+        if form.get("spine"):
+            P = np.array(form["spine"], float)
+            seg = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+            C = np.stack([np.interp(u * seg[-1], seg, P[:, k]) for k in range(3)], axis=1)
+        else:
+            # straight axis + centre drift (cx toward left = local y, cy toward front = local x) + bends
+            C = np.stack([ip(cy), ip(cx), su - self.s0], axis=1)
+            for sb, deg, az in sorted(form.get("bends", []) or []):
+                a = math.radians(float(az))
+                axis_dir = np.array([math.cos(a), math.sin(a), 0.0])        # the way the centre line turns
+                k = np.searchsorted(su, sb)
+                if k >= NS - 1:
+                    continue
+                piv = C[k].copy()
+                # turn smoothly over ~2 rounds so the bend has a radius (crochet cannot fold sharply)
+                span = max(4.0, 0.08 * L)
+                for j in range(k, NS):
+                    f = min(1.0, (su[j] - sb) / span)
+                    ang = math.radians(float(deg)) * f
+                    v = C[j] - piv
+                    # rotate v in the plane (z, axis_dir) by ang
+                    vz = v[2]; vd = v @ axis_dir
+                    rest = v - vz * np.array([0, 0, 1.0]) - vd * axis_dir
+                    C[j] = piv + rest + (vz * math.cos(ang) - vd * math.sin(ang)) * np.array([0, 0, 1.0]) \
+                        + (vz * math.sin(ang) + vd * math.cos(ang)) * axis_dir
+        self.C = C
+        self.T, self.N, self.B = _rmf(C)
+        seg = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+        self.sl = seg                                          # arc along the centre line per station
+        self.P = ellipse_perimeter(self.w, self.d)
+        self.R = self.P / (2 * np.pi)
+        pts = self.surface()
+        dm = np.linalg.norm(np.diff(pts, axis=0), axis=2).mean(axis=1)
+        self.S = np.concatenate([[0.0], np.cumsum(dm)])       # mean meridian arc (along the surface)
+        self.stuff = form.get("stuff") or ("firm" if (self.closed_end and not self.thickness) else "none")
+
+    def surface(self, nth=NTH):
+        th = np.linspace(0, 2 * np.pi, nth, endpoint=False)
+        x = self.d[:, None] * np.cos(th)[None]
+        y = self.w[:, None] * np.sin(th)[None]
+        return self.C[:, None, :] + x[..., None] * self.N[:, None, :] + y[..., None] * self.B[:, None, :]
+
+    def dense(self, nth=NTH):
+        return self.surface(nth).reshape(-1, 3)
+
+    def at_arc(self, A, arr):
+        return np.interp(A, self.S, arr)
+
+    def aspect(self):
+        """Median slice aspect over the middle of the piece: (long half-axis / short, long axis 'side'|'front')."""
+        k0, k1 = int(0.2 * NS), int(0.8 * NS)
+        w, d = self.w[k0:k1], self.d[k0:k1]
+        ok = (w > 0.5) & (d > 0.5)
+        if not ok.any():
+            return 1.0, "side"
+        q = float(np.median(np.maximum(w[ok], d[ok]) / np.minimum(w[ok], d[ok])))
+        return q, ("side" if np.median(w[ok]) >= np.median(d[ok]) else "front")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# rounds from the target
+
+
+def _march(T: Target, h, closed_end, h_scale=1.0):
+    """Meridian arcs of the round boundaries: boundary 0 = the start, then one round height apart along the surface;
+    a closed end ends at its pole (the gathered closing hole, ~0.9 x the last radius away)."""
+    hh = h * h_scale
+    Send = float(T.S[-1])
+    R = lambda A: float(T.at_arc(A, T.R))
+    out = [0.0]
+    if T.closed_start:
+        x = 0.6 * hh
+        for _ in range(30):                     # the magic ring's stitches run radially: seg = max(r1, 0.6 h)
+            x = max(R(x), 0.6 * hh)
+        out.append(min(x, Send))
+    while True:
+        x = out[-1]
+        rem = Send - x
+        if closed_end:
+            if rem <= 0.9 * R(x) + 0.5 * hh or rem <= hh * 0.6:
+                if out[-1] < Send - 1e-6:
+                    out.append(Send)
+                break
+        elif rem < 0.5 * hh:
+            out[-1] = Send if len(out) > 2 else out[-1]
+            break
+        out.append(x + hh)
+    return np.array(out)
+
+
+def _legal(counts, start_kind):
+    """Clamp a count sequence to what can be crocheted: +100 % / -50 % per round, a ring of 3-12 at a pole."""
+    c = [int(max(3, round(x))) for x in counts]
+    if start_kind == "mr":
+        # a magic ring of 6 is what designers start a ball with (5 on a thin tube, up to 8 on a wide flat start)
+        c[0] = int(np.clip(max(c[0], 6) if len(c) > 1 and c[1] >= 9 else c[0], 4, 8))
+    for i in range(1, len(c)):
+        c[i] = int(np.clip(c[i], (c[i - 1] + 1) // 2, 2 * c[i - 1]))
+        c[i] = max(c[i], 3)
+    return c
+
+
+def steps_from_counts(counts, start="mr", chain=None, blo=()):
+    """Counts -> spec steps a person reads easily: 'mr 6', 'inc 6 to 36', 'even 4', 'dec 6 to 12', bare numbers;
+    rounds in `blo` (1-based) are worked in back loops only ('blo N': a fold line - a flat top or sole's edge)."""
+    blo = set(blo)
+    if blo:
+        steps = steps_from_counts(counts, start, chain)[:1]
+        i, n = 1, len(counts)
+        while i < n:
+            if i + 1 in blo:
+                steps.append(f"blo {counts[i]}")
+                i += 1
+                continue
+            j = i
+            while j < n and j + 1 not in blo:
+                j += 1
+            sub = steps_from_counts([counts[i - 1]] + list(counts[i:j]), "mr")[1:]
+            steps += sub
+            i = j
+        return steps
+    if start == "ch":
+        steps = [f"ch {chain}"]
+    elif start == "ring":
+        steps = [f"ring {counts[0]}"]
+    else:
+        steps = [f"mr {counts[0]}"]
+    i, n = 1, len(counts)
+    while i < n:
+        prev = counts[i - 1]
+        c = counts[i]
+        if c == prev:
+            j = i
+            while j < n and counts[j] == prev:
+                j += 1
+            steps.append(f"even {j - i}")
+            i = j
+            continue
+        dlt = c - prev
+        j = i + 1
+        while j < n and counts[j] - counts[j - 1] == dlt:
+            j += 1
+        if j - i >= 2:
+            steps.append(f"{'inc' if dlt > 0 else 'dec'} {abs(dlt)} to {counts[j - 1]}")
+            i = j
+        else:
+            steps.append(str(c))
+            i += 1
+    return steps
+
+
+def _folds(T: Target, bounds, max_round):
+    """Rounds whose bottom edge is a sharp turn of the measured meridian (a flat top or a flat sole meeting the
+    side): worked in back loops only, so the fabric folds there instead of doming."""
+    z = np.array([float(np.interp(A, T.S, T.sl)) for A in bounds])
+    r = np.array([float(T.at_arc(A, T.R)) for A in bounds])
+    out = []
+    for i in range(1, len(bounds) - 1):
+        v1 = np.array([r[i] - r[i - 1], z[i] - z[i - 1]]); v2 = np.array([r[i + 1] - r[i], z[i + 1] - z[i]])
+        if np.linalg.norm(v1) < 1e-6 or np.linalg.norm(v2) < 1e-6:
+            continue
+        c = float(v1 @ v2 / (np.linalg.norm(v1) * np.linalg.norm(v2)))
+        if np.degrees(np.arccos(np.clip(c, -1, 1))) > 38 and r[i] > 2.5 * T.R.max() / 10:
+            if 2 <= i + 1 <= max_round:
+                out.append(i + 1)
+    return out
+
+
+def _part_from(T: Target, counts, start, chain, oval_axis, closed, stuff, flatten, blo=()):
+    steps = steps_from_counts(counts, start, chain, blo)
+    part = {"rounds": steps, "end": "closed" if closed else "open", "stuff": stuff}
+    if start == "ch" and oval_axis == "front":
+        part["oval_axis"] = "front"
+    if flatten > 0.02:
+        part["flatten"] = round(float(flatten), 2)
+    return part
+
+
+def _counts_for(T: Target, bounds, w, start, chain_len):
+    """Stitches of each round = the slice perimeter at its top boundary / stitch width."""
+    P = np.array([T.at_arc(A, T.P) for A in bounds])
+    if start == "mr":
+        top = P[1:]
+    else:
+        top = P[1:] if len(P) > 1 else P
+    if start == "ring":
+        top = np.concatenate([[P[0]], P[1:]])
+    if T.closed_end:
+        top = top[:-1]                          # the last boundary is the closing pole, not a round
+    n = top / w
+    if start == "ch":
+        n = np.maximum(n, 2 * chain_len)
+    return n
+
+
+def fit(form, yarn=None, iters=6, verbose=False):
+    """Fit one target. Returns (part spec, report dict)."""
+    yarn = dict(DEFAULT_YARN, **(yarn or {}))
+    w, h = float(yarn["stitch_mm"]), float(yarn["round_mm"])
+    T = Target(form)
+    closed = T.closed_end
+    q, long_axis = T.aspect()
+    stuff = T.stuff
+    flat = bool(T.thickness) or (stuff in ("none", "light") and q > 1.6)
+    # oval sections: a chain-oval start for stuffed pieces, pressing (flatten) for unstuffed / flat ones
+    start = "mr" if T.closed_start else "ring"
+    chain = None
+    flatten = 0.0
+    oval_axis = "side"
+    if flat:
+        qq = 1.0 / q                           # short / long half-axis
+        flatten = float(np.clip((1 - qq) / (1 + 0.571 * qq), 0.0, 0.92))
+    elif q > 1.15 and T.closed_start:
+        k0, k1 = int(0.2 * NS), int(0.8 * NS)
+        a = np.maximum(T.w, T.d)[k0:k1]; b = np.minimum(T.w, T.d)[k0:k1]
+        Lo = float(np.median(2 * (a - b)))
+        chain = max(3, int(round(Lo / w)) + 2)
+        start = "ch"
+        oval_axis = long_axis
+    # flatten presses along local x (front): a piece wider front-to-back is pressed side to side instead
+    roll = 90 if (flat and long_axis == "front") else 0
+
+    best = None
+    h_scale = 1.0
+    gain = np.ones(1)
+    for it in range(iters):
+        bounds = _march(T, h, closed, h_scale)
+        raw = _counts_for(T, bounds, w, start, chain or 0)
+        if len(raw) < 1:
+            raw = np.array([6.0])
+        if len(gain) != len(raw):
+            gain = np.interp(np.linspace(0, 1, len(raw)), np.linspace(0, 1, len(gain)), gain)
+        n_want = raw * gain
+        if start == "ch":
+            n_want = np.maximum(n_want, 2 * chain)        # a chain oval's rounds never go below its first round
+            n_want[0] = 2 * chain
+        counts = _legal(n_want, "mr" if start == "mr" else start)
+        blo = _folds(T, bounds, len(counts)) if stuff != "none" else []
+        part = _part_from(T, counts, start, chain, oval_axis, closed, stuff, flatten, blo)
+        try:
+            pdef = PieceDef("fit", part, yarn)
+        except RoundError as ex:                    # (should not happen: counts are legal)
+            raise RuntimeError(f"formfit: illegal rounds {part['rounds']}: {ex}")
+        rep = deviation(T, pdef, roll=roll)
+        score = rep["p95_mm"] + 0.5 * rep["mean_mm"]
+        if verbose:
+            print(it, part["rounds"], rep)
+        if best is None or score < best[0]:
+            # where each round boundary sits along the target (mm from its start, along the axis), for colour
+            # zones, face items and placements written in s_mm
+            s_b = [round(float(T.at_arc(A, np.linspace(T.s0, T.s1, NS))), 2) for A in bounds]
+            if T.closed_end:
+                s_b = s_b[:len(counts) + 1] + [round(T.s1, 2)]
+            rep = dict(rep, s_bounds=s_b[:pdef.M + 1])
+            best = (score, part, rep, pdef)
+        # correct: built boundary radius vs target radius at the same fraction of the meridian
+        a_b = pdef._arc(np.arange(pdef.M + 1, dtype=float))
+        A_end = float(T.S[-1]); a_end = float(a_b[-1])
+        frac = a_b / max(a_end, 1e-9)
+        Rt = np.array([T.at_arc(f * A_end, T.R) for f in frac])
+        Rb = pdef.rb + (pdef.oval / np.pi if pdef.oval > 0 else 0.0)
+        idx = np.arange(1, 1 + len(counts))
+        ratio = np.where(Rb[idx] > 0.8, Rt[idx] / np.maximum(Rb[idx], 0.8), 1.0)
+        gain = gain * np.clip(ratio, 0.75, 1.3) ** 0.85
+        # length: stuffing domes flat ends and rounds off a boxy outline, so the same meridian makes a longer
+        # piece; space the rounds by the axial length the stuffed piece really reaches (the silhouette counts)
+        L_b = float(pdef.zb.max() - pdef.zb.min()) + (pdef.oval if pdef.oval_axis == "front" else 0.0) * 0
+        L_t = float(np.linalg.norm(T.C[-1] - T.C[0])) if not T.form.get("spine") else float(T.sl[-1])
+        ratio_len = L_b / max(L_t, 1e-6)
+        if abs(ratio_len - 1) > 0.04:
+            h_scale *= float(np.clip(ratio_len, 0.75, 1.3)) ** 0.8
+        else:
+            h_scale *= float(np.clip(a_end / max(A_end, 1e-9), 0.8, 1.25))
+    _, part, rep, pdef = best
+    # a bent centre line -> bend / bend.then / coil, in rounds of the fitted piece
+    bend = fit_bend(T, pdef)
+    if bend:
+        # (the bend's direction as the engine applies it: try the measured side and the opposite one)
+        tries = []
+        for flip in (0.0, 180.0):
+            b = json.loads(json.dumps(bend))
+            b["toward_az"] = round(((b["toward_az"] + flip + 180) % 360) - 180, 1)
+            part["bend"] = b
+            tries.append((deviation(T, PieceDef("fit", part, yarn), roll=roll, bend=b), b))
+        rep_b, b = min(tries, key=lambda x: x[0]["p95_mm"])
+        if rep_b["p95_mm"] <= rep["p95_mm"] + 0.3:
+            part["bend"], rep = b, dict(rep_b, s_bounds=rep["s_bounds"])
+        else:
+            part.pop("bend")
+    if roll:
+        part["_roll"] = roll
+    rep["flag"] = rep["max_mm"] > w * 1.0 and rep["p95_mm"] > 0.75 * w
+    rep["stitch_mm"] = w
+    rep["rounds"] = len(pdef.counts)
+    rep["target_aspect"] = round(q, 2)
+    return part, rep
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# bends
+
+
+def fit_bend(T: Target, pdef: PieceDef, min_deg=12.0):
+    """The centre line's turns -> the engine's bend (one), bend.then (a chain) or coil (a spiral past ~300°).
+    Rounds are found from the fraction of the length (the stuffed piece's rounds keep their order)."""
+    Tn = T.T
+    ang = np.arccos(np.clip(np.sum(Tn[1:] * Tn[:-1], axis=1), -1, 1))
+    total = float(np.degrees(ang.sum()))
+    if total < min_deg:
+        return None
+    ds = np.diff(T.sl)
+    kappa = ang / np.maximum(ds, 1e-9)
+    thr = max(np.radians(min_deg) / max(T.sl[-1], 1e-6) * 0.6, 0.6 * float(np.median(kappa[kappa > 0])) if
+              (kappa > 0).any() else 0)
+    on = kappa > thr
+    # connected segments
+    segs = []
+    i = 0
+    while i < len(on):
+        if on[i]:
+            j = i
+            while j < len(on) and on[j]:
+                j += 1
+            segs.append([i, j])
+            i = j
+        else:
+            i += 1
+    # merge segments closer than one round
+    L = T.sl[-1]
+    gap = 1.2 * pdef.h / max(L, 1e-6) * NS
+    merged = []
+    for s_ in segs:
+        if merged and s_[0] - merged[-1][1] < gap:
+            merged[-1][1] = s_[1]
+        else:
+            merged.append(s_)
+    merged = [m for m in merged if np.degrees(ang[m[0]:m[1]].sum()) >= min_deg * 0.5]
+    if not merged:
+        return None
+    nR = pdef.N
+
+    def rnd(k):                                 # station index -> round parameter (1-based middle)
+        return float(np.clip(k / (NS - 1) * nR + 0.5, 1, nR))
+
+    def turn(k0, k1):
+        a, b = Tn[k0], Tn[min(k1, NS - 1)]
+        deg = float(np.degrees(np.arccos(np.clip(a @ b, -1, 1))))
+        v = b - (b @ a) * a
+        ph = float(np.degrees(np.arctan2(v @ T.B[k0], v @ T.N[k0]))) if np.linalg.norm(v) > 1e-9 else 0.0
+        return deg, ph
+
+    if total > 300 and len(merged) <= 2:
+        # a spiral winds toward the free end: the start of a piece sewn by its opening (a tail), else the end
+        k0, k1 = merged[0][0], merged[-1][1]
+        kk = kappa[k0:k1]
+        m = max(len(kk) // 5, 1)
+        k_start, k_end = kk[:m].mean() + 1e-9, kk[-m:].mean() + 1e-9
+        free_start = not pdef.closed
+        q = float(np.clip(k_start / k_end if free_start else k_end / k_start, 1.0, 8.0))
+        _, ph = turn(k0, k0 + 3)
+        return {"deg": round(total), "at": round(rnd(k1 if free_start else k0), 1), "over": 2, "coil": round(q, 1),
+                "toward_az": round(ph, 1)}
+    chain = []
+    for k0, k1 in merged[:4]:
+        deg, ph = turn(max(k0 - 1, 0), k1)
+        chain.append({"deg": round(deg, 1), "at": round(rnd((k0 + k1) / 2), 1),
+                      "over": round(max(1.0, (k1 - k0) / (NS - 1) * nR), 1), "toward_az": round(ph, 1)})
+    b = dict(chain[0])
+    if len(chain) > 1:
+        b["then"] = [{"deg": c["deg"], "at": c["at"], "over": c["over"],
+                      "twist": round(((c["toward_az"] - chain[0]["toward_az"] + 180) % 360) - 180, 1)} for c in chain[1:]]
+    return b
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# deviation
+
+
+def _kabsch(A, B):
+    """Rotation R and translation t minimising |R A + t - B| (rows are points)."""
+    ca, cb = A.mean(0), B.mean(0)
+    H = (A - ca).T @ (B - cb)
+    U, _, Vt = np.linalg.svd(H)
+    D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))])
+    R = Vt.T @ D @ U.T
+    return R, cb - R @ ca
+
+
+def piece_points(pdef: PieceDef, roll=0.0, bend=None, ku=3):
+    """The built piece's local surface, sampled round by round (bend toward its fitted direction; an open piece is
+    sewn by its opening, so its free start is the part that bends, as toy.py places it)."""
+    t = np.linspace(0.0, pdef.M, max(ku * pdef.M, 8) + 1)
+    th = np.linspace(0, 2 * np.pi, NTH, endpoint=False)
+    TT, HH = np.meshgrid(t, th, indexing="ij")
+    kw = {}
+    if bend:
+        kw["bend_phi"] = math.radians(float(bend.get("toward_az", 0.0)))
+        kw["bend_free_start"] = not pdef.closed
+    P = pdef.local_points(TT, HH + math.radians(roll), **kw)
+    return P.reshape(-1, 3)
+
+
+def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
+    """Surface distance between the target and the built piece after a rigid alignment (ICP from the axes'
+    starts): max, 95th percentile and mean of the symmetric nearest-surface distance, in mm."""
+    A = piece_points(pdef, roll, bend)
+    B = T.dense()
+    # start pole at the origin on both, axis +z
+    A0 = A - pdef.local_points(np.array([0.0]), np.array([0.0]))[0] * np.array([0, 0, 1.0])
+    R = np.eye(3); tvec = B.mean(0) - A0.mean(0)
+    tb = cKDTree(B)
+    for _ in range(icp):
+        X = A0 @ R.T + tvec
+        _, j = tb.query(X)
+        R, tvec = _kabsch(A0, B[j])
+    X = A0 @ R.T + tvec
+    d1, _ = tb.query(X)
+    d2, _ = cKDTree(X).query(B)
+    d = np.concatenate([d1, d2])
+    return {"max_mm": round(float(d.max()), 2), "p95_mm": round(float(np.percentile(d, 95)), 2),
+            "mean_mm": round(float(d.mean()), 2)}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# spec hook: a part with "form" and "rounds": "auto"
+
+_CACHE: dict = {}
+_VERSION = "formfit-1"            # bump when fit() changes, so cached fits are redone
+
+
+def round_of_s(s_b, s):
+    """Position along a fitted piece in mm from its start -> its round (r = the middle of round r)."""
+    s_b = np.asarray(s_b, float)
+    t = float(np.interp(float(s), s_b, np.arange(len(s_b), dtype=float)))
+    return round(t + 0.5, 2)
+
+
+def _s_to_rounds(spec, pid, s_b):
+    """Coordinates written along a measured piece in mm (`s_mm`) -> rounds of its fitted pattern:
+    part colour zones `{"s_mm": [a, b]}` (a band) / ellipse `"center_s": [s, az]` / shape `"shape_s"` / patch
+    `"at": {"s_mm": s, "az": a}`; face items on the piece `"at": {"s_mm": s, "az": a}` / `"points_s"`; assembly
+    entries on it `"at": {"s_mm": s, "az": a}`."""
+    R = lambda s: round_of_s(s_b, s)
+
+    def at_fix(at):
+        if isinstance(at, dict) and "s_mm" in at:
+            at["round"] = R(at.pop("s_mm"))
+
+    for p in spec["parts"]:
+        if p.get("id") != pid:
+            continue
+        for z in p.get("colours", []) or []:
+            if "s_mm" in z:
+                a, b = z.pop("s_mm")
+                z["rounds"] = [max(1, int(math.floor(R(a) + 0.5))), max(1, int(math.floor(R(b))))]
+            if "ellipse" in z and "center_s" in z["ellipse"]:
+                s_, az = z["ellipse"].pop("center_s")
+                z["ellipse"]["center"] = [R(s_), az]
+                if "radii_s" in z["ellipse"]:
+                    rs, ra = z["ellipse"].pop("radii_s")
+                    z["ellipse"]["radii"] = [round(R(s_ + rs) - R(s_), 2), ra]
+            if "shape_s" in z:
+                z["shape"] = [[R(s_), az] for s_, az in z.pop("shape_s")]
+            if "patch" in z and isinstance(z["patch"].get("at"), dict) and z["patch"].get("on") in (None, pid):
+                at_fix(z["patch"]["at"])
+    for f in spec.get("face", []):
+        if f.get("on") == pid:
+            at_fix(f.get("at"))
+            if "points_s" in f:
+                f["points"] = [[R(s_), az] for s_, az in f.pop("points_s")]
+    for e in spec.get("assembly", []):
+        if e.get("on") == pid:
+            at_fix(e.get("at"))
+    for p in spec["parts"]:                         # patches of other parts that name this one
+        for z in p.get("colours", []) or []:
+            if "patch" in z and z["patch"].get("on") == pid:
+                at_fix(z["patch"].get("at"))
+
+
+def expand_forms(spec):
+    """Parts that carry a measured `form` and `"rounds": "auto"` get their rounds and techniques fitted (the form
+    is kept only as a record; the geometry is the written rounds'). Returns (spec, reports); a spec without such
+    parts is returned as it is."""
+    parts = spec.get("parts", [])
+    if not any(isinstance(p, dict) and p.get("form") and p.get("rounds") == "auto" for p in parts):
+        return spec, {}
+    import copy
+    spec = copy.deepcopy(spec)
+    yarn = dict(DEFAULT_YARN, **spec.get("yarn", {}))
+    reports = {}
+    for p in spec["parts"]:
+        if not (p.get("form") and p.get("rounds") == "auto"):
+            continue
+        key = json.dumps([p["form"], yarn, p.get("stuff"), p.get("end")], sort_keys=True)
+        if key not in _CACHE:
+            import hashlib
+            import os
+            from pathlib import Path
+            cdir = Path(os.environ.get("AMIKIT_FORM_CACHE", "/tmp/amikit_formfit"))
+            cf = cdir / (hashlib.sha1((key + _VERSION).encode()).hexdigest() + ".json")
+            if cf.exists():
+                _CACHE[key] = tuple(json.loads(cf.read_text()))
+            else:
+                form = dict(p["form"])
+                for k in ("stuff", "end"):
+                    if k in p and k not in form:
+                        form[k] = p[k]
+                _CACHE[key] = fit(form, yarn)
+                try:
+                    cdir.mkdir(parents=True, exist_ok=True)
+                    cf.write_text(json.dumps(_CACHE[key]))
+                except OSError:
+                    pass
+        fitted, rep = _CACHE[key]
+        fitted = json.loads(json.dumps(fitted))
+        roll = fitted.pop("_roll", 0)
+        for k, v in fitted.items():
+            if k == "rounds" or k not in p:
+                p[k] = v
+        p["form_fit"] = {k: rep[k] for k in ("max_mm", "p95_mm", "mean_mm")}
+        p.pop("form")
+        _s_to_rounds(spec, p["id"], rep["s_bounds"])
+        if roll:
+            for e in spec.get("assembly", []):
+                if e.get("part") == p["id"] and "roll" not in e:
+                    e["roll"] = roll
+        reports[p["id"]] = rep
+    return spec, reports
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="amikit.formfit")
+    ap.add_argument("target")
+    ap.add_argument("--out")
+    ap.add_argument("-v", action="store_true")
+    a = ap.parse_args(argv)
+    form = json.load(open(a.target))
+    part, rep = fit(form, form.get("yarn"), verbose=a.v)
+    print(json.dumps({"part": part, "report": rep}, indent=1))
+    if a.out:
+        json.dump({"part": part, "report": rep}, open(a.out, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

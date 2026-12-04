@@ -488,6 +488,10 @@ class Toy:
             from .nosew import convert
             spec = convert(spec)
             self.nosew_kept = spec.pop("_nosew_kept", [])
+        # measured shapes (`form` + `"rounds": "auto"`, amikit/formfit.py): rounds and techniques fitted to the
+        # shape; the piece is then built from those rounds like any other
+        from .formfit import expand_forms
+        spec, self.form_reports = expand_forms(spec)
         self.spec = copy.deepcopy(spec)
         self.yarn = {**DEFAULT_YARN, **spec.get("yarn", {})}
         self.colours = {k: hex_rgb(v) for k, v in spec.get("colours", {}).items()}
@@ -523,6 +527,11 @@ class Toy:
         self.dimples = []
         self._assemble()
         self._rest_soft_pieces()
+        for pid, rep in self.form_reports.items():
+            if rep.get("flag"):
+                self.flags.append(f"part {pid}: the written rounds miss the measured form by up to {rep['max_mm']} mm "
+                                  f"(95 % within {rep['p95_mm']} mm): more than a stitch; split it into pieces or "
+                                  f"add a technique")
         self._check_keys()
         self._flags0 = list(self.flags)
 
@@ -579,7 +588,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "motif", "split",
-                 "opening"},
+                 "opening", "form_fit"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -932,20 +941,28 @@ class Toy:
         def gap(s):
             sd, _, _ = parent.signed_distance(X0 + d * s)
             return float(sd.min())
-        # pull it down until it first rests on the parent: coarse steps, then halve the step
+        # pull it down until it rests on the parent: coarse steps, then halve the step. A piece whose opening is
+        # narrower than the parent's widest part (a hood drawn in round the face, a helmet) touches the parent with
+        # its rim on the way and stops nowhere near `at`; it is stretched over and rests where it nests: of the
+        # positions where it clears the parent, the end of the clear run whose magic ring comes nearest to `at`
         s_max = L + 2 * parent.p.max_radius()
-        s, step = 0.0, 1.0
-        while s < s_max and gap(s + step) > clear:
-            s += step
-        lo, hi = s, s + step
-        for _ in range(12):
-            mid = (lo + hi) / 2
-            if gap(mid) > clear:
-                lo = mid
-            else:
-                hi = mid
-        if lo >= s_max - step:
+        step = 1.0
+        ss = np.arange(0.0, s_max + step, step)
+        ok = np.array([gap(x) > clear for x in ss])
+        pole0 = inst.to_world(p.anchor(0.0, **inst.lp))
+        ends = [i for i in range(len(ss) - 1) if ok[i] and not ok[i + 1]]
+        if not ends:
             self.flags.append(f"{e['name']}: worn piece never rests on {parent.name} (check dir / counts)")
+            lo = float(ss[-1]) if ok.all() else 0.0
+        else:
+            i = min(ends, key=lambda k: abs(float(np.linalg.norm(pole0 + d * ss[k] - P)) - clear))
+            lo, hi = float(ss[i]), float(ss[i + 1])
+            for _ in range(12):
+                mid = (lo + hi) / 2
+                if gap(mid) > clear:
+                    lo = mid
+                else:
+                    hi = mid
         inst.origin = inst.origin + d * lo
         inst.invalidate()
         inst.worn = {"pad": pad, "parent": parent.name}
@@ -1131,6 +1148,10 @@ class Toy:
                     tw[0] = -tw[0]                   # part-level toward; an entry's own is mirrored with the entry
                 v = inst.R.T @ tw
                 inst.lp["bend_phi"] = float(np.arctan2(v[1], v[0]))
+            elif inst.p.bend.get("toward_az") is not None:
+                # the bend's direction in the piece's own frame (az: 0 = its front reference, +90 = toward its
+                # left), as every az; written by formfit from a measured centre line; mirrored with the pair
+                inst.lp["bend_phi"] = float(inst.theta(float(inst.p.bend["toward_az"])))
             if inst.p.bend.get("drape") and (inst.p.spoon > 0 or inst.p.flatten >= 0.3):
                 # a pressed ear is a strip of two fabric layers: it folds only across its width (about its weak
                 # axis), never sideways in its own plane. Hanging from a seam that is not square to the fold, the
