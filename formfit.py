@@ -143,6 +143,11 @@ class Target:
                         + (vz * math.sin(ang) + vd * math.cos(ang)) * axis_dir
         self.C = C
         self.T, self.N, self.B = _rmf(C)
+        if not form.get("spine") and not form.get("bends"):
+            # measured slices lie square to the frame's axis, their centres drifting (shapefit): a leg whose slices
+            # drift sideways is a slanted solid with level slices (a foot), not a tilted tube
+            self.N = np.tile([1.0, 0.0, 0.0], (NS, 1))
+            self.B = np.tile([0.0, 1.0, 0.0], (NS, 1))
         seg = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
         self.sl = seg                                          # arc along the centre line per station
         self.P = ellipse_perimeter(self.w, self.d)
@@ -320,7 +325,7 @@ def _counts_for(T: Target, bounds, w, start, chain_len):
     return n
 
 
-def fit(form, yarn=None, iters=6, verbose=False):
+def fit(form, yarn=None, iters=10, verbose=False):
     """Fit one target. Returns (part spec, report dict)."""
     yarn = dict(DEFAULT_YARN, **(yarn or {}))
     w, h = float(yarn["stitch_mm"]), float(yarn["round_mm"])
@@ -350,17 +355,16 @@ def fit(form, yarn=None, iters=6, verbose=False):
     # flatten presses along local x (front): a piece wider front-to-back is pressed side to side instead
     roll = 90 if (flat and long_axis == "front") else 0
 
-    best = None
-    h_scale = 1.0
-    gain = np.ones(1)
-    for it in range(iters):
-        bounds = _march(T, h, closed, h_scale)
+    L_t = float(np.linalg.norm(T.C[-1] - T.C[0])) if not T.form.get("spine") else float(T.sl[-1])
+
+    def build(hs, g):
+        bounds = _march(T, h, closed, hs)
         raw = _counts_for(T, bounds, w, start, chain or 0)
         if len(raw) < 1:
             raw = np.array([6.0])
-        if len(gain) != len(raw):
-            gain = np.interp(np.linspace(0, 1, len(raw)), np.linspace(0, 1, len(gain)), gain)
-        n_want = raw * gain
+        if g is None or len(g) != len(raw):
+            g = np.ones(len(raw))
+        n_want = raw * g
         if start == "ch":
             n_want = np.maximum(n_want, 2 * chain)        # a chain oval's rounds never go below its first round
             n_want[0] = 2 * chain
@@ -372,39 +376,49 @@ def fit(form, yarn=None, iters=6, verbose=False):
         except RoundError as ex:                    # (should not happen: counts are legal)
             raise RuntimeError(f"formfit: illegal rounds {part['rounds']}: {ex}")
         rep = deviation(T, pdef, roll=roll)
-        score = rep["p95_mm"] + 0.5 * rep["mean_mm"]
-        if verbose:
-            print(it, part["rounds"], rep)
-        if best is None or score < best[0]:
-            # where each round boundary sits along the target (mm from its start, along the axis), for colour
-            # zones, face items and placements written in s_mm
-            s_b = [round(float(T.at_arc(A, np.linspace(T.s0, T.s1, NS))), 2) for A in bounds]
-            if T.closed_end:
-                s_b = s_b[:len(counts) + 1] + [round(T.s1, 2)]
-            rep = dict(rep, s_bounds=s_b[:pdef.M + 1])
-            best = (score, part, rep, pdef)
-        # correct: built boundary radius vs target radius at the same fraction of the meridian
-        a_b = pdef._arc(np.arange(pdef.M + 1, dtype=float))
-        A_end = float(T.S[-1]); a_end = float(a_b[-1])
-        # compare at the same fraction of the length along the axis (what a silhouette shows): the radius the
-        # stuffed piece reaches at each boundary's height vs the measured radius at that height
+        # the silhouette counts: in the measured frame (pole on the measured start, no alignment) a piece that is
+        # too long or too short is off by the difference at its end; the widest radius is scored too
+        L_b = float(pdef.zb.max() - pdef.zb.min())
+        Rb_max = float(pdef.rb.max() + pdef.oval / np.pi)
+        rep["len_mm"] = [round(L_b, 1), round(L_t, 1)]
+        score = rep["p95_mm"] + 0.5 * rep["mean_mm"] + 0.25 * abs(L_b - L_t) + 0.25 * abs(Rb_max - float(T.R.max()))
+        s_b = [round(float(T.at_arc(A, np.linspace(T.s0, T.s1, NS))), 2) for A in bounds]
+        if T.closed_end:
+            s_b = s_b[:len(counts) + 1] + [round(T.s1, 2)]
+        rep["s_bounds"] = s_b[:pdef.M + 1]
+        return score, part, rep, pdef, g, counts
+
+    def regain(g, pdef, counts):
+        # built boundary radius vs the measured radius at the same fraction of the length along the axis (what a
+        # silhouette shows), damped
         zb = pdef.zb - pdef.zb[0]
         frac = zb / max(float(zb[-1]), 1e-9)
         Rt = np.interp(frac, T.sl / max(T.sl[-1], 1e-9), T.R)
         Rb = pdef.rb + (pdef.oval / np.pi if pdef.oval > 0 else 0.0)
         idx = np.arange(1, 1 + len(counts))
         ratio = np.where(Rb[idx] > 0.8, Rt[idx] / np.maximum(Rb[idx], 0.8), 1.0)
-        gain = gain * np.clip(ratio, 0.75, 1.3) ** 0.85
-        # length: stuffing domes flat ends and rounds off a boxy outline, so the same meridian makes a longer
-        # piece; space the rounds by the axial length the stuffed piece really reaches (the silhouette counts)
-        L_b = float(pdef.zb.max() - pdef.zb.min()) + (pdef.oval if pdef.oval_axis == "front" else 0.0) * 0
-        L_t = float(np.linalg.norm(T.C[-1] - T.C[0])) if not T.form.get("spine") else float(T.sl[-1])
-        ratio_len = L_b / max(L_t, 1e-6)
-        if abs(ratio_len - 1) > 0.04:
-            h_scale *= float(np.clip(ratio_len, 0.75, 1.3)) ** 0.8
-        else:
-            h_scale *= float(np.clip(a_end / max(A_end, 1e-9), 0.8, 1.25))
-    _, part, rep, pdef = best
+        gg = g * np.clip(ratio, 0.75, 1.3) ** 0.7
+        return gg[:len(g)] if len(gg) >= len(g) else np.concatenate([gg, g[len(gg):]])
+
+    best = None
+    # round spacing: stuffing domes flat ends and rounds off a boxy outline, so the same meridian makes a longer
+    # piece; search the spacing (coarse, then fine) and correct the counts at each spacing a few times
+    def run(hs, n_in):
+        nonlocal best
+        g = None
+        for _ in range(n_in):
+            sc, part, rep, pdef, g, counts = build(hs, g)
+            if verbose:
+                print(round(hs, 3), part["rounds"], rep["len_mm"], rep["p95_mm"], rep["mean_mm"], round(sc, 2))
+            if best is None or sc < best[0]:
+                best = (sc, part, rep, pdef, hs, g.copy())
+            g = regain(g, pdef, counts)
+    for hs in np.linspace(0.7, 1.35, max(4, iters)):
+        run(float(hs), 3)
+    hs0 = best[4]
+    for m in (0.94, 0.97, 1.03, 1.06):
+        run(hs0 * m, 4)
+    _, part, rep, pdef = best[:4]
     # a bent centre line -> bend / bend.then / coil, in rounds of the fitted piece
     bend = fit_bend(T, pdef)
     if bend:
@@ -416,8 +430,8 @@ def fit(form, yarn=None, iters=6, verbose=False):
             part["bend"] = b
             tries.append((deviation(T, PieceDef("fit", part, yarn), roll=roll, bend=b), b))
         rep_b, b = min(tries, key=lambda x: x[0]["p95_mm"])
-        if rep_b["p95_mm"] <= rep["p95_mm"] + 0.3:
-            part["bend"], rep = b, dict(rep_b, s_bounds=rep["s_bounds"])
+        if rep_b["p95_mm"] + 0.5 * rep_b["mean_mm"] < rep["p95_mm"] + 0.5 * rep["mean_mm"] - 0.3:
+            part["bend"], rep = b, dict(rep_b, s_bounds=rep["s_bounds"], len_mm=rep["len_mm"])  # (its own tilt)
         else:
             part.pop("bend")
     if roll:
@@ -436,7 +450,12 @@ def fit(form, yarn=None, iters=6, verbose=False):
 def fit_bend(T: Target, pdef: PieceDef, min_deg=12.0):
     """The centre line's turns -> the engine's bend (one), bend.then (a chain) or coil (a spiral past ~300°).
     Rounds are found from the fraction of the length (the stuffed piece's rounds keep their order)."""
-    Tn = T.T
+    # tangents smoothed over about a round's height: the measured centre line wobbles by a millimetre from slice to
+    # slice, and summed absolute turns of that noise read as a bend that is not there
+    k = max(1, int(round(pdef.h / max(float(T.sl[-1]), 1e-6) * NS)))
+    ker = np.ones(2 * k + 1) / (2 * k + 1)
+    Tn = np.stack([np.convolve(np.pad(T.T[:, j], k, mode="edge"), ker, mode="valid") for j in range(3)], 1)
+    Tn = Tn / np.linalg.norm(Tn, axis=1, keepdims=True)
     ang = np.arccos(np.clip(np.sum(Tn[1:] * Tn[:-1], axis=1), -1, 1))
     total = float(np.degrees(ang.sum()))
     if total < min_deg:
@@ -533,13 +552,49 @@ def piece_points(pdef: PieceDef, roll=0.0, bend=None, ku=3):
     return P.reshape(-1, 3)
 
 
-def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
+def _rot_to(a, b):
+    """The smallest rotation taking direction a to direction b."""
+    a = np.asarray(a, float) / max(np.linalg.norm(a), 1e-12); b = np.asarray(b, float) / max(np.linalg.norm(b), 1e-12)
+    v = np.cross(a, b); c = float(a @ b)
+    if np.linalg.norm(v) < 1e-9:
+        return np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K * (1 / (1 + c))
+
+
+def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=0):
     """Surface distance between the target and the built piece after a rigid alignment (ICP from the axes'
     starts): max, 95th percentile and mean of the symmetric nearest-surface distance, in mm."""
     A = piece_points(pdef, roll, bend)
     B = T.dense()
-    A0 = A
     tb = cKDTree(B)
+    if not icp:
+        # in the measured frame, no alignment: the magic ring's pole on the measured start, the piece along the
+        # measured axis, as shapefit_build places it (a wrong bend direction or a tilt counts in full)
+        kw = {}
+        if bend:
+            kw["bend_phi"] = math.radians(float(bend.get("toward_az", 0.0)))
+            kw["bend_free_start"] = not pdef.closed
+        # the piece's axis is the measured centre line's chord (start centre -> end centre): a leg whose slices
+        # drift sideways along the outline's axis is a straight leg standing at that slant
+        # (or along the frame's axis, or the measured solid's own long axis through the start: whichever fits; a
+        # round head's chord follows the neck's cut, not the head)
+        a0 = pdef.anchor(0.0, **kw)
+        ab = pdef.anchor(float(pdef.M), **kw) - a0
+        cands = [np.eye(3), _rot_to(ab, T.C[-1] - T.C[0]), _rot_to(ab, B.mean(0) - T.C[0]) @ _rot_to(
+            A.mean(0) - a0, ab) if np.linalg.norm(A.mean(0) - a0) > 1e-6 else np.eye(3)]
+        best = None
+        for Rt in cands:
+            X = (A - a0) @ Rt.T + T.C[0]
+            d1, _ = tb.query(X)
+            d2, _ = cKDTree(X).query(B)
+            dd = np.concatenate([d1, d2])
+            if best is None or dd.mean() + 0.3 * np.percentile(dd, 95) < best[0]:
+                best = (dd.mean() + 0.3 * np.percentile(dd, 95), dd, Rt)
+        _, d, Rt = best
+        return {"max_mm": round(float(d.max()), 2), "p95_mm": round(float(np.percentile(d, 95)), 2),
+                "mean_mm": round(float(d.mean()), 2), "tilt": [[round(float(x), 5) for x in r] for r in Rt]}
+    A0 = A
 
     def rot_to(a, b):
         a = a / np.linalg.norm(a); b = b / np.linalg.norm(b)
@@ -578,7 +633,7 @@ def deviation(T: Target, pdef: PieceDef, roll=0.0, bend=None, icp=20):
 # spec hook: a part with "form" and "rounds": "auto"
 
 _CACHE: dict = {}
-_VERSION = "formfit-6"            # bump when fit() changes, so cached fits are redone
+_VERSION = "formfit-14"            # bump when fit() changes, so cached fits are redone
 
 
 def round_of_s(s_b, s):
@@ -707,6 +762,18 @@ def expand_forms(spec):
             for e in spec.get("assembly", []):
                 if e.get("part") == p["id"] and "roll" not in e:
                     e["roll"] = roll
+        if rep.get("tilt") is not None:
+            # placed as measured: the piece stands along the measured centre line's chord, which the fit lined up
+            # in the piece's frame (x front, y axis x front, z axis)
+            Rt = np.asarray(rep["tilt"], float)
+            for e in spec.get("assembly", []):
+                if e.get("part") == p["id"] and e.get("start_mm") is not None and e.get("dir") is not None:
+                    z = -np.asarray(e["dir"], float); z /= np.linalg.norm(z)
+                    x = np.asarray(e.get("front", [0, 0, 1]), float); x = x - (x @ z) * z; x /= np.linalg.norm(x)
+                    R0 = np.stack([x, np.cross(z, x), z], 1)
+                    R1 = R0 @ Rt
+                    e["dir"] = [round(-float(v), 4) for v in R1[:, 2]]
+                    e["front"] = [round(float(v), 4) for v in R1[:, 0]]
         reports[p["id"]] = rep
     return spec, reports
 

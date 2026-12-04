@@ -37,12 +37,32 @@ def _form(p):
         r[3] *= ls
     prof.sort(key=lambda r: r[0])
     kind = p.get("kind", p["id"])
+    # where a piece goes into its parent the outline is cut by the parent: the last slices jump sideways (their
+    # centre is the middle of whatever is still visible) and a flat piece's slices collapse. Those are not the
+    # piece's shape: the centre line keeps its course there, and a flat piece (an ear) keeps its widest base
+    if len(prof) > 4:
+        L = prof[-1][0] - prof[0][0]
+        for i in range(1, len(prof)):
+            if prof[i][0] - prof[0][0] < 0.8 * L:
+                continue
+            ds = max(prof[i][0] - prof[i - 1][0], 1e-6)
+            r = max(min(prof[i][1], prof[i][2]), 1.0)
+            for k in (3, 4):
+                if abs(prof[i][k] - prof[i - 1][k]) > 0.25 * ds + 0.1 * r:
+                    prof[i][k] = prof[i - 1][k]
+        if kind in ("ear",) or (p.get("thickness_mm") and kind not in ("clothing", "scarf", "bandana")):
+            rmax = max(max(r[1], r[2]) for r in prof)
+            imax = max(range(len(prof)), key=lambda i: max(prof[i][1], prof[i][2]))
+            for i in range(imax + 1, len(prof)):
+                if max(prof[i][1], prof[i][2]) < 0.75 * rmax and prof[i][0] - prof[0][0] > 0.8 * L:
+                    prof = prof[:i]
+                    break
     # the start (top / bottom / tip) is a magic ring: a pole at s = 0
     if prof[0][1] + prof[0][2] > 0.6:
         prof.insert(0, [0.0, 0.0, 0.0, prof[0][3], prof[0][4]])
     closed_end = kind in CLOSED_END
     if closed_end and prof[-1][1] + prof[-1][2] > 0.6:
-        ds = max(1.0, 0.5 * min(prof[-1][1], prof[-1][2]))
+        ds = max(1.0, 0.1 * min(prof[-1][1], prof[-1][2]))   # the hidden neck closes where it was measured
         prof.append([prof[-1][0] + ds, 0.0, 0.0, prof[-1][3], prof[-1][4]])
     f = {"profile": [[round(x, 2) for x in r] for r in prof], "end": "closed" if closed_end else "open"}
     if p.get("thickness_mm"):
@@ -168,7 +188,7 @@ def convert(sf, yarn="worsted", name=None):
             "colours": colours, "parts": [], "assembly": [], "face": []}
     for p in parts:
         cz = p.get("colour_zones") or {}
-        if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm"):
+        if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm") and not p.get("profile"):
             # a kerchief / bandana: a crocheted triangle laid over the chest like cloth (SPEC.md motifs), not a
             # pressed tube; the foundation chain about as long as the measured piece
             W = int(np.clip(round(float(p.get("length_mm", 60)) / float(Y["stitch_mm"])), 7, 21))
@@ -215,8 +235,16 @@ def convert(sf, yarn="worsted", name=None):
                 spec["assembly"].append({"part": pid, "on": par, "at": {"round": round(top - 1.2, 2), "az": 0},
                                          "applique": True, "drape": True, "roll": 180})
                 continue
-            e = {"part": pid, "on": par, "at": at, "dir": [-float(x) for x in fr["axis"]],
-                 "front": [float(x) for x in fr["front"]]}
+            # placed as measured: the magic ring at the measured start, the piece along the measured axis (the
+            # fitted rounds and bend live in that same frame); `at` is the seam the pattern names
+            ax = np.asarray(fr["axis"], float); fo = np.asarray(fr["front"], float)
+            le = np.asarray(fr.get("left", np.cross(ax, fo)), float)
+            r0 = sorted(p["profile"], key=lambda r: r[0])[0]
+            cx0 = float(r0[3]) if len(r0) > 3 else 0.0
+            cy0 = float(r0[4]) if len(r0) > 4 else 0.0
+            start = np.asarray(fr["origin_mm"], float) + cx0 * le + cy0 * fo
+            e = {"part": pid, "on": par, "at": at, "dir": [round(-float(x), 4) for x in ax],
+                 "front": [float(x) for x in fr["front"]], "start_mm": [round(float(x), 2) for x in start]}
             spec["assembly"].append(e)
     spec["face"] = _face(sf.get("face", []), byid, float(Y["stitch_mm"]))
     return spec
