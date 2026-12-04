@@ -1,0 +1,45 @@
+{
+ "toy": "fox-guide",
+ "labeler": "claude (agent, by eye on a 1024 grid)",
+ "parts": [
+  {"id": "body", "label": "body", "kind": "body", "colour": "#c8582a"},
+  {"id": "head", "label": "head", "kind": "head", "parent": "body", "attach": "sewn", "colour": "#c8582a"},
+  {"id": "face_mask", "label": "cream face mask", "kind": "marking", "parent": "head", "attach": "colour_zone", "colour": "#f1e4cc", "placement": "lower face, cheeks and muzzle, orange V between the eyes"},
+  {"id": "ear_l", "label": "left ear", "kind": "ear", "parent": "head", "side": "left", "pair": "ear_r", "colour": "#c8582a", "placement": "top of the head, outer side"},
+  {"id": "ear_r", "label": "right ear", "kind": "ear", "parent": "head", "side": "right", "pair": "ear_l", "colour": "#c8582a", "placement": "top of the head, outer side"},
+  {"id": "eye_l", "label": "left eye", "kind": "face_feature", "parent": "head", "attach": "sewn", "side": "left", "pair": "eye_r", "colour": "#1a1210"},
+  {"id": "eye_r", "label": "right eye", "kind": "face_feature", "parent": "head", "attach": "sewn", "side": "right", "pair": "eye_l", "colour": "#1a1210"},
+  {"id": "nose", "label": "nose", "kind": "face_feature", "parent": "head", "attach": "sewn", "colour": "#4a2a20"},
+  {"id": "mouth", "label": "embroidered smile", "kind": "face_feature", "parent": "head", "attach": "embroidered", "colour": "#3a2018"},
+  {"id": "scarf", "label": "green bandana", "kind": "clothing", "parent": "body", "attach": "worn", "layer": 1, "colour": "#8a9a74", "placement": "around the neck, triangle on the chest, knot at the toy's left shoulder"},
+  {"id": "belly", "label": "cream belly", "kind": "marking", "parent": "body", "attach": "colour_zone", "colour": "#f1e4cc"},
+  {"id": "arm_l", "label": "left arm (hanging, brown paw)", "kind": "arm", "parent": "body", "side": "left", "pair": "arm_r", "colour": "#c8582a"},
+  {"id": "arm_r", "label": "right arm (waving, brown paw)", "kind": "arm", "parent": "body", "side": "right", "pair": "arm_l", "colour": "#c8582a"},
+  {"id": "leg_l", "label": "left leg with brown boot", "kind": "leg", "parent": "body", "side": "left", "pair": "leg_r", "colour": "#4a2a20"},
+  {"id": "leg_r", "label": "right leg with brown boot", "kind": "leg", "parent": "body", "side": "right", "pair": "leg_l", "colour": "#4a2a20"},
+  {"id": "tail", "label": "tail with cream tip", "kind": "tail", "parent": "body", "colour": "#c8582a", "placement": "lower back, sweeping to the toy's left"}
+ ],
+ "views": {
+  "q34": {
+   "image": "q34.png", "azimuth_deg": 18, "elevation_deg": 3, "camera": {"fov_deg": 20}, "coord_size": [1024, 1024],
+   "prompts": {
+    "head": {"box": [185, 125, 765, 592], "pos": [[470, 250], [300, 470], [650, 470], [470, 560]]},
+    "face_mask": {"box": [185, 290, 765, 592], "pos": [[290, 470], [660, 480], [470, 545]], "neg": [[475, 330], [470, 220]]},
+    "ear_r": {"box": [205, 10, 452, 285], "pos": [[300, 150], [250, 60]]},
+    "ear_l": {"box": [618, 112, 860, 382], "pos": [[745, 230], [820, 150]]},
+    "eye_r": {"box": [320, 358, 392, 435], "pos": [[355, 395]]},
+    "eye_l": {"box": [572, 410, 646, 488], "pos": [[608, 448]]},
+    "nose": {"box": [436, 424, 509, 480], "pos": [[472, 450]]},
+    "mouth": {"box": [412, 466, 520, 517], "pos": [[430, 492], [470, 503], [508, 492]]},
+    "arm_r": {"box": [156, 468, 348, 738], "pos": [[210, 530], [300, 680]]},
+    "scarf": {"box": [322, 545, 690, 700], "pos": [[470, 640], [650, 610]]},
+    "body": {"box": [268, 560, 702, 1112], "pos": [[320, 820], [590, 820], [470, 1060]]},
+    "belly": {"box": [312, 628, 566, 898], "pos": [[440, 780]]},
+    "arm_l": {"box": [552, 598, 714, 828], "pos": [[600, 680], [660, 785]]},
+    "leg_r": {"box": [278, 895, 452, 1003], "pos": [[365, 955]]},
+    "leg_l": {"box": [488, 893, 662, 1008], "pos": [[575, 955]]},
+    "tail": {"box": [628, 588, 912, 908], "pos": [[810, 680], [720, 850]], "amodal_box": [540, 600, 912, 908]}
+   }
+  }
+ }
+}
