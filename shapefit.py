@@ -1532,7 +1532,7 @@ def spines(fitted, views, parts, main=None, step_mm=3.0, curl=1.2):
         f["spine"] = {"view": vid, "order": "attach_to_tip", "points_mm": [[round(float(c), 2) for c in x] for x in X],
                       "radius_mm": [round(float(r), 2) for r in Rm], "path_mm": round(path, 1),
                       "chord_mm": round(chord, 1), "turn_deg": round(bend, 1),
-                      "curled": bool(chord > 0 and (path / chord >= curl or bend >= 120))}
+                      "curled": bool(chord > 0 and path >= 3.0 * float(np.median(Rm)) and (path / chord >= curl or bend >= 150))}
         if f["spine"]["curled"] and len(p["masks"]) >= 2:
             _spine_depth(f, p, views, v)
         if f["spine"]["curled"]:
