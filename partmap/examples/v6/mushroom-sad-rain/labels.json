@@ -1,0 +1,890 @@
+{
+ "toy": "mushroom-sad-rain",
+ "labeler": "claude (agent, by eye on a 1000-unit grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "label": "cream stem; the face is on it"
+  },
+  {
+   "id": "cap",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "brown mushroom cap with tan spots"
+  },
+  {
+   "id": "cloud",
+   "kind": "accessory",
+   "parent": "cap",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "grey rain cloud above the cap"
+  },
+  {
+   "id": "wire",
+   "kind": "accessory",
+   "parent": "cloud",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "part_of",
+   "label": "stiff thread holding the cloud up from the cap"
+  },
+  {
+   "id": "drop_l",
+   "kind": "accessory",
+   "parent": "cloud",
+   "layer": 2,
+   "side": "left",
+   "pair": "drop_r",
+   "attach": "sewn",
+   "label": "blue raindrop hanging on a thread"
+  },
+  {
+   "id": "drop_r",
+   "kind": "accessory",
+   "parent": "cloud",
+   "layer": 2,
+   "side": "right",
+   "pair": "drop_l",
+   "attach": "sewn",
+   "label": "blue raindrop hanging on a thread"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "mouth",
+   "kind": "face_feature",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "embroidered"
+  },
+  {
+   "id": "arm_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "arm_r",
+   "attach": "sewn",
+   "label": "stubby arm"
+  },
+  {
+   "id": "arm_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "arm_l",
+   "attach": "sewn",
+   "label": "stubby arm"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn",
+   "label": "stubby foot"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn",
+   "label": "stubby foot"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/mushroom-sad-rain-front.jpg",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "cap": {
+     "box": [
+      300,
+      365,
+      692,
+      620
+     ],
+     "pos": [
+      [
+       500,
+       450
+      ],
+      [
+       350,
+       550
+      ]
+     ]
+    },
+    "cloud": {
+     "box": [
+      275,
+      40,
+      715,
+      245
+     ],
+     "pos": [
+      [
+       500,
+       100
+      ],
+      [
+       320,
+       180
+      ],
+      [
+       680,
+       180
+      ]
+     ]
+    },
+    "wire": {
+     "box": [
+      486,
+      240,
+      504,
+      375
+     ],
+     "pos": [
+      [
+       495,
+       300
+      ]
+     ]
+    },
+    "drop_r": {
+     "box": [
+      345,
+      225,
+      412,
+      415
+     ],
+     "pos": [
+      [
+       378,
+       360
+      ],
+      [
+       378,
+       270
+      ]
+     ]
+    },
+    "drop_l": {
+     "box": [
+      580,
+      225,
+      648,
+      385
+     ],
+     "pos": [
+      [
+       614,
+       335
+      ],
+      [
+       612,
+       260
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      352,
+      605,
+      640,
+      925
+     ],
+     "pos": [
+      [
+       400,
+       640
+      ],
+      [
+       600,
+       650
+      ],
+      [
+       500,
+       880
+      ]
+     ],
+     "neg": [
+      [
+       440,
+       800
+      ],
+      [
+       560,
+       795
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      410,
+      670,
+      460,
+      720
+     ],
+     "pos": [
+      [
+       435.0,
+       695.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      528,
+      670,
+      580,
+      722
+     ],
+     "pos": [
+      [
+       554.0,
+       696.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      470,
+      720,
+      515,
+      742
+     ],
+     "pos": [
+      [
+       492.5,
+       731.0
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      395,
+      765,
+      485,
+      840
+     ],
+     "pos": [
+      [
+       440,
+       800
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      520,
+      760,
+      605,
+      835
+     ],
+     "pos": [
+      [
+       560,
+       795
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      358,
+      850,
+      465,
+      925
+     ],
+     "pos": [
+      [
+       410,
+       885
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      540,
+      845,
+      630,
+      925
+     ],
+     "pos": [
+      [
+       585,
+       885
+      ]
+     ]
+    }
+   }
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/mushroom-sad-rain-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "cap": {
+     "box": [
+      305,
+      370,
+      698,
+      620
+     ],
+     "pos": [
+      [
+       500,
+       450
+      ],
+      [
+       350,
+       550
+      ]
+     ]
+    },
+    "cloud": {
+     "box": [
+      295,
+      38,
+      718,
+      248
+     ],
+     "pos": [
+      [
+       500,
+       100
+      ],
+      [
+       340,
+       180
+      ],
+      [
+       680,
+       180
+      ]
+     ]
+    },
+    "wire": {
+     "box": [
+      498,
+      245,
+      514,
+      375
+     ],
+     "pos": [
+      [
+       505,
+       300
+      ]
+     ]
+    },
+    "drop_r": {
+     "box": [
+      355,
+      225,
+      425,
+      410
+     ],
+     "pos": [
+      [
+       390,
+       360
+      ],
+      [
+       388,
+       270
+      ]
+     ]
+    },
+    "drop_l": {
+     "box": [
+      575,
+      230,
+      645,
+      390
+     ],
+     "pos": [
+      [
+       610,
+       340
+      ],
+      [
+       610,
+       260
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      350,
+      610,
+      635,
+      930
+     ],
+     "pos": [
+      [
+       600,
+       650
+      ],
+      [
+       600,
+       880
+      ]
+     ],
+     "neg": [
+      [
+       400,
+       800
+      ],
+      [
+       545,
+       800
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      375,
+      675,
+      420,
+      735
+     ],
+     "pos": [
+      [
+       397.5,
+       705.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      485,
+      680,
+      540,
+      735
+     ],
+     "pos": [
+      [
+       512.5,
+       707.5
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      430,
+      725,
+      475,
+      748
+     ],
+     "pos": [
+      [
+       452.5,
+       736.5
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      368,
+      760,
+      432,
+      840
+     ],
+     "pos": [
+      [
+       400,
+       800
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      500,
+      770,
+      590,
+      840
+     ],
+     "pos": [
+      [
+       545,
+       800
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      340,
+      850,
+      440,
+      915
+     ],
+     "pos": [
+      [
+       390,
+       885
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      500,
+      855,
+      590,
+      930
+     ],
+     "pos": [
+      [
+       545,
+       890
+      ]
+     ]
+    }
+   }
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/mushroom-sad-rain-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "cap": {
+     "box": [
+      305,
+      375,
+      682,
+      620
+     ],
+     "pos": [
+      [
+       500,
+       450
+      ]
+     ]
+    },
+    "cloud": {
+     "box": [
+      380,
+      40,
+      645,
+      230
+     ],
+     "pos": [
+      [
+       500,
+       100
+      ],
+      [
+       560,
+       180
+      ]
+     ]
+    },
+    "drop_l": {
+     "box": [
+      470,
+      226,
+      542,
+      395
+     ],
+     "pos": [
+      [
+       506,
+       350
+      ],
+      [
+       499,
+       265
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      345,
+      600,
+      625,
+      915
+     ],
+     "pos": [
+      [
+       550,
+       700
+      ],
+      [
+       550,
+       850
+      ]
+     ],
+     "neg": [
+      [
+       450,
+       780
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      355,
+      655,
+      400,
+      720
+     ],
+     "pos": [
+      [
+       377.5,
+       687.5
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      400,
+      740,
+      495,
+      830
+     ],
+     "pos": [
+      [
+       450,
+       780
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      340,
+      820,
+      450,
+      910
+     ],
+     "pos": [
+      [
+       390,
+       870
+      ]
+     ]
+    }
+   }
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/mushroom-sad-rain-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "cap": {
+     "box": [
+      290,
+      390,
+      698,
+      660
+     ],
+     "pos": [
+      [
+       500,
+       480
+      ]
+     ]
+    },
+    "cloud": {
+     "box": [
+      265,
+      40,
+      722,
+      262
+     ],
+     "pos": [
+      [
+       500,
+       100
+      ]
+     ]
+    },
+    "wire": {
+     "box": [
+      486,
+      255,
+      502,
+      400
+     ],
+     "pos": [
+      [
+       494,
+       330
+      ]
+     ]
+    },
+    "drop_l": {
+     "box": [
+      308,
+      240,
+      412,
+      415
+     ],
+     "pos": [
+      [
+       360,
+       365
+      ],
+      [
+       372,
+       270
+      ]
+     ]
+    },
+    "drop_r": {
+     "box": [
+      580,
+      240,
+      650,
+      440
+     ],
+     "pos": [
+      [
+       615,
+       385
+      ],
+      [
+       613,
+       280
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      350,
+      645,
+      640,
+      900
+     ],
+     "pos": [
+      [
+       500,
+       750
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      305,
+      750,
+      360,
+      810
+     ],
+     "pos": [
+      [
+       335,
+       780
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      635,
+      750,
+      685,
+      810
+     ],
+     "pos": [
+      [
+       660,
+       780
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      395,
+      840,
+      465,
+      900
+     ],
+     "pos": [
+      [
+       430.0,
+       870.0
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      520,
+      840,
+      600,
+      905
+     ],
+     "pos": [
+      [
+       560.0,
+       872.5
+      ]
+     ]
+    }
+   }
+  }
+ }
+}
