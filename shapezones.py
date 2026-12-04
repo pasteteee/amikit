@@ -39,7 +39,7 @@ def _same_yarn(c1, c2, de):
     return dh < 14 and max(ch1, ch2) / min(ch1, ch2) < 2.0
 
 
-def _palette(imgs, views, parts, k=10, seed=0, merge_de=16.0):
+def _palette(imgs, views, parts, k=14, seed=0, merge_de=16.0):
     """The toy's yarn colours: k-means in Lab on smoothed pixels, clusters closer than merge_de merged, each named
     by the nearest common yarn shade."""
     from .custom import PALETTE
@@ -61,7 +61,14 @@ def _palette(imgs, views, parts, k=10, seed=0, merge_de=16.0):
         lab = np.argmin(((L[:, None] - C[None]) ** 2).sum(-1), 1)
         C = np.array([L[lab == i].mean(0) if (lab == i).any() else C[i] for i in range(k)])
     cnt = np.bincount(lab, minlength=k).astype(float)
-    rgbc = np.array([X[lab == i].mean(0) if cnt[i] else X[0] for i in range(k)])
+
+    def lit(Xi):
+        # the yarn's own colour: the lit pixels (brightest 40 %), not the shadowed folds
+        if len(Xi) < 5:
+            return Xi.mean(0) if len(Xi) else X[0]
+        lum = Xi @ np.array([0.299, 0.587, 0.114])
+        return np.median(Xi[lum >= np.percentile(lum, 60)], 0)
+    rgbc = np.array([lit(X[lab == i]) for i in range(k)])
     keep = [i for i in np.argsort(-cnt) if cnt[i] > 0.004 * len(L)]
     groups = []
     for i in keep:
@@ -74,7 +81,7 @@ def _palette(imgs, views, parts, k=10, seed=0, merge_de=16.0):
     nl = {n: _lab(v[None])[0] for n, v in names.items()}
     pal = {}
     for g in groups:
-        c = np.average(rgbc[g], axis=0, weights=cnt[g])
+        c = lit(X[np.isin(lab, g)])
         cl = _lab(c[None])[0]
         n = min(nl, key=lambda q: np.linalg.norm(nl[q] - cl))
         while n in pal:
@@ -167,8 +174,15 @@ def _part_zones(f, p, view, rgb, pal, face_px):
     # the main colour is the one at the part's sides (it goes on round the back, which no view saw); the
     # most common colour only when the sides are not known
     side = seen & ((np.abs(az_edges_all - seen_az[0]) < 25) | (np.abs(az_edges_all - seen_az[1]) < 25))[None, :]
-    pick = side if side.sum() >= 5 else seen
+    pick = side if (side.sum() >= 5 and p.get("kind") not in ("clothing", "clothing_detail", "accessory")) else seen
     main = names[int(np.bincount(grid[pick], minlength=len(names)).argmax())]
+    hexc = p.get("colour")
+    if isinstance(hexc, str) and hexc.startswith("#") and len(hexc) == 7 and pal is not None:
+        # the part map names the part's yarn: the nearest toy colour that the part actually shows
+        c = np.array([int(hexc[i:i + 2], 16) for i in (1, 3, 5)], float)
+        shown = [n for n in names if (grid[seen] == names.index(n)).mean() > 0.1]
+        if shown:
+            main = min(shown, key=lambda n: np.linalg.norm(_lab(pal[n][None])[0] - _lab(c[None])[0]))
     mirrored = False
     if not p.get("side") and p.get("kind") in ("head", "body", "tail", "muzzle", "default", None):
         mi = na - 1 - np.arange(na)
@@ -261,7 +275,7 @@ def _face(fh, ph, view, rgb):
     return items, face_px
 
 
-def extract(fitted, views, parts, imgs):
+def extract(fitted, views, parts, imgs, prefer=None):
     pal = _palette(imgs, views, parts)
     by = {p["id"]: p for p in parts}
     zones, face = {}, []
@@ -269,8 +283,12 @@ def extract(fitted, views, parts, imgs):
     rgbs = {vid: _smooth(r) for vid, r in raw.items()}
     face_px = {vid: np.zeros(r.shape[:2], bool) for vid, r in rgbs.items()}
     head = next((f for f in fitted.values() if f.get("kind") == "head"), None)
+    if head is None:   # a toy whose face is on its body (an octopus): the part that carries the eyes
+        eye = next((p for p in parts if p.get("kind") == "face_feature" and str(p.get("id", "")).startswith("eye")), None)
+        head = fitted.get(eye.get("parent")) if eye else None
     if head is not None:
-        vid = max((v for v in by[head["id"]]["visible"] if v in rgbs), key=lambda v: by[head["id"]]["visible"][v].sum(), default=None)
+        hv = [v for v in by[head["id"]]["visible"] if v in rgbs]
+        vid = prefer if prefer in hv else max(hv, key=lambda v: by[head["id"]]["visible"][v].sum(), default=None)
         if vid:
             face, face_px[vid] = _face(head, by[head["id"]], views[vid], raw[vid])
     for pid, f in fitted.items():
@@ -278,7 +296,8 @@ def extract(fitted, views, parts, imgs):
         cand = [v for v in p["visible"] if v in rgbs]
         if not cand:
             continue
-        vid = max(cand, key=lambda v: p["visible"][v].sum())
+        vid = prefer if prefer in cand and p["visible"][prefer].sum() > 0.5 * max(p["visible"][v].sum() for v in cand) \
+            else max(cand, key=lambda v: p["visible"][v].sum())
         z = _part_zones(f, p, views[vid], rgbs[vid], pal, face_px[vid])
         if z:
             zones[pid] = z

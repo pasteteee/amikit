@@ -56,6 +56,8 @@ class View:
 
     def __init__(self, vid, az, el, size, s, x0, y0, fov=0.0):
         self.id, self.az, self.el, self.size, self.s, self.x0, self.y0, self.fov = vid, az, el, size, s, x0, y0, fov
+        self.tol_px = 0            # outline slack for a less trusted view (AI views are not exactly consistent)
+        self.weight = 1.0
         a, e = math.radians(az), math.radians(el)
         self.right = np.array([math.cos(a), 0.0, -math.sin(a)])
         self.t = np.array([math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)])
@@ -83,7 +85,7 @@ def _mask(path):
     return np.asarray(Image.open(path).convert("L")) > 127
 
 
-def load_partmap(d, height_mm=200.0):
+def load_partmap(d, height_mm=200.0, trust=None, slack=0.025, az_override=None):
     """Read an amikit.partmap/1 folder. Returns (views {id: View}, silhouettes {id: mask}, parts [dict]).
     Each part gets 'masks' {view: amodal-or-visible mask} and 'visible' {view: visible mask}."""
     d = Path(d)
@@ -101,6 +103,12 @@ def load_partmap(d, height_mm=200.0):
                               tuple(v.get("size", sil.shape[::-1])), s, None if x0 is None else float(x0), gy,
                               float(v.get("fov_deg", 0)))
         sils[v["id"]] = sil
+        if az_override and v["id"] in az_override:
+            old = views[v["id"]]
+            views[v["id"]] = View(old.id, az_override[v["id"]], old.el, old.size, old.s, old.x0, old.y0, old.fov)
+        if trust and v["id"] not in trust:
+            views[v["id"]].tol_px = max(1, int(round(slack * (gy - ty))))
+            views[v["id"]].weight = 0.35
     parts = []
     for p in pm["parts"]:
         q = dict(p)
@@ -159,8 +167,123 @@ def load_partmap(d, height_mm=200.0):
         if v.x0 is None:
             m = root["masks"].get(vid) if root else None
             m = m if m is not None else sils[vid]
-            v.x0 = float(np.where(m)[1].mean())
+            # the middle of the body's rows (its axis), not the mean pixel, which an arm or a tail pulls aside
+            ys = np.where(m.any(1))[0]
+            rows = ys[(ys > np.percentile(ys, 25)) & (ys < np.percentile(ys, 75))]
+            mids = [(np.where(m[y])[0].min() + np.where(m[y])[0].max()) / 2 for y in rows]
+            v.x0 = float(np.median(mids)) if mids else float(np.where(m)[1].mean())
+    _register(views, sils, parts, pm)
     return views, sils, parts
+
+
+def _core_mask(parts, vid):
+    m = None
+    for p in parts:
+        if p.get("kind") in UPRIGHT:
+            q = p["masks"].get(vid)
+            if q is not None:
+                m = q.copy() if m is None else (m | q)
+    return m
+
+
+def _consistency(views, sils, parts, voxel=4.0, k=4, _cache={}):
+    """How well the views agree: carve head + body together from all views (strict outlines, masks at 1/k size),
+    project back, mean IoU over the views."""
+    key = id(parts)
+    if _cache.get("key") != key:
+        core = {}
+        for vid in views:
+            m = _core_mask(parts, vid)
+            if m is None:
+                core[vid] = None
+                continue
+            H, W = m.shape
+            core[vid] = m[: H // k * k, : W // k * k].reshape(H // k, k, W // k, k).mean((1, 3)) > 0.5
+        _cache.clear()
+        _cache.update(key=key, core=core)
+    core = _cache["core"]
+    if any(m is None for m in core.values()):
+        return 0.0
+    small = {}
+    for vid, v in views.items():
+        sv = View(vid, v.az, v.el, v.size, v.s * k, v.x0 / k, v.y0 / k, v.fov)
+        small[vid] = sv
+    P = carve({"masks": core}, small, {vid: core[vid] for vid in views}, voxel,
+              (np.array([-100.0, -10.0, -100.0]), np.array([100.0, 260.0, 100.0])))
+    if len(P) < 20:
+        return 0.0
+    out = []
+    for vid, v in small.items():
+        m = core[vid]
+        xy = np.round(v.project(P)).astype(int)
+        pr = np.zeros_like(m)
+        H, W = m.shape
+        ok = (xy[:, 0] >= 0) & (xy[:, 0] < W) & (xy[:, 1] >= 0) & (xy[:, 1] < H)
+        pr[xy[ok, 1], xy[ok, 0]] = True
+        pr = ndimage.binary_dilation(pr, iterations=max(1, int(math.ceil(0.6 * voxel / v.s))))
+        out.append(iou(pr, m))
+    return float(np.mean(out))
+
+
+def refine_views(views, sils, parts, trusted=(), rounds=2, max_daz=10.0):
+    """AI views of one toy are not one turntable: each untrusted view's azimuth, scale and horizontal position
+    are nudged (coordinate search) so that the head and body carved from all views agree with every view."""
+    trusted = set(trusted or ())
+    free = [vid for vid in views if vid not in trusted]
+    if len(views) < 2 or not free:
+        return {}
+    best = _consistency(views, sils, parts)
+    log = {"start": round(best, 4)}
+    az0 = {vid: views[vid].az for vid in views}
+    steps = [("az", [-6, -3, 3, 6]), ("x0", [-24, -12, -6, 6, 12, 24]), ("s", [0.95, 0.975, 1.025, 1.05])]
+    for _ in range(rounds):
+        for vid in free:
+            for key, deltas in steps:
+                for dlt in deltas:
+                    v = views[vid]
+                    old = (v.az, v.x0, v.s)
+                    if key == "az" and abs(v.az + dlt - az0[vid]) > max_daz:
+                        continue
+                    if key == "az":
+                        nv = View(v.id, v.az + dlt, v.el, v.size, v.s, v.x0, v.y0, v.fov)
+                    elif key == "x0":
+                        nv = View(v.id, v.az, v.el, v.size, v.s, v.x0 + dlt, v.y0, v.fov)
+                    else:
+                        nv = View(v.id, v.az, v.el, v.size, v.s * dlt, v.x0, v.y0, v.fov)
+                    nv.tol_px, nv.weight = v.tol_px, v.weight
+                    trial = dict(views)
+                    trial[vid] = nv
+                    sc = _consistency(trial, sils, parts)
+                    if sc > best + 1e-4:
+                        best = sc
+                        views[vid] = nv
+    log["end"] = round(best, 4)
+    log["views"] = {vid: {"az": round(v.az, 1), "x0": round(v.x0, 1), "mm_per_px": round(v.s, 5)} for vid, v in views.items()}
+    return log
+
+
+def _register(views, sils, parts, pm):
+    """One scale for all views: the toy's top line moves with the azimuth (ears seen side-on are lower), so views
+    are scaled by the head's top to the ground, measured in the first view (or a view with mm_per_px)."""
+    head = next((p for p in parts if p.get("kind") == "head"), None)
+    if head is None or len(views) < 2:
+        return
+    fixed = {v["id"] for v in pm["views"] if v.get("mm_per_px")}
+    tops = {}
+    for vid, v in views.items():
+        m = head["masks"].get(vid)
+        if m is None:
+            m = head["visible"].get(vid)
+        if m is None or not m.any():
+            continue
+        tops[vid] = float(np.where(m.any(1))[0].min())
+    ref = next((v for v in views if v in fixed and v in tops), next((v for v in views if v in tops), None))
+    if ref is None:
+        return
+    H = (views[ref].y0 - tops[ref]) * views[ref].s
+    for vid, v in views.items():
+        if vid != ref and vid not in fixed and vid in tops:
+            v.s = H / max(v.y0 - tops[vid], 1.0)
 
 
 # ------------------------------------------------------------------------------------------------ geometry
@@ -360,6 +483,52 @@ def fit_single(part, view, mask, parent=None, parent_layer=None, step_mm=2.0):
 
 
 # ------------------------------------------------------------------------------------------------ many views
+_DIL = {}
+
+
+def _dilated(m, r):
+    k = (id(m), r)
+    if k not in _DIL:
+        yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+        _DIL[k] = (m, ndimage.binary_dilation(m, structure=(xx * xx + yy * yy) <= r * r))
+    return _DIL[k][1]
+
+
+def _cover(part, views, sils, vid, skip):
+    others = {k: v for k, v in views.items() if k != vid and k not in skip}
+    P = carve(dict(part, _skip_views=()), others, sils, 4.0,
+              (np.array([-160.0, -20.0, -160.0]), np.array([160.0, 280.0, 160.0])))
+    m = part["masks"][vid]
+    if len(P) < 10:
+        return 0.0
+    v = views[vid]
+    xy = np.round(v.project(P)).astype(int)
+    proj = np.zeros_like(m)
+    H, W = m.shape
+    ok = (xy[:, 0] >= 0) & (xy[:, 0] < W) & (xy[:, 1] >= 0) & (xy[:, 1] < H)
+    proj[xy[ok, 1], xy[ok, 0]] = True
+    r = int(math.ceil(0.75 * 4.0 / v.s)) + 1         # splat each 4 mm voxel over its footprint
+    proj = _dilated(proj, r)
+    # the hull of the other views contains the real part, so it must cover this view's outline
+    return float((proj & m).sum() / max(m.sum(), 1))
+
+
+def inconsistent_views(part, views, sils, min_cover=0.6):
+    """Views whose outline of this part disagrees with the others (an AI view that moved the tail to the other
+    side): leave each view out, carve coarsely from the rest and project into it; the outline must be mostly
+    inside that projection. The worst view goes first, then the rest are checked again, while 2+ views stay.
+    Trusted views (weight 1) go last."""
+    bad = []
+    while len([k for k in part["masks"] if k not in bad]) >= 3:
+        cov = {vid: _cover(part, views, sils, vid, bad) for vid in part["masks"] if vid not in bad}
+        part["_cover"] = {k: round(c, 3) for k, c in cov.items()}
+        worst = min(cov, key=lambda k: (cov[k] + 0.2 * views[k].weight))
+        if cov[worst] >= min_cover:
+            break
+        bad.append(worst)
+    return bad
+
+
 def carve(part, views, sils, voxel_mm=1.5, bbox=None):
     """Visual hull of one part: voxel centres that project inside the part in every view that has it."""
     if bbox is None:
@@ -373,9 +542,14 @@ def carve(part, views, sils, voxel_mm=1.5, bbox=None):
     X, Y, Z = np.meshgrid(*g, indexing="ij")
     P = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
     keep = np.ones(len(P), bool)
+    skip = part.get("_skip_views", ())
     for vid, v in views.items():
+        if vid in skip:
+            continue
         m = part["masks"].get(vid)
         m = m if m is not None else sils[vid]
+        if v.tol_px:
+            m = _dilated(m, v.tol_px)
         xy = np.round(v.project(P[keep])).astype(int)
         H, W = m.shape
         ok = (xy[:, 0] >= 0) & (xy[:, 0] < W) & (xy[:, 1] >= 0) & (xy[:, 1] < H)
@@ -401,10 +575,12 @@ def _slice_ellipse(ql, qf, left, front, views, voxel):
             d = d / n
             pr = ql * d[0] + qf * d[1]
             lo, hi = pr.min() - voxel / 2, pr.max() + voxel / 2
-            A.append([d[0] ** 2, d[1] ** 2])
-            b.append(((hi - lo) / 2) ** 2)
-            Ac.append(d)
-            bc.append((hi + lo) / 2)
+            half = max((hi - lo) / 2 - v.tol_px * v.s * n, voxel / 2)
+            w = v.weight
+            A.append([w * d[0] ** 2, w * d[1] ** 2])
+            b.append(w * half ** 2)
+            Ac.append(w * d)
+            bc.append(w * (hi + lo) / 2)
     A, b = np.array(A), np.array(b)
     if len(A) >= 2 and np.linalg.matrix_rank(A, tol=0.05) == 2:
         r2, *_ = np.linalg.lstsq(A, b, rcond=None)
@@ -465,6 +641,94 @@ def fit_voxels(part, P, parent=None, step_mm=2.0, views=None, voxel=1.5):
 
 
 # ------------------------------------------------------------------------------------------------ driver
+def _small(views, masks, k=4):
+    sv, sm = {}, {}
+    for vid, m in masks.items():
+        v = views[vid]
+        H, W = m.shape
+        sm[vid] = m[: H // k * k, : W // k * k].reshape(H // k, k, W // k, k).mean((1, 3)) > 0.5
+        sv[vid] = View(vid, v.az, v.el, v.size, v.s * k, v.x0 / k, v.y0 / k, v.fov)
+        sv[vid].weight = v.weight
+    return sv, sm
+
+
+def _variant(f, kd, dz, tilt_deg, t_main):
+    """The one-view fit changed in what its view cannot see: depth scale kd, shift dz toward the camera,
+    tilt of the axis toward the camera about the part's end on the parent (length stretched so the main view's
+    outline stays the same)."""
+    g = dict(f)
+    o = np.asarray(f["frame"]["origin_mm"], float)
+    a = _unit(f["frame"]["axis"])
+    prof = np.asarray(f["profile"], float).copy()
+    L = prof[-1, 0]
+    end = o + a * L
+    th = math.radians(tilt_deg)
+    a2 = _unit(math.cos(th) * a + math.sin(th) * t_main)
+    stretch = 1.0 / max(abs(a2 @ _unit(a - (a @ t_main) * t_main)) if abs(a @ t_main) < 0.99 else 1.0, 0.3)
+    prof[:, 0] *= stretch
+    prof[:, 2] *= kd
+    o2 = end - a2 * prof[-1, 0] + dz * t_main
+    fr = part_front(a2)
+    g["frame"] = {"origin_mm": o2.tolist(), "axis": a2.tolist(), "front": fr.tolist(), "left": part_left(a2, fr).tolist()}
+    g["profile"] = prof
+    if "attach_mm" in f:
+        g["attach_mm"] = (np.asarray(f["attach_mm"]) + dz * t_main).tolist()
+    return g
+
+
+def fit_anchored(p, views, main, parent, parent_layer, step_mm):
+    """Several AI views that do not agree exactly: the trusted main view fixes the outline (a one-view fit), the
+    other views decide only what the main view cannot see - the depth of each slice (a scale on ry), how far the
+    part sits toward or away from the camera, and how much its axis leans toward the camera."""
+    f = fit_single(p, views[main], p["masks"][main], parent, parent_layer, step_mm)
+    others = {vid: m for vid, m in p["masks"].items() if vid != main}
+    if not others:
+        return f
+    sv, sm = _small(views, others)
+    cover = p.get("_cover", {})
+    for vid in sv:      # a view that disagrees with the rest about this part counts less
+        sv[vid].weight *= float(np.clip(cover.get(vid, 1.0), 0.05, 1.0)) ** 2
+    t = views[main].t
+
+    def cost(x):
+        g = _variant(f, *x, t)
+        sc, ws = 0.0, 0.0
+        for vid, v in sv.items():
+            r = rasterise(g, v, sm[vid].shape)
+            sc += v.weight * iou(r, sm[vid])
+            ws += v.weight
+        return sc / ws
+    x = [1.0, 0.0, 0.0]
+    rmax = float(np.asarray(f["profile"])[:, 1].max())
+    ry0 = max(float(np.asarray(f["profile"])[:, 2].max()), 1e-3)
+    kd_min = max(3.0, 0.15 * rmax) / ry0          # no piece is thinner than ~3 mm of stuffed crochet
+    best = cost(x)
+    scale = max(float(np.asarray(f["profile"])[:, 1].max()), 5.0)
+    steps = [(0, [0.6, 0.8, 0.9, 1.1, 1.25, 1.5]), (1, [-1.0, -0.5, -0.25, 0.25, 0.5, 1.0]), (2, [-40, -20, -10, 10, 20, 40])]
+    for rnd in range(3):
+        shrink = 0.5 ** rnd
+        for i, ds in steps:
+            for d in ds:
+                y = list(x)
+                if i == 0:
+                    y[0] = max(x[0] * (1 + (d - 1) * shrink), kd_min)
+                elif i == 1:
+                    y[1] = x[1] + d * scale * shrink
+                else:
+                    y[2] = float(np.clip(x[2] + d * shrink, -70, 70))
+                if p.get("kind") in UPRIGHT and i == 2:
+                    continue
+                c = cost(y)
+                if c > best + 1e-4:
+                    best, x = c, y
+    g = _variant(f, *x, t)
+    g["method"] = "anchored"
+    g["views"] = [main] + list(others)
+    g["anchored"] = {"main": main, "depth_scale": round(x[0], 3), "shift_mm": round(x[1], 2), "tilt_deg": round(x[2], 1),
+                     "other_views_iou": round(best, 4)}
+    return g
+
+
 def _spread_deg(views, vids):
     az = sorted(views[v].az % 360 for v in vids)
     if len(az) < 2:
@@ -490,7 +754,7 @@ def _order(parts):
     return out
 
 
-def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5):
+def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5, main=None):
     fitted = {}
     layers = {p["id"]: p.get("layer") for p in parts}
     for p in _order(parts):
@@ -499,18 +763,40 @@ def fit(views, sils, parts, step_mm=2.0, voxel_mm=1.5):
             continue
         parent = fitted.get(p.get("parent"))
         multi = len(vids) >= 2 and _spread_deg(views, vids) >= 30
+        if multi and main and main in p["masks"]:
+            bad = inconsistent_views(p, views, sils)
+            if main in bad:
+                bad.remove(main)
+            p["masks"] = {k: m for k, m in p["masks"].items() if k not in bad}
+            f = fit_anchored(p, views, main, parent, layers.get(p.get("parent")), step_mm)
+            entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
+            entry.update(f)
+            if bad:
+                entry["views_left_out"] = bad
+            fitted[p["id"]] = entry
+            continue
+        if multi:
+            bad = inconsistent_views(p, views, sils)
+            if bad:
+                p["_skip_views"] = tuple(bad)
+                p["masks"] = {k: m for k, m in p["masks"].items() if k not in bad}
+                vids = list(p["masks"])
+                multi = len(vids) >= 2 and _spread_deg(views, vids) >= 30
         if multi:
             P = carve(p, views, sils, voxel_mm)
             if len(P) < 20:
                 multi = False
         if multi:
-            f = fit_voxels(p, P, parent, step_mm, views, voxel_mm)
+            f = fit_voxels(p, P, parent, step_mm, {k: v for k, v in views.items() if k in p["masks"]}, voxel_mm)
+            f["views"] = list(p["masks"])
         else:
             # the view that sees most of the part
             vid = max(vids, key=lambda v: p["visible"][v].sum())
             f = fit_single(p, views[vid], p["masks"][vid], parent, layers.get(p.get("parent")), step_mm)
         entry = {k: p.get(k) for k in ("id", "kind", "parent", "attach", "side", "pair", "colour", "layer")}
         entry.update(f)
+        if p.get("_skip_views"):
+            entry["views_left_out"] = list(p["_skip_views"])
         fitted[p["id"]] = entry
     return fitted
 
@@ -624,17 +910,90 @@ def _face_forward(fitted, face):
         cz["seen_az"] = [wrap(x) for x in cz["seen_az"]]
 
 
-def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=True):
-    views, sils, parts = load_partmap(partmap_dir, height_mm)
-    fitted = fit(views, sils, parts, step_mm, voxel_mm)
+def register_to_model(fitted, views, sils, main, rounds=3, max_daz=10.0, _az0={}):
+    """Put every other view on the main view's toy: shift, scale, small azimuth change and height so the fitted
+    toy's silhouette matches that view's silhouette best (masks at 1/4 size)."""
+    log = {}
+    for vid in views:
+        if vid == main:
+            continue
+        sv, sm = _small(views, {vid: sils[vid]})
+        v, m = sv[vid], sm[vid]
+        az0 = _az0.setdefault((id(views), vid), v.az)
+
+        def score(vv):
+            u = np.zeros(m.shape, bool)
+            for f in fitted.values():
+                u |= rasterise(f, vv, m.shape)
+            return iou(u, m)
+        best = score(v)
+        start = best
+        for rnd in range(rounds):
+            sh = 0.5 ** rnd
+            for key, ds in (("x0", [-20, -10, -5, 5, 10, 20]), ("y0", [-6, -3, 3, 6]), ("s", [0.92, 0.96, 1.04, 1.08]),
+                            ("az", [-8, -4, 4, 8])):
+                for d in ds:
+                    a = dict(az=v.az, x0=v.x0, y0=v.y0, s=v.s)
+                    if key == "s":
+                        a["s"] = v.s * (1 + (d - 1) * sh)
+                    else:
+                        a[key] = a[key] + d * sh
+                    if abs(a["az"] - az0) > max_daz:
+                        continue
+                    nv = View(vid, a["az"], v.el, v.size, a["s"], a["x0"], a["y0"], v.fov)
+                    c = score(nv)
+                    if c > best + 1e-4:
+                        best, v = c, nv
+        full = views[vid]
+        k = 4
+        nv = View(vid, v.az, v.el, full.size, v.s / k, v.x0 * k, v.y0 * k, full.fov)
+        nv.tol_px, nv.weight = full.tol_px, full.weight
+        views[vid] = nv
+        log[vid] = {"iou_before": round(start, 4), "iou_after": round(best, 4), "az": round(nv.az, 1),
+                    "x0": round(nv.x0, 1), "y0": round(nv.y0, 1), "mm_per_px": round(nv.s, 5)}
+    return log
+
+
+def _main_view(views, trust):
+    """The view whose outlines are kept exactly: the first trusted one (else the first)."""
+    if trust:
+        for vid in views:
+            if vid in trust:
+                return vid
+    return next(iter(views), None)
+
+
+def run(partmap_dir, out_dir, height_mm=200.0, step_mm=2.0, voxel_mm=1.5, zones=True, trust=None, az_override=None):
+    views, sils, parts = load_partmap(partmap_dir, height_mm, trust, az_override=az_override)
+    main = _main_view(views, trust)
+    if trust and len(views) > 1:
+        # AI views: fit the main view alone, put the other views on that toy, fit with all, register again, refit
+        only = {main: views[main]}
+        p1 = [dict(p, masks={k: m for k, m in p["masks"].items() if k == main}) for p in parts]
+        f0 = fit(only, sils, p1, step_mm, voxel_mm)
+        reg = {"pass1": register_to_model(f0, views, sils, main)}
+        f1 = fit(views, sils, [dict(p, masks=dict(p["masks"])) for p in parts], step_mm, voxel_mm, main=main)
+        reg["pass2"] = register_to_model(f1, views, sils, main)
+        fitted = fit(views, sils, parts, step_mm, voxel_mm, main=main)
+    else:
+        reg = {}
+        fitted = fit(views, sils, parts, step_mm, voxel_mm)
     sc = score(fitted, views, sils, parts)
     pm = json.loads((Path(partmap_dir) / "partmap.json").read_text(encoding="utf-8"))
-    imgs = {v["id"]: v.get("image") for v in pm["views"] if v.get("image") and Path(v["image"]).exists()}
-    meta = {"source": {"partmap": str(partmap_dir), "views": {vid: {"az": v.az, "el": v.el, "mm_per_px": round(v.s, 5)}
+    imgs = {}
+    for v in pm["views"]:
+        p = v.get("image")
+        if not p:
+            continue
+        for cand in (p, str(Path(partmap_dir) / p), p.replace("/mnt/attach/project-files", "/mnt/project-files")):
+            if Path(cand).exists():
+                imgs[v["id"]] = cand
+                break
+    meta = {"registration": reg, "source": {"partmap": str(partmap_dir), "views": {vid: {"az": v.az, "el": v.el, "mm_per_px": round(v.s, 5)}
                                                                for vid, v in views.items()}}}
     if zones and imgs:
         from . import shapezones
-        z = shapezones.extract(fitted, views, parts, imgs)
+        z = shapezones.extract(fitted, views, parts, imgs, prefer=main)
         for pid, zz in z.get("zones", {}).items():
             fitted[pid]["colour_zones"] = zz
         meta["face"] = z.get("face", [])
@@ -658,8 +1017,12 @@ def main(argv=None):
     ap.add_argument("--step-mm", type=float, default=2.0)
     ap.add_argument("--voxel-mm", type=float, default=1.5)
     ap.add_argument("--no-zones", action="store_true")
+    ap.add_argument("--az", default="", help="azimuth overrides, e.g. front=18,q34=40")
+    ap.add_argument("--trust", default="", help="comma-separated view ids to trust exactly; the others get slack")
     a = ap.parse_args(argv)
-    js = run(a.partmap, a.out, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones)
+    js = run(a.partmap, a.out, a.height_mm, a.step_mm, a.voxel_mm, zones=not a.no_zones,
+             trust=set(a.trust.split(",")) if a.trust else None,
+             az_override={k: float(v) for k, v in (x.split("=") for x in a.az.split(",") if x)} or None)
     print(json.dumps(js["iou"], indent=1))
 
 
