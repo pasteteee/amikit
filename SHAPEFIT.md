@@ -45,3 +45,13 @@ drawn on) is a generalised cylinder, the form a piece worked in rounds takes:
   along a curled spine. The spine is planar in its view (one depth), so it bends in that view's plane only.
 - Palette: a colour far darker than another of the same hue but nearly as saturated is a separate yarn
   (dark brown socks), not a shadow.
+
+## Shells, mushroom pieces, per-slice depth
+
+- Worn shells (costume, hoodie, hood) are measured on the garment plus what it wraps and the upper half of a leg that
+  hides its lower edge, convex-hulled per view.
+- A two-tone accessory whose second colour is a real block joined to the first (a mushroom's stem) is split into
+  `<id>_stem` (upright, start bottom, keeps the parent) and `<id>_cap` (dome, start top, sewn on the stem). Spots on
+  the cap do not split it. A stem seen in several views is measured in its clearest view only.
+- Heads, bodies and shells get per-slice depth (ry) and forward offset (cy) from the most side-on view, kept when it
+  fits the other views better (`depth_from`: view and blend).
