@@ -589,7 +589,7 @@ class Toy:
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "motif", "split",
                  "opening", "form_fit"},
-        "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
+        "entry": {"part", "on", "at", "attach", "dir", "start_mm", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
@@ -821,7 +821,15 @@ class Toy:
             return
         self._frame(inst, d, e)
         t_anchor = float(pdef.M) if attach == "end" else 0.0
-        self._seat(inst, parent, P, nP, e)
+        if e.get("start_mm") is not None:
+            # placed as measured (shapefit): the magic ring's pole where the measured piece starts, the piece along
+            # its measured axis; `at` stays the seam the pattern names (where it meets the parent)
+            inst.origin = np.asarray(e["start_mm"], float) - inst.R @ pdef.anchor(0.0, **inst.lp)
+            inst.corrections = []
+            inst.sink_vec = None
+            inst.invalidate()
+        else:
+            self._seat(inst, parent, P, nP, e)
         if inst.p.bend and inst.p.bend.get("drape") and attach == "end":
             self._drape(inst, P, d)
         inst.placed = True

@@ -133,12 +133,13 @@ def check(spec, partmap_dir, view=None, shapefit=None, out=None):
     union = np.zeros((H, W), bool)
     for m in masks.values():
         union |= m
-    rows = [("(whole toy)", SF.iou(union, sil), None)]
+    rows = [("(whole toy)", SF.iou(union, sil), None, None)]
     for p in pparts:
         am = p["masks"].get(vid)
         if am is None or p["id"] not in masks:
             continue
-        rows.append((p["id"], SF.iou(masks[p["id"]], am), SF.iou(meas[p["id"]], am) if p["id"] in meas else None))
+        rows.append((p["id"], SF.iou(masks[p["id"]], am), SF.iou(meas[p["id"]], am) if p["id"] in meas else None,
+                     SF.iou(masks[p["id"]], meas[p["id"]]) if p["id"] in meas else None))
     world = world_table(toy, shapefit) if shapefit else []
     if out:
         pal = np.random.default_rng(3).integers(60, 230, (len(inst_names), 3))
@@ -153,8 +154,15 @@ def check(spec, partmap_dir, view=None, shapefit=None, out=None):
             e = np.asarray(Image.fromarray((am * 255).astype(np.uint8)).filter(ImageFilter.FIND_EDGES)) > 0
             img[e] = (220, 0, 40)
         im = Image.fromarray(img); dr = ImageDraw.Draw(im)
+        for n, m in masks.items():
+            if m.any():
+                ys, xs = np.where(m); dr.text((xs.mean(), ys.mean()), n, fill=(0, 0, 160))
+        for p in pparts:
+            am = p["masks"].get(vid)
+            if am is not None and am.any():
+                ys, xs = np.where(am); dr.text((xs.mean(), ys.mean() + 12), p["id"] + "*", fill=(200, 0, 0))
         y = 10
-        for n, a, b in rows:
+        for n, a, b, _ in rows:
             dr.text((10, y), f"{n}: {a:.3f}" + ("" if b is None else f"  (measured {b:.3f})"), fill=(0, 0, 0)); y += 14
         im.save(out)
     return rows, world
@@ -210,8 +218,9 @@ def main(argv=None):
     sf = json.loads(Path(a.shapefit).read_text()) if a.shapefit else None
     rows, world = check(spec, a.partmap, a.view, sf, a.out)
     print("reprojected IoU vs the part map:")
-    for n, iou, m in rows:
-        print(f"  {n:12s} {iou:.3f}{'' if iou >= 0.95 else '  < 0.95'}" + ("" if m is None else f"   measured {m:.3f}"))
+    print("  part         built/mask  measured/mask  built/measured")
+    for n, iou, m, bm in rows:
+        print(f"  {n:12s} {iou:.3f}{' ' if iou >= 0.95 else '*'}      " + ("" if m is None else f"{m:.3f}          {bm:.3f}{' ' if bm >= 0.95 else '*'}"))
     if world:
         print("built vs measured, toy space (built / target):")
         for r in world:
