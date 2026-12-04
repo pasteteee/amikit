@@ -109,6 +109,71 @@ def _zones(p):
     return out
 
 
+def _ellipse_poly(sc, ac, rs, ra, n=24):
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    return [[round(float(sc + rs * np.sin(a)), 2), round(float(ac + ra * np.cos(a)), 2)] for a in t]
+
+
+def _measured_extent(p, colour):
+    """(s_min, s_max, az_min, az_max) of a measured zone of that colour, or None."""
+    pts = []
+    for z in (p.get("colour_zones") or {}).get("zones", []):
+        if z.get("colour") != colour:
+            continue
+        sh = z.get("shape") or []
+        sh = [sh] if sh and isinstance(sh[0][0], (int, float)) else sh
+        for poly in sh:
+            if len(poly) >= 3:
+                pts += poly
+    if len(pts) < 3:
+        return None
+    a = np.asarray(pts, float)
+    return float(a[:, 0].min()), float(a[:, 0].max()), float(a[:, 1].min()), float(a[:, 1].max())
+
+
+def _designed_zones(p, face, light="sand", dark="chocolate"):
+    """Clean, symmetric colour zones in the places the measured (one-view, noisy) zones show, drawn the way a
+    designer writes them: a face mask = a cheek band from the eyes' height to the chin with a narrow V of the main
+    colour coming down to the nose; a belly = a wide oval; an ear = a dark tip and a light inner triangle on its
+    front; an arm = dark paw below, main colour above; a tail = a light tip. Returns None to keep the measured."""
+    kind = p.get("kind", p["id"])
+    L = float(max(r[0] for r in p["profile"]))
+    if kind == "head":
+        ext = _measured_extent(p, light)
+        eyes = [f for f in face if f.get("type") == "safety_eye" and f.get("on", "head") == p["id"]]
+        if ext is None or len(eyes) < 2:
+            return None
+        s_e = float(np.mean([f["s_mm"] for f in eyes]))
+        size = float(np.mean([f.get("size_mm", 12) for f in eyes]))
+        half = 0.5 * abs(eyes[0]["az_deg"] - eyes[1]["az_deg"])
+        s_top, s_bot = s_e - 0.35 * size, min(L - 1.0, ext[1])
+        s_nose = s_e + 0.55 * size
+        A_top, A_bot = half + 32, half + 62
+        v = 0.4 * half
+        poly = [[s_top, -A_top], [s_top, -v], [s_nose, 0.0], [s_top, v], [s_top, A_top],
+                [0.5 * (s_top + s_bot), 0.5 * (A_top + A_bot) + 10], [s_bot, A_bot], [s_bot, -A_bot],
+                [0.5 * (s_top + s_bot), -0.5 * (A_top + A_bot) - 10]]
+        return [{"shape_s": [[round(s, 2), round(a, 2)] for s, a in poly], "colour": light}]
+    if kind == "body":
+        ext = _measured_extent(p, light)
+        if ext is None:
+            return None
+        s0, s1 = ext[0], ext[1]
+        ra = max(abs(ext[2]), abs(ext[3]), 40.0)
+        return [{"shape_s": _ellipse_poly(0.5 * (s0 + s1), 0.0, 0.5 * (s1 - s0), ra), "colour": light}]
+    if kind == "ear":
+        return [{"s_mm": [0.0, 0.3 * L], "colour": dark},
+                {"shape_s": [[0.3 * L, -12.0], [0.3 * L, 12.0], [0.92 * L, 55.0], [0.92 * L, -55.0]], "colour": light}]
+    if kind == "arm":
+        return [{"s_mm": [0.5 * L, L], "colour": p.get("colour_zones", {}).get("zones", [{}])[0].get("colour", "orange")}]
+    if kind == "tail":
+        ext = _measured_extent(p, light)
+        return [{"s_mm": [0.0, min(ext[1], 0.3 * L) if ext else 0.3 * L], "colour": light}]
+    if kind in ("clothing", "scarf", "bandana", "leg"):
+        return []
+    return None
+
+
 def _face(items, byid, stitch_mm=5.6):
     """Face items -> spec. Eyes, blush and nose come from the measured positions; the embroidered mouth and brows
     are drawn from the eyes (a small smile under the nose, short relaxed arcs over the eyes), because traced
@@ -173,7 +238,7 @@ def _face(items, byid, stitch_mm=5.6):
     return out
 
 
-def convert(sf, yarn="worsted", name=None):
+def convert(sf, yarn="worsted", name=None, clean_zones=True, tie_point=True):
     """shapefit/1 dict -> amikit spec (parts with `form` + `"rounds": "auto"`, placed as measured)."""
     from .toy import Toy
     Y = YARNS.get(yarn, yarn) if isinstance(yarn, str) else yarn
@@ -184,6 +249,7 @@ def convert(sf, yarn="worsted", name=None):
     colours.setdefault("dark", "#2b201c")
     if "brown" not in colours:
         colours["brown"] = colours.get("chocolate", "#46241a")
+    extra_motifs = []
     spec = {"name": name or "shapefit_toy", "title": name or "Toy from the AI views", "yarn": Y,
             "colours": colours, "parts": [], "assembly": [], "face": []}
     for p in parts:
@@ -195,11 +261,20 @@ def convert(sf, yarn="worsted", name=None):
             spec["parts"].append({"id": p["id"], "motif": {"kind": "triangle", "width": W},
                                   "colour": cz.get("main_colour", p.get("colour", "main"))})
             continue
+        if p.get("kind") == "clothing" and p.get("attach") == "worn" and p.get("thickness_mm") and tie_point:
+            # a kerchief seen as a band round the neck: the band as measured, plus its point hanging on the chest
+            # (the one-view outline cannot separate the point from the band behind the chin)
+            W = int(np.clip(round(0.6 * float(p.get("length_mm", 60)) / float(Y["stitch_mm"])), 7, 15))
+            spec["parts"].append({"id": p["id"] + "_point", "motif": {"kind": "triangle", "width": W},
+                                  "colour": cz.get("main_colour", p.get("colour", "main"))})
+            extra_motifs.append((p["id"] + "_point", p.get("parent", "body")))
         part = {"id": p["id"], "rounds": "auto", "colour": cz.get("main_colour", p.get("colour", "main")),
                 "form": _form(p)}
         part["end"] = part["form"]["end"]
         part["stuff"] = part["form"]["stuff"]
-        z = _zones(p)
+        z = _designed_zones(p, sf.get("face", [])) if clean_zones else None
+        if z is None:
+            z = _zones(p)
         if z:
             part["colours"] = z
         spec["parts"].append(part)
@@ -246,6 +321,10 @@ def convert(sf, yarn="worsted", name=None):
             e = {"part": pid, "on": par, "at": at, "dir": [round(-float(x), 4) for x in ax],
                  "front": [float(x) for x in fr["front"]], "start_mm": [round(float(x), 2) for x in start]}
             spec["assembly"].append(e)
+    for mid, par in extra_motifs:
+        top = Toy(dict(spec, face=[])).inst[par].p.N
+        spec["assembly"].append({"part": mid, "on": par, "at": {"round": round(top - 3.5, 2), "az": 0},
+                                 "applique": True, "drape": True, "roll": 180})
     spec["face"] = _face(sf.get("face", []), byid, float(Y["stitch_mm"]))
     return spec
 
