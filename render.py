@@ -7,6 +7,10 @@ import numpy as np
 import moderngl
 from PIL import Image
 
+# the one backdrop colour of every render (the guide fox's cream); set AMIKIT_BACKGROUND to change it everywhere
+import os as _os
+BACKGROUND = _os.environ.get("AMIKIT_BACKGROUND", "#FBF3E7")
+
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
@@ -34,7 +38,7 @@ _FS = """
 #version 330
 uniform vec3 cam; uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_dir;
 uniform sampler2D shadow_map; uniform float shadow_texel; uniform float exposure; uniform vec3 bg_col; uniform float floor_fade;
-uniform float transparent; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px;
+uniform float transparent; uniform float relief_k; uniform float leg_r; uniform float ply_n; uniform float ply_tilt; uniform float leg_open; uniform float ply_depth; uniform float leg_y0; uniform float leg_y1; uniform float row_drop; uniform float relief_light; uniform float cav_min; uniform float prof_k; uniform float stagger; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px; uniform float soft_look;
 in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in float v_ao; in float v_h; in float v_mat; in vec4 v_ls;
 in vec3 v_nb; in vec2 v_uv; in float v_amp;
 out vec4 frag;
@@ -58,18 +62,31 @@ void main(){
   vec3 V = normalize(cam - v_pos);
   float hpx = v_h;
   float yarn_var = 1.0;
-  float fiber_fuzz = 0.0;
+  float crown_ply = 0.0;
+  float cavity = 0.0;
+  vec3 nb_keep = N;
+  float far_k = 0.0;
   if(v_amp > 0.0 && v_mat < 0.5){
-    // per-pixel hand-crocheted single-crochet relief: plump twisted 3-ply V-legs, top loop bar,
-    // subtle per-stitch organic variation, and micro-fiber wool grain (Mikkelsen 2010 bump gradient)
+    // per-pixel single-crochet relief (stitch_yarn): plump twisted V-legs, plies, cotton nap; bump by the
+    // surface gradient (Mikkelsen 2010)
     vec3 Nb = normalize(v_nb);
-    vec2 cell = floor(v_uv);
-    vec2 fuv = vec2(fract(v_uv.x), clamp(fract(v_uv.y + 1e-4), 0.0, 1.0));
-    vec3 sy = stitch_yarn(cell, fuv);
+    // every other round sits half a stitch over (the next round's stitches nest between the previous round's
+    // legs, as seen on a stuffed piece): a dense brick-like crochet texture instead of knit-like columns
+    vec2 uvs = vec2(v_uv.x + stagger * 0.5 * floor(v_uv.y), v_uv.y);
+    vec2 cell = floor(uvs);
+    vec2 fuv = vec2(fract(uvs.x), clamp(fract(uvs.y + 1e-4), 0.0, 1.0));
+    // a stitch ~ (1 / fw) pixels wide: plies and fibres need ~10 px a stitch to read without shimmer
+    float fw = max(length(fwidth(v_uv)), 1e-5);
+    float detail = 1.0 - smoothstep(0.06, 0.16, fw);
+    vec4 sy = stitch_yarn(cell, fuv, detail);
     hpx = sy.x;
     yarn_var = sy.y;
-    fiber_fuzz = sy.z;
-    float hw = v_amp * 1.15 * (hpx - 0.45);
+    crown_ply = sy.z;
+    cavity = sy.w;
+    // seen from afar (a stitch ~10 px or less) a photo shows the fabric as a fine even texture: calm the relief
+    far_k = smoothstep(0.05, 0.14, fw);
+    float hw = v_amp * relief_k * mix(1.0, 0.55, far_k) * mix(1.0, 0.72, soft_look) * (hpx - 0.45);
+    nb_keep = Nb;
     vec3 dpdx = dFdx(v_pos), dpdy = dFdy(v_pos);
     float dhdx = dFdx(hw), dhdy = dFdy(hw);
     vec3 r1 = cross(dpdy, Nb), r2 = cross(Nb, dpdx);
@@ -80,29 +97,55 @@ void main(){
   }
   if(dot(N,V) < 0.0 && v_mat < 3.5) N = -N;
   vec3 alb = to_lin(v_col);
-  float sh = mix(0.56, 1.0, shadow());   // big soft boxes: shadows are soft and never black (photo-studio look)
+  // soft look (AI-photo yarn): colours a touch lighter and calmer, studio shadows lifted
+  if(v_mat < 0.5 || v_mat > 2.5 && v_mat < 3.5){
+    float lum = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+    alb = mix(alb, vec3(lum), 0.03 * soft_look);
+    alb = mix(alb, vec3(1.0), 0.015 * soft_look);
+  }
+  float sh = mix(mix(0.56, 0.62, soft_look), 1.0, shadow());   // big soft boxes: shadows are soft and never black (photo-studio look)
   float ao = v_ao;
   vec3 col;
   vec3 keyc = vec3(1.0,0.96,0.90)*2.35; vec3 fillc = vec3(0.95,0.93,0.98)*0.72; vec3 rimc = vec3(1.0,0.97,0.93)*0.75;
   vec3 sky = vec3(0.95,0.95,0.99)*0.54; vec3 gnd = vec3(0.88,0.82,0.75)*1.04;   // warm creamy studio bounce
   vec3 amb = mix(gnd, sky, N.y*0.5+0.5);
   if(v_mat < 0.5 || v_mat > 2.5){
-    // hand-crocheted cotton / wool yarn: deep cozy stitch pockets, wrapped diffuse, velvet fuzz sheen (no plastic spec)
-    float cav = (v_mat < 0.5) ? mix(0.56, 1.0, smoothstep(0.04, 0.76, hpx)) : 1.0;
-    float wrap = 0.58;
+    // matte cotton yarn in a soft studio: wrapped diffuse, grooves between strands darkened in the yarn's own
+    // deeper colour (light bounces between coloured fibres), a soft sheen along the plies' crowns, a short nap
+    // on the silhouette. No plastic highlight.
+    bool st = v_mat < 0.5;
+    vec3 yalb = alb * (st ? yarn_var : 1.0);
+    float wrap = 0.5;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+wrap)/(1.0+wrap), 0.0);
     float ndv = max(dot(N,V), 0.0);
-    // fuzzy wool grazing sheen (retro-reflective cotton fibers along the silhouette & stitch crowns)
-    float fres = pow(1.0 - ndv, 2.35);
-    float crown = (v_mat < 0.5) ? smoothstep(0.35, 0.95, hpx) : 1.0;
+    float cv = st ? cavity * mix(1.0, 0.6, far_k) : 0.0;
+    // a groove keeps ~45 % of the light and turns a deeper, more saturated shade of the yarn
+    vec3 deep = pow(max(yalb, vec3(1e-4)), vec3(1.35));
+    vec3 base = mix(yalb, deep, cv * 0.55);
+    float occl = mix(1.0, mix(cav_min, 0.8, soft_look), cv * cv) * mix(1.0, ao, mix(0.55, 0.32, soft_look));
+    col = base * (keyc*dk*sh + fillc*df + amb*mix(1.22, 0.86, soft_look)) * occl;
+    // strands are lit by the key across their own roundness more than the soft studio shows on big forms
+    if(st){
+      vec3 nbf = (dot(nb_keep, V) < 0.0) ? -nb_keep : nb_keep;
+      float rl = dot(N, key_dir) - dot(nbf, key_dir);
+      col *= clamp(1.0 + rl * relief_light * mix(1.0, 0.5, far_k), 0.35, 1.6);
+    }
+    // sheen: cotton plies catch the key light as soft streaks across the strand
+    vec3 H = normalize(key_dir + V);
+    float sheen = pow(max(dot(N, H), 0.0), 9.0) * (st ? crown_ply : 0.4);
+    col += mix(yalb, vec3(1.0), 0.45) * keyc * sheen * mix(0.075, 0.11, soft_look) * sh * ao;
+    // soft look: a broad satin sheen over the forms (mercerised cotton in a photo), not only on the plies
+    col += mix(yalb, vec3(1.0), 0.6) * keyc * pow(max(dot(nb_keep, H), 0.0), 6.0) * 0.045 * soft_look * sh * ao;
+    // nap: short fibres light up along the silhouette
+    vec3 nbv = st ? ((dot(nb_keep, V) < 0.0) ? -nb_keep : nb_keep) : N;
+    float fres = pow(1.0 - max(dot(nbv, V), 0.0), 3.0);
     float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.8) * fres;
-    vec3 yalb = alb * ((v_mat < 0.5) ? yarn_var : 1.0);
-    vec3 cav_tint = mix(yalb * vec3(0.92, 0.85, 0.80) * 0.52, vec3(1.0), smoothstep(0.05, 0.72, hpx));
-    col = yalb * (keyc*dk*sh + fillc*df + amb*mix(1.0, ao, 0.62)*1.22) * cav * mix(vec3(1.0), cav_tint, 0.25);
-    vec3 fuzz_col = mix(yalb, vec3(1.0, 0.97, 0.93), 0.34);
-    col += fuzz_col * (fres * (0.19 + 0.09 * fiber_fuzz) * crown * ao + rim * rimc * 0.34 * ao);
-    col *= mix(1.0, ao, 0.16);
+    col += mix(yalb, vec3(1.0, 0.97, 0.93), 0.4) * (fres * 0.14 * (1.0 - cv) + rim * 0.30) * ao;
+    // soft look: fuzz - loose fibres catch light where the surface turns away, broken up like a halo of nap
+    float fz = vnoise(gl_FragCoord.xy * 0.9) * 0.6 + vnoise(gl_FragCoord.xy * 0.23) * 0.4;
+    float edge = pow(1.0 - max(dot(nbv, V), 0.0), 2.0);
+    col += mix(yalb, vec3(1.0, 0.98, 0.95), 0.25) * edge * (0.05 + 0.16 * fz) * soft_look * mix(0.6, 1.0, ao);
   } else if(v_mat < 1.5){
     // glossy plastic (safety eyes, noses)
     float dk = max(dot(N,key_dir),0.0);
@@ -113,7 +156,18 @@ void main(){
     float spec = pow(max(dot(R,key_dir),0.0), 180.0)*9.0*sh + pow(max(dot(R,fill_dir),0.0), 90.0)*0.35;
     float soft = smoothstep(0.80, 0.97, dot(R, normalize(key_dir+vec3(0.0,0.3,0.0))))*0.6*sh;
     float env = 0.015 + 0.35*pow(1.0-max(dot(N,V),0.0),5.0);
-    col += vec3(1.0)*(spec + soft*0.5) + mix(gnd,sky,R.y*0.5+0.5)*env*ao*1.5;
+    col += vec3(1.0)*(spec + soft*0.2) + mix(gnd,sky,R.y*0.5+0.5)*env*ao*1.5;
+    // soft look: the big round catchlight of a toy photo's softbox, sharp-edged, upper side of the eye
+    // fixed to the camera (photographers place it there): up and a little to the side of the eye's centre
+    vec3 cdir = normalize(V + normalize(cross(V, vec3(0.0, 1.0, 0.0))) * 0.28 + vec3(0.0, 0.62, 0.0));
+    float cl = smoothstep(0.952, 0.962, dot(N, cdir));
+    float cl2 = smoothstep(0.985, 0.99, dot(N, normalize(V - normalize(cross(V, vec3(0.0, 1.0, 0.0))) * 0.25 - vec3(0.0, 0.42, 0.0))));
+    col = mix(col, vec3(1.0), clamp((cl + 0.6 * cl2) * soft_look, 0.0, 1.0));
+    // a glass / acrylic eye: the key light refracts through the dome and lights the iris on the far side
+    // (the warm glow low in a brown eye of a photo); a black eye shows almost none of it
+    vec3 kf = normalize(key_dir - dot(key_dir, V) * V);
+    float glow = pow(max(dot(N - dot(N, V) * V, -kf), 0.0), 1.2);
+    col += alb * keyc * 0.75 * glow * sh;
   } else {
     // embroidery thread: smoother than yarn, a little sheen
     float dk = max((dot(N,key_dir)+0.2)/1.2,0.0);
@@ -143,7 +197,9 @@ void main(){
     col = mix(fl, to_lin(bg_col), fade);
   }
   // filmic-ish tone map; exposure calibrated so a lit front surface shows the yarn's photo colour
-  if(v_mat < 3.5) col *= exposure;
+  if(v_mat < 3.5) col *= exposure * (1.0 + 0.2 * soft_look);
+  // soft look: the warm grade of a studio toy photo (whites read cream, not blue-white)
+  if(v_mat < 3.5) col *= mix(vec3(1.0), vec3(1.0, 0.965, 0.9), soft_look);
   // linear up to 0.8, then a soft shoulder: yarn colours come out as entered (see calibrate.py)
   vec3 hi = 0.8 + 0.2*(1.0 - exp(-(col-0.8)/0.2));
   col = mix(col, hi, step(0.8, col));
@@ -166,66 +222,71 @@ float vnoise(vec2 p){
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Single-crochet stitch with 3-ply Z-twist yarn strands, top loop bar, organic per-stitch variation & wool fiber grain
-// Returns vec3(height 0..1, albedo_variation, fiber_fuzz)
-vec3 stitch_yarn(vec2 cell, vec2 fuv){
+// One single crochet seen from the right side, as in a studio photo of a real toy: two plump round yarn legs
+// that meet at the stitch's base and open into a fat "V", each leg a 3-ply Z-twisted cotton strand (the plies'
+// grooves cross the leg on a diagonal), the top loop tucked under the next round's legs. Neighbouring stitches
+// overlap (the fabric is dense: no holes), so every pixel takes the highest strand of the 3x3 stitches around it.
+// `detail` (0..1) fades plies and fibres out once a stitch is only a few pixels wide.
+// Returns vec4(height 0..1, albedo variation, ply crown 0..1, cavity 0..1 (1 = deep between strands))
+vec4 stitch_one(vec2 cell, vec2 q0, out float o_along, out float o_side, out float o_ply){
   float r1 = hash21(cell) - 0.5;
   float r2 = hash21(cell + vec2(19.7, 7.3)) - 0.5;
-  float fu = clamp(fuv.x + r1 * 0.045, 0.0, 1.0);
-  float fv = clamp(fuv.y + r2 * 0.032, 0.0, 1.0);
-  float h = 0.0;
-  float ply = 0.0;
-  float grain = 0.0;
-
-  // 1) Two plump V-legs of the single-crochet post
+  float r3 = hash21(cell + vec2(3.1, 41.9)) - 0.5;
+  vec2 qq = q0 - vec2(r1 * 0.06, r2 * 0.05);           // hand-made: every stitch sits a little off the grid
+  float h = -1.0; o_along = 0.0; o_side = 0.0; o_ply = 0.5;
   for(int k = 0; k < 2; k++){
     float sg = (k == 0) ? -1.0 : 1.0;
-    vec2 p0 = vec2(0.50 + sg * 0.09, 0.13);
-    vec2 p1 = vec2(0.50 + sg * 0.35, 0.84);
+    vec2 p0 = vec2(0.50 + sg * 0.04, leg_y0);
+    vec2 p1 = vec2(0.50 + sg * leg_open + r3 * 0.04, leg_y1);
     vec2 d = p1 - p0;
     float L2 = dot(d, d);
-    float px = fu - p0.x, py = (fv - p0.y) * 0.94;
-    float s = clamp((px * d.x + py * d.y * 0.94) / L2, 0.0, 1.0);
-    float qx = px - s * d.x, qy = py - s * d.y * 0.94;
-    vec2 perp = normalize(vec2(-d.y, d.x));
-    float across = qx * perp.x + qy * perp.y;
-    float dist = sqrt(qx * qx + qy * qy);
-    float leg = clamp(1.0 - (dist / 0.295) * (dist / 0.295), 0.0, 1.0);
-    float prof = pow(leg, 0.48) * (0.78 + 0.22 * sin(3.14159265 * s)) * ((k == 1) ? 1.03 : 0.98);
-    float twist = sin(s * 20.0 + across * 24.0 + r1 * 4.0) * 0.5 + 0.5;
-    float micro = vnoise(vec2(s * 16.0 + cell.x * 3.1, across * 32.0 + cell.y * 5.7));
+    vec2 q = qq - p0;
+    float s = clamp(dot(q, d) / L2, 0.0, 1.0);
+    vec2 e = q - s * d;
+    float R = leg_r * (1.0 + r3 * 0.10) * (0.78 + 0.22 * sin(3.14159265 * s));
+    float x = length(e) / R;
+    if(x >= 1.0) continue;
+    // a round strand: half-circle cross-section, highest along its middle; the right leg lies over the left
+    float prof = pow(1.0 - x * x, prof_k) * (0.82 + 0.18 * sin(3.14159265 * s)) * ((k == 1) ? 1.0 : 0.95) + 0.06 * (1.0 - s);
     if(prof > h){
       h = prof;
-      ply = twist * leg;
-      grain = micro * leg;
+      float acr = dot(e, normalize(vec2(-d.y, d.x))) / R;
+      o_along = s * sqrt(L2) + r1 * 3.0;
+      o_side = acr;
+      // Z-twist: three plies wind round the strand, their grooves cross it on a diagonal
+      float ph = o_along * ply_n + acr * ply_tilt + sg * 0.33;
+      float g = abs(fract(ph) - 0.5) * 2.0;
+      o_ply = 1.0 - g * g;
     }
   }
+  // the top loop: a low rounded bar along the top, mostly under the next round's legs
+  float dy = (qq.y - 0.98) / 0.16;
+  if(abs(dy) < 1.0 && qq.x > -0.05 && qq.x < 1.05){
+    float bar = sqrt(1.0 - dy * dy) * 0.55;
+    if(bar > h){ h = bar; o_along = qq.x * 0.9 + r2; o_side = dy;
+      float g = abs(fract(qq.x * ply_n * 0.8 - dy * ply_tilt * 0.6) - 0.5) * 2.0; o_ply = 1.0 - g * g; }
+  }
+  return vec4(h, r1, r2, 0.0);
+}
 
-  // 2) Angled top-loop bar across the top of the row
-  {
-    vec2 p0 = vec2(0.06, 0.86);
-    vec2 p1 = vec2(0.94, 0.91);
-    vec2 d = p1 - p0;
-    float L2 = dot(d, d);
-    float px = fu - p0.x, py = fv - p0.y;
-    float s = clamp((px * d.x + py * d.y) / L2, 0.0, 1.0);
-    float qx = px - s * d.x, qy = py - s * d.y;
-    float dist = sqrt(qx * qx + qy * qy);
-    float bar = clamp(1.0 - (dist / 0.165) * (dist / 0.165), 0.0, 1.0);
-    float bprof = pow(bar, 0.50) * 0.86 * (0.88 + 0.12 * sin(3.14159265 * s));
-    float btwist = sin(s * 22.0 + qy * 28.0 + r2 * 4.0) * 0.5 + 0.5;
-    if(bprof > h){
-      h = bprof;
-      ply = btwist * bar;
-      grain = vnoise(vec2(s * 18.0 + cell.x * 2.3, qy * 34.0 + cell.y * 4.1)) * bar;
+vec4 stitch_yarn(vec2 cell, vec2 fuv, float detail){
+  float h = 0.0, along = 0.0, side = 0.0, ply = 0.5, rr = 0.0;
+  for(int j = -1; j <= 1; j++){
+    for(int i = -1; i <= 1; i++){
+      vec2 c = cell + vec2(float(i), float(j));
+      float a_, s_, p_;
+      vec4 r = stitch_one(c, fuv - vec2(float(i), float(j)), a_, s_, p_);
+      // a stitch of the next round lies over this round's top loops
+      float hh = r.x - abs(float(j)) * row_drop - abs(float(i)) * 0.03;
+      if(hh > h){ h = hh; along = a_; side = s_; ply = p_; rr = r.y; }
     }
   }
-
-  float env = pow(sin(3.14159265 * clamp(fuv.y, 0.0, 1.0)), 0.42);
-  float base_h = 0.27 * (1.0 - env) + h * env + 0.22 * env * (1.0 - h);
-  float final_h = clamp(base_h + (ply - 0.5) * 0.135 + (grain - 0.5) * 0.075, 0.0, 1.0);
-  float var_col = 1.0 + r1 * 0.055 + (ply - 0.5) * 0.055 + (grain - 0.5) * 0.045;
-  return vec3(final_h, var_col, grain);
+  h = clamp(h, 0.0, 1.0);
+  float fib = vnoise(vec2(along * 70.0, side * 9.0 + rr * 13.0));
+  float fh = h + detail * ((ply - 0.6) * ply_depth * smoothstep(0.1, 0.5, h) + (fib - 0.5) * 0.05);
+  float cav = 1.0 - smoothstep(0.0, 0.55, h);
+  float var_col = 1.0 + rr * 0.08 + detail * ((ply - 0.6) * 0.08 + (fib - 0.5) * 0.06);
+  return vec4(clamp(fh, 0.0, 1.0), var_col, ply * smoothstep(0.3, 0.8, h), cav);
 }
 """
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL)
@@ -292,7 +353,19 @@ class Renderer:
         self.ss = ssaa
         self.use_calibration = True      # calibrate.py measures the raw transfer curve with this off
         self.bump = 1.0                  # per-pixel stitch relief strength (0 = the mesh's own relief only)
-        self.exposure = 0.52
+        # tuned side by side with the AI preview photos (chunky cotton sc, clear V columns, bright studio light)
+        self.exposure = 0.66
+        self.leg_r, self.ply_n, self.ply_tilt, self.leg_open, self.ply_depth = 0.35, 4.5, 0.9, 0.44, 0.14
+        self.leg_y0, self.leg_y1, self.row_drop, self.relief_light = 0.18, 0.86, 0.30, 0.7
+        self.cav_min = 0.6
+        self.prof_k = 1.2
+        self.stagger = 0.0
+        self.shadow_k = 0.8              # contact shadow radius x the toy's radius (transparent previews)
+        self.soft_look = float(_os.environ.get("AMIKIT_LOOK_SOFT", "1"))   # 0 = the classic look
+        self.relief_k = 1.6              # per-pixel relief height x the mesh's relief amplitude (plump yarn)
+        if self.soft_look > 0:
+            # soft look: plump smooth strands (a photo's yarn reads as round bulbs, not as ply grain)
+            self.ply_depth, self.leg_r, self.prof_k = 0.06, 0.38, 0.85
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
         self.ctx.enable(moderngl.DEPTH_TEST)
@@ -428,7 +501,7 @@ class Renderer:
         return np.clip(ao, 0, 1) ** 0.8
 
     # render -----------------------------------------------------------------------------------------------
-    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg="#f3ece2", fit=1.0, target=None, radius=None,
+    def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg=None, fit=1.0, target=None, radius=None,
                transparent=False):
         """target / radius (optional): frame a part of the scene (a head close-up) instead of the whole toy.
         transparent: RGBA image - the toy opaque, the backdrop clear, the floor reduced to its soft contact
@@ -466,6 +539,7 @@ class Renderer:
         col_rb = ctx.renderbuffer((S, S)); dep_rb = ctx.depth_renderbuffer((S, S))
         fbo = ctx.framebuffer(color_attachments=[col_rb], depth_attachment=dep_rb)
         fbo.use()
+        bg = bg or BACKGROUND
         bgc = np.array([int(bg[i:i + 2], 16) for i in (1, 3, 5)]) / 255.0
         fbo.clear(*bgc, 0.0 if transparent else 1.0)
         stex.use(0)
@@ -475,7 +549,13 @@ class Renderer:
         p["shadow_map"].value = 0; p["shadow_texel"].value = 1.0 / res
         p["bg_col"].value = tuple(bgc); p["exposure"].value = float(self.exposure); p["floor_fade"].value = float(self.radius * 3.2)
         p["transparent"].value = 1.0 if transparent else 0.0
-        p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * 1.5)
+        p["relief_k"].value = float(self.relief_k)
+        if "soft_look" in p:
+            p["soft_look"].value = float(self.soft_look)
+        for k_ in ("leg_r", "ply_n", "ply_tilt", "leg_open", "ply_depth", "leg_y0", "leg_y1", "row_drop", "relief_light", "cav_min", "prof_k", "stagger"):
+            if k_ in p:
+                p[k_].value = float(getattr(self, k_))
+        p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * getattr(self, "shadow_k", 1.5))
         p["frame_px"].value = float(S)
         self.vao.render(moderngl.TRIANGLES)
         if transparent:

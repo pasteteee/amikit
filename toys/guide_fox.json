@@ -1,0 +1,627 @@
+{
+ "name": "guide_fox",
+ "title": "Waving fox with a sage bandana",
+ "title_ru": "Лисёнок в шейном платке",
+ "subject": "fox",
+ "yarn": {
+  "weight": "worsted",
+  "hook_mm": 3.5,
+  "stitch_mm": 5.6,
+  "round_mm": 5.0,
+  "thickness_mm": 2.7
+ },
+ "colours": {
+  "orange": "#da6337",
+  "cream": "#f6e4cc",
+  "brown": "#4e2d25",
+  "sage": "#9aa07f",
+  "iris": "#5a2812",
+  "blush": "#f0a993"
+ },
+ "colour_names_ru": {
+  "orange": "рыжий",
+  "cream": "кремовый",
+  "brown": "тёмно-коричневый",
+  "sage": "шалфейный",
+  "iris": "коричневый",
+  "blush": "розовый"
+ },
+ "parts": [
+  {
+   "id": "head",
+   "name_ru": "Голова",
+   "rounds": [
+    "mr 6",
+    "inc 6 to 42",
+    "inc 6 to 72 every 2",
+    "even 4",
+    "dec 6 to 60",
+    "dec 6 to 6"
+   ],
+   "colour": "orange",
+   "stuff": "firm",
+   "colours": [
+    {
+     "shape": [
+      [
+       19.6,
+       0
+      ],
+      [
+       18.0,
+       9
+      ],
+      [
+       16.7,
+       17
+      ],
+      [
+       16.1,
+       26
+      ],
+      [
+       16.1,
+       40
+      ],
+      [
+       15.6,
+       58
+      ],
+      [
+       19.7,
+       80
+      ],
+      [
+       24.2,
+       100
+      ],
+      [
+       40,
+       100
+      ],
+      [
+       40,
+       -100
+      ],
+      [
+       24.2,
+       -100
+      ],
+      [
+       19.7,
+       -80
+      ],
+      [
+       15.6,
+       -58
+      ],
+      [
+       14.8,
+       -40
+      ],
+      [
+       14.8,
+       -26
+      ],
+      [
+       15.4,
+       -17
+      ],
+      [
+       17.0,
+       -9
+      ]
+     ],
+     "colour": "cream"
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "name_ru": "Тело",
+   "rounds": [
+    "mr 6",
+    "inc 6 to 42",
+    "blo",
+    "even 4",
+    "dec 6 to 36",
+    "even 4",
+    "dec 6 to 30",
+    "even 1"
+   ],
+   "colour": "orange",
+   "end": "open",
+   "stuff": "firm",
+   "colours": [
+    {
+     "ellipse": {
+      "center": [
+       9.0,
+       0
+      ],
+      "radii": [
+       9.0,
+       42.0
+      ]
+     },
+     "colour": "cream"
+    }
+   ]
+  },
+  {
+   "id": "ear",
+   "name_ru": "Ушко",
+   "rounds": [
+    "mr 6",
+    "inc 3 to 9",
+    "inc 3 to 21 every 2",
+    "even 1"
+   ],
+   "colour": "orange",
+   "end": "open",
+   "stuff": "light",
+   "spoon": 0.45,
+   "colours": [
+    {
+     "rounds": [
+      1,
+      3
+     ],
+     "colour": "brown"
+    },
+    {
+     "inner": true,
+     "colour": "cream",
+     "from": 4,
+     "width": 1.0,
+     "margin_st": 0.6
+    }
+   ]
+  },
+  {
+   "id": "arm",
+   "name_ru": "Лапка",
+   "rounds": [
+    "mr 6",
+    "inc 6 to 12",
+    "even 2",
+    "dec 2 to 8",
+    "even 3"
+   ],
+   "colour": "orange",
+   "end": "open",
+   "stuff": "light",
+   "colours": [
+    {
+     "rounds": [
+      1,
+      4
+     ],
+     "colour": "brown"
+    }
+   ]
+  },
+  {
+   "id": "leg",
+   "name_ru": "Ножка",
+   "oval_axis": "front",
+   "rounds": [
+    "ch 6",
+    "inc 6 to 24",
+    "blo",
+    "even 1",
+    "dec 6 to 12",
+    "even 1"
+   ],
+   "colour": "orange",
+   "end": "open",
+   "stuff": "firm",
+   "colours": [
+    {
+     "rounds": [
+      1,
+      6
+     ],
+     "colour": "brown"
+    }
+   ]
+  },
+  {
+   "id": "tail",
+   "name_ru": "Хвост",
+   "rounds": [
+    "mr 6",
+    "inc 6 to 12",
+    "inc 6 to 36 every 2",
+    "even 5",
+    "dec 6 to 18 every 2",
+    "even 1"
+   ],
+   "colour": "orange",
+   "end": "open",
+   "stuff": "medium",
+   "colours": [
+    {
+     "shape": [
+      [
+       0,
+       -180
+      ],
+      [
+       0,
+       180
+      ],
+      [
+       8.5,
+       180
+      ],
+      [
+       6.9,
+       150
+      ],
+      [
+       8.5,
+       120
+      ],
+      [
+       6.9,
+       90
+      ],
+      [
+       8.5,
+       60
+      ],
+      [
+       6.9,
+       30
+      ],
+      [
+       8.5,
+       0
+      ],
+      [
+       6.9,
+       -30
+      ],
+      [
+       8.5,
+       -60
+      ],
+      [
+       6.9,
+       -90
+      ],
+      [
+       8.5,
+       -120
+      ],
+      [
+       6.9,
+       -150
+      ],
+      [
+       8.5,
+       -180
+      ]
+     ],
+     "colour": "cream"
+    }
+   ]
+  },
+  {
+   "id": "crochet_nose",
+   "name_ru": "Носик",
+   "rounds": [
+    "mr 6",
+    "inc 3 to 9",
+    "even 2",
+    "dec 3 to 6"
+   ],
+   "colour": "brown",
+   "end": "closed",
+   "stuff": "firm",
+   "flatten": 0.35
+  },
+  {
+   "id": "ear_inner",
+   "name_ru": "Внутреннее ушко",
+   "motif": {
+    "kind": "triangle",
+    "width": 8,
+    "ends": "one"
+   },
+   "colour": "cream"
+  },
+  {
+   "id": "knot",
+   "name_ru": "Узелок",
+   "rounds": [
+    "mr 6",
+    "inc 6 to 12",
+    "even 1",
+    "dec 6 to 6"
+   ],
+   "colour": "sage",
+   "end": "closed",
+   "stuff": "light",
+   "flatten": 0.3
+  },
+  {
+   "id": "kerchief",
+   "name_ru": "Платок",
+   "motif": {
+    "kind": "triangle",
+    "width": 13
+   },
+   "colour": "sage"
+  }
+ ],
+ "assembly": [
+  {
+   "part": "body",
+   "axis": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "part": "head",
+   "on": "body",
+   "at": {
+    "round": "end"
+   },
+   "attach": "end",
+   "dir": [
+    0.14,
+    1,
+    0
+   ],
+   "sink": 4.621,
+   "sink_dir": "axis",
+   "roll": -8.0
+  },
+  {
+   "part": "ear",
+   "on": "head",
+   "at": {
+    "round": 7.5,
+    "az": 72.0
+   },
+   "dir": [
+    1.0,
+    1,
+    0
+   ],
+   "mirror": true,
+   "sink": 2.5
+  },
+  {
+   "part": "crochet_nose",
+   "on": "head",
+   "at": {
+    "round": 20.2,
+    "az": 0
+   },
+   "attach": "end",
+   "dir": [
+    0,
+    -0.1,
+    1
+   ],
+   "sink": 2.5
+  },
+  {
+   "part": "arm",
+   "name": "arm_wave",
+   "on": "body",
+   "at": {
+    "round": 17.2,
+    "az": -82
+   },
+   "dir": [
+    -0.45,
+    0.85,
+    0.3
+   ],
+   "avoid": true
+  },
+  {
+   "part": "arm",
+   "name": "arm_down",
+   "on": "body",
+   "at": {
+    "round": 17.2,
+    "az": 58.0
+   },
+   "dir": [
+    0.6,
+    -1,
+    0.25
+   ],
+   "avoid": true,
+   "contact": 0.8
+  },
+  {
+   "part": "leg",
+   "on": "body",
+   "at": {
+    "round": 5.0,
+    "az": 85.0
+   },
+   "dir": [
+    0.1,
+    -1,
+    0.06
+   ],
+   "mirror": true
+  },
+  {
+   "part": "tail",
+   "on": "body",
+   "at": {
+    "round": 2.298,
+    "az": 108.416
+   },
+   "dir": [
+    1.757,
+    1.023,
+    -0.5
+   ]
+  },
+  {
+   "part": "knot",
+   "on": "body",
+   "at": {
+    "round": 17.621000000000002,
+    "az": 55
+   },
+   "dir": [
+    0.6,
+    0.2,
+    1
+   ],
+   "sink": 1.5
+  },
+  {
+   "part": "kerchief",
+   "on": "body",
+   "at": {
+    "round": 16.821,
+    "az": 0
+   },
+   "applique": true,
+   "drape": true,
+   "roll": 180
+  }
+ ],
+ "face": [
+  {
+   "type": "safety_eye",
+   "on": "head",
+   "at": {
+    "round": 18.2,
+    "az": 25.0
+   },
+   "size_mm": 17.0,
+   "mirror": true,
+   "highlight": true,
+   "iris": "iris",
+   "pupil": 0.62
+  },
+  {
+   "type": "stitch",
+   "on": "head",
+   "role": "brow",
+   "points": [
+    [
+     14.6,
+     15
+    ],
+    [
+     14.2,
+     18
+    ],
+    [
+     14.049999999999999,
+     21
+    ],
+    [
+     14.2,
+     24
+    ],
+    [
+     14.6,
+     27
+    ]
+   ],
+   "colour": "brown",
+   "thickness_mm": 1.6,
+   "mirror": true
+  },
+  {
+   "type": "stitch",
+   "on": "head",
+   "points": [
+    [
+     21.2,
+     0
+    ],
+    [
+     22.0,
+     0
+    ]
+   ],
+   "colour": "brown",
+   "thickness_mm": 1.5
+  },
+  {
+   "type": "stitch",
+   "on": "head",
+   "points": [
+    [
+     22.0,
+     0
+    ],
+    [
+     22.599999999999998,
+     -4.25
+    ],
+    [
+     22.7,
+     -9.35
+    ],
+    [
+     22.4,
+     -13.6
+    ],
+    [
+     21.9,
+     -16.15
+    ]
+   ],
+   "colour": "brown",
+   "thickness_mm": 1.5
+  },
+  {
+   "type": "stitch",
+   "on": "head",
+   "points": [
+    [
+     22.0,
+     0
+    ],
+    [
+     22.599999999999998,
+     4.25
+    ],
+    [
+     22.7,
+     9.35
+    ],
+    [
+     22.4,
+     13.6
+    ],
+    [
+     21.9,
+     16.15
+    ]
+   ],
+   "colour": "brown",
+   "thickness_mm": 1.5
+  },
+  {
+   "type": "blush",
+   "on": "head",
+   "at": {
+    "round": 20.8,
+    "az": 40
+   },
+   "size_mm": 22.0,
+   "colour": "blush",
+   "mirror": true,
+   "strength": 1.0
+  }
+ ]
+}

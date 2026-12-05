@@ -1,0 +1,769 @@
+{
+ "toy": "kitten-shark-3d",
+ "labeler": "claude (agent): same parts as the AI preview, labelled on the current engine render",
+ "parts": [
+  {
+   "id": "body",
+   "label": "kitten body (hidden under the hoodie)",
+   "kind": "body",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "head",
+   "label": "kitten head (face seen in the hood opening)",
+   "kind": "head",
+   "parent": "body",
+   "attach": "sewn",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "eye_l",
+   "label": "left eye",
+   "kind": "face_feature",
+   "parent": "head",
+   "side": "left",
+   "pair": "eye_r",
+   "colour": "#101010"
+  },
+  {
+   "id": "eye_r",
+   "label": "right eye",
+   "kind": "face_feature",
+   "parent": "head",
+   "side": "right",
+   "pair": "eye_l",
+   "colour": "#101010"
+  },
+  {
+   "id": "nose",
+   "label": "pink nose",
+   "kind": "face_feature",
+   "parent": "head",
+   "attach": "embroidered",
+   "colour": "#f0a0b0"
+  },
+  {
+   "id": "mouth",
+   "label": "embroidered w mouth",
+   "kind": "face_feature",
+   "parent": "head",
+   "attach": "embroidered",
+   "colour": "#101010"
+  },
+  {
+   "id": "whiskers_l",
+   "label": "left whiskers",
+   "kind": "face_feature",
+   "parent": "head",
+   "attach": "embroidered",
+   "side": "left",
+   "colour": "#101010"
+  },
+  {
+   "id": "paw_l",
+   "label": "left paw (kitten hand out of the sleeve)",
+   "kind": "arm",
+   "parent": "body",
+   "side": "left",
+   "pair": "paw_r",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "paw_r",
+   "label": "right paw (kitten hand out of the sleeve)",
+   "kind": "arm",
+   "parent": "body",
+   "side": "right",
+   "pair": "paw_l",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "foot_l",
+   "label": "left foot sole",
+   "kind": "leg",
+   "parent": "body",
+   "side": "left",
+   "pair": "foot_r",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "foot_r",
+   "label": "right foot sole",
+   "kind": "leg",
+   "parent": "body",
+   "side": "right",
+   "pair": "foot_l",
+   "colour": "#e8a868"
+  },
+  {
+   "id": "hoodie",
+   "label": "shark onesie torso",
+   "kind": "clothing",
+   "parent": "body",
+   "attach": "worn",
+   "layer": 1,
+   "colour": "#6f8496"
+  },
+  {
+   "id": "hoodie_belly",
+   "label": "white shark belly",
+   "kind": "marking",
+   "parent": "hoodie",
+   "attach": "colour_zone",
+   "layer": 1,
+   "colour": "#f4f2ee"
+  },
+  {
+   "id": "hood",
+   "label": "shark hood",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "attach": "part_of",
+   "layer": 1,
+   "colour": "#6f8496",
+   "placement": "worn over the kitten head, face opening at the front"
+  },
+  {
+   "id": "teeth",
+   "label": "white shark teeth",
+   "kind": "clothing_detail",
+   "parent": "hood",
+   "attach": "sewn",
+   "layer": 2,
+   "colour": "#f4f2ee",
+   "placement": "a row along the TOP rim of the hood's face opening, pointing down onto the forehead"
+  },
+  {
+   "id": "fin",
+   "label": "dorsal fin",
+   "kind": "fin",
+   "parent": "hood",
+   "attach": "sewn",
+   "layer": 2,
+   "colour": "#6f8496",
+   "placement": "top of the hood, centre line"
+  },
+  {
+   "id": "sleeve_l",
+   "label": "left sleeve",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "attach": "part_of",
+   "layer": 1,
+   "side": "left",
+   "pair": "sleeve_r",
+   "colour": "#6f8496"
+  },
+  {
+   "id": "sleeve_r",
+   "label": "right sleeve",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "attach": "part_of",
+   "layer": 1,
+   "side": "right",
+   "pair": "sleeve_l",
+   "colour": "#6f8496"
+  },
+  {
+   "id": "trouser_l",
+   "label": "left onesie leg",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "attach": "part_of",
+   "layer": 1,
+   "side": "left",
+   "pair": "trouser_r",
+   "colour": "#6f8496"
+  },
+  {
+   "id": "trouser_r",
+   "label": "right onesie leg",
+   "kind": "clothing",
+   "parent": "hoodie",
+   "attach": "part_of",
+   "layer": 1,
+   "side": "right",
+   "pair": "trouser_l",
+   "colour": "#6f8496"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "front.png",
+   "azimuth_deg": 0,
+   "elevation_deg": 5,
+   "camera": {
+    "fov_deg": 30
+   },
+   "prompts": {
+    "fin": {
+     "box": [
+      200,
+      62,
+      214,
+      134
+     ],
+     "pos": [
+      [
+       207,
+       100
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      104,
+      126,
+      309,
+      270
+     ],
+     "pos": [
+      [
+       115,
+       210
+      ],
+      [
+       205,
+       140
+      ],
+      [
+       300,
+       210
+      ]
+     ],
+     "neg": [
+      [
+       205,
+       215
+      ]
+     ]
+    },
+    "teeth": {
+     "box": [
+      121,
+      172,
+      293,
+      222
+     ],
+     "pos": [
+      [
+       153,
+       190
+      ],
+      [
+       184,
+       182
+      ],
+      [
+       226,
+       182
+      ],
+      [
+       257,
+       190
+      ],
+      [
+       130,
+       207
+      ],
+      [
+       280,
+       207
+      ]
+     ],
+     "neg": [
+      [
+       205,
+       200
+      ]
+     ]
+    },
+    "head": {
+     "box": [
+      121,
+      163,
+      295,
+      265
+     ],
+     "pos": [
+      [
+       205,
+       200
+      ],
+      [
+       160,
+       250
+      ],
+      [
+       250,
+       250
+      ]
+     ],
+     "neg": [
+      [
+       184,
+       182
+      ],
+      [
+       226,
+       182
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      149,
+      207,
+      180,
+      238
+     ],
+     "pos": [
+      [
+       164.5,
+       222.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      232,
+      207,
+      264,
+      238
+     ],
+     "pos": [
+      [
+       248.0,
+       222.5
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      197,
+      232,
+      215,
+      247
+     ],
+     "pos": [
+      [
+       206.0,
+       239.5
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      192,
+      247,
+      220,
+      256
+     ],
+     "pos": [
+      [
+       206.0,
+       251.5
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      121,
+      264,
+      293,
+      336
+     ],
+     "pos": [
+      [
+       135,
+       290
+      ],
+      [
+       275,
+       290
+      ]
+     ]
+    },
+    "hoodie_belly": {
+     "box": [
+      161,
+      274,
+      251,
+      331
+     ],
+     "pos": [
+      [
+       205,
+       300
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      121,
+      268,
+      163,
+      314
+     ],
+     "pos": [
+      [
+       140,
+       290
+      ]
+     ]
+    },
+    "sleeve_l": {
+     "box": [
+      251,
+      268,
+      293,
+      314
+     ],
+     "pos": [
+      [
+       272,
+       290
+      ]
+     ]
+    },
+    "paw_r": {
+     "box": [
+      121,
+      305,
+      149,
+      327
+     ],
+     "pos": [
+      [
+       135.0,
+       316.0
+      ]
+     ]
+    },
+    "paw_l": {
+     "box": [
+      264,
+      305,
+      293,
+      327
+     ],
+     "pos": [
+      [
+       278.5,
+       316.0
+      ]
+     ]
+    },
+    "foot_r": {
+     "box": [
+      157,
+      328,
+      197,
+      368
+     ],
+     "pos": [
+      [
+       177.0,
+       348.0
+      ]
+     ]
+    },
+    "foot_l": {
+     "box": [
+      218,
+      328,
+      255,
+      368
+     ],
+     "pos": [
+      [
+       236.5,
+       348.0
+      ]
+     ]
+    }
+   }
+  },
+  "q34": {
+   "image": "q34.png",
+   "azimuth_deg": 35,
+   "elevation_deg": 5,
+   "camera": {
+    "fov_deg": 30
+   },
+   "prompts": {
+    "fin": {
+     "box": [
+      200,
+      63,
+      258,
+      135
+     ],
+     "pos": [
+      [
+       235,
+       95
+      ]
+     ]
+    },
+    "hood": {
+     "box": [
+      110,
+      125,
+      304,
+      272
+     ],
+     "pos": [
+      [
+       290,
+       200
+      ],
+      [
+       200,
+       140
+      ]
+     ],
+     "neg": [
+      [
+       180,
+       215
+      ]
+     ]
+    },
+    "teeth": {
+     "box": [
+      114,
+      168,
+      250,
+      225
+     ],
+     "pos": [
+      [
+       121,
+       184
+      ],
+      [
+       140,
+       178
+      ],
+      [
+       174,
+       178
+      ],
+      [
+       205,
+       188
+      ],
+      [
+       234,
+       213
+      ]
+     ],
+     "neg": [
+      [
+       180,
+       215
+      ]
+     ]
+    },
+    "head": {
+     "box": [
+      114,
+      158,
+      268,
+      268
+     ],
+     "pos": [
+      [
+       180,
+       220
+      ],
+      [
+       150,
+       255
+      ]
+     ],
+     "neg": [
+      [
+       174,
+       178
+      ],
+      [
+       234,
+       213
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      108,
+      200,
+      137,
+      235
+     ],
+     "pos": [
+      [
+       122.5,
+       217.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      173,
+      206,
+      208,
+      242
+     ],
+     "pos": [
+      [
+       190.5,
+       224.0
+      ]
+     ]
+    },
+    "nose": {
+     "box": [
+      142,
+      229,
+      161,
+      245
+     ],
+     "pos": [
+      [
+       151.5,
+       237.0
+      ]
+     ]
+    },
+    "mouth": {
+     "box": [
+      145,
+      243,
+      170,
+      256
+     ],
+     "pos": [
+      [
+       157.5,
+       249.5
+      ]
+     ]
+    },
+    "hoodie": {
+     "box": [
+      121,
+      268,
+      274,
+      336
+     ],
+     "pos": [
+      [
+       250,
+       300
+      ]
+     ]
+    },
+    "hoodie_belly": {
+     "box": [
+      149,
+      272,
+      220,
+      331
+     ],
+     "pos": [
+      [
+       185,
+       300
+      ]
+     ]
+    },
+    "sleeve_r": {
+     "box": [
+      121,
+      272,
+      155,
+      310
+     ],
+     "pos": [
+      [
+       135,
+       285
+      ]
+     ]
+    },
+    "sleeve_l": {
+     "box": [
+      218,
+      272,
+      272,
+      322
+     ],
+     "pos": [
+      [
+       255,
+       295
+      ]
+     ]
+    },
+    "paw_r": {
+     "box": [
+      119,
+      293,
+      145,
+      315
+     ],
+     "pos": [
+      [
+       132.0,
+       304.0
+      ]
+     ]
+    },
+    "paw_l": {
+     "box": [
+      231,
+      313,
+      265,
+      336
+     ],
+     "pos": [
+      [
+       248.0,
+       324.5
+      ]
+     ]
+    },
+    "foot_r": {
+     "box": [
+      135,
+      321,
+      170,
+      361
+     ],
+     "pos": [
+      [
+       152.5,
+       341.0
+      ]
+     ]
+    },
+    "foot_l": {
+     "box": [
+      175,
+      332,
+      214,
+      369
+     ],
+     "pos": [
+      [
+       194.5,
+       350.5
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

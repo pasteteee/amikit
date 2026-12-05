@@ -1,0 +1,1071 @@
+{
+ "toy": "penguin-earmuffs",
+ "labeler": "claude (agent, by eye on a 1000-unit grid)",
+ "parts": [
+  {
+   "id": "body",
+   "kind": "body",
+   "parent": null,
+   "layer": 0,
+   "side": "center",
+   "pair": null
+  },
+  {
+   "id": "head",
+   "kind": "head",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn"
+  },
+  {
+   "id": "face_mask",
+   "kind": "marking",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "white heart-shaped face"
+  },
+  {
+   "id": "belly",
+   "kind": "marking",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "colour_zone",
+   "label": "white belly"
+  },
+  {
+   "id": "muzzle",
+   "kind": "muzzle",
+   "parent": "head",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "orange beak"
+  },
+  {
+   "id": "eye_l",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "left",
+   "pair": "eye_r",
+   "attach": "sewn"
+  },
+  {
+   "id": "eye_r",
+   "kind": "face_feature",
+   "parent": "head",
+   "layer": 0,
+   "side": "right",
+   "pair": "eye_l",
+   "attach": "sewn"
+  },
+  {
+   "id": "band",
+   "kind": "accessory",
+   "parent": "head",
+   "layer": 1,
+   "side": "center",
+   "pair": null,
+   "attach": "worn",
+   "label": "pink earmuff band over the crown"
+  },
+  {
+   "id": "muff_l",
+   "kind": "clothing",
+   "parent": "band",
+   "layer": 1,
+   "side": "left",
+   "pair": "muff_r",
+   "attach": "part_of",
+   "label": "fluffy pink ear muff"
+  },
+  {
+   "id": "muff_r",
+   "kind": "clothing",
+   "parent": "band",
+   "layer": 1,
+   "side": "right",
+   "pair": "muff_l",
+   "attach": "part_of",
+   "label": "fluffy pink ear muff"
+  },
+  {
+   "id": "arm_l",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "arm_r",
+   "attach": "sewn",
+   "label": "navy flipper"
+  },
+  {
+   "id": "arm_r",
+   "kind": "arm",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "arm_l",
+   "attach": "sewn",
+   "label": "navy flipper"
+  },
+  {
+   "id": "leg_l",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "left",
+   "pair": "leg_r",
+   "attach": "sewn",
+   "label": "orange foot"
+  },
+  {
+   "id": "leg_r",
+   "kind": "leg",
+   "parent": "body",
+   "layer": 0,
+   "side": "right",
+   "pair": "leg_l",
+   "attach": "sewn",
+   "label": "orange foot"
+  },
+  {
+   "id": "tail",
+   "kind": "tail",
+   "parent": "body",
+   "layer": 0,
+   "side": "center",
+   "pair": null,
+   "attach": "sewn",
+   "label": "small navy tail"
+  }
+ ],
+ "views": {
+  "front": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/penguin-earmuffs-front.jpg",
+   "azimuth_deg": 0,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      245,
+      150,
+      780,
+      585
+     ],
+     "pos": [
+      [
+       500,
+       220
+      ],
+      [
+       300,
+       400
+      ],
+      [
+       700,
+       400
+      ]
+     ],
+     "neg": [
+      [
+       500,
+       650
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      275,
+      265,
+      730,
+      585
+     ],
+     "pos": [
+      [
+       330,
+       330
+      ],
+      [
+       650,
+       330
+      ],
+      [
+       500,
+       560
+      ]
+     ],
+     "neg": [
+      [
+       500,
+       250
+      ]
+     ]
+    },
+    "band": {
+     "box": [
+      300,
+      138,
+      750,
+      262
+     ],
+     "pos": [
+      [
+       500,
+       152
+      ],
+      [
+       380,
+       170
+      ],
+      [
+       620,
+       165
+      ]
+     ]
+    },
+    "muff_r": {
+     "box": [
+      170,
+      140,
+      310,
+      405
+     ],
+     "pos": [
+      [
+       230,
+       280
+      ]
+     ]
+    },
+    "muff_l": {
+     "box": [
+      740,
+      185,
+      875,
+      450
+     ],
+     "pos": [
+      [
+       810,
+       320
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      340,
+      365,
+      428,
+      452
+     ],
+     "pos": [
+      [
+       384.0,
+       408.5
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      580,
+      385,
+      670,
+      470
+     ],
+     "pos": [
+      [
+       625.0,
+       427.5
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      452,
+      430,
+      550,
+      505
+     ],
+     "pos": [
+      [
+       500,
+       465
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      260,
+      540,
+      750,
+      850
+     ],
+     "pos": [
+      [
+       480,
+       700
+      ],
+      [
+       300,
+       720
+      ]
+     ],
+     "neg": [
+      [
+       330,
+       620
+      ],
+      [
+       660,
+       640
+      ]
+     ]
+    },
+    "belly": {
+     "box": [
+      300,
+      555,
+      700,
+      850
+     ],
+     "pos": [
+      [
+       480,
+       700
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      260,
+      545,
+      415,
+      720
+     ],
+     "pos": [
+      [
+       330,
+       630
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      575,
+      555,
+      745,
+      705
+     ],
+     "pos": [
+      [
+       660,
+       630
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      285,
+      760,
+      430,
+      860
+     ],
+     "pos": [
+      [
+       355,
+       810
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      570,
+      760,
+      715,
+      870
+     ],
+     "pos": [
+      [
+       640,
+       815
+      ]
+     ]
+    }
+   }
+  },
+  "q34": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/penguin-earmuffs-34.jpg",
+   "azimuth_deg": 30,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      255,
+      135,
+      760,
+      580
+     ],
+     "pos": [
+      [
+       580,
+       220
+      ],
+      [
+       700,
+       420
+      ]
+     ],
+     "neg": [
+      [
+       450,
+       650
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      265,
+      250,
+      640,
+      585
+     ],
+     "pos": [
+      [
+       320,
+       330
+      ],
+      [
+       600,
+       350
+      ],
+      [
+       450,
+       560
+      ]
+     ],
+     "neg": [
+      [
+       550,
+       250
+      ]
+     ]
+    },
+    "band": {
+     "box": [
+      320,
+      128,
+      740,
+      252
+     ],
+     "pos": [
+      [
+       500,
+       138
+      ],
+      [
+       620,
+       160
+      ]
+     ]
+    },
+    "muff_r": {
+     "box": [
+      215,
+      145,
+      345,
+      385
+     ],
+     "pos": [
+      [
+       270,
+       270
+      ]
+     ]
+    },
+    "muff_l": {
+     "box": [
+      665,
+      195,
+      850,
+      460
+     ],
+     "pos": [
+      [
+       760,
+       320
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      285,
+      345,
+      345,
+      425
+     ],
+     "pos": [
+      [
+       315.0,
+       385.0
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      465,
+      375,
+      550,
+      460
+     ],
+     "pos": [
+      [
+       507.5,
+       417.5
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      350,
+      415,
+      440,
+      490
+     ],
+     "pos": [
+      [
+       395.0,
+       452.5
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      255,
+      530,
+      800,
+      880
+     ],
+     "pos": [
+      [
+       700,
+       650
+      ],
+      [
+       650,
+       800
+      ]
+     ],
+     "neg": [
+      [
+       330,
+       620
+      ],
+      [
+       520,
+       640
+      ]
+     ]
+    },
+    "belly": {
+     "box": [
+      290,
+      540,
+      580,
+      840
+     ],
+     "pos": [
+      [
+       400,
+       700
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      255,
+      530,
+      330,
+      690
+     ],
+     "pos": [
+      [
+       290,
+       610
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      440,
+      555,
+      610,
+      720
+     ],
+     "pos": [
+      [
+       520,
+       640
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      255,
+      725,
+      375,
+      840
+     ],
+     "pos": [
+      [
+       310,
+       780
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      440,
+      765,
+      570,
+      885
+     ],
+     "pos": [
+      [
+       500,
+       820
+      ]
+     ]
+    },
+    "tail": {
+     "box": [
+      745,
+      690,
+      800,
+      790
+     ],
+     "pos": [
+      [
+       770,
+       740
+      ]
+     ]
+    }
+   }
+  },
+  "side_l": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/penguin-earmuffs-side.jpg",
+   "azimuth_deg": 90,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      265,
+      130,
+      755,
+      560
+     ],
+     "pos": [
+      [
+       600,
+       300
+      ],
+      [
+       650,
+       500
+      ]
+     ],
+     "neg": [
+      [
+       400,
+       650
+      ]
+     ]
+    },
+    "face_mask": {
+     "box": [
+      295,
+      210,
+      500,
+      545
+     ],
+     "pos": [
+      [
+       340,
+       300
+      ],
+      [
+       450,
+       500
+      ]
+     ],
+     "neg": [
+      [
+       600,
+       300
+      ]
+     ]
+    },
+    "band": {
+     "box": [
+      360,
+      125,
+      640,
+      200
+     ],
+     "pos": [
+      [
+       450,
+       140
+      ],
+      [
+       560,
+       160
+      ]
+     ]
+    },
+    "muff_l": {
+     "box": [
+      545,
+      175,
+      755,
+      450
+     ],
+     "pos": [
+      [
+       650,
+       310
+      ]
+     ]
+    },
+    "eye_l": {
+     "box": [
+      330,
+      345,
+      402,
+      430
+     ],
+     "pos": [
+      [
+       366.0,
+       387.5
+      ]
+     ]
+    },
+    "eye_r": {
+     "box": [
+      268,
+      320,
+      300,
+      395
+     ],
+     "pos": [
+      [
+       284.0,
+       357.5
+      ]
+     ]
+    },
+    "muzzle": {
+     "box": [
+      262,
+      385,
+      325,
+      460
+     ],
+     "pos": [
+      [
+       293.5,
+       422.5
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      275,
+      520,
+      790,
+      870
+     ],
+     "pos": [
+      [
+       620,
+       700
+      ],
+      [
+       700,
+       800
+      ]
+     ],
+     "neg": [
+      [
+       400,
+       650
+      ],
+      [
+       400,
+       800
+      ]
+     ]
+    },
+    "belly": {
+     "box": [
+      300,
+      520,
+      510,
+      840
+     ],
+     "pos": [
+      [
+       330,
+       700
+      ],
+      [
+       450,
+       780
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      350,
+      560,
+      550,
+      725
+     ],
+     "pos": [
+      [
+       450,
+       650
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      275,
+      545,
+      330,
+      665
+     ],
+     "pos": [
+      [
+       300,
+       600
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      345,
+      745,
+      480,
+      870
+     ],
+     "pos": [
+      [
+       410,
+       810
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      280,
+      700,
+      350,
+      815
+     ],
+     "pos": [
+      [
+       310,
+       750
+      ]
+     ]
+    },
+    "tail": {
+     "box": [
+      745,
+      710,
+      790,
+      800
+     ],
+     "pos": [
+      [
+       770,
+       755
+      ]
+     ]
+    }
+   }
+  },
+  "back": {
+   "image": "/mnt/project-files/ai-previews/views/v6/small/penguin-earmuffs-back.jpg",
+   "azimuth_deg": 180,
+   "elevation_deg": 3,
+   "camera": {
+    "fov_deg": 25
+   },
+   "coord_size": [
+    1000,
+    1000
+   ],
+   "prompts": {
+    "head": {
+     "box": [
+      270,
+      150,
+      720,
+      560
+     ],
+     "pos": [
+      [
+       500,
+       350
+      ]
+     ]
+    },
+    "band": {
+     "box": [
+      305,
+      145,
+      700,
+      230
+     ],
+     "pos": [
+      [
+       500,
+       155
+      ]
+     ]
+    },
+    "muff_l": {
+     "box": [
+      185,
+      165,
+      315,
+      405
+     ],
+     "pos": [
+      [
+       250,
+       280
+      ]
+     ]
+    },
+    "muff_r": {
+     "box": [
+      700,
+      165,
+      825,
+      405
+     ],
+     "pos": [
+      [
+       760,
+       280
+      ]
+     ]
+    },
+    "body": {
+     "box": [
+      265,
+      520,
+      735,
+      840
+     ],
+     "pos": [
+      [
+       500,
+       700
+      ]
+     ]
+    },
+    "arm_l": {
+     "box": [
+      215,
+      545,
+      315,
+      700
+     ],
+     "pos": [
+      [
+       260,
+       620
+      ]
+     ]
+    },
+    "arm_r": {
+     "box": [
+      700,
+      540,
+      800,
+      700
+     ],
+     "pos": [
+      [
+       750,
+       620
+      ]
+     ]
+    },
+    "leg_l": {
+     "box": [
+      300,
+      755,
+      400,
+      830
+     ],
+     "pos": [
+      [
+       340,
+       800
+      ]
+     ]
+    },
+    "leg_r": {
+     "box": [
+      610,
+      755,
+      715,
+      830
+     ],
+     "pos": [
+      [
+       670,
+       800
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

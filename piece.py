@@ -4,6 +4,11 @@ Local frame of a piece: +z runs from the start (magic ring / chain) to the end (
 the piece's "front" reference, local y = z cross x. Deformations are expressed in that frame:
   flatten  0..1  pressed flat along local x (an unstuffed ear, a flat arm); width grows to keep the perimeter
   squash   0..1  the opening pinched into a slit as it is sewn (duck bill), ramped over the last rounds
+  section  [[round, a1, a2, a3, a4], ...]  a non-circular round: the radius by angle around the piece is
+           r(th) = r * k * (1 + a1 cos th + a2 cos 2th + a3 cos 3th + a4 cos 4th), th = 0 at the front (az 0),
+           symmetric left/right; k keeps the round's fabric length. a1 > 0: fuller in front (cheeks, muzzle);
+           a2 < 0: wider than deep; a3: a triangle (a3 > 0 points front); a4: a rounded square. Coefficients are
+           interpolated between the listed rounds and are 0 outside them (written by shapemath from the masks)
   bend     {"deg": a, "at": round, "over": rounds}  the axis bends toward local +x (a foot, an elbow);
            "then": [{"deg", "at", "over", "twist"}, ...] chains further bends (a wired limb: shoulder, elbow, wrist)
 The mesh carries per-vertex stitch coordinates (u = stitch index along the round, t = round parameter) and the
@@ -96,6 +101,7 @@ class PieceDef:
         self.bend = d.get("bend")
         # a chain-oval piece's chain runs side to side by default; "front" runs it front to back (a sitting body)
         self.oval_axis = d.get("oval_axis", "side")
+        self.section = self._section_setup(d.get("section"))
         self.colour = d.get("colour", "main")
         self.zones = d.get("colours", [])
         # a chain-ring piece worked in turned rows, not joined (a collar with a V notch): it lies flat and each row
@@ -195,8 +201,37 @@ class PieceDef:
         i = np.clip(np.floor(t).astype(int), 0, self.N - 1)
         return np.asarray(self.counts)[i]
 
-    def _section(self, r, th):
+    def _section_setup(self, sec):
+        """Per-round Fourier coefficients (a1..a4) and the factor k that keeps each round's length."""
+        if not sec:
+            return None
+        rows = sorted((float(r[0]), *[float(v) for v in (list(r[1:]) + [0, 0, 0, 0])[:4]]) for r in sec)
+        rr = np.array([r[0] for r in rows]); A = np.array([r[1:] for r in rows])
+        A = np.clip(A, -0.3, 0.3)
+        tg = np.linspace(0.0, float(self.M), 4 * int(self.M) + 1)
+        # round r spans t in [r-1, r]: a coefficient listed for round r sits at t = r - 0.5
+        Ag = np.stack([np.interp(tg, rr - 0.5, A[:, j], left=0.0, right=0.0) for j in range(4)], 1)
+        ph = np.linspace(0, 2 * np.pi, 181)
+        n = np.arange(1, 5)[:, None]
+        f = 1.0 + Ag @ np.cos(n * ph[None, :])                       # (T, angles) radius factor
+        f = np.maximum(f, 0.2)
+        x, y = f * np.cos(ph), f * np.sin(ph)
+        L = np.hypot(np.diff(x, axis=1), np.diff(y, axis=1)).sum(1)
+        k = 2 * np.pi / L
+        return tg, Ag, k
+
+    def section_factor(self, t, th):
+        """Radius factor of a non-circular round at (t, th); 1 for a circle."""
+        tg, Ag, k = self.section
+        t = np.asarray(t, float)
+        a = [np.interp(t, tg, Ag[:, j]) for j in range(4)]
+        f = 1.0 + sum(a[j] * np.cos((j + 1) * th) for j in range(4))
+        return np.maximum(f, 0.2) * np.interp(t, tg, k)
+
+    def _section(self, r, th, t=None):
         """Cross-section point of radius r at angle th (circle, or stadium along the oval axis)."""
+        if self.section is not None and t is not None and self.oval <= 0:
+            r = r * self.section_factor(t, th)
         if self.oval > 0:
             if self.oval_axis == "front":
                 x, y = _stadium(r, self.oval, th + np.pi / 2)
@@ -250,7 +285,7 @@ class PieceDef:
         if self.spoon > 0:
             x, y = self._spoon(r, th, t)
         else:
-            x, y = self._section(r, th)
+            x, y = self._section(r, th, t)
         # uniform flattening along local x (an unstuffed ear pressed flat)
         if self.flatten > 0 and self.spoon <= 0:
             x, y = self._press(x, y, self.flatten)
