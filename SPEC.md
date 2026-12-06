@@ -113,9 +113,28 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "cute_head", "max": 54, "oval": false}` — a head wider than tall with full low cheeks: +6 every round
   to max-12, the last two increases every other round, max/18 straight rounds, decreases every other round to
   max-12, then +6 decreases to close (`oval: true` starts from a chain: wider still).
+  `{"preset": "skirt"|"dress", "waist": 42, "hem": 72}` — a chain ring at the waist, then +6 every other round
+  (an A-line bell standing ~33° off the body; +6 every round lies flat like a tutu) to a hem >= 1.45 x the waist,
+  a straight round and a shell ruffle (`"ruffle": false` without);
+  `{"preset": "pinafore", "colour": "pink", "hem": 90, "bodice": 4, "straps": true, "buttons": true}` with its
+  assembly entry `{"part": "dress", "on": "body", "at": {"round": WAIST}}` — a whole pinafore: the skirt (as above)
+  worked down from the chain ring, a bodice `<id>_bodice` worked up from it whose rounds follow the body's counts +
+  `ease` (4), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice top in front over
+  the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice.
 - `squash` 0..1: only the opening is pinched into a slit as it is sewn (a duck bill, a bear ear sewn by a pinched
   edge), ramped over the last 3 rounds.
 - `bend` + `"drape": true` (unstuffed open pieces sewn by their end: lop / floppy ears): the piece hangs from its seam under its own weight — its centre line leaves along the entry's `dir`, turns toward gravity (`relax_mm` 14: how soon it gives in, `min_radius_mm` 7: the tightest curve) and lies over the stuffed pieces it meets (`clear_mm`), its length kept; `deg`/`at` only describe it in the pattern («складку не подшивайте, ушко само свисает»). Sew it pointing out from the head's upper side (`dir` ~[1, 0.2, -0.1]); preset `ear` kind `lop` (or `long`/`floppy` + `"hang": true`) writes it all, with a tapered oval-leaf ear. The centre line starts on the head and lifts off it over the fold at the seam (no arch above the head). A pressed ear (spoon, or flatten >= 0.3) folds only across its width, so below the seam it twists until its width lies across the fold: `twist` 0..1 = how far (1: flat against the head - a dog's ear; 0: it keeps facing where the entry's `front` says, its inside showing - a lop bunny's pink inside). Default: 0 when the ear has an `inner` colour zone, else 1; the pattern states it in the drape comment and, for 0, tells the maker to let the inside show.
+  The drape is laid out again after every piece is placed (arms placed later included), keeping its clearance from
+  all stuffed pieces; out of the seam it lifts off no faster than a step can (no jitter or crumpling), and it never
+  turns more than 25° a step (60° when blocked). An entry `dir` that points up or straight out on a hanging ear is
+  replaced by the hanging default (it would stand off like a wing), and `edit` drops the old `dir`/`front` when a part
+  becomes a hanging ear (unless the same edit sets them).
+- A stuffed piece with `bend` (a curled tail) whose curl ends up more than 10% inside the body is turned out about
+  its seam (its `dir` / `bend_toward` tipped outward) or, if no turn frees it, sewn a few rounds further up; the
+  entry states what was used (flags say so), and «tail buried inside body» is flagged when a third stays inside.
+- Flat tie ends (motif or rows) sewn by their edge (`attach: "edge"`) on a stuffed piece, whose id/name says
+  tie/bandana/scarf/ribbon/sash/kerchief, lie on the body (`lay`, default for those; `"lay": false` keeps them
+  standing out): face against the surface, hanging down it along the chord to where the far end meets it.
 - `bend` + `"coil": q` (q > 1, `true` = 4): a spiral instead of one arc - from round `at` to the free tip the
   curvature grows q-fold, so the piece winds inward and may turn past 360° (a seahorse / chameleon tail, `deg`
   360-540); `pitch_mm` (default ~2 yarn thicknesses) moves each turn sideways. The pattern says to roll it up from
@@ -359,6 +378,7 @@ holds them. The engine's check and flags are a comment at the end (a real arithm
  "shape": "triangle"|"oval"|"heart", "thickness_mm": 1.4, "rotate": 0}   // horizontal strands, toy's up = up
 {"type": "strap", "on": "body", "points": [[16, 105], [12, 78], [3, 52]], "colour": "green", "thickness_mm": 3.4,
  "mirror": true}      // a crocheted chain sewn along the surface: backpack straps, headbands, collars, belts
+                      // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat
 {"type": "blush", "on": "head", "at": {"round": 16, "az": 40}, "size_mm": 9, "colour": "pink", "mirror": true}
 {"type": "felt", "on": "head", "at": {"round": 13, "az": 25}, "size_mm": [12, 9], "rotate": -20, "colour": "black"}
 ```

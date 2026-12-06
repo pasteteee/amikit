@@ -1302,7 +1302,12 @@ def pattern_model(toy):
             it["length_mm"] = round(L_mm, 0)
             it["chains"] = max(3, int(math.ceil(L_mm / (0.75 * w_st))))
             c = f.get("colour", "black")
-            extra_m[c] = extra_m.get(c, 0) + k_ * (per_st_m * it["chains"] * 1.6 + 0.35)
+            rows_ = 0
+            if float(f.get("width_mm", 0)) > float(f.get("thickness_mm", 0) or 0):
+                rows_ = max(1, int(round(float(f["width_mm"]) / float(toy.yarn.get("round_mm", 3.6)))))
+                it["rows"] = rows_
+                it["width_mm"] = float(f["width_mm"])
+            extra_m[c] = extra_m.get(c, 0) + k_ * (per_st_m * it["chains"] * (1.6 + rows_) + 0.35)
         if f["type"] == "fringe":
             cols = f.get("colours") or [f.get("colour", "black")]
             n_ = int(f.get("count", 12)); L_ = float(f.get("length_mm", 20))
@@ -3284,9 +3289,19 @@ def _face(model, lang):
             col = yarn_ru(it["colour"]) if ru else colour_word(it["colour"], "en")
             path = " → ".join("(" + pos_text(p, lang) + ")" for p in it["points"])
             if ru:
-                L.append(f"- **Лямка** ({host}){pair}: {col} провяжите цепочку из {it['chains']} цеп. п. "
-                         f"(≈ {_num(it['length_mm'] / 10, lang)} см); для более плотной лямки вернитесь по ней сс. "
-                         f"Пришейте вдоль линии {path}, прихватывая цепочку через каждые 2–3 петли.")
+                if it.get("rows"):
+                    L.append(f"- **Лямка** ({host}){pair}: {col} провяжите цепочку из {it['chains'] + 1} цеп. п. "
+                             f"(≈ {_num(it['length_mm'] / 10, lang)} см) и {it['rows']} ряд(а) сбн в поворотных рядах "
+                             f"(полоска ≈ {_num(it['width_mm'], lang)} мм). Пришейте плашмя вдоль линии {path}, "
+                             f"по обоим краям.")
+                else:
+                    L.append(f"- **Лямка** ({host}){pair}: {col} провяжите цепочку из {it['chains']} цеп. п. "
+                             f"(≈ {_num(it['length_mm'] / 10, lang)} см); для более плотной лямки вернитесь по ней сс. "
+                             f"Пришейте вдоль линии {path}, прихватывая цепочку через каждые 2–3 петли.")
+            elif it.get("rows"):
+                L.append(f"- **Strap** ({host}){pair}: with {col}, ch {it['chains'] + 1} (≈ {_num(it['length_mm'] / 10, lang)} "
+                         f"cm), then work {it['rows']} row(s) of sc, turning (a strip ≈ {_num(it['width_mm'], lang)} mm "
+                         f"wide). Sew it flat along {path}, along both edges.")
             else:
                 L.append(f"- **Strap** ({host}){pair}: with {col}, ch {it['chains']} (≈ {_num(it['length_mm'] / 10, lang)} "
                          f"cm); for a firmer strap sl st back along it. Sew it along {path}, catching it every 2–3 ch.")

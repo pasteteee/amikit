@@ -125,6 +125,37 @@ def scale_steps(steps, factor):
     return out
 
 
+def _reset_stale_placement(new, ops):
+    """A part turned into a hanging ear by this edit (`preset`/`kind`/`hang` set) gets its assembly entries' old
+    `dir`/`front` dropped, so the hanging defaults (presets.HANG_DIR) apply instead of an upright ear's direction
+    that keeps it standing out like a wing. A `dir`/`front` set by the same edit is kept."""
+    from .presets import HANG_DIR
+    changed, explicit = set(), set()
+    for op in ops:
+        path = op.get("path", "") or ""
+        segs = path.split(".")
+        if op.get("op") == "set" and len(segs) == 3 and segs[0] == "parts" and segs[2] in ("preset", "kind", "hang"):
+            changed.add(segs[1])
+        elif op.get("op") == "set" and len(segs) == 2 and segs[0] == "parts" and isinstance(op.get("value"), dict)                 and ("preset" in op["value"] or op["value"].get("hang")):
+            changed.add(segs[1])
+        if len(segs) == 3 and segs[0] == "assembly" and segs[2] in ("dir", "front"):
+            explicit.add((segs[1], segs[2]))
+    for pid in changed:
+        part = next((p for p in new.get("parts", []) if p.get("id") == pid), None)
+        if part is None:
+            continue
+        hanging = bool(part.get("hang")) or part.get("kind") == "lop"
+        if not hanging:
+            continue
+        for e in new.get("assembly", []):
+            if e.get("part") != pid or e.get("applique"):
+                continue
+            name = e.get("name", e.get("part"))
+            for k in ("dir", "front"):
+                if (name, k) not in explicit and (pid, k) not in explicit:
+                    e.pop(k, None)
+
+
 def apply(spec, ops, validate=True):
     """Apply ops to a copy of spec. Returns (new_spec, report). Raises EditError on failure."""
     new = _ensure_ids(copy.deepcopy(spec))
@@ -223,6 +254,7 @@ def apply(spec, ops, validate=True):
             custom.prune(new)
         except ValueError as ex:
             raise EditError(str(ex)) from ex
+    _reset_stale_placement(new, ops)
     from .presets import expand as _expand_presets
     if any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in new.get("parts", [])):
         try:

@@ -547,6 +547,8 @@ class Toy:
         self.tints = []              # soft blush etc.
         self.dimples = []
         self._assemble()
+        self._unbury_bent()
+        self._redrape_hanging()
         self._wrap_around_solids()
         self._rest_soft_pieces()
         self._clear_draped()
@@ -612,7 +614,7 @@ class Toy:
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick",
-                  "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit"},
+                  "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "link_mm",
@@ -841,12 +843,16 @@ class Toy:
             d = nP
         e["_nP"] = nP
         if attach == "edge":
+            if self._lays_flat(e, pdef, parent):
+                self._place_laid(inst, parent, P, nP, d, e)
+                return
             self._place_edge(inst, parent, P, nP, d, e)
             return
         self._frame(inst, d, e)
         t_anchor = float(pdef.M) if attach == "end" else 0.0
         self._seat(inst, parent, P, nP, e)
         if inst.p.bend and inst.p.bend.get("drape") and attach == "end":
+            inst.drape_seat = (P, d, parent, e, len(self.inst))
             self._drape(inst, P, d)
             inst.corrections = []
             inst.invalidate()
@@ -1267,6 +1273,56 @@ class Toy:
         inst.placed = True
         self.inst[inst.name] = inst
 
+    TIE_WORDS = ("bandana", "scarf", "ribbon", "tie", "sash", "neckerchief", "kerchief")
+
+    def _lays_flat(self, e, pdef, parent):
+        """A flat tie end (a bandana's or scarf's knot tail, a ribbon end) sewn by its edge is soft fabric: it lies on
+        the body under it instead of standing out like a stick. `lay: true` asks for it; it is the default for flat
+        pieces (motif or rows) whose id or entry name says tie/scarf/bandana/ribbon, sewn on a stuffed piece;
+        `lay: false` keeps the old stand-out placement."""
+        if "lay" in e:
+            return bool(e["lay"])
+        if getattr(pdef, "motif", None) is None and e["part"] not in self.flats:
+            return False
+        if parent.p.stuff == "none":
+            return False
+        key = f"{e['part']} {e.get('name', '')}".lower()
+        return any(w in key for w in self.TIE_WORDS)
+
+    def _place_laid(self, inst, parent, P, nP, d, e):
+        """A flat piece sewn by its edge and laid on the parent (`lay`): its face lies against the parent's surface,
+        it runs from the seam the way `dir` says, turned down the surface (fabric hangs), and is tipped along the
+        chord to where its far end meets the curved surface, so it lies on the body rather than in or off it."""
+        nP = _norm(nP)
+        g = -WORLD_Y
+        tg_g = g - (g @ nP) * nP
+        td = d - (d @ nP) * nP
+        t = _norm((_norm(td) if np.linalg.norm(td) > 1e-6 else 0) * 0.45 +
+                  (_norm(tg_g) if np.linalg.norm(tg_g) > 1e-6 else _norm(td)) * 0.55)
+        lift = 0.5 * float(inst.p.thick) + 0.35
+        e2 = dict(e, face=list(nP), sink=-lift)
+        self._place_edge(inst, parent, P, nP, t, e2)
+        # its length out from the seam, then the chord to the surface at that distance
+        tg = np.linspace(0, inst.p.M, 12)
+        X = inst.base(np.repeat(tg, 16), np.tile(2 * np.pi * np.arange(16) / 16, 12))
+        L = float(np.max((X - P) @ t))
+        if L > 2.0:
+            Q = P + L * t
+            sd, Qs, Ns = parent.signed_distance(Q[None])
+            tgt = Qs[0] + _norm(Ns[0]) * lift
+            c = tgt - P
+            if np.linalg.norm(c) > 1e-6:
+                t2 = _norm(c)
+                if float(t2 @ t) > 0.6:
+                    inst.placed = False
+                    self.inst.pop(inst.name, None)
+                    self._place_edge(inst, parent, P, nP, t2, e2)
+                    t = t2
+        inst.laid = True
+        # the entry states the placement used (the pattern writes it)
+        e["dir"] = [round(float(v), 3) for v in t]
+        e["face"] = [round(float(v), 3) for v in nP]
+
     def _place_around(self, inst, parent, e):
         """A piece worked outward from a chain ring around the parent (a collar, a snood, a ruffle): the ring sits
         around the parent's round `at.round` (centred on the parent's axis), the rounds grow along `dir` (default:
@@ -1402,7 +1458,8 @@ class Toy:
             for o in others:
                 sd, Q, _ = o.signed_distance(X)
                 d = np.linalg.norm(X - Q, axis=1)
-                sd = np.where((sd < 0) & (sd > -0.6 * d), d, sd)
+                # (only off the surface: right on it the sample spacing makes a just-inside point look sideways)
+                sd = np.where((sd < 0) & (sd > -0.6 * d) & (d > 3.0), d, sd)
                 sd = np.where(d > 1.2 * o.p.max_radius() + 5.0, np.maximum(sd, d), sd)
                 out.append(sd)
             return np.min(np.stack(out), axis=0)
@@ -1418,36 +1475,53 @@ class Toy:
             # the seam sits ON the parent: the centre line starts on its surface and lifts off it gradually as the
             # fabric folds over the seam (half the ear's thickness away within ~2.5 clearances), instead of having to
             # be `clear` away at once - which sent every ear straight out from the head before it could fall (an arch)
+            # Two phases, one rule: (1) out of the seam the fabric folds over it, lifting off the parent no faster
+            # than a step can (the demanded clearance never runs ahead of the last one by more than 0.85 step, so a
+            # free direction always exists and the line never jitters around the seam); (2) below the fold it
+            # turns toward gravity with the fabric's stiffness and, where that would go into a stuffed piece (head,
+            # body, arms), takes the free direction closest to the gravity-relaxed one. Directions are searched on
+            # the whole circle (5 degrees, refined), turning at most 30 degrees a step unless nothing nearer is free.
+            ring = np.radians(np.arange(0.0, 360.0, 5.0))
+            sd_prev = float(sd_at(P[None])[0])
             for i in range(1, n):
                 if s[i] > fixed:
                     step = np.clip((phi_g - cur) / relax, -kmax, kmax) * ds
-                    cur = cur + step
-                need = clear * min(1.0, s[i] / ramp)
-                # lie on what is under the piece: try the gravity angle, else turn away the least needed
+                    target = cur + step
+                else:
+                    target = cur
+                need = min(clear * min(1.0, s[i] / ramp), sd_prev + 0.6 * ds)
+
                 def pos(a):
-                    return (P + (az[i - 1] + ds * np.cos(a)) * dd + (ax[i - 1] + ds * np.sin(a)) * bdir)
-                if s[i] > fixed and sd_at(pos(cur)[None])[0] < need:
-                    cands = cur + np.radians(np.arange(1, 121, 1.5))[:, None] * np.array([1.0, -1.0])
-                    cands = cands.T.reshape(-1)          # +1.5, -1.5, +3, -3 ... interleaved below
-                    order = np.argsort(np.abs(cands - cur), kind="stable")
-                    cands = cands[order]
-                    sds = sd_at(np.stack([pos(a) for a in cands]))
-                    ok = np.nonzero(sds >= need)[0]
-                    if len(ok):
-                        # refine between the blocked angle and the first free one: the fold angle then changes
-                        # smoothly with the inputs (1.5-degree candidates made the hanging tip jump by millimetres)
-                        lo_a, hi_a = cur, float(cands[ok[0]])
-                        for _ in range(7):
+                    a = np.atleast_1d(a)
+                    return (P + (az[i - 1] + ds * np.cos(a))[:, None] * dd + (ax[i - 1] + ds * np.sin(a))[:, None] * bdir)
+                sd_t = float(sd_at(pos(target))[0])
+                if sd_t >= need:
+                    cur = target
+                else:
+                    # the fabric turns at most 25 degrees a step (60 when blocked): no loops, no fold-backs
+                    cands = cur + np.radians(np.arange(-60.0, 60.01, 2.5))
+                    sds = sd_at(pos(cands))
+                    dev = np.abs(cands - target)
+                    ok = sds >= need
+                    if ok.any():
+                        soft = ok & (np.abs(cands - cur) <= np.radians(25.0))
+                        pick = np.nonzero(soft if soft.any() else ok)[0]
+                        j = int(pick[np.argmin(dev[pick])])
+                        # refine between the blocked target and the free direction: the fold angle changes smoothly
+                        lo_a, hi_a = float(np.clip(target, cands[0], cands[-1])), float(cands[j])
+                        for _ in range(6):
                             mid = 0.5 * (lo_a + hi_a)
-                            if sd_at(pos(mid)[None])[0] >= need:
+                            if sd_at(pos(mid))[0] >= need:
                                 hi_a = mid
                             else:
                                 lo_a = mid
                         cur = hi_a
                     else:
-                        # No single ds step can reach `need` yet: steer toward the greatest clearance instead of
-                        # dropping into the head under gravity.
-                        cur = float(cands[int(np.argmax(sds))])
+                        # nothing reaches the clearance yet: turn where it grows most (nearest the target among
+                        # near-equals: the kd distance is only good to a few tenths of a millimetre)
+                        pick = np.nonzero(sds >= sds.max() - 0.15)[0]
+                        cur = float(cands[pick[np.argmin(dev[pick])]])
+                sd_prev = float(sd_at(pos(cur))[0])
                 phi[i] = cur
                 ax[i] = ax[i - 1] + ds * np.sin(cur)
                 az[i] = az[i - 1] + ds * np.cos(cur)
@@ -1466,6 +1540,142 @@ class Toy:
             inst.invalidate()
 
         walk(clear)
+
+    def _redrape_hanging(self):
+        """Second phase of a hanging ear (`bend.drape`): it was laid out when it was sewn on, before the pieces that
+        come later in the assembly (arms, a second head piece, wings). Lay it out again with every stuffed piece in
+        place, so it falls past the shoulder and arm instead of through them (`_drape` keeps its clearance from all
+        of them); its rim is re-conformed to the head as before."""
+        n_all = len(self.inst)
+        for e in self.entries:
+            inst = self.inst.get(e.get("name"))
+            seat = getattr(inst, "drape_seat", None) if inst is not None else None
+            if seat is None or seat[4] >= n_all - 1:
+                continue
+            P, d, parent, e0, _ = seat
+            later = [o for o in list(self.inst.values())[seat[4]:] if o is not inst and o.app is None
+                     and o.p.stuff != "none" and not is_soft(o.p)]
+            if not later:
+                continue
+            inst.lp.pop("drape_table", None)
+            self._drape(inst, P, d)
+            inst.corrections = []
+            inst.invalidate()
+            if not inst.p.closed and e0.get("conform", True):
+                self._conform(inst, parent, float(inst.p.M), float(e0.get("conform_span", 1.8)), e0.get("rim_arc"))
+                inst.invalidate()
+
+    def _bent_buried(self, inst, e):
+        """Share of a bent stuffed piece's free part (beyond ~2 rounds from its seam) that lies inside another
+        stuffed piece (its parent included), and the worst depth."""
+        p = inst.p
+        tg = np.linspace(0.3, p.M - 0.3, max(12, int(p.M * 3)))
+        dist = (p.M - tg) if e.get("attach", "end") == "end" else tg
+        tg = tg[dist > 2.0]
+        if not len(tg):
+            return 0.0, 0.0
+        ths = 2 * np.pi * np.arange(16) / 16
+        T, TH = np.meshgrid(tg, ths, indexing="ij")
+        X = inst.base(T, TH).reshape(-1, 3)
+        worst = np.full(len(X), np.inf)
+        for o in self.inst.values():
+            if o is inst or not o.placed or o.app is not None or o.p.stuff == "none" or is_soft(o.p):
+                continue
+            worst = np.minimum(worst, o.penetration(X))
+        inside = worst < -1.0
+        return float(inside.mean()), float(-worst[inside].min()) if inside.any() else 0.0
+
+    def _unbury_bent(self):
+        """A curled stuffed tail (`bend` without `drape`: a corgi's/shiba's curl, a pig's twist) is sewn on as the
+        pattern says, but a curl drawn toward the body ends up inside it and disappears. If more than a tenth of its
+        free part is inside a stuffed piece, the piece is turned out about its seam (its `dir` tipped toward the
+        parent's outward normal, in steps) until it lies on the outside; the entry states the `dir` used, so the
+        written pattern and the 3D model agree. If no turn frees it, it is flagged."""
+        for k, e in enumerate(list(self.entries)):
+            inst = self.inst.get(e.get("name"))
+            if inst is None or not inst.p.bend or inst.p.bend.get("drape") or is_soft(inst.p):
+                continue
+            if inst.app is not None or e.get("around") or e.get("wear") or "on" not in e or e.get("mirror")                     or e.get("_mirror") or e.get("_pair_left") or e.get("attach", "end") != "end":
+                continue
+            if any(x.get("on") == inst.name for x in self.entries):
+                continue
+            frac, depth = self._bent_buried(inst, e)
+            if frac <= 0.10:
+                continue
+            nP = e.get("_nP")
+            if nP is None:
+                continue
+            d0 = _norm(np.asarray(e.get("dir", nP), float))
+            best = (frac, depth, None)
+            nPv = np.asarray(nP, float)
+            parent = self.inst[self._side(e["on"], None)]
+
+            def variants(d_base, nrm):
+                out = []
+                for kk in (0.0, 0.35, 0.7, 1.1, 1.6, 2.4, 4.0):
+                    d1 = _norm(d_base + kk * nrm)
+                    # the curl's plane too: as given, or rolled toward the body's up / its sides / away from it
+                    tws = [None]
+                    for v in (WORLD_Y, -nrm, np.cross(d1, WORLD_Y), -np.cross(d1, WORLD_Y)):
+                        t = v - (v @ d1) * d1
+                        if np.linalg.norm(t) > 0.3:
+                            tws.append([round(float(x), 3) for x in _norm(t)])
+                    out += [(d1, tw) for tw in tws]
+                return out
+            # turned about its seam first (the least change); then, if it is sewn where no turn frees it (under the
+            # body, between the hind legs), sewn a few rounds further up the parent, pointing out from there
+            trials = [(e.get("at"), d1, tw) for d1, tw in variants(d0, nPv) if not (tw is None and d1 @ d0 > 0.9999)]
+            at0 = dict(e.get("at", {}))
+            r0 = at0.get("round")
+            if isinstance(r0, (int, float)):
+                N = parent.p.N
+                for dr in (3, 6, 9, 12, -3, -6):
+                    r1 = float(r0) + dr
+                    if not (1.0 <= r1 <= N - 1.0):
+                        continue
+                    at1 = dict(at0, round=r1)
+                    _, n1 = parent.point(r1, at0.get("az", 0.0))
+                    trials += [(at1, d1, tw) for d1, tw in variants(_norm(d0 + 1.5 * n1), n1)[::3]]
+            for at1, d1, tw in trials:
+                e1 = dict(e); e1["dir"] = [round(float(v), 3) for v in d1]
+                e1["at"] = at1
+                e1.pop("bend_toward", None)
+                if tw is not None:
+                    e1["bend_toward"] = tw
+                old_inst, old_entries = self.inst.pop(e["name"]), list(self.entries)
+                self.entries = [x for x in self.entries if x is not e]
+                n_flags = len(self.flags)
+                self._place(e1)
+                f1, dp1 = self._bent_buried(self.inst[e["name"]], e1)
+                if f1 < best[0] - 0.02:
+                    best = (f1, dp1, e1)
+                # restore, keep the best for last
+                self.inst.pop(e["name"]); del self.flags[n_flags:]
+                self.inst[e["name"]] = old_inst; self.entries = old_entries
+                if f1 <= 0.04:
+                    break
+            if best[2] is not None:
+                e1 = best[2]
+                self.inst.pop(e["name"])
+                idx = self.entries.index(e)
+                self.entries = [x for x in self.entries if x is not e]
+                self._place(e1)
+                # keep the assembly order of entries (the pattern lists them in order)
+                self.entries.remove(e1); self.entries.insert(idx, e1)
+                e.clear(); e.update(e1)
+                self.entries[idx] = e
+                for se in self.spec.get("assembly", []):
+                    if se.get("name", se.get("part")) == e["name"] and not se.get("mirror"):
+                        se["dir"] = list(e1["dir"])
+                        se["at"] = dict(e1["at"])
+                        if "bend_toward" in e1:
+                            se["bend_toward"] = list(e1["bend_toward"])
+                self.flags.append(f"{e['name']}: its curl went {frac * 100:.0f}% into the body; turned out about the "
+                                  f"seam (at {e1['at']}, dir {e1['dir']}, bend_toward {e1.get('bend_toward')}), now {best[0] * 100:.0f}% inside")
+            # (a curl resting on the back always touches it: a third inside is where it starts to disappear)
+            if best[0] > 0.35:
+                self.flags.append(f"{e['name']}: tail buried inside body ({best[0] * 100:.0f}% of the curl, "
+                                  f"{best[1]:.1f} mm deep): sew it higher / point dir away from the body / smaller deg")
 
     def _rest_soft_pieces(self):
         """Unstuffed open pieces (ears, flaps) are soft fabric: where their free part would pass through another
@@ -2117,8 +2327,9 @@ class Toy:
                 for other_nm, other_inst in self.inst.items():
                     if other_nm in (nm, par_nm) or other_inst.app is not None or other_inst.p.stuff == "none":
                         continue
-                    sd_o, _, _ = other_inst.signed_distance(V_sample)
-                    buried = float((sd_o < -0.8).mean())
+                    # penetration(): only points behind that piece's surface and near it count (a raw signed
+                    # distance calls everything on the far side of a small arm "inside" it)
+                    buried = float((other_inst.penetration(V_sample) < -0.8).mean())
                     if buried > 0.38:
                         self.flags.append(
                             f"{nm}: {buried * 100:.0f}% buried inside {other_nm} (hidden! Move at away from {other_nm}; "
@@ -2587,8 +2798,14 @@ class Toy:
     def _strap(self, inst, host, f):
         """A crocheted chain (or a narrow strip) sewn along the surface: backpack straps, headbands, collars."""
         th = float(f.get("thickness_mm", self.yarn["stitch_mm"] * 0.8))
-        P, N = self._thread_path(inst, host, f["points"], lift=th * 0.35)
-        tube = tube_mesh(P, N, th / 2, sides=10)
+        wd = float(f.get("width_mm", 0.0))
+        if wd > th:
+            # a flat strip (a pinafore's shoulder strap): ch N + a few rows of sc, lying flat on the surface
+            P, N = self._thread_path(inst, host, f["points"], lift=th * 0.6)
+            tube = ribbon_mesh(P, N, wd, th)
+        else:
+            P, N = self._thread_path(inst, host, f["points"], lift=th * 0.35)
+            tube = tube_mesh(P, N, th / 2, sides=10)
         link = float(f.get("link_mm", self.yarn["stitch_mm"] * 0.8))
         H = 0.5 + 0.5 * np.cos(2 * np.pi * tube["UV"][:, 0] / link)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#888888"))
@@ -2788,6 +3005,34 @@ def rounded_triangle(nu, nv, rounding=0.32):
         lo = np.where(inside, mid, lo); hi = np.where(inside, hi, mid)
     V[:, 0] *= lo; V[:, 1] *= lo
     return {"V": V, "F": s["F"]}
+
+
+def ribbon_mesh(P, N, width, thick, sides=12):
+    """A flat strip along a surface path: an elliptic tube, `width` across the surface and `thick` along its normal
+    N (per point), with rounded edges."""
+    T = _norm(np.gradient(P, axis=0))
+    Nn = _norm(N - np.einsum("ij,ij->i", N, T)[:, None] * T)
+    B = _norm(np.cross(T, Nn))
+    a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    V = P[:, None, :] + (0.5 * thick * np.cos(a)[None, :, None] * Nn[:, None, :]
+                         + 0.5 * width * np.sin(a)[None, :, None] * B[:, None, :])
+    n = len(P)
+    V = V.reshape(-1, 3)
+    F = []
+    for i in range(n - 1):
+        for j in range(sides):
+            a0 = i * sides + j; a1 = i * sides + (j + 1) % sides
+            b0 = a0 + sides; b1 = a1 + sides
+            F += [[a0, b1, b0], [a0, a1, b1]]
+    c0 = len(V); c1 = c0 + 1
+    V = np.vstack([V, P[0], P[-1]])
+    for j in range(sides):
+        F += [[c0, j, (j + 1) % sides], [c1, (n - 1) * sides + (j + 1) % sides, (n - 1) * sides + j]]
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    UV = np.stack([np.repeat(L, sides), np.tile(a, n)], -1)
+    UV = np.vstack([UV, [[0, 0], [L[-1], 0]]])
+    # winding: same orientation test as tube_mesh (outward = along Nn at angle 0)
+    return {"V": V, "F": np.array(F), "UV": UV}
 
 
 def tube_mesh(P, N, rad, sides=8):

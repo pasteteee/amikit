@@ -23,7 +23,8 @@ import copy
 
 import numpy as np
 
-PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch")
+PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
+               "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
@@ -163,14 +164,66 @@ def beanie_rounds(M, cuff=2):
 
 
 def skirt_rounds(waist=36, hem=72, ruffle=True):
-    """A full flaring bell/pinafore skirt (`around: true`): hugs the waist and bells smoothly out over the hips."""
+    """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every other round
+    (at a DK gauge the fabric then stands ~33 degrees off the body: an A-line bell that falls; +6 every round lies
+    almost flat - a tutu disc - and +12 a round only ruffles), a straight round, then the hem: a round of shells (5 dc in one stitch, skip, sc)
+    makes the thick ruffle. Hem at least 1.45 x the waist."""
     w = _mult(waist, 6, 24)
-    h = max(w + 24, _mult(hem, 6, 54))
-    mid = _mult((w + h) // 2, 6, w + 12)
-    steps = [f"ring {w}", "even 2", f"inc 6 to {mid}", "even 1", f"inc 6 to {h} every 2", "even 1"]
+    h = max(_mult(int(round(1.45 * w)), 6, w + 24), _mult(hem, 6, 54))
+    steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 2"]
+    steps.append("even 1")
     if ruffle:
         steps.append("shells 5 every 4")
     return steps
+
+
+def pinafore(p, entry, spec):
+    """A pinafore dress, all as crocheted: a chain ring round the body at the waist; the bodice worked UP from it
+    (rows that follow the body's own counts + a little ease, so it lies on the chest instead of standing off), the
+    skirt worked DOWN from the other side of the chain (skirt_rounds: a bell with a shell ruffle), two flat shoulder
+    straps (ch + sc rows) sewn from the top of the bodice in front over the shoulders to the back, and two buttons
+    where the straps meet the bodice in front. Returns (bodice part, bodice entry, face items)."""
+    from .rounds import counts
+    parent = next((q for q in spec.get("parts", []) if q.get("id") == entry.get("on")), None)
+    at = entry.get("at", {}) or {}
+    R = at.get("round")
+    if parent is None or "rounds" not in parent or not isinstance(R, (int, float)):
+        raise ValueError(f"part {p.get('id')}: preset pinafore needs its assembly entry on a crocheted body with "
+                         f"at.round = the waist round")
+    cb = counts(parent["rounds"])
+    N = len(cb)
+    R = int(round(float(R)))
+    R = min(max(R, 2), N - 3)
+    ease = int(p.get("ease", 4))
+    w = _mult(cb[R - 1] + ease, 6, 24)
+    # the body above the waist: bodice rounds follow it (worked up = toward the body's last round when it was worked
+    # bottom-up with the neck at the end)
+    B = int(p.get("bodice", max(3, min(7, (N - R) // 3))))
+    B = max(1, min(B, N - R - 2))
+    bod = [f"ring {w}"]
+    for k in range(1, B + 1):
+        c = cb[min(R - 1 + k, N - 1)] + ease
+        bod.append(str(max(12, int(round(c / 2.0)) * 2)))
+    pid = p["id"]
+    col = p.get("colour", "pink")
+    bodice = {"id": f"{pid}_bodice", "name_en": "Pinafore bodice", "name_ru": "Лиф сарафана", "rounds": bod,
+              "colour": col, "end": "open", "stuff": "none"}
+    b_entry = {"part": f"{pid}_bodice", "on": entry["on"], "at": {"round": R}, "around": True, "dir": [0, 1, 0]}
+    if "shift" in entry:
+        b_entry["shift"] = entry["shift"]
+    face = []
+    top = R + B - 0.5
+    if p.get("straps", True):
+        sh = min(N - 1.5, top + max(3.0, (N - top) * 0.75))
+        face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
+                     "points": [[top, 24], [0.5 * (top + sh), 40], [sh, 68], [sh, 112], [0.5 * (top + sh), 140],
+                                [top, 156]],
+                     "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 6.5})
+    if p.get("buttons", True):
+        face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": 24},
+                     "mirror": True, "width_mm": 4.5, "height_mm": 4.5, "shape": "oval",
+                     "colour": p.get("button_colour", "white" if col != "white" else "pink")})
+    return w, bodice, b_entry, face
 
 
 def expand(spec):
@@ -189,6 +242,7 @@ def expand(spec):
     worn_parts = set()
     around_parts = set()
     bow_parts = set()
+    new_parts, new_entries = [], []
     for i in order:
         p = parts[i]
         kind = p.get("preset")
@@ -261,6 +315,21 @@ def expand(spec):
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             around_parts.add(p["id"])
+        elif kind == "pinafore":
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset pinafore has no assembly entry")
+            w, bodice, b_entry, face = pinafore(p, entry, out)
+            h = int(p.get("hem", int(1.5 * w)))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True))))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+            if not any(q.get("id") == bodice["id"] for q in parts):
+                new_parts.append(bodice)
+                new_entries.append((entry, b_entry))
+                existing = {f.get("id") for f in out.get("face", [])}
+                out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
         elif kind == "bow":
             # a real crocheted plush bow worked flat in turned rows and pinched tightly in the middle
             p.setdefault("flat", {"width_st": max(6, int(p.get("width", 9))), "rows": max(3, int(p.get("rows", 5)))})
@@ -282,13 +351,26 @@ def expand(spec):
                                    "edging": {"kind": "point", "every": 4, "length": 5, "where": "curve"}})
             wing_parts.add(p["id"])
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, collar, dragon_wing, bow)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, collar, dragon_wing, bow)")
         for k in PRESET_KEYS:
             if k == "pinch" and "flat" in p:
                 continue
             p.pop(k, None)
+    parts.extend(new_parts)
+    for after, b_entry in new_entries:
+        asm = out["assembly"]
+        asm.insert(asm.index(after), b_entry)          # the bodice is listed (and placed) before its skirt
+        around_parts.add(b_entry["part"])
     for e in out.get("assembly", []):
         if e.get("part") in hang_parts and not e.get("applique"):
+            dv = e.get("dir")
+            if isinstance(dv, (list, tuple)) and len(dv) == 3:
+                n = float(np.linalg.norm(dv)) or 1.0
+                if dv[1] / n > -0.25:
+                    # a stale dir from an upright/sideways ear (or a guess): a hanging ear is sewn pointing out and
+                    # down from the head; pointing up or straight out it stands off like a wing before it can fall
+                    sx = 1.0 if float(dv[0]) >= 0 else -1.0
+                    e["dir"] = [sx * HANG_DIR[0], HANG_DIR[1], HANG_DIR[2]]
             e.setdefault("dir", list(HANG_DIR))
             e.setdefault("front", [0, -1, 0.45])
             e.setdefault("sink", 2.0)
