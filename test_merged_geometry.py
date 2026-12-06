@@ -117,6 +117,7 @@ class TestBowAndFlat(unittest.TestCase):
         ext = P.max(0) - P.min(0)
         self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks forward (wider side to side than deep)")
         self.assertGreater(ext[2], 6.0, "a puffy 3D bow, not a flat ruler")
+        self.assertGreaterEqual(ext[2], 0.4 * ext[0], "chubby from the side (depth >= 0.4 width), not a fin")
         self.assertLess(float(head.signed_distance(P)[0].min()), 0.0, "its knot is sewn into the head")
         # every round rests on the head: the lowest point of each round is no more than 3 mm off it
         ths = np.linspace(0, 2 * np.pi, 32, endpoint=False)
@@ -126,6 +127,20 @@ class TestBowAndFlat(unittest.TestCase):
             low = X[np.argmin(X @ n)]
             self.assertLess(float(head.signed_distance(low[None])[0][0]), 3.0)
         self.assertFalse([f for f in t.flags if f.startswith("bow")])
+
+    def test_bow_loops_are_widest_at_their_ends(self):
+        out = presets.expand(self.spec)
+        c = counts(next(p for p in out["parts"] if p["id"] == "bow")["rounds"])
+        k = c.index(min(c[2:-2]))
+        self.assertTrue(all(a <= b for a, b in zip(c[k:], c[k + 1:k + 4])), "each loop flares out from the knot")
+        self.assertGreaterEqual(max(c), presets.BOW_MIN_MAX)
+        self.assertLessEqual(min(c[2:-2]), max(c) // 2)
+
+    def test_preset_part_without_an_entry_is_an_error(self):
+        spec = _m("bunny_bow_skirt")
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] != "bow"]
+        with self.assertRaisesRegex(ValueError, "bow.*no assembly entry"):
+            Toy(spec)
 
     def test_bow_pattern_rebuilds_the_same_bow(self):
         en, tb = _rebuild(self.toy)
@@ -184,7 +199,7 @@ class TestBandanaPreset(unittest.TestCase):
 
     def test_quadruped_bandana_is_one_garment(self):
         spec = _m("corgi_bandana_preset")
-        out = presets.expand(spec)
+        out = presets.expand(spec, keep=())
         ids = {p["id"] for p in out["parts"]}
         self.assertTrue({"bandana", "bandana_bib", "bandana_tie"} <= ids)
         bib_e = next(e for e in out["assembly"] if e["part"] == "bandana_bib")
@@ -201,6 +216,38 @@ class TestBandanaPreset(unittest.TestCase):
         bib_e = next(e for e in t.entries if e["part"] == "bandana_bib")
         self.assertEqual(bib_e["on"], "body")
         self.assertLess(self._gap(t), 1.5)
+
+    def test_bandana_stays_one_preset_through_edits(self):
+        from . import edit
+        spec = _m("corgi_bandana_preset")
+        kept = presets.expand(spec)
+        self.assertTrue(any(p.get("preset") == "bandana" for p in kept["parts"]))
+        self.assertFalse(any(p["id"] == "bandana_bib" for p in kept["parts"]))
+        new, _ = edit.apply(spec, [{"op": "set", "path": "assembly.head.sink", "value": 3}])
+        self.assertTrue(any(p.get("preset") == "bandana" for p in new["parts"]), "an edit keeps the preset")
+        self.assertFalse(any(p["id"] == "bandana_bib" for p in new["parts"]))
+        t = Toy(new)
+        self.assertLess(self._gap(t), 1.5)
+
+    def test_quadruped_bandana_put_on_the_body_goes_round_the_neck(self):
+        spec = _m("corgi_bandana_preset")
+        next(e for e in spec["assembly"] if e["part"] == "bandana").update({"on": "body", "at": {"round": "end"}})
+        t = Toy(spec)
+        self.assertEqual(next(e for e in t.entries if e["part"] == "bandana")["on"], "head")
+        t.build(ku=2, kv=2)
+        self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("gap" in f or "floats" in f
+                                                                             or "hammock" in f)])
+
+    def test_floating_neckband_is_flagged(self):
+        out = presets.expand(_m("corgi_bandana_preset"), keep=())
+        e = next(x for x in out["assembly"] if x["part"] == "bandana")
+        e.update({"on": "body", "at": {"round": "end"}, "dir": [0, -1, 0]})   # (a loose band moved onto the body)
+        t = Toy(out)
+        t.build(ku=2, kv=2)
+        self.assertTrue([f for f in t.flags if f.startswith("bandana:") and "floats" in f])
+        t = Toy(_m("corgi_bandana_preset"))
+        t.build(ku=2, kv=2)
+        self.assertFalse([f for f in t.flags if "floats" in f])
 
     def test_bandana_pattern_rebuilds_the_same_toy(self):
         ta = Toy(_m("corgi_bandana_preset"))
@@ -228,6 +275,49 @@ class TestLopEars(unittest.TestCase):
         self.assertLessEqual(ang, HUG_MAX_DEG + 1e-6)
         self.assertLess(float(d[1]), 0.0, "it runs down the skull")
         self.assertTrue(np.allclose(Toy._hug_dir(d, nP), d))
+
+    def _ear_axes(self, t, parts):
+        P = {m["name"]: np.asarray(m["V"]) for m in parts}
+        out = {}
+        for n in ("ear_L", "ear_R"):
+            E = P[n]
+            top = E[E[:, 1] >= np.percentile(E[:, 1], 96)].mean(0)
+            tip = E[E[:, 1] <= np.percentile(E[:, 1], 4)].mean(0)
+            v = tip - top
+            out[n] = (float(np.degrees(np.arccos(-v[1] / np.linalg.norm(v)))), tip)
+        eyes = [P[k][:, 1].mean() for k in P if k.startswith("eye")]
+        return out, (float(np.mean(eyes)) if eyes else None), P["head"]
+
+    def test_lop_ears_hang_down_to_the_chin_on_both_sides(self):
+        spec = _m("bunny_bow_skirt")
+        ear = next(p for p in spec["parts"] if p["id"] == "ear")
+        ear["length"] = 14                     # (a designer's short guess: a lop ear still reaches the chin)
+        t = Toy(spec)
+        parts = t.build(ku=3, kv=3)
+        ax, eye_y, H = self._ear_axes(t, parts)
+        (aL, tL), (aR, tR) = ax["ear_L"], ax["ear_R"]
+        self.assertLessEqual(aL, 20.0)
+        self.assertLessEqual(aR, 20.0)
+        self.assertLess(abs(aL - aR), 2.0, "the mirrored ear hangs the same way")
+        self.assertLess(abs(tL[0] + tR[0]), 2.0)
+        self.assertIsNotNone(eye_y)
+        self.assertLess(tL[1], eye_y - 0.25 * (H[:, 1].max() - H[:, 1].min()), "its tip is well below the eyes")
+
+    def test_custom_hanging_ear_stays_outside_the_head(self):
+        spec = _m("bunny_bow_skirt")
+        ear = next(p for p in spec["parts"] if p["id"] == "ear")
+        for k in ("preset", "kind", "inner", "length", "max"):
+            ear.pop(k, None)
+        ear.update({"rounds": ["mr 6", "10", "14", "17", "19", "20", "even 2", "18", "even 1", "16", "even 1",
+                               "14", "12"], "hang": True, "spoon": 0.4})
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        head = t.inst["head"]
+        ths = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+        for n in ("ear_L", "ear_R"):
+            i = t.inst[n]
+            C = np.array([i.base(np.full_like(ths, tt), ths).mean(0) for tt in np.linspace(0, i.p.M - 2, 8)])
+            self.assertGreater(float(head.signed_distance(C)[0].min()), 0.0, f"{n} is laid out inside the head")
 
     def test_lop_ears_hang_without_flags(self):
         t = Toy(_m("bunny_bow_skirt"))

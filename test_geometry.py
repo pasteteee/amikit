@@ -83,7 +83,7 @@ class TestHangingEars(unittest.TestCase):
 class TestPinafore(unittest.TestCase):
     def test_expands_to_bodice_straps_buttons_and_bell_skirt(self):
         spec = _load("bunny_pinafore.json")
-        out = presets.expand(spec)
+        out = presets.expand(spec, keep=())
         ids = [p["id"] for p in out["parts"]]
         self.assertIn("dress_bodice", ids)
         names = [e["part"] for e in out["assembly"]]
