@@ -27,6 +27,11 @@ _SPECS = {
 }
 
 
+def _n(v):
+    v = np.asarray(v, float)
+    return v / np.linalg.norm(v)
+
+
 def _m(name):
     return json.loads(_SPECS[name])
 
@@ -132,7 +137,7 @@ class TestBowAndFlat(unittest.TestCase):
         out = presets.expand(self.spec)
         c = counts(next(p for p in out["parts"] if p["id"] == "bow")["rounds"])
         k = c.index(min(c[2:-2]))
-        self.assertTrue(all(a <= b for a, b in zip(c[k:], c[k + 1:k + 4])), "each loop flares out from the knot")
+        self.assertTrue(all(a <= b for a, b in zip(c[k:], c[k + 1:k + 3])), "each loop flares out from the knot")
         self.assertGreaterEqual(max(c), presets.BOW_MIN_MAX)
         self.assertLessEqual(min(c[2:-2]), max(c) // 2)
 
@@ -167,6 +172,76 @@ class TestBowAndFlat(unittest.TestCase):
         t = Toy(spec)
         t.build(ku=3, kv=3)
         self.assertTrue([f for f in t.flags if f.startswith("patch") and "floats" in f])
+
+
+class TestBlockB(unittest.TestCase):
+    """Review block B: a clean lop ear sewn high (round 5 az 82, or with a designer's [0.85, -0.35, 0]) hangs, a
+    bow off the crown lies diagonally on the slope, a quadruped's bandana round a low numeric head round keeps
+    its bib on the chest (and a bib on the face is flagged), a pinafore without a waist round dresses the chest."""
+
+    def test_high_lop_ear_hangs_within_24_deg(self):
+        for d in (None, [0.85, -0.35, 0.0]):
+            spec = _m("bunny_bow_skirt")
+            ear = next(p for p in spec["parts"] if p["id"] == "ear")
+            ear.pop("length", None)
+            e = next(x for x in spec["assembly"] if x["part"] == "ear")
+            e["at"] = {"round": 5, "az": 82}
+            if d:
+                e["dir"] = d
+            t = Toy(spec)
+            parts = t.build(ku=3, kv=3)
+            ax, eye_y, H = TestLopEars._ear_axes(None, t, parts)
+            for n, (a, tip) in ax.items():
+                self.assertLessEqual(a, 24.0, f"{n} {d}")
+                self.assertLess(tip[1], eye_y - 0.25 * float(np.ptp(H[:, 1])))
+            self.assertFalse([f for f in t.flags if "sticks out" in f], d)
+
+    def test_bow_off_the_crown_lies_on_the_slope(self):
+        spec = _m("bunny_bow_skirt")
+        next(x for x in spec["assembly"] if x["part"] == "bow")["at"] = {"round": 6, "az": 55}
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        bow, head = t.inst["bow"], t.inst["head"]
+        P, _, _ = bow.samples(per_round=3, per_stitch=1.0)
+        self.assertLessEqual(float(head.signed_distance(P)[0].max()), 14.0, "no crest standing off the head")
+        e = next(x for x in t.entries if x["part"] == "bow")
+        self.assertLess(e["dir"][1], -0.2, "its loops run down the slope (diagonal)")
+        R = np.stack([_n(e["dir"]), np.cross(_n(e["face"]), _n(e["dir"])), _n(e["face"])], 1)
+        L = (P - P.mean(0)) @ R
+        ext = L.max(0) - L.min(0)
+        self.assertGreaterEqual(ext[2] / ext[1], 0.55, "chubby in profile")
+        hw = float(np.ptp(head.samples(per_round=1, per_stitch=0.5)[0][:, 0]))
+        self.assertLessEqual(ext[0], 0.45 * hw)
+
+    def test_quadruped_bandana_on_a_low_head_round_keeps_the_bib_on_the_chest(self):
+        spec = _m("corgi_bandana_preset")
+        next(e for e in spec["assembly"] if e["part"] == "bandana")["at"] = {"round": 17}
+        t = Toy(spec)
+        self.assertEqual(next(e for e in t.entries if e["part"] == "bandana_bib")["on"], "body")
+        t.build(ku=2, kv=2)
+        self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("covers the face" in f or "gap" in f)])
+        spec = _m("corgi_bandana_preset")
+        next(e for e in spec["assembly"] if e["part"] == "bandana")["at"] = {"round": 17}
+        next(p for p in spec["parts"] if p["id"] == "bandana")["bib_on"] = "head"
+        t = Toy(spec)
+        t.build(ku=2, kv=2)
+        self.assertTrue([f for f in t.flags if f.startswith("bandana_bib") and "covers the face" in f])
+
+    def test_pinafore_without_a_waist_round_dresses_the_chest(self):
+        spec = _m("bunny_bow_skirt")
+        sk = next(p for p in spec["parts"] if p["id"] == "skirt")
+        sk.clear()
+        sk.update({"id": "skirt", "preset": "pinafore", "colour": "pink"})
+        out = presets.expand(spec, keep=())
+        e = next(x for x in out["assembly"] if x["part"] == "skirt")
+        bod = next(p for p in out["parts"] if p["id"] == "skirt_bodice")
+        N = len(counts(next(p for p in out["parts"] if p["id"] == "body")["rounds"]))
+        R = e["at"]["round"]
+        self.assertGreaterEqual(R, 0.45 * N)
+        self.assertGreaterEqual(R + len(counts(bod["rounds"])) - 1, 0.72 * N, "the bodice reaches the chest")
+        t = Toy(spec)
+        t.build(ku=2, kv=2)
+        self.assertFalse([f for f in t.flags if "swallows legs" in f])
 
 
 class TestSkirtWaist(unittest.TestCase):
@@ -276,7 +351,8 @@ class TestLopEars(unittest.TestCase):
         self.assertLess(float(d[1]), 0.0, "it runs down the skull")
         self.assertTrue(np.allclose(Toy._hug_dir(d, nP), d))
 
-    def _ear_axes(self, t, parts):
+    @staticmethod
+    def _ear_axes(_self, t, parts):
         P = {m["name"]: np.asarray(m["V"]) for m in parts}
         out = {}
         for n in ("ear_L", "ear_R"):
@@ -294,7 +370,7 @@ class TestLopEars(unittest.TestCase):
         ear["length"] = 14                     # (a designer's short guess: a lop ear still reaches the chin)
         t = Toy(spec)
         parts = t.build(ku=3, kv=3)
-        ax, eye_y, H = self._ear_axes(t, parts)
+        ax, eye_y, H = TestLopEars._ear_axes(None, t, parts)
         (aL, tL), (aR, tR) = ax["ear_L"], ax["ear_R"]
         self.assertLessEqual(aL, 20.0)
         self.assertLessEqual(aR, 20.0)
