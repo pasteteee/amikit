@@ -204,8 +204,14 @@ def _workers(n):
 
 FLAT_FLOAT_MM = 3.0             # a flat piece's edge further than this off its parent floats (flagged)
 HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far off the head's surface (no arch)
+HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
+                                # points INTO the skull, and the ear was laid out inside the head (a stub)
+BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the front/back centre lies on the slope
+BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
+DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
+COLLAR_FLOAT_MM = 4.0           # a neckband this far off its piece all round is a hoop in the air (flagged)
 HANG_MAX_DEG = 35.0             # a hanging ear's seam-to-tip line this far from straight down sticks out (flagged)
-SKIRT_LEG_VISIBLE = 0.35        # a skirt leaving less than this share of a standing leg below its hem swallows it
+SKIRT_LEG_VISIBLE = 0.40        # a skirt leaving less than this share of a standing leg below its hem swallows it
 LAY_MAX_DEG = 50.0              # a laid tie end runs at most this far from straight down the surface
 BELOW_TUCK_MM = 1.5             # a bib's top edge goes this far under the band above it (edge to edge, no gap)
 
@@ -514,7 +520,7 @@ class Instance:
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
-        spec = expand_presets(spec)             # opt-in construction presets -> plain keys (no-op without them)
+        spec = expand_presets(spec, keep=())    # opt-in construction presets -> plain keys (no-op without them)
         self.nosew_kept = []
         if spec.get("construction") == "nosew":
             # no-sew: ears, limbs and tails are crocheted into the parent's rounds (amikit/nosew.py)
@@ -626,7 +632,7 @@ class Toy:
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
-                  "across", "below", "hug"},
+                  "across", "below", "hug", "lie"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "link_mm",
@@ -971,7 +977,7 @@ class Toy:
 
     @staticmethod
     def _hug_dir(d, nP):
-        """A hanging ear's direction out of its seam, kept close to the head: at most HUG_MAX_DEG off the surface
+        """A hanging ear's direction out of its seam, kept close to the head: HUG_MIN_DEG..HUG_MAX_DEG off the surface
         (the fabric folds over the seam and runs down the skull from the first round, instead of leaving it
         straight out and arching back like a coat hanger). Idempotent: a direction already that close is kept, so
         a toy rebuilt from the written direction is the same."""
@@ -985,9 +991,10 @@ class Toy:
             if tl < 1e-6:
                 return d
         lim = np.tan(np.radians(HUG_MAX_DEG))
-        if a <= lim * tl:
+        lo = np.tan(np.radians(HUG_MIN_DEG))
+        if lo * tl <= a <= lim * tl:
             return d
-        return _norm(t / tl + lim * nP)
+        return _norm(t / tl + float(np.clip(a / tl, lo, lim)) * nP)
 
     def _place_across(self, inst, parent, P, nP, e):
         """`across: true`: a closed, lightly stuffed piece sewn on by its middle with its length lying ACROSS the
@@ -997,6 +1004,17 @@ class Toy:
         the parent's curve under it, so no loop stands in the air and nothing floats."""
         nP = _norm(nP)
         a = np.array(e.get("dir", WORLD_X), float)
+        az = float((e.get("at") or {}).get("az", 0.0) or 0.0) if isinstance(e.get("at"), dict) else 0.0
+        if e.pop("lie", False) and abs(((az + 180.0) % 360.0) - 180.0) > BOW_LIE_AZ:
+            # a preset bow sewn off the crown (at az 55: on the upper side of the head) lies along the head's
+            # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown
+            a = np.cross(nP, WORLD_Z)
+            if np.linalg.norm(a) > 0.2:
+                if a[1] > 0:
+                    a = -a
+                e["face"] = [float(v) for v in _norm(0.65 * nP + 0.35 * WORLD_Z)]
+            else:
+                a = np.array(e.get("dir", WORLD_X), float)
         a = a - (a @ nP) * nP
         if np.linalg.norm(a) < 0.2:
             a = np.cross(nP, WORLD_Z)
@@ -1093,6 +1111,8 @@ class Toy:
                 # chest's pole is fine: the drape is laid by surface walks, not along rounds)
                 C = foot(C + delta)
                 e["at"] = self._locate_on(parent, C)
+                if isinstance(e["at"].get("round"), (int, float)):     # (past the pole: its last round)
+                    e["at"]["round"] = round(float(min(max(e["at"]["round"], 1.0), parent.p.N)), 2)
                 moved_any = True
                 self.entries = [x for x in self.entries if x is not e]
                 self.inst.pop(inst.name, None)
@@ -1103,6 +1123,21 @@ class Toy:
             if gap > 2.5:
                 self.flags.append(f"{e['name']}: {gap:.0f} mm gap between it and {band_nm} above it "
                                   f"(a bandana falls apart; move it up under the band)")
+            # a bib over the eyes or nose is a mask, not a bandana (a bib sewn on a quadruped's head, above its neck)
+            par = inst.app[0]
+            feats = []
+            for f in self.spec.get("face", []):
+                if f.get("type") in ("safety_eye", "eye", "nose") or f.get("role") in ("eye", "nose"):
+                    if "at" in f and str(f.get("on", "")).split("_")[0] == par.name.split("_")[0]:
+                        r, a = float(f["at"]["round"]), float(f["at"].get("az", 0.0))
+                        feats += [(r, a)] + ([(r, -a)] if f.get("mirror") else [])
+            if feats:
+                F = np.array([par.point(r, a)[0] for r, a in feats])
+                near = float(np.linalg.norm(F[:, None, :] - Pts[None, :, :], axis=-1).min())
+                if near < BIB_FACE_MM:
+                    self.flags.append(f"{e['name']}: covers the face ({near:.0f} mm from an eye/nose) - a bandana's "
+                                      f"triangle hangs on the chest below the neckband; on a quadruped sew the band "
+                                      f"round the head's last rounds (at round 'end') and the triangle on the body")
         return moved_any
 
     def _place_worn(self, inst, parent, P, nP, e):
@@ -1640,13 +1675,19 @@ class Toy:
                 half_th = float(np.hypot(half_th * np.cos(bphi), 0.85 * w_mid * np.sin(bphi)))
         else:
             half_th = 0.5 * p.thick
-        min_clear = half_th + 1.55 * p.thick
+        if b.get("snug"):
+            # a soft lop ear slides down along the cheek, its fabric just touching it (not held a thickness and a
+            # half off the head, which tipped it out like a helicopter blade)
+            min_clear = max(0.5 * half_th + 0.5 * p.thick, 0.9 * half_th)
+        else:
+            min_clear = half_th + 1.55 * p.thick
         clear = max(float(b["clear_mm"]), min_clear) if "clear_mm" in b else min_clear
         fixed = float(b.get("seam_mm", 0.7 * float(p.z_t(p.M) - p.z_t(p.M - 1))))
         g = -WORLD_Y
         phi_g = float(np.arctan2(g @ bdir, g @ dd))
+        # (a bow sewn on the head is not something an ear falls around: it lies over it)
         others = [o for o in self.inst.values() if o is not inst and o.placed and o.app is None
-                  and o.p.stuff != "none" and not is_soft(o.p)]
+                  and o.p.stuff != "none" and not is_soft(o.p) and getattr(o, "knot_round", None) is None]
 
         def sd_at(X):
             """Distance to the nearest stuffed piece (negative inside). The nearest sample's normal says inside
@@ -1660,7 +1701,16 @@ class Toy:
                 d = np.linalg.norm(X - Q, axis=1)
                 # (only off the surface: right on it the sample spacing makes a just-inside point look sideways)
                 sd = np.where((sd < 0) & (sd > -0.6 * d) & (d > 3.0), d, sd)
-                sd = np.where(d > 1.2 * o.p.max_radius() + 5.0, np.maximum(sd, d), sd)
+                # (no point inside a piece is farther than its widest radius from its surface: beyond that the
+                # nearest sample's normal is no evidence - a stray inward normal on the body's neck sent a lop ear
+                # sewn high on the head into the head, "around" a body 47 mm away)
+                sd = np.where(d > o.p.max_radius() + 1.0, np.maximum(sd, d), sd)
+                # (nor outside its bounding box: the rim of an open piece - a body's neck under the head - has
+                # samples whose normals lean in, which made the air beside the head read as inside the body)
+                SPo = o.kd()[1]
+                lo_b, hi_b = SPo.min(0) - 0.5, SPo.max(0) + 0.5
+                outside = np.any((X < lo_b) | (X > hi_b), axis=1)
+                sd = np.where(outside, np.maximum(sd, d), sd)
                 out.append(sd)
             return np.min(np.stack(out), axis=0)
 
@@ -1917,7 +1967,8 @@ class Toy:
                 # points closer than `lift` to o's surface (or inside it), where the nearest sample's normal is
                 # trustworthy (the point lies along it) and o is near: the need grows from 0 at `lift`, so a
                 # tiny change of the inputs changes the push a little (it used to jump in on/off)
-                ok = (np.abs(sd) >= 0.6 * dd - 0.3) & (dd < 1.1 * o.p.max_radius()) & free
+                inbox = np.all((P >= SP.min(0) - 0.5) & (P <= SP.max(0) + 0.5), axis=1)   # (see _drape sd_at)
+                ok = (np.abs(sd) >= 0.6 * dd - 0.3) & (dd < 1.1 * o.p.max_radius()) & free & inbox
                 need = np.where(ok & (sd < lift), lift - sd, 0.0).reshape(len(tg), ng)
                 if not need.any():
                     continue
@@ -1925,6 +1976,10 @@ class Toy:
                 push_w += np.einsum("ij,ijk->ik", need * need, n_g)
                 depth = np.maximum(depth, need.max(axis=1))
             if depth.max() < 1.0:
+                continue
+            if "drape_table" in inst.lp and getattr(inst.p, "bend", None) and inst.p.bend.get("snug")                     and depth.max() < DRAPE_REST_MM:
+                # a lop ear laid out by _drape (again by _redrape_hanging once every stuffed piece was in place)
+                # rests snug on the cheek by design: pushing it off again only tipped it out like a blade
                 continue
             # one push per cross-section (the two layers of a pressed ear stay together): as deep as its deepest
             # point, along the need-weighted mean of the normals there (continuous, not the single deepest one)
@@ -2577,6 +2632,25 @@ class Toy:
         on the floor), and a hanging ear (bend.drape) whose seam-to-tip line sticks out sideways instead of falling
         down along the head."""
         by = {m["name"]: m for m in parts}
+        for e in self.entries:
+            # a neckband / collar ring (`around`, not flared) that does not touch the piece it is worn on: a hoop
+            # in the air (a bandana ring moved onto a horizontal body's end hangs round it like a hula hoop)
+            if not e.get("around"):
+                continue
+            nm = e.get("name", "")
+            m, inst = by.get(nm), self.inst.get(nm)
+            par = self.inst.get(e.get("on", ""))
+            if m is None or inst is None or par is None:
+                continue
+            c = inst.p.counts
+            if c[-1] >= 1.3 * c[0] or any(w in f"{e.get('part', '')} {nm}".lower() for w in self.SKIRT_WORDS):
+                continue
+            sd = par.signed_distance(np.asarray(m["V"], float))[0]
+            gap = float(np.median(sd)) - 0.5 * float(inst.p.thick)
+            if gap > COLLAR_FLOAT_MM:
+                self.flags.append(f"{nm}: collar/band floats {gap:.0f} mm off the {e.get('on')} (median) (a hoop in "
+                                  f"the air, not worn); put it where its ring fits snugly - on a quadruped the neck is "
+                                  f"the head's lower rounds (or use preset bandana / collar on the head)")
         legs = [m for m in parts if any(k in m["name"].lower() for k in ("leg", "foot", "feet"))
                 and m.get("inst") is not None and float(m["inst"].R[:, 2] @ WORLD_Y) > 0.5]
         for e in self.entries:
@@ -2616,7 +2690,7 @@ class Toy:
             ang = float(np.degrees(np.arccos(np.clip(_norm(v) @ -WORLD_Y, -1, 1))))
             if ang > HANG_MAX_DEG:
                 self.flags.append(f"{inst.name}: hanging ear sticks out {ang:.0f} deg from straight down (horizontal "
-                                  f"'helicopter' ear); sew it lower on the side of the head, pointing down")
+                                  f"'helicopter' ear); make it long enough to reach the chin (preset ear kind lop does) and sew it on the upper side of the head")
 
     def _recess_appliques(self, parts):
         """Appliques with `inset`: press the parent's fabric in under them so they sit flush, not on top."""

@@ -61,13 +61,14 @@ class TestHangingEars(unittest.TestCase):
                                    {"op": "set", "path": "parts.ear.kind", "value": "lop"}], validate=False)
         e = next(x for x in new["assembly"] if x["part"] == "ear")
         self.assertLess(e["dir"][1], -0.5, e["dir"])
-        # an explicit dir in the same edit wins
+        # an explicit dir in the same edit wins when it hangs (a lop ear's dir more than ~32 deg off straight
+        # down, such as [0.9, -0.3, 0.1], is replaced: review block B1)
         new2, _ = edit.apply(spec, [{"op": "set", "path": "parts.ear.preset", "value": "ear"},
                                     {"op": "set", "path": "parts.ear.kind", "value": "lop"},
-                                    {"op": "set", "path": "assembly.ear.dir", "value": [0.9, -0.3, 0.1]}],
+                                    {"op": "set", "path": "assembly.ear.dir", "value": [0.3, -0.95, 0.05]}],
                              validate=False)
         e2 = next(x for x in new2["assembly"] if x["part"] == "ear")
-        self.assertEqual(e2["dir"], [0.9, -0.3, 0.1])
+        self.assertEqual(e2["dir"], [0.3, -0.95, 0.05])
 
     def test_expand_replaces_an_upward_dir_on_a_hanging_ear(self):
         spec = {"parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 6", "dec 6 to 6"]},
@@ -76,14 +77,14 @@ class TestHangingEars(unittest.TestCase):
                              {"part": "ear", "on": "head", "at": {"round": 5, "az": 80}, "dir": [-0.4, 1, 0]}]}
         out = presets.expand(spec)
         e = out["assembly"][1]
-        self.assertAlmostEqual(e["dir"][0], -presets.HANG_DIR[0])
+        self.assertAlmostEqual(e["dir"][0], -presets.LOP_DIR[0])
         self.assertLess(e["dir"][1], 0)
 
 
 class TestPinafore(unittest.TestCase):
     def test_expands_to_bodice_straps_buttons_and_bell_skirt(self):
         spec = _load("bunny_pinafore.json")
-        out = presets.expand(spec)
+        out = presets.expand(spec, keep=())
         ids = [p["id"] for p in out["parts"]]
         self.assertIn("dress_bodice", ids)
         names = [e["part"] for e in out["assembly"]]

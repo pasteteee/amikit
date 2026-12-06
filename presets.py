@@ -31,7 +31,7 @@ PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "han
                "tie", "bib_on", "waist_frac", "neck")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.25}
 # how far each ear construction is pressed (spoon / dish amount)
 # a lop ear is pressed only lightly (0.2): lightly stuffed it stays a plump soft ear seen from the front AND the side,
 # not a thin stick in front view and a flat pancake in profile (blind look 2026-12-07, 0.35-0.42 did both)
@@ -42,6 +42,17 @@ INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.22}
 # off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
 HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 5.5, "toward": [0.12, -1.0, 0.04]}
 HANG_DIR = [0.72, -0.68, 0.02]
+LOP_DIR = [0.38, -0.92, 0.04]   # a lop ear is sewn pointing ~22 deg off straight down (it falls along the cheek)
+LOP_DIR_MIN_DOWN = -0.85        # a designer's lop dir less steep than this (~32 deg) is replaced by LOP_DIR
+BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
+BOW_MAX_REL = 0.28        # ... by default this share of the head's widest round (66 -> 18): ~0.3 head wide
+BIB_LOW_ROUND_FRAC = 0.65 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
+PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
+PINAFORE_CHEST_FRAC = 0.78  # ... its bodice reaches this share of the body's rounds (the armpits)
+BOW_SPAN_REL = 0.5        # a bow at most this share of the head's width from loop end to loop end
+BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
+LOP_REACH = 1.05          # a lop ear has at least this share of the head's rounds: sewn high on the side of
+                          # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
 LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
 LOP_INNER_TWIST = 0.5      # a lop ear with a coloured inside turns half way below the seam
 
@@ -96,7 +107,7 @@ def round_crown_rounds(M, w=4.0, h=3.6):
     return steps
 
 
-def ear_rounds(kind, M, length=None):
+def ear_rounds(kind, M, length=None, min_len=0):
     if kind == "round":
         M = _mult(M, 6, 18)
         return ["mr 6", f"inc 6 to {M}", "even 1", str(M * 7 // 8), str(M * 3 // 4)]
@@ -124,7 +135,7 @@ def ear_rounds(kind, M, length=None):
         # a soft plush lop ear: rounded tip (+3/+4 per round), widest a third down, tapering gently to the seam
         # (default 18 rounds: drapes down to chin/shoulder cleanly without crashing into arms like 26-round wings)
         M = max(14, int(round(M)))
-        L = int(length or 18)
+        L = max(int(length or 18), int(min_len or 0))     # (a lop ear always reaches about the chin)
         up = [6]
         while up[-1] < M:
             up.append(min(M, up[-1] + (4 if up[-1] < 12 else 3 if up[-1] < M - 3 else 1 if M - up[-1] == 1 else 2)))
@@ -149,6 +160,14 @@ def ear_rounds(kind, M, length=None):
         k = max(1, M // 6)
         return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), "even 1", str(M - 2 * k), "even 1"]
     raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, long, floppy)")
+
+
+def _head_rounds(spec):
+    from .rounds import expand as _exp
+    for p in spec.get("parts", []):
+        if p.get("id") == "head" and "rounds" in p:
+            return len(_exp(p["rounds"]))
+    return 22
 
 
 def _head_max(spec):
@@ -185,17 +204,19 @@ def skirt_rounds(waist=36, hem=72, ruffle=True):
     return steps
 
 
-def bow_rounds(M=18, loop=3, knot=8):
-    """A puffy crocheted bow worked as ONE closed tube in rounds: a magic ring, increases to M, `loop` straight
-    rounds (the first loop), decreases to the `knot` count (the pinched middle), increases back to M, `loop`
-    straight rounds (the second loop), decreases and close. Stuffed lightly and pressed flat front to back, then
-    yarn wrapped tightly round the narrowest round: two plump loops either side of a knot."""
-    M = _mult(M, 6, 12)
-    knot = max(6, min(int(knot), M - 6))
+def bow_rounds(M=24, loop=1, knot=8):
+    """A puffy crocheted bow worked as ONE closed tube in rounds: a magic ring, increases to M (the rounded outer
+    end of the first loop), `loop` straight rounds, then decreases by 6 a round down to the `knot` count (the
+    loop tapers into the pinched middle), and the mirror image: increases back to M, `loop` straight rounds,
+    decreases and close. Stuffed lightly and pressed a little flat front to back, then yarn wrapped tightly round
+    the narrowest round: two plump loops, widest at their outer ends, either side of a small knot (a bow tie seen
+    from the front, a chubby bow - not a fin - from the side)."""
+    M = _mult(M, 6, 18)
+    knot = max(6, min(int(knot), M - 12))
     up = list(range(6, M + 1, 6))
     down = [c for c in reversed(up[:-1]) if c > knot] + [knot]
     back = [c for c in up if c > knot]
-    seq = up + [M] * max(1, int(loop)) + down + back + [M] * max(1, int(loop)) + list(reversed(up[:-1]))
+    seq = up + [M] * max(0, int(loop)) + down + back + [M] * max(0, int(loop)) + list(reversed(up[:-1]))
     return ["mr 6"] + [str(n) for n in seq[1:]]
 
 
@@ -220,7 +241,7 @@ def skirt_waist_round(parent_rounds, skirt_steps, yarn, frac=0.52):
     h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
     z = body_profile(parent_rounds, h, w)
     H = z[-1] or 1.0
-    drop = 0.84 * h * len(counts(skirt_steps))
+    drop = 0.84 * h * (len(counts(skirt_steps)) if skirt_steps else 0)
     want = max(float(frac) * H, min(drop + 0.5 * h, 0.7 * H))
     k = int(np.argmin([abs(v - want) for v in z]))
     return max(2, k + 1)
@@ -236,6 +257,16 @@ def bandana(p, entry, spec):
     from .rounds import counts
     pid = p["id"]
     col = p.get("colour", "red")
+    asm = spec.get("assembly", [])
+    root = next((e for e in asm if "on" not in e), {})
+    horizontal = abs(float((root.get("axis") or [0, 1, 0])[1])) < 0.6
+    if horizontal and entry.get("on") == root.get("part"):
+        # a quadruped's neck is the head's lower rounds, not the end of its lying body (a ring there hangs round
+        # the chest like a hoop): the band goes round the head sewn on that body
+        head = next((e.get("part") for e in asm if e.get("on") == root.get("part") and "head" in str(e.get("part"))),
+                    None)
+        if head is not None:
+            entry["on"], entry["at"] = head, {"round": "end"}
     on = entry.get("on")
     parts = {q.get("id"): q for q in spec.get("parts", [])}
     parent = parts.get(on)
@@ -247,19 +278,26 @@ def bandana(p, entry, spec):
     ring = cp[-1] if rr == "end" else cp[min(max(int(round(float(rr))), 1), len(cp)) - 1]
     if rr == "end" and parent.get("end", "closed") == "closed":
         # round a closed head's last rounds: the band goes round the neck where the head sits on the body, not
-        # round the few stitches that close the head
-        ring = max(ring, int(round(float(p.get("neck", 0.5)) * max(cp))))
+        # round the few stitches that close the head - on the last round still `neck` of the widest one, so the
+        # ring fits that round snugly (a ring that size round the closing rounds hung off them like a hoop)
+        need = float(p.get("neck", 0.5)) * max(cp)
+        k = max(i for i, c in enumerate(cp) if c >= need)
+        rr = k + 1
+        entry["at"] = dict(at, round=rr)
+        ring = cp[k]
     ring = _mult(ring + int(p.get("ease", 2)), 2, 18)
     band = [f"ring {ring}", f"even {max(1, int(p.get('rows', 2)))}"]
     # the bib goes on the piece under the band's front: the band's own parent on an upright toy; on a quadruped
     # (band round the head's neck, the head sewn on a horizontal body) the body's chest
-    asm = spec.get("assembly", [])
     bib_on = p.get("bib_on")
     pe = next((e for e in asm if e.get("part") == on), None)
-    root = next((e for e in asm if "on" not in e), {})
-    horizontal = abs(float((root.get("axis") or [0, 1, 0])[1])) < 0.6
     if bib_on is None:
-        bib_on = pe.get("on") if (pe is not None and pe.get("on") and horizontal and rr == "end") else on
+        # (round "end", or any round in the head's lower third: a bib on a quadruped's head is over its face)
+        try:
+            low = rr == "end" or float(rr) >= BIB_LOW_ROUND_FRAC * len(cp)
+        except (TypeError, ValueError):
+            low = False
+        bib_on = pe.get("on") if (pe is not None and pe.get("on") and horizontal and low) else on
     bq = parts.get(bib_on, parent)
     nb = len(counts(bq["rounds"])) if "rounds" in bq else len(cp)
     if bib_on != on:
@@ -299,18 +337,27 @@ def pinafore(p, entry, spec):
     parent = next((q for q in spec.get("parts", []) if q.get("id") == entry.get("on")), None)
     at = entry.get("at", {}) or {}
     R = at.get("round")
-    if parent is None or "rounds" not in parent or not isinstance(R, (int, float)):
-        raise ValueError(f"part {p.get('id')}: preset pinafore needs its assembly entry on a crocheted body with "
-                         f"at.round = the waist round")
+    if parent is None or "rounds" not in parent:
+        raise ValueError(f"part {p.get('id')}: preset pinafore needs its assembly entry on a crocheted body")
     cb = counts(parent["rounds"])
     N = len(cb)
+    if not isinstance(R, (int, float)):
+        # no waist round given: half way up the body, raised so the skirt's hem clears the standing legs
+        yarn = spec.get("yarn", {})
+        R0 = skirt_waist_round(parent["rounds"], [], yarn, frac=PINAFORE_WAIST_FRAC)
+        w0 = _mult(cb[min(max(R0, 2), N - 3) - 1] + int(p.get("ease", 4)), 6, 24)
+        steps = skirt_rounds(w0, int(p.get("hem", int(1.5 * w0))), bool(p.get("ruffle", True)))
+        R = skirt_waist_round(parent["rounds"], steps, yarn, frac=float(p.get("waist_frac", PINAFORE_WAIST_FRAC)))
+        entry["at"] = dict(at, round=R)
     R = int(round(float(R)))
     R = min(max(R, 2), N - 3)
     ease = int(p.get("ease", 4))
     w = _mult(cb[R - 1] + ease, 6, 24)
     # the body above the waist: bodice rounds follow it (worked up = toward the body's last round when it was worked
     # bottom-up with the neck at the end)
-    B = int(p.get("bodice", max(3, min(7, (N - R) // 3))))
+    # the bodice covers the chest up to the armpits (~0.78 of the body's rounds): the straps then run short over
+    # the shoulders instead of long bra-like bands from a low waist band
+    B = int(p.get("bodice", max(3, int(round(PINAFORE_CHEST_FRAC * N)) - R)))
     B = max(1, min(B, N - R - 2))
     bod = [f"ring {w}"]
     for k in range(1, B + 1):
@@ -338,18 +385,32 @@ def pinafore(p, entry, spec):
     return w, bodice, b_entry, face
 
 
-def expand(spec):
+COMPOSITE_PRESETS = ("bandana", "pinafore")   # presets that add pieces bound to each other (band + bib + tie ...)
+
+
+def expand(spec, keep=COMPOSITE_PRESETS):
     """A copy of the spec with every part preset (and standalone `hang: true` draping) turned into plain keys
     (rounds, end, stuff, spoon/dish, flat) and placement defaults on matching assembly entries. Returns the spec
-    unchanged (same content) when it uses no presets or standalone hang."""
+    unchanged (same content) when it uses no presets or standalone hang.
+
+    keep: preset kinds left as presets. By default the composite ones (bandana, pinafore) stay ONE preset in a
+    spec that edits and fits pass along (expanded into loose pieces, later edits moved a bandana's band and bib
+    apart); the build (Toy) expands everything with keep=()."""
     if not any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in spec.get("parts", [])):
         return spec
     out = copy.deepcopy(spec)
     parts = out["parts"]
+    sewn = {e.get("part") for e in out.get("assembly", [])}
+    for p in parts:
+        if p.get("preset") and p["preset"] != "cute_head" and p.get("id") not in sewn:
+            # (a bow with no assembly entry used to vanish from the toy without a word)
+            raise ValueError(f"part {p.get('id')}: preset {p['preset']} has no assembly entry - it is never sewn "
+                             f"on and would be missing from the toy; add {{\"part\": \"{p.get('id')}\", \"on\": ...}}")
     # heads first: ear sizes follow the head
     order = sorted(range(len(parts)), key=lambda i: 0 if parts[i].get("preset") == "cute_head" else 1)
     dish_parts = {}
     hang_parts = set()
+    lop_parts = set()
     wing_parts = set()
     worn_parts = set()
     around_parts = set()
@@ -359,6 +420,8 @@ def expand(spec):
     for i in order:
         p = parts[i]
         kind = p.get("preset")
+        if kind and kind in keep:
+            continue
         if not kind:
             if p.get("hang") and "rounds" in p:
                 # standalone `hang: true` on custom-rounds ears: attach drape bend + hanging defaults automatically
@@ -385,7 +448,8 @@ def expand(spec):
         elif kind == "ear":
             ek = p.get("kind", "round")
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
-            p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length")))
+            p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length"),
+                                              int(np.ceil(LOP_REACH * _head_rounds(out))) if ek == "lop" else 0))
             p.setdefault("end", "open")
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
             # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
@@ -413,6 +477,8 @@ def expand(spec):
                         # turns half way below the seam: the inside still shows in front, but its width no longer
                         # stands across the head (which held a fully untwisted ear a half-width off the cheek)
                         b["relax_mm"] = LOP_RELAX_MM
+                        b["snug"] = True
+                        lop_parts.add(p["id"])
                         if p.get("inner"):
                             b["twist"] = LOP_INNER_TWIST
                     p["bend"] = b
@@ -468,12 +534,20 @@ def expand(spec):
             else:
                 # a puffy 3D bow: one closed tube with a pinched middle (two stuffed loops + a knot), pressed
                 # flat front to back, sewn on by its knot with its loops lying across the head (entry `across`)
+                # (at least BOW_MIN_MAX stitches round: a thinner tube reads as a sausage, not as two loops)
                 hm = _head_max(out)
-                M = int(p.get("max") or max(12, _mult(0.24 * hm, 6, 12)))
-                p.setdefault("rounds", bow_rounds(M, int(p.get("loop", 5)), int(p.get("knot", max(6, M // 2)))))
+                M = max(BOW_MIN_MAX, _mult(float(p.get("max") or BOW_MAX_REL * hm), 6, BOW_MIN_MAX))
+                # the whole bow spans at most BOW_SPAN_REL of the head's width: longer straight loops are cut back
+                y = out.get("yarn", {})
+                span = BOW_SPAN_REL * hm * float(y.get("stitch_mm", 4.0)) / np.pi
+                loop = max(0, int(p.get("loop", 1)))
+                knot = int(p.get("knot", max(6, M // 3)))
+                while loop > 0 and len(bow_rounds(M, loop, knot)) * float(y.get("round_mm", 3.6)) > span:
+                    loop -= 1
+                p.setdefault("rounds", bow_rounds(M, loop, knot))
                 p.setdefault("end", "closed")
                 p.setdefault("stuff", "light")
-                p.setdefault("flatten", 0.45)
+                p.setdefault("flatten", BOW_FLATTEN)
                 bow_parts.add(p["id"])
         elif kind == "bandana":
             entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
@@ -525,12 +599,15 @@ def expand(spec):
             dv = e.get("dir")
             if isinstance(dv, (list, tuple)) and len(dv) == 3:
                 n = float(np.linalg.norm(dv)) or 1.0
-                if dv[1] / n > -0.25:
+                lop = e.get("part") in lop_parts
+                if dv[1] / n > (LOP_DIR_MIN_DOWN if lop else -0.25):
                     # a stale dir from an upright/sideways ear (or a guess): a hanging ear is sewn pointing out and
                     # down from the head; pointing up or straight out it stands off like a wing before it can fall
+                    # (a lop ear: anything more than ~32 deg off straight down, e.g. [0.85, -0.35, 0])
+                    hd = LOP_DIR if lop else HANG_DIR
                     sx = 1.0 if float(dv[0]) >= 0 else -1.0
-                    e["dir"] = [sx * HANG_DIR[0], HANG_DIR[1], HANG_DIR[2]]
-            e.setdefault("dir", list(HANG_DIR))
+                    e["dir"] = [sx * hd[0], hd[1], hd[2]]
+            e.setdefault("dir", list(LOP_DIR if e.get("part") in lop_parts else HANG_DIR))
             e.setdefault("front", [0, -1, 0.45])
             e.setdefault("sink", 2.0)
         if e.get("part") in dish_parts and not e.get("applique"):
@@ -554,6 +631,8 @@ def expand(spec):
             e.setdefault("lift", 1.0)
         if e.get("part") in bow_parts:
             e.setdefault("across", True)
+            if "dir" not in e and "face" not in e:
+                e["lie"] = True                    # (toy.py _place_across: off the crown it lies along the slope)
             e.setdefault("dir", [1, 0, 0])
             e.setdefault("face", [0, 0, 1])
             e.setdefault("sink", 1.2)
