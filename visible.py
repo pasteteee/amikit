@@ -86,6 +86,10 @@ def features(toy, parts):
             continue
         if parent not in eye_hosts or "ear" in name.lower():
             continue
+        if e.get("around") or e.get("wear") or e.get("drape"):
+            # a collar / bandana ring round the neck, a hat or a draped bib is clothing, not a face piece: hidden
+            # under the chin it says nothing about the face (control run 03_corgi_bandana 2026-12-07)
+            continue
         at = e.get("_at") or e.get("at") or {}
         az = at.get("az")
         if az is None or abs(((float(az) + 180) % 360) - 180) > 30:
