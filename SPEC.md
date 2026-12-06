@@ -121,6 +121,28 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   worked down from the chain ring, a bodice `<id>_bodice` worked up from it whose rounds follow the body's counts +
   `ease` (4), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice top in front over
   the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice.
+  `{"preset": "bandana", "colour": "#7fb0e0", "rows": 2, "bib_width": 16, "tie": true}` with ONE assembly entry on
+  the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
+  withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
+  is the neckband (`ring` of the neck's count + `ease` 2, `rows` straight rounds, around the neck), `<id>_bib` a
+  triangle motif (`bib_width` stitches, worked down to the point) sewn edge to edge under the band's lower front
+  edge (`below`: 0 mm gap; on a loaf it lies on the body's chest, `bib_on` to choose another piece) and `<id>_tie`
+  a small leaf knot tail laid at the back (`"tie": false` without). Do not build band, bib and tie by hand;
+  `{"preset": "bow", "colour": "pink", "max": 18, "loop": 3, "knot": 8}` with its entry e.g.
+  `{"part": "bow", "on": "head", "at": {"round": 5, "az": 35}}` — a puffy 3D bow: one closed lightly stuffed tube
+  whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
+  rounds each), pressed flat front to back, facing forward and sewn in by its knot with no air gap
+  (`"flat": true` = the old flat bow of turned rows pinched in the middle);
+  `{"preset": "beanie", "max": 60, "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at":
+  {"round": 1}}` — a domed hat worked from the crown (`max` default head max + 6) with a ribbed cuff of `cuff`
+  rounds; `wear: true` puts it ON the crown (it rests on the head, it is not sunk into it);
+  `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
+  "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
+  `{"preset": "dragon_wing", "rows": 11, "colour": "purple"}` with `{"part": "wing", "on": "body", "at": {"round":
+  0.7 x N, "az": 70}, "mirror": true}` — a half-circle motif of `rows` rows with pointed edging every 4 stitches
+  along the curve, sewn by its straight edge (`attach: "edge"`, spread out and back, facing forward).
+  A skirt / dress / pinafore entry sits at the waist, about half the body's rounds (0.5-0.55 x N on a body worked
+  bottom-up): a waist below the body's lowest third hangs a lampshade over the legs and the toy is flagged.
 - `squash` 0..1: only the opening is pinched into a slit as it is sewn (a duck bill, a bear ear sewn by a pinched
   edge), ramped over the last 3 rounds.
 - `bend` + `"drape": true` (unstuffed open pieces sewn by their end: lop / floppy ears): the piece hangs from its seam under its own weight — its centre line leaves along the entry's `dir`, turns toward gravity (`relax_mm` 14: how soon it gives in, `min_radius_mm` 7: the tightest curve) and lies over the stuffed pieces it meets (`clear_mm`), its length kept; `deg`/`at` only describe it in the pattern («складку не подшивайте, ушко само свисает»). Sew it pointing out from the head's upper side (`dir` ~[1, 0.2, -0.1]); preset `ear` kind `lop` (or `long`/`floppy` + `"hang": true`) writes it all, with a tapered oval-leaf ear. The centre line starts on the head and lifts off it over the fold at the seam (no arch above the head). A pressed ear (spoon, or flatten >= 0.3) folds only across its width, so below the seam it twists until its width lies across the fold: `twist` 0..1 = how far (1: flat against the head - a dog's ear; 0: it keeps facing where the entry's `front` says, its inside showing - a lop bunny's pink inside). Default: 0 when the ear has an `inner` colour zone, else 1; the pattern states it in the drape comment and, for 0, tells the maker to let the inside show.

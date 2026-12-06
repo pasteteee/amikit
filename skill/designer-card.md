@@ -157,21 +157,27 @@ sink 5.
 
 ## 9. Accessories: use these, don't invent primitives
 
+**Garment presets first.** For these items use the preset: one part + ONE assembly entry; the preset writes the
+other pieces, the placement and the written pattern (SPEC.md `preset`). Never rebuild them by hand.
+
+| Item | Part | Assembly entry |
+| --- | --- | --- |
+| Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink", "hem": 90, "bodice": 4}` | `{"part": "dress", "on": "body", "at": {"round": <0.5-0.55 x N>}}` |
+| Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "#7fb0e0"}` | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
+| Bow (puffy 3D loops + knot, faces forward) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 35}}` or on the neck |
+| Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "max": <head max + 6>, "cuff": 2, "colour": "red"}` | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
+| Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body", "at": {"round": <0.5-0.55 x N>}}` (auto `around`) |
+| Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
+| Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "rows": 11, "colour": "purple"}` | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>, "az": 70}, "mirror": true}` |
+
+- A skirt's waist is on the body, about half its rounds up: a waist at the bottom hangs a lampshade over the legs.
+- On a quadruped loaf (horizontal body) nothing goes `around` the body: neckwear sits on the head's neck.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
-- **Collar:** `ring <neck count>` + `shells 7 every 6`, `around: true`. Under a big head: `ring N, +6, shells 9 every 6`.
-- **Bow:** two padded chain-oval loops (`ch 5, 12`, `applique`, `pad` 4-8) at az ±25 + a padded knot, on the
-  BODY just under the head. Not triangles on the head, and not flat rows near an ear.
-- **Bandana / kerchief (unfolded cloth + neck wrap + knot):** build as separate crochet fabric pieces, NEVER painted on the body:
-  1. Neckband: `{"id":"bandana_collar","rounds":["ring 22","even 2"],"end":"open","stuff":"none"}` placed with `around: true`.
-     - On an **upright body** (`axis: [0,1,0]`): place on `body` at `{"round":"end"}`, `dir: [0,-1,0]`.
-     - On a **horizontal / quadruped body** (`axis: [0,0,1]`): NEVER put `around: true` on the horizontal `body` (it wraps vertically around the chest like a hammock!). Place `bandana_collar` on the **lower rounds of `head`** (`on: "head"`, `at: {"round": head_N - 2}`, `around: true`, `dir: [0,-1,0]`)!
-  2. Draped triangle bib: `{"id":"bandana_bib","motif":{"kind":"triangle","width":20,"every":1,"stitch":"sc"}}` placed on the front chest (`body` upper chest on upright body; `body` front pole `{"round":"end"}` on horizontal body) with `applique: true, drape: true, drape_over: true, thick: 1.15, roll: 180, lift: 1.2` (`drape_over` clears the chin & arms, `thick` gives plush 3D crocheted fabric thickness).
-  3. Side/back knot tail: `{"id":"bandana_tail","motif":{"kind":"leaf","chain":5,"tall":"hdc","tip":"none"}}` at `az 108` or back of neck (`az 180`) with `attach: "edge"`.
 - **Furry / flame colour transitions (fox tail tip):** add `"zigzag": {"teeth": 8, "amp": 0.9, "edge": "end"}` to the colour zone for real stitch-by-stitch zigzag transitions.
-- **Worn hat / beanie / hair:** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x the head
-  count, no final decrease. Ears go below the brim, to the side.
+- **Worn hat / hair cap (not a beanie):** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x
+  the head count, no final decrease. Ears go below the brim, to the side.
 - **Held heart:** `{"motif": {"kind": "heart", "rounds": 3}}` applique at the body's middle round, `pad` 11, arms
   `dir [-0.3,-0.5,1]` + `avoid_toward [0,0,1]`.
 - **Strawberry:** pointed (cone-ish rounds), rounded polygon colour zones, 5 satin seeds, a green calyx. Not a red
@@ -192,6 +198,9 @@ sink 5.
   `avoid: true`.
 - **Sitting legs pointing forward:** at a low body round, az 30-40, `dir [0.35,0.05,1]`.
 - **A tail:** up and back (`az` 165, `dir [0.3,-0.1,-1]`, bent up), never at the bottom between the legs.
+- **A quadruped loaf** (body `axis [0,0,1]`, round 1 = the tail end): tail at body round <= 0.25 x N, az 0, never
+  on the middle of the back; paws thick (18+ stitches) and long enough that the belly rides above the floor as in
+  the concept's side view.
 - **A head on a lying body:** upright `dir`. A forward-tilted head turns the face down.
 
 ## 11. If you see this, do that
@@ -206,4 +215,7 @@ sink 5.
 | Eyes small or "dead" | bigger (§7), lower, with a highlight |
 | Accessory reads wrong | the recipe in §9 |
 | Toy floats or rests on a prop or tail | move that piece up or back, or hold the prop at the belly |
+| `LEGS SWALLOWED BY BODY` (flag) | the body sits on the floor: more even rounds on the legs / paws, a wider tube, seat them lower |
+| Tail on the middle of the back (flag) | move it to body round <= 0.25 x N (rear quarter) |
+| Bandana bib apart from the band, straps like a bra | the bandana / pinafore preset (§9) |
 | Two builds in a row worse | go back to the best build and try a different single change |
