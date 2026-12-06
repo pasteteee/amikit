@@ -171,20 +171,22 @@ def beanie_rounds(M, cuff=2):
     return steps
 
 
-def skirt_rounds(waist=36, hem=72, ruffle=True):
+def skirt_rounds(waist=36, hem=72, ruffle=True, length=None):
     """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every third round
     (the fabric falls ~25 degrees off the body: an A-line bell; every other round stands out like a tutu, +6 every
-    round lies flat as a disc), two straight rounds, then the hem: a round of shells (5 dc in one stitch, skip, sc)
-    makes the thick ruffle. Hem 1.4..1.7 x the waist."""
+    round lies flat as a disc), straight rounds, then the hem: a round of shells (5 dc in one stitch, skip, sc)
+    makes the thick ruffle. Hem 1.4..1.7 x the waist, but a skirt is `length` rounds long before the ruffle (default
+    11: mid-thigh on a standing toy, the legs show below it): a wide waist gets fewer increases, not a longer skirt
+    (control run 2026-12-07: a 60-stitch waist grew a 19-round cone that hid the legs)."""
     w = _mult(waist, 6, 24)
-    # the hem stays within 1.4..1.7 x the waist: wider hems (a designer's 72 on a 36 waist) stood out as a tutu
-    # disc in the control runs 2026-12-07, not the concepts' bell that falls to the knees
     lo, hi = _mult(int(np.ceil(1.4 * w / 6)) * 6, 6, w + 12), _mult(int(1.7 * w), 6, w + 12)
     h = min(max(_mult(hem, 6, 24), lo), max(hi, lo))
-    # +6 every third round: the fabric falls ~25 degrees off the body (every other round measured ~40 degrees
-    # with the drape, a tutu); two straight rounds before the ruffle let the bell hang
+    L = max(5, int(length or 11))
+    n_inc = max(1, min((h - w) // 6, (L - 2) // 3))
+    h = w + 6 * n_inc
     steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 3"]
-    steps.append("even 2")
+    used = 2 + 3 * n_inc - 1                   # the ring, its even round, the increase rounds and the evens between
+    steps.append(f"even {max(1, L - used)}")
     if ruffle:
         steps.append("shells 5 every 4")
     return steps
@@ -287,10 +289,11 @@ def expand(spec):
             ek = p.get("kind", "round")
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
             L = p.get("length")
-            if ek == "lop" and not L:
+            if ek == "lop":
                 # a lop bunny's ear hangs from the crown to the shoulder: ~1.1 x the head's rounds (control run
                 # 2026-12-07: 18 rounds on a 30-round head stopped at the cheek and read as stubs / wings)
-                L = int(min(44, max(18, round(1.1 * _head_rounds(out)))))
+                # a designer's own length is kept only when longer: guessed lengths (18) stopped at the eyes
+                L = int(max(int(L or 0), min(44, max(18, round(1.1 * _head_rounds(out))))))
             p.setdefault("rounds", ear_rounds(ek, float(M), L))
             p.setdefault("end", "open")
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
@@ -336,7 +339,7 @@ def expand(spec):
         elif kind in ("skirt", "dress"):
             w = int(p.get("waist", 36))
             h = int(p.get("hem", max(w + 24, 72)))
-            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True))))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True)), p.get("length")))
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             around_parts.add(p["id"])
@@ -346,7 +349,7 @@ def expand(spec):
                 raise ValueError(f"part {p['id']}: preset pinafore has no assembly entry")
             w, bodice, b_entry, face = pinafore(p, entry, out)
             h = int(p.get("hem", int(1.5 * w)))
-            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True))))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True)), p.get("length")))
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             around_parts.add(p["id"])

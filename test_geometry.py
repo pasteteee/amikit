@@ -159,6 +159,9 @@ class TestControlRunDefaults(unittest.TestCase):
         c = counts(presets.skirt_rounds(36, 72))[:-1]          # without the shell ruffle round
         self.assertLessEqual(max(c), 1.7 * 36 + 1)
         self.assertGreaterEqual(max(c), 1.4 * 36)
+        self.assertLessEqual(len(c), 12)                        # mid-thigh, legs show below
+        wide = counts(presets.skirt_rounds(60, 90))[:-1]
+        self.assertLessEqual(len(wide), 12)                     # a wide waist: fewer increases, not a longer cone
         self.assertLessEqual(max(np.diff(c)), 6)
         grow = [i for i in range(1, len(c)) if c[i] > c[i - 1]]
         self.assertTrue(all(b - a >= 3 for a, b in zip(grow, grow[1:])), "increase rounds closer than every third")
