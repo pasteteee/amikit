@@ -278,5 +278,189 @@ class PresetTests(unittest.TestCase):
         self.assertGreater(2 * b.rb.max() / H(b), 1.05)                         # still wider than tall
 
 
+class SculptAndGarmentTests(unittest.TestCase):
+    def test_sculpt_widens_cheeks_and_roundtrips(self):
+        base = {"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 5", "dec 6 to 6"], "end": "closed"}
+        sc = dict(base, sculpt=[{"at": {"round": 11.0, "az": 75}, "radii": [3.5, 42], "mm": 5.0,
+                                 "mirror": True, "kind": "cheek"}])
+        p0 = PieceDef("head", base, YARN)
+        p1 = PieceDef("head", sc, YARN)
+        th = np.array([np.radians(75.0)])
+        t = np.array([10.5])
+        r0 = float(np.hypot(*p0.local_points(t, th)[0, :2]))
+        r1 = float(np.hypot(*p1.local_points(t, th)[0, :2]))
+        self.assertGreater(r1 - r0, 3.5)
+
+    def test_cup_deepens_spoon_ear(self):
+        ear0 = PieceDef("ear", {"rounds": ["mr 5", "10", "15", "20", "even 3"], "end": "open",
+                                "stuff": "light", "spoon": 0.5}, YARN)
+        ear1 = PieceDef("ear", {"rounds": ["mr 5", "10", "15", "20", "even 3"], "end": "open",
+                                "stuff": "light", "spoon": 0.5, "cup": 0.85}, YARN)
+        t = np.full(64, 4.5)
+        th = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+        x0 = ear0.local_points(t, th)[:, 0]
+        x1 = ear1.local_points(t, th)[:, 0]
+        self.assertGreater(float(np.ptp(x1)), float(np.ptp(x0)) + 1.5)
+
+    def test_guide_fox_benchmark_pattern_roundtrip(self):
+        spec = json.loads((HERE / "toys" / "guide_fox.json").read_text(encoding="utf-8-sig"))
+        toy = Toy(spec)
+        parts = toy.build(ku=3, kv=2)
+        self.assertTrue(len(parts) >= 10)
+        self.assertFalse(any(f.startswith("face: ") or f.startswith("ground:") for f in toy.flags), toy.flags)
+        with tempfile.TemporaryDirectory() as d:
+            model = write_patterns(toy, d)
+            en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+            ru = (Path(d) / "PATTERN_RU.md").read_text(encoding="utf8")
+        for p in model["parts"]:
+            self.assertEqual(p["check"] + p.get("self_check", []), [], p["id"])
+        self.assertIn("чашечка", ru)
+        self.assertIn("Утяжка глазниц", ru)
+        spec2, _ = to_spec(en)
+        h2 = next(p for p in spec2["parts"] if p["id"] == "head")
+        e2 = next(p for p in spec2["parts"] if p["id"] == "ear")
+        eye2 = next(f for f in spec2["face"] if f["type"] == "safety_eye")
+        self.assertTrue(bool(h2.get("sculpt")))
+        self.assertAlmostEqual(float(e2.get("cup", 0)), 0.52, delta=0.02)
+        self.assertAlmostEqual(float(eye2.get("sculpt_mm", 0)), 3.2, delta=0.1)
+
+    def test_around_collar_on_horizontal_body_flags(self):
+        spec = {
+            "name": "flag_test",
+            "yarn": {"stitch_mm": 3.5, "round_mm": 3.5},
+            "colours": {"orange": "#d97a3a", "green": "#4a7a4a", "black": "#111111"},
+            "parts": [
+                {"id": "body", "rounds": ["mr 6", "12", "18", "even 6", "dec 6 to 6"], "end": "closed", "colour": "orange"},
+                {"id": "collar", "rounds": ["ring 24", "even 2"], "end": "open", "stuff": "none", "colour": "green"},
+                {"id": "muzzle", "rounds": ["mr 6", "12", "even 2"], "end": "open", "colour": "orange"},
+            ],
+            "assembly": [
+                {"part": "body", "name": "body", "axis": [0, 0, 1]},
+                {"part": "collar", "name": "collar", "on": "body", "at": {"round": 8}, "around": True, "dir": [0, -1, 0]},
+                {"part": "muzzle", "name": "muzzle", "on": "body", "at": {"round": "end"}, "dir": [0, 0, 1]},
+            ],
+            "face": [
+                {"type": "stitch", "on": "muzzle", "colour": "black",
+                 "points": [[2.2, 180], [2.4, 90], [2.0, 50]], "mirror": True},
+            ],
+        }
+        toy = Toy(spec)
+        toy.build(ku=2, kv=2)
+        self.assertTrue(any("perpendicular" in f for f in toy.flags), toy.flags)
+        self.assertTrue(any("bull-ring" in f for f in toy.flags), toy.flags)
+
+    def test_drape_thick_outward_and_high_neck_open_rim(self):
+        spec = json.loads((HERE / "toys" / "guide_fox.json").read_text(encoding="utf-8-sig"))
+        toy = Toy(spec)
+        parts = toy.build(ku=3, kv=2)
+        bib = next(m for m in parts if m["name"] == "bandana_bib")
+        V, Tt, AMP = bib["V"], bib["T"], bib["AMP"]
+        # High-neck drape on open-neck body must never step over the open rim and fold down the chest
+        self.assertGreater(float(V[:, 1].min()), 44.0)
+        # Front layer must sit strictly outside the back layer on chest bands, and border tube has stitch relief
+        n_front = int(len(bib["V"]) - (len(bib["V"]) - int(np.sum(AMP > 0))))  # front + rim both > 0
+        self.assertGreater(n_front, 1000)
+        # Verify paired front layer sits strictly outside back layer on front chest bands
+        n_back = int(np.sum(AMP == 0))
+        Vf = V[:n_back]
+        Vb = V[n_back : 2 * n_back]
+        center = (np.abs(Vf[:, 0]) < 4.0) & (Vf[:, 1] > 52.0) & (Vf[:, 1] < 62.0) & (Vf[:, 2] > 14.0)
+        self.assertTrue(bool(np.any(center)))
+        self.assertGreater(float(Vf[center, 2].mean()), float(Vb[center, 2].mean()) + 1.0)
+
+    def test_duplicate_draped_applique_zfight_flags(self):
+        spec = {
+            "name": "dup_drape_test",
+            "yarn": {"stitch_mm": 3.5, "round_mm": 3.5},
+            "colours": {"orange": "#d97a3a", "green": "#4a7a4a", "sage": "#8c9c74"},
+            "parts": [
+                {"id": "body", "rounds": ["mr 6", "12", "18", "24", "even 8", "18"], "end": "open", "colour": "orange"},
+                {"id": "bib1", "motif": {"kind": "triangle", "width": 10, "every": 1, "stitch": "sc"}, "colour": "green"},
+                {"id": "bib2", "motif": {"kind": "triangle", "width": 10, "every": 1, "stitch": "sc"}, "colour": "sage"},
+            ],
+            "assembly": [
+                {"part": "body", "name": "body", "axis": [0, 1, 0]},
+                {"part": "bib1", "name": "bib1", "on": "body", "at": {"round": 10, "az": 0},
+                 "applique": True, "drape": True, "roll": 180, "lift": 1.5, "thick": 1.0},
+                {"part": "bib2", "name": "bib2", "on": "body", "at": {"round": 10.5, "az": 5},
+                 "applique": True, "drape": True, "roll": 180, "lift": 1.6, "thick": 1.0},
+            ],
+        }
+        toy = Toy(spec)
+        toy.build(ku=2, kv=2)
+        self.assertTrue(any("overlap" in f.lower() or "z-fighting" in f.lower() for f in toy.flags), toy.flags)
+
+    def test_garment_presets_and_wrap_around_solids(self):
+        spec = {
+            "name": "garment_presets_test",
+            "yarn": {"stitch_mm": 3.2, "round_mm": 2.9},
+            "colours": {"cream": "#f4e7d0", "pink": "#e09aa5", "yellow": "#eab144", "mint": "#8cd1b4"},
+            "parts": [
+                {"id": "body", "rounds": ["mr 6", "inc 6 to 36", "even 8", "dec 6 to 24"], "end": "open", "colour": "cream"},
+                {"id": "head", "preset": "cute_head", "max": 48, "colour": "cream"},
+                {"id": "arm", "rounds": ["mr 6", "12", "even 5"], "end": "open", "colour": "cream"},
+                {"id": "hat", "preset": "beanie", "max": 54, "cuff": 2, "colour": "yellow"},
+                {"id": "skirt", "preset": "skirt", "waist": 36, "hem": 60, "ruffle": True, "colour": "pink"},
+                {"id": "collar", "preset": "collar", "ring": 28, "rows": 2, "rib": True, "colour": "mint"},
+                {"id": "wing", "preset": "dragon_wing", "rows": 10, "colour": "mint"},
+            ],
+            "assembly": [
+                {"part": "body", "axis": [0, 1, 0]},
+                {"part": "skirt", "on": "body", "at": {"round": 10}},
+                {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 6},
+                {"part": "arm", "on": "body", "at": {"round": 12, "az": 70}, "dir": [0.4, -0.8, 0.3], "mirror": True},
+                {"part": "hat", "on": "head", "at": {"round": 1, "az": 0}},
+                {"part": "collar", "on": "body", "at": {"round": "end"}},
+                {"part": "wing", "on": "body", "at": {"round": 12, "az": 72}, "mirror": True},
+            ],
+        }
+        toy = Toy(spec)
+        parts = toy.build(ku=2, kv=2)
+        names = {m["name"] for m in parts}
+        self.assertTrue({"hat", "skirt", "collar", "wing_L", "wing_R"}.issubset(names))
+        # Worn beanie crown must sit snugly on the head (never hover > 10 mm)
+        self.assertFalse(any("hovers" in f for f in toy.flags), toy.flags)
+        # Skirt placed BEFORE arms in assembly must still clear body/arms after _wrap_around_solids
+        skirt_v = next(m["V"] for m in parts if m["name"] == "skirt")
+        sd_body, _, _ = toy.inst["body"].signed_distance(skirt_v)
+        self.assertGreater(float(np.percentile(sd_body, 15)), 0.0)
+
+    def test_edit_preset_replaces_rounds_and_standalone_hang_and_bow(self):
+        from amikit import edit
+        spec = {
+            "name": "edit_preset_test",
+            "yarn": {"stitch_mm": 3.5, "round_mm": 3.2},
+            "colours": {"cream": "#f4e7d0", "pink": "#e09aa5"},
+            "parts": [
+                {"id": "head", "preset": "cute_head", "max": 48, "colour": "cream"},
+                {"id": "ear", "rounds": ["mr 6", "12", "even 3"], "end": "open", "colour": "cream"},
+                {"id": "ear2", "rounds": ["mr 6", "12", "even 8", "10"], "end": "open", "hang": True, "colour": "cream"},
+                {"id": "bow", "preset": "bow", "width": 9, "rows": 5, "colour": "pink"},
+            ],
+            "assembly": [
+                {"part": "head", "axis": [0, 1, 0]},
+                {"part": "ear", "on": "head", "at": {"round": 5, "az": 75}, "mirror": True},
+                {"part": "ear2", "on": "head", "at": {"round": 6, "az": 78}, "mirror": True},
+                {"part": "bow", "on": "head", "at": {"round": 4, "az": 55}},
+            ],
+        }
+        # Edit existing ear (which already had rounds!) to use preset lop: stale rounds must be replaced
+        new_spec, rep = edit.apply(spec, [
+            {"op": "set", "path": "parts.ear.preset", "value": "ear"},
+            {"op": "set", "path": "parts.ear.kind", "value": "lop"},
+            {"op": "set", "path": "parts.ear.length", "value": 16},
+        ])
+        ear = next(p for p in new_spec["parts"] if p["id"] == "ear")
+        ear2 = next(p for p in new_spec["parts"] if p["id"] == "ear2")
+        bow = next(p for p in new_spec["parts"] if p["id"] == "bow")
+        self.assertTrue(ear.get("bend", {}).get("drape"), ear)
+        self.assertGreaterEqual(len(ear["rounds"]), 8)
+        self.assertTrue(ear2.get("bend", {}).get("drape"), ear2)
+        self.assertIn("flat", bow)
+        self.assertAlmostEqual(bow.get("pinch", 0), 0.72, places=2)
+        bow_e = next(e for e in new_spec["assembly"] if e["part"] == "bow")
+        self.assertTrue(bow_e.get("conform"), bow_e)
+
+
 if __name__ == "__main__":
     unittest.main()

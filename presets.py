@@ -23,7 +23,7 @@ import copy
 
 import numpy as np
 
-PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang")
+PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
@@ -33,8 +33,8 @@ EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon
 INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.38}
 # a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it arches gently
 # off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
-HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 8.5, "toward": [0.18, -1.0, 0.06]}
-HANG_DIR = [1.0, 0.22, -0.02]
+HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 5.5, "toward": [0.12, -1.0, 0.04]}
+HANG_DIR = [0.72, -0.68, 0.02]
 
 
 def _mult(x, k, lo):
@@ -92,8 +92,20 @@ def ear_rounds(kind, M, length=None):
         M = _mult(M, 6, 18)
         return ["mr 6", f"inc 6 to {M}", "even 1", str(M * 7 // 8), str(M * 3 // 4)]
     if kind == "pointed":
-        M = 4 + 3 * max(3, int(round((M - 4) / 3)))
-        return ["mr 4", f"inc 3 to {M}", "even 1"]
+        # Soft rounded-tip almond/triangular ear (fox, cat): starts at mr 6 (never needle-sharp lynx spike),
+        # with alternating even rounds in the middle so height matches ~1.05-1.15x spoon-pressed base width.
+        M = max(12, 6 + 3 * int(round((M - 6) / 3)))
+        steps = ["mr 6"]
+        n = 6
+        while n + 3 <= M:
+            n += 3
+            steps.append(str(n))
+            if n < M and n in (12, 18, 24):
+                steps.append(str(n))
+        if n < M:
+            steps.append(str(M))
+        steps.append("even 1")
+        return steps
     if kind == "long":
         M = _mult(M, 6, 12)
         L = int(length or 9)
@@ -138,11 +150,34 @@ def _head_max(spec):
     return 48
 
 
+def beanie_rounds(M, cuff=2):
+    """A cozy rounded-dome knit beanie hat (`wear: true`): never a flat pancake plate! Starts mr 6 -> gradual dome
+    increases -> 4 straight wall rounds -> ribbed cuff."""
+    M = _mult(M, 6, 36)
+    top = max(24, M - 12)
+    even = 4 if M >= 48 else 3
+    steps = ["mr 6", f"inc 6 to {top}", f"inc 6 to {M} every 2", f"even {even}"]
+    if int(cuff or 0) > 0:
+        steps.append(f"rib {M} x{int(cuff)}")
+    return steps
+
+
+def skirt_rounds(waist=36, hem=72, ruffle=True):
+    """A full flaring bell/pinafore skirt (`around: true`): hugs the waist and bells smoothly out over the hips."""
+    w = _mult(waist, 6, 24)
+    h = max(w + 24, _mult(hem, 6, 54))
+    mid = _mult((w + h) // 2, 6, w + 12)
+    steps = [f"ring {w}", "even 2", f"inc 6 to {mid}", "even 1", f"inc 6 to {h} every 2", "even 1"]
+    if ruffle:
+        steps.append("shells 5 every 4")
+    return steps
+
+
 def expand(spec):
-    """A copy of the spec with every part preset turned into plain keys (rounds, end, stuff, spoon/dish) and the
-    dish placement defaults on the assembly entries of round ears. Returns the spec unchanged (same content) when
-    it uses no presets."""
-    if not any(isinstance(p, dict) and "preset" in p for p in spec.get("parts", [])):
+    """A copy of the spec with every part preset (and standalone `hang: true` draping) turned into plain keys
+    (rounds, end, stuff, spoon/dish, flat) and placement defaults on matching assembly entries. Returns the spec
+    unchanged (same content) when it uses no presets or standalone hang."""
+    if not any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in spec.get("parts", [])):
         return spec
     out = copy.deepcopy(spec)
     parts = out["parts"]
@@ -150,10 +185,27 @@ def expand(spec):
     order = sorted(range(len(parts)), key=lambda i: 0 if parts[i].get("preset") == "cute_head" else 1)
     dish_parts = {}
     hang_parts = set()
+    wing_parts = set()
+    worn_parts = set()
+    around_parts = set()
+    bow_parts = set()
     for i in order:
         p = parts[i]
         kind = p.get("preset")
         if not kind:
+            if p.get("hang") and "rounds" in p:
+                # standalone `hang: true` on custom-rounds ears: attach drape bend + hanging defaults automatically
+                p.setdefault("end", "open")
+                p.setdefault("stuff", "light")
+                if "spoon" not in p and "dish" not in p:
+                    p["spoon"] = 0.38
+                hang_parts.add(p["id"])
+                if "bend" not in p:
+                    from .rounds import expand as _exp
+                    b = dict(HANG_BEND); b["at"] = len(_exp(p["rounds"]))
+                    b["toward"] = list(HANG_BEND["toward"])
+                    p["bend"] = b
+                p.pop("hang", None)
             continue
         if kind == "cute_head":
             if p.get("crown") == "round":
@@ -195,9 +247,45 @@ def expand(spec):
                 c = counts(p["rounds"])
                 R = (c.index(max(c)) + 1) * float(out.get("yarn", {}).get("round_mm", 3.6))
                 dish_parts[p["id"]] = round(0.55 * R, 1)     # half the lower rim sunk into the head, as sewn
+        elif kind == "beanie":
+            M = int(p.get("max") or (_head_max(out) + 6))
+            cuff = int(p.get("cuff", 2))
+            p.setdefault("rounds", beanie_rounds(M, cuff=cuff))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            worn_parts.add(p["id"])
+        elif kind in ("skirt", "dress"):
+            w = int(p.get("waist", 36))
+            h = int(p.get("hem", max(w + 24, 72)))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True))))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+        elif kind == "bow":
+            # a real crocheted plush bow worked flat in turned rows and pinched tightly in the middle
+            p.setdefault("flat", {"width_st": max(6, int(p.get("width", 9))), "rows": max(3, int(p.get("rows", 5)))})
+            p.setdefault("pinch", float(p.get("pinch", 0.72)))
+            bow_parts.add(p["id"])
+        elif kind == "collar":
+            ring_n = _mult(int(p.get("ring", 36)), 2, 18)
+            rows_n = max(1, int(p.get("rows", 3)))
+            if p.get("rib", True):
+                p.setdefault("rounds", [f"ring {ring_n}", f"rib {ring_n} x{rows_n}"])
+            else:
+                p.setdefault("rounds", [f"ring {ring_n}", f"even {rows_n}"])
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+        elif kind == "dragon_wing":
+            rows_n = max(6, int(p.get("rows", 11)))
+            p.setdefault("motif", {"kind": "half_circle", "rows": rows_n,
+                                   "edging": {"kind": "point", "every": 4, "length": 5, "where": "curve"}})
+            wing_parts.add(p["id"])
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, collar, dragon_wing, bow)")
         for k in PRESET_KEYS:
+            if k == "pinch" and "flat" in p:
+                continue
             p.pop(k, None)
     for e in out.get("assembly", []):
         if e.get("part") in hang_parts and not e.get("applique"):
@@ -208,4 +296,19 @@ def expand(spec):
             e.setdefault("attach", "edge")
             e.setdefault("face", [0.1, 0.25, 1.0])
             e.setdefault("sink", dish_parts[e["part"]])
+        if e.get("part") in worn_parts:
+            e.setdefault("wear", True)
+            e.setdefault("pad", 1.2)
+            e.setdefault("dir", [0, -1, 0.08])
+        if e.get("part") in around_parts:
+            e.setdefault("around", True)
+            e.setdefault("dir", [0, -1, 0])
+        if e.get("part") in wing_parts:
+            e.setdefault("attach", "edge")
+            e.setdefault("dir", [0.95, 0.25, -0.20])
+            e.setdefault("face", [0.10, 0.15, 0.98])
+            e.setdefault("sink", 2.0)
+        if e.get("part") in bow_parts:
+            e.setdefault("conform", True)
+            e.setdefault("lift", 1.0)
     return out

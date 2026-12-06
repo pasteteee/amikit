@@ -69,7 +69,7 @@ void main(){
     hpx = sy.x;
     yarn_var = sy.y;
     fiber_fuzz = sy.z;
-    float hw = v_amp * 1.15 * (hpx - 0.45);
+    float hw = v_amp * 1.14 * (hpx - 0.46);
     vec3 dpdx = dFdx(v_pos), dpdy = dFdy(v_pos);
     float dhdx = dFdx(hw), dhdy = dFdy(hw);
     vec3 r1 = cross(dpdy, Nb), r2 = cross(Nb, dpdx);
@@ -87,22 +87,32 @@ void main(){
   vec3 sky = vec3(0.95,0.95,0.99)*0.54; vec3 gnd = vec3(0.88,0.82,0.75)*1.04;   // warm creamy studio bounce
   vec3 amb = mix(gnd, sky, N.y*0.5+0.5);
   if(v_mat < 0.5 || v_mat > 2.5){
-    // hand-crocheted cotton / wool yarn: deep cozy stitch pockets, wrapped diffuse, velvet fuzz sheen (no plastic spec)
-    float cav = (v_mat < 0.5) ? mix(0.56, 1.0, smoothstep(0.04, 0.76, hpx)) : 1.0;
-    float wrap = 0.58;
+    // plush velvet / milk-cotton amigurumi yarn: broad Charlie-like fuzzy grazing sheen,
+    // warm subsurface-scattered stitch pockets (never muddy grey), and tactile micro-fiber fuzz
+    float cav = (v_mat < 0.5) ? mix(0.67, 1.0, smoothstep(0.04, 0.74, hpx)) : 1.0;
+    float wrap = 0.75;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+wrap)/(1.0+wrap), 0.0);
     float ndv = max(dot(N,V), 0.0);
-    // fuzzy wool grazing sheen (retro-reflective cotton fibers along the silhouette & stitch crowns)
-    float fres = pow(1.0 - ndv, 2.35);
-    float crown = (v_mat < 0.5) ? smoothstep(0.35, 0.95, hpx) : 1.0;
-    float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.8) * fres;
+    // broad velvety peach-fuzz sheen across curved plush surfaces (cheeks, ears, paws, tail)
+    float fres = pow(1.0 - ndv, 1.65);
+    float rim_fres = pow(1.0 - ndv, 2.5);
+    float crown = (v_mat < 0.5) ? smoothstep(0.22, 0.88, hpx) : 1.0;
+    float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.4) * rim_fres;
+    // multi-scale plush fiber fuzz (visible fuzzy chenille/cotton nap)
+    float nap = (v_mat < 0.5) ? (vnoise(v_uv * 24.0) * 0.6 + vnoise(v_uv * 52.0) * 0.4) : 0.5;
     vec3 yalb = alb * ((v_mat < 0.5) ? yarn_var : 1.0);
-    vec3 cav_tint = mix(yalb * vec3(0.92, 0.85, 0.80) * 0.52, vec3(1.0), smoothstep(0.05, 0.72, hpx));
-    col = yalb * (keyc*dk*sh + fillc*df + amb*mix(1.0, ao, 0.62)*1.22) * cav * mix(vec3(1.0), cav_tint, 0.25);
-    vec3 fuzz_col = mix(yalb, vec3(1.0, 0.97, 0.93), 0.34);
-    col += fuzz_col * (fres * (0.19 + 0.09 * fiber_fuzz) * crown * ao + rim * rimc * 0.34 * ao);
-    col *= mix(1.0, ao, 0.16);
+    // warm subsurface bounce in stitch crevices (saturated warm shadow instead of grey clay)
+    vec3 sss_pocket = mix(yalb * yalb * vec3(1.15, 0.98, 0.88) + yalb * 0.35, vec3(1.0), smoothstep(0.06, 0.74, hpx));
+    vec3 light = keyc*dk*sh + fillc*df + amb*mix(1.0, ao, 0.48)*1.28;
+    col = yalb * light * cav * mix(vec3(1.0), sss_pocket, 0.22);
+    // plush velvet sheen tinted warmly toward the yarn + soft cream fiber tips
+    vec3 fuzz_col = mix(yalb * 1.18 + vec3(0.06, 0.04, 0.03), vec3(1.0, 0.97, 0.92), 0.46);
+    col += fuzz_col * (fres * (0.34 + 0.16 * nap + 0.08 * fiber_fuzz) * (0.45 + 0.55 * crown) * ao
+                       + rim * rimc * 0.46 * ao);
+    // subtle soft top-down plush velvet lift on stitch crowns
+    col += fuzz_col * (0.045 * crown * (0.5 + 0.5 * nap) * dk * sh);
+    col *= mix(1.0, ao, 0.12);
   } else if(v_mat < 1.5){
     // glossy plastic (safety eyes, noses)
     float dk = max(dot(N,key_dir),0.0);
@@ -166,66 +176,73 @@ float vnoise(vec2 p){
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Single-crochet stitch with 3-ply Z-twist yarn strands, top loop bar, organic per-stitch variation & wool fiber grain
+// Plump interlocking yarn-under amigurumi single-crochet stitch (organic crossed yarn strands +
+// angled horizontal top loop, NO rectangular waffle grid and NO harsh dark fish-scale trenches).
 // Returns vec3(height 0..1, albedo_variation, fiber_fuzz)
 vec3 stitch_yarn(vec2 cell, vec2 fuv){
   float r1 = hash21(cell) - 0.5;
   float r2 = hash21(cell + vec2(19.7, 7.3)) - 0.5;
+  // subtle organic hand-tension wave along the row so rows never read as a rigid CAD waffle grid
+  float wave = 0.045 * sin(fuv.x * 6.2831853 + r1 * 2.5);
   float fu = clamp(fuv.x + r1 * 0.045, 0.0, 1.0);
-  float fv = clamp(fuv.y + r2 * 0.032, 0.0, 1.0);
+  float fv = clamp(fuv.y + wave + r2 * 0.032, 0.0, 1.0);
   float h = 0.0;
-  float ply = 0.0;
-  float grain = 0.0;
+  float ply = 0.5;
+  float grain = 0.5;
 
-  // 1) Two plump V-legs of the single-crochet post
+  // 1) Two plump interlocking crossed yarn legs (real yarn-under X-stitch, wider & rounder at mid-post)
   for(int k = 0; k < 2; k++){
     float sg = (k == 0) ? -1.0 : 1.0;
-    vec2 p0 = vec2(0.50 + sg * 0.09, 0.13);
-    vec2 p1 = vec2(0.50 + sg * 0.35, 0.84);
+    vec2 p0 = vec2(0.50 - sg * 0.25, 0.16);
+    vec2 p1 = vec2(0.50 + sg * 0.29, 0.80);
     vec2 d = p1 - p0;
     float L2 = dot(d, d);
-    float px = fu - p0.x, py = (fv - p0.y) * 0.94;
-    float s = clamp((px * d.x + py * d.y * 0.94) / L2, 0.0, 1.0);
-    float qx = px - s * d.x, qy = py - s * d.y * 0.94;
+    float px = fu - p0.x, py = (fv - p0.y) * 0.95;
+    float s = clamp((px * d.x + py * d.y * 0.95) / L2, 0.0, 1.0);
+    float qx = px - s * d.x, qy = py - s * d.y * 0.95;
     vec2 perp = normalize(vec2(-d.y, d.x));
     float across = qx * perp.x + qy * perp.y;
     float dist = sqrt(qx * qx + qy * qy);
-    float leg = clamp(1.0 - (dist / 0.295) * (dist / 0.295), 0.0, 1.0);
-    float prof = pow(leg, 0.48) * (0.78 + 0.22 * sin(3.14159265 * s)) * ((k == 1) ? 1.03 : 0.98);
-    float twist = sin(s * 20.0 + across * 24.0 + r1 * 4.0) * 0.5 + 0.5;
-    float micro = vnoise(vec2(s * 16.0 + cell.x * 3.1, across * 32.0 + cell.y * 5.7));
+    float leg = clamp(1.0 - (dist / 0.38) * (dist / 0.38), 0.0, 1.0);
+    // upper crossing strand rides subtly prouder over the lower strand (true 3D yarn overlap)
+    float over = (k == 1) ? (1.04 - 0.05 * abs(s - 0.5)) : (0.95 + 0.06 * abs(s - 0.5));
+    float prof = pow(leg, 0.44) * (0.78 + 0.22 * sin(3.14159265 * s)) * over;
+    float twist = sin(s * 17.0 + across * 21.0 + r1 * 4.5) * 0.5 + 0.5;
+    float micro = vnoise(vec2(s * 18.0 + cell.x * 3.1, across * 34.0 + cell.y * 5.7));
     if(prof > h){
       h = prof;
-      ply = twist * leg;
-      grain = micro * leg;
+      ply = twist * leg + 0.5 * (1.0 - leg);
+      grain = micro * leg + 0.5 * (1.0 - leg);
     }
   }
 
-  // 2) Angled top-loop bar across the top of the row
+  // 2) Angled interlocking top-loop chain bar wrapping across the stitch head
   {
-    vec2 p0 = vec2(0.06, 0.86);
-    vec2 p1 = vec2(0.94, 0.91);
+    vec2 p0 = vec2(0.02, 0.83);
+    vec2 p1 = vec2(0.98, 0.91);
     vec2 d = p1 - p0;
     float L2 = dot(d, d);
     float px = fu - p0.x, py = fv - p0.y;
     float s = clamp((px * d.x + py * d.y) / L2, 0.0, 1.0);
     float qx = px - s * d.x, qy = py - s * d.y;
     float dist = sqrt(qx * qx + qy * qy);
-    float bar = clamp(1.0 - (dist / 0.165) * (dist / 0.165), 0.0, 1.0);
-    float bprof = pow(bar, 0.50) * 0.86 * (0.88 + 0.12 * sin(3.14159265 * s));
-    float btwist = sin(s * 22.0 + qy * 28.0 + r2 * 4.0) * 0.5 + 0.5;
+    float bar = clamp(1.0 - (dist / 0.20) * (dist / 0.20), 0.0, 1.0);
+    float bprof = pow(bar, 0.52) * 0.90 * (0.85 + 0.15 * sin(3.14159265 * s));
+    float btwist = sin(s * 22.0 + qy * 26.0 + r2 * 4.0) * 0.5 + 0.5;
     if(bprof > h){
       h = bprof;
-      ply = btwist * bar;
-      grain = vnoise(vec2(s * 18.0 + cell.x * 2.3, qy * 34.0 + cell.y * 4.1)) * bar;
+      ply = btwist * bar + 0.5 * (1.0 - bar);
+      grain = vnoise(vec2(s * 17.0 + cell.x * 2.3, qy * 32.0 + cell.y * 4.1)) * bar + 0.5 * (1.0 - bar);
     }
   }
 
-  float env = pow(sin(3.14159265 * clamp(fuv.y, 0.0, 1.0)), 0.42);
-  float base_h = 0.27 * (1.0 - env) + h * env + 0.22 * env * (1.0 - h);
-  float final_h = clamp(base_h + (ply - 0.5) * 0.135 + (grain - 0.5) * 0.075, 0.0, 1.0);
-  float var_col = 1.0 + r1 * 0.055 + (ply - 0.5) * 0.055 + (grain - 0.5) * 0.045;
-  return vec3(final_h, var_col, grain);
+  // Organic puffy plush yarn envelope (fuzzy fibers soften crevices, no rigid grid seams)
+  float env = pow(sin(3.14159265 * clamp(fv, 0.0, 1.0)), 0.30);
+  float fuzz = vnoise(vec2(fu * 16.0 + cell.x * 5.3, fv * 16.0 + cell.y * 7.1));
+  float base_h = 0.32 * (1.0 - env) + h * (0.42 + 0.58 * env) + 0.18 * env * (1.0 - h);
+  float final_h = clamp(base_h + (ply - 0.5) * 0.105 + (grain - 0.5) * 0.085 + (fuzz - 0.5) * 0.065, 0.0, 1.0);
+  float var_col = 1.0 + r1 * 0.042 + (ply - 0.5) * 0.040 + (fuzz - 0.5) * 0.055;
+  return vec3(final_h, var_col, mix(grain, fuzz, 0.55));
 }
 """
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL)

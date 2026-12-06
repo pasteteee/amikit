@@ -112,9 +112,12 @@ sink 5.
 
 ## 7. Faces
 
-- **Eyes:** safety eyes with `highlight: true`, 12-15 mm on 54-60 st heads, 13-20 mm on 60-72 st heads. Eye size is
+- **Eyes & face sculpting:** safety eyes with `highlight: true`, 12-15 mm on 54-60 st heads, 13-20 mm on 60-72 st heads. Eye size is
   ~0.19-0.20 of the face width, about one eye diameter apart (az ±22-31), at ~0.55-0.62 of the head's rounds from
-  the crown. Keep `sink` ≤ 0.6.
+  the crown. Keep `sink` ≤ 0.6. Add `"sculpt_mm": 2.5..3.2` for real needle-sculpted eye sockets (утяжка) so eyes sit
+  cozy and deep instead of popping out, and warm `"iris"` (e.g. chestnut brown `#6e3919`, `pupil: 0.68`) + delicate
+  arched embroidered eyebrows above the eyes for lively friendly emotion.
+- **Puffy cheeks / soft snout:** use part `"sculpt"` on the head (e.g. `[{"at":{"round":16,"az":70},"radii":[5.5,48],"mm":4.4,"mirror":true,"kind":"cheek"},{"at":{"round":16,"az":0},"radii":[3.5,28],"mm":2.6,"kind":"snout"}]`) for pear-cheeked fox/cat/doll heads instead of a rigid sphere.
 - **Teddy muzzle:**
   ```json
   {"id": "muzzle", "rounds": ["ch 4", "14", "20", "even 2"], "end": "open", "stuff": "light"}
@@ -127,6 +130,9 @@ sink 5.
 - **Don't:**
   - a satin triangle mouth (reads as a nose);
   - a narrow V (reads as a pendant);
+  - a smile on a forward-pointing `muzzle` using `az 0` or `az ±40` (on a muzzle, `az 0` is TOP where the nose sits
+    and `az 180` is BOTTOM — draw the smile ONLY at `az 145..180..-145`, e.g. `[[0.8, 180], [1.6, 180]]` + mirrored
+    `[[1.6, 180], [2.0, 162], [1.8, 145]]`, never wrapping over the top like a bull ring!);
   - dash nostrils (read as eyes);
   - eyes on the muzzle's rim (a frown);
   - eyes inside a same-colour patch (they vanish).
@@ -138,7 +144,7 @@ sink 5.
 | --- | --- | --- |
 | Round (bear, mouse, panda) | `{"rounds": ["mr 6", "12", "18", "even 1", "dec 6 to 6"], "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": true, "colour": "tan"}]}` | `{"at": {"round": 6.5, "az": 72}, "dir": [0.68, 0.95, 0], "mirror": true, "attach": "edge", "face": [0.15, 0.25, 1], "sink": 6}` |
 | Koala (large side ears) | `{"preset": "ear", "kind": "round", "max": 24}` + cream `inner_ear` applique | `{"at": {"round": 0.34*N, "az": 82}, "dir": [0.95, 0.32, 0.04], "face": [0.22, 0.12, 1], "mirror": true}` |
-| Pointed (cat, fox) | `{"preset": "ear", "kind": "pointed", "max": 19, "inner": "pink", "stuff": "light"}` | upright, az 42-56, `dir [0.5, 1, 0.12]`, `sink: 2.2` (soft rounded tip, seamless head join) |
+| Pointed (cat, fox) | `{"preset": "ear", "kind": "pointed", "max": 24, "inner": "cream", "stuff": "light", "spoon": 0.36, "cup": 0.55}` | upright-outward, az 56-64, `dir [0.64, 0.92, 0.06]`, `seat: "curve"`, `sink: 3.0` (`mr 6` soft almond tip, plush 3D cup without bulging back wall) |
 | Floppy (dog) | `{"preset": "ear", "kind": "floppy", "max": 16, "length": 5, "hang": true}` (defaults `stuff: "light"`, drapes past eyes — never `length: 2-3`!) | `{"at": {"round": 0.25*N, "az": 80}, "dir": [0.95, 0.16, 0.06], "front": [0, -1, 0.45], "mirror": true, "sink": 2}` |
 | Lop bunny | `{"preset": "ear", "kind": "lop", "length": 18, "inner": "pink"}` (defaults `stuff: "light"`, soft plump drape) | `{"at": {"round": 0.28*N, "az": 84}, "dir": [1.0, 0.22, -0.02], "front": [0, -1, 0.45], "mirror": true, "sink": 2.5}` |
 | Long upright bunny | `{"preset": "ear", "kind": "long", "length": 10, "inner": "pink", "stuff": "light"}` | slight V (`az 30-34`, `dir [0.28, 1, -0.06]`, `sink: 2`) |
@@ -157,7 +163,13 @@ sink 5.
 - **Collar:** `ring <neck count>` + `shells 7 every 6`, `around: true`. Under a big head: `ring N, +6, shells 9 every 6`.
 - **Bow:** two padded chain-oval loops (`ch 5, 12`, `applique`, `pad` 4-8) at az ±25 + a padded knot, on the
   BODY just under the head. Not triangles on the head, and not flat rows near an ear.
-- **Bandana:** `{"motif": {"kind": "triangle", "width": 20}}` applique `drape: true`, `roll: 180`, under the mouth.
+- **Bandana / kerchief (unfolded cloth + neck wrap + knot):** build as separate crochet fabric pieces, NEVER painted on the body:
+  1. Neckband: `{"id":"bandana_collar","rounds":["ring 22","even 2"],"end":"open","stuff":"none"}` placed with `around: true`.
+     - On an **upright body** (`axis: [0,1,0]`): place on `body` at `{"round":"end"}`, `dir: [0,-1,0]`.
+     - On a **horizontal / quadruped body** (`axis: [0,0,1]`): NEVER put `around: true` on the horizontal `body` (it wraps vertically around the chest like a hammock!). Place `bandana_collar` on the **lower rounds of `head`** (`on: "head"`, `at: {"round": head_N - 2}`, `around: true`, `dir: [0,-1,0]`)!
+  2. Draped triangle bib: `{"id":"bandana_bib","motif":{"kind":"triangle","width":20,"every":1,"stitch":"sc"}}` placed on the front chest (`body` upper chest on upright body; `body` front pole `{"round":"end"}` on horizontal body) with `applique: true, drape: true, drape_over: true, thick: 1.15, roll: 180, lift: 1.2` (`drape_over` clears the chin & arms, `thick` gives plush 3D crocheted fabric thickness).
+  3. Side/back knot tail: `{"id":"bandana_tail","motif":{"kind":"leaf","chain":5,"tall":"hdc","tip":"none"}}` at `az 108` or back of neck (`az 180`) with `attach: "edge"`.
+- **Furry / flame colour transitions (fox tail tip):** add `"zigzag": {"teeth": 8, "amp": 0.9, "edge": "end"}` to the colour zone for real stitch-by-stitch zigzag transitions.
 - **Worn hat / beanie / hair:** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x the head
   count, no final decrease. Ears go below the brim, to the side.
 - **Held heart:** `{"motif": {"kind": "heart", "rounds": 3}}` applique at the body's middle round, `pad` 11, arms

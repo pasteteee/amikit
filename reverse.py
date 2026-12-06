@@ -950,6 +950,15 @@ def finish_part(part, p, log):
     m = re.search(r"\((spoon|dish) ([\d.,]+)\s*%\)", t)
     if m:
         part[m.group(1)] = round(float(m.group(2).replace(",", ".")) / 100, 3)
+    mcup = re.search(r"<!-- \(cup ([\d.,]+)\s*%\) -->", t)
+    if mcup:
+        part["cup"] = round(float(mcup.group(1).replace(",", ".")) / 100, 3)
+    msc = re.search(r"<!-- sculpt (\[.+?\]) -->", t)
+    if msc:
+        try:
+            part["sculpt"] = json.loads(msc.group(1))
+        except ValueError:
+            pass
     # flattening: our writer states the amount; designers say "flatten" / "press flat"
     m = re.search(r"flattened ([\d.,]+)\s*%", t) or re.search(r"press the piece flat by ([\d.,]+)\s*%", t)
     if m:
@@ -1353,6 +1362,14 @@ def parse_our_assembly(lines, by_name, parts):
             st["along"] = "parent"
         if "Drape it over the curve" in rest:
             st["drape"] = True
+            mdx = re.search(r"<!-- drape_ext ([^-]+?) -->", rest)
+            if mdx:
+                kv = mdx.group(1).strip().split()
+                for k, v in zip(kv[::2], kv[1::2]):
+                    if k == "over":
+                        st["drape_over"] = bool(int(float(v)))
+                    elif k == "thick":
+                        st["thick"] = float(v)
         if "<!-- join crochet -->" in rest:
             st["join"] = "crochet"            # no-sew: crocheted into the parent's round (amikit/nosew.py)
         if "sew it on by its straight side (the row ends that have no decreases)" in rest:
@@ -1407,6 +1424,7 @@ def parse_face_exact(rest):
         return out
     for bit in m.group(1).split("; "):
         for rx, key, f in ((r"^sunk (\d+) %$", "sink", 0.01), (r"^aspect ([\d.]+)$", "aspect", 1),
+                           (r"^eye-socket needle sculpting ([\d.]+) mm$", "sculpt_mm", 1),
                            (r"^pupil (\d+) %$", "pupil", 0.01), (r"^thread ([\d.]+) mm thick$", "thickness_mm", 1),
                            (r"^(\d+) strands$", "strands", None), (r"^raised ([\d.]+) mm$", "lift_mm", 1),
                            (r"^strength (\d+) %$", "strength", 0.01), (r"^droop (\d+) %$", "droop", 0.01),
@@ -1734,6 +1752,10 @@ def _our_assembly(spec, doc, by_name, log):
                 _apply_exact(e, ex, ("front", "pad", "inset", "lift"))
                 if st.get("drape"):
                     e["drape"] = True
+                if st.get("drape_over"):
+                    e["drape_over"] = True
+                if st.get("thick"):
+                    e["thick"] = st["thick"]
                 for k in ("lift", "pad", "inset", "roll", "offset_mm", "along", "front_vec"):
                     if k in st:
                         e[{"front_vec": "front"}.get(k, k)] = st[k]
@@ -1916,7 +1938,7 @@ def _our_face(spec, doc, by_name, log):
         if it.get("points"):
             pts = [p for p in it["points"] if p]
             f["points"] = [pt_of(p) for p in pts]
-        for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "pupil", "iris", "width_mm", "height_mm",
+        for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled"):
             if k in it and it[k] is not None:

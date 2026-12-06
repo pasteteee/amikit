@@ -87,6 +87,11 @@ class PieceDef:
         # spoon 0..1: an unstuffed open cup pressed so its front wall nests in its back wall (a crocheted ear):
         # two fabric layers with a rounded fold at the sides, concave in front, convex behind; 0 = off
         self.spoon = float(d.get("spoon", 0.0)) if not self.closed else 0.0
+        # cup 0..1 (with spoon > 0): base corners pinched/curved forward so the ear forms a deep 3D cup with a
+        # thick rolled outer rim (amigurumi "cup technique")
+        self.cup = float(d.get("cup", 0.0)) if (not self.closed and self.spoon > 0) else 0.0
+        # sculpt: localized amigurumi shaping domes/indents in (round, az), e.g. puffy cheeks, snout, foot instep
+        self.sculpt = list(d.get("sculpt") or [])
         # dish 0..1: an unstuffed cup pressed along its axis: the magic ring is the centre of a concave front face,
         # the rounds after the widest roll back into a thick rounded rim and a back layer (a round bear ear)
         self.dish = float(d.get("dish", 0.0))
@@ -231,7 +236,7 @@ class PieceDef:
 
     # ---- local surface ------------------------------------------------------------------------------------
     def local_points(self, t, th, bend_phi=0.0, bend_free_start=False, squash=None, squash_phi=0.0,
-                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False):
+                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False, sculpt_sign=1.0):
         """Base surface (before relief) in the local frame; t, th arrays of the same shape.
 
         bend_phi: direction of the bend in the local xy plane (0 = toward local +x).
@@ -251,6 +256,8 @@ class PieceDef:
             x, y = self._spoon(r, th, t)
         else:
             x, y = self._section(r, th)
+            if self.sculpt:
+                x, y = self._apply_sculpt(x, y, t, th, sculpt_sign)
         # uniform flattening along local x (an unstuffed ear pressed flat)
         if self.flatten > 0 and self.spoon <= 0:
             x, y = self._press(x, y, self.flatten)
@@ -411,8 +418,44 @@ class PieceDef:
         x, y = _stadium_arr(g / 2, Ls, th)
         # _stadium puts th = 0 at the start of a straight side (x = +g/2, y = 0 .. L/2): centre front
         u = np.clip(y / np.maximum(W, 1e-6), -1.0, 1.0)
-        x = x - D * (1 - u * u) + D / 3.0                  # bowed back in the middle, centred on the axis
+        D_tot = D
+        if self.cup > 0:
+            tt = np.zeros_like(r) if t is None else np.asarray(t, float)
+            frac = np.clip(tt / max(float(self.N), 1.0), 0.0, 1.0)
+            env = np.sin(np.pi * frac ** 0.85)
+            # bounded extra concavity so the back wall never balloons out sideways in front view
+            D_tot = D + 0.20 * self.cup * W * env
+            # gently pinch the lower/base lateral corners inward like a base-folded crocheted ear
+            y = y * (1.0 - 0.16 * self.cup * (frac ** 1.25) * (0.35 + 0.65 * u * u))
+        x = x - D_tot * (1 - u * u) + D_tot / 3.0           # bowed back in the middle, centred on the axis
         return x, y
+
+    def _apply_sculpt(self, x, y, t, th, sign=1.0):
+        """Localized amigurumi shaping (puffy cheeks, subtle snout, instep, indents) in local (round, az)."""
+        az = (np.degrees(th) * sign + 180.0) % 360.0 - 180.0
+        delta = np.zeros_like(x, dtype=float)
+        for sc in self.sculpt:
+            if not isinstance(sc, dict):
+                continue
+            at = sc.get("at") or {}
+            r0 = float(at.get("round", self.N / 2.0)) - 0.5
+            a0 = float(at.get("az", 0.0))
+            rad = sc.get("radii", [3.5, 38.0])
+            dr = max(float(rad[0]), 0.5)
+            da = max(float(rad[1]), 5.0)
+            mm = float(sc.get("mm", 0.0))
+            if abs(mm) < 1e-6:
+                continue
+            targets = (a0, -a0) if (sc.get("mirror") and abs(a0) > 1e-3) else (a0,)
+            for ta in targets:
+                daz = (az - ta + 180.0) % 360.0 - 180.0
+                u2 = ((t - r0) / dr) ** 2 + (daz / da) ** 2
+                w = np.where(u2 < 1.0, 0.5 * (1.0 + np.cos(np.pi * np.sqrt(np.minimum(u2, 1.0)))), 0.0)
+                delta = delta + mm * w
+        rr = np.hypot(x, y)
+        pole = _smoothstep(rr / max(1.2 * self.w, 1e-6))
+        scale = np.maximum(0.18, (rr + delta * pole) / np.maximum(rr, 1e-6))
+        return x * scale, y * scale
 
     def spoon_dims_from_r(self, r, gap=None):
         r = np.asarray(r, float)

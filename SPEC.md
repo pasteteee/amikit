@@ -65,7 +65,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a
   firm head bulges, an unstuffed open cup keeps its crochet shape.
 - `colour` + `colours` zones (stitch-exact colour changes; later zones paint over earlier ones):
-  `{"rounds": [first, last], "az": [from, to], "colour": c}` a band/rectangle;
+  `{"rounds": [first, last], "az": [from, to], "colour": c}` a band/rectangle; optional `"zigzag": {"teeth": 7, "amp": 1.3, "edge": "end"|"start"|"both", "phase": 0}` creates a furry/flame zigzag transition across 2-3 rounds (fox tail tips, fur borders);
   `{"shape": [[round, az], ...], "colour": c}` any polygon in (round, az) (V-shaped bibs, heart faces, blazes);
   vertices are literal (straight lines in round/az), so a shape across the back is written with az past 180;
   `{"ellipse": {"center": [round, az], "radii": [rounds, degrees]}, "colour": c}` (patches, eye masks).
@@ -97,6 +97,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`medium` 2.6x); the pattern says «Набейте слегка — тонким слоем… Затем сформируйте ложечку». Concept-style soft ears
   (puppy drops, lop bunny cups, big fox cones, kitten cups) look right this way; a bare two-layer spoon reads as a thin
   cup. A lightly stuffed pressed ear is still a soft piece: it lies on what it meets and does not hold other pieces off.
+- `cup` 0..1 (on a `spoon` ear): pinches/curves the lower ear corners forward into a deep 3D cup with thick rolled side rims (`cup: 0.65-0.85` for fox/cat ears).
+- `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
 - `dish` 0..1 (unstuffed cups, open or closed): the cup is pressed along its axis — the magic ring becomes the centre
   of a concave front face (rounds up to the first widest round lie as a disc), the rounds after it roll back into a
   thick rounded rim (at least two layers + the fold; more rounds at full width = a fatter rim) and lie behind as a
@@ -276,7 +278,8 @@ petal `base` = the narrow start; half_circle `base` = the straight edge; others 
 Placement: `applique: true` (lies on the parent; flat x = the piece's up, `roll` turns it), `attach: "edge"` (stands
 out along `dir`, its face along `face`; rendered as one fabric layer with a rounded edge; the right copy of a pair is
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over
-the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down).
+the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down;
+add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge).
 
 ### Chain-ring pieces (collars, snoods) — round steps `ring`, `rib`, `shells`; entry key `around`
 
@@ -349,7 +352,7 @@ holds them. The engine's check and flags are a comment at the end (a real arithm
 
 ```json
 {"type": "safety_eye", "on": "head", "at": {"round": 13.5, "az": 26}, "size_mm": 8, "mirror": true,
- "aspect": 1.0, "sink": 0.45, "iris": "green", "pupil": 0.55}      // iris/pupil optional (cat eyes)
+ "aspect": 1.0, "sink": 0.45, "sculpt_mm": 2.5, "iris": "green", "pupil": 0.55}      // iris/pupil optional; sculpt_mm = eye-socket needle sculpting (утяжка)
 {"type": "safety_nose", "on": "muzzle", "at": {"round": 1.6, "az": 0}, "size_mm": [9, 6.5], "shape": "oval"|"triangle"}
 {"type": "stitch", "on": "muzzle", "points": [[0.9, 180], [2.8, 180]], "colour": "black", "thickness_mm": 1.2}
 {"type": "satin", "on": "muzzle", "at": {"round": 1.5, "az": 0}, "width_mm": 8, "height_mm": 5,

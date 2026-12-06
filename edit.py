@@ -135,6 +135,15 @@ def apply(spec, ops, validate=True):
             if kind == "set":
                 obj, key = _resolve(new, op["path"])
                 obj[key] = op["value"]
+                # Setting a preset on an existing part via edit_toy must replace stale geometry from the previous
+                # rounds/motif/flat so presets.expand() actually generates the new construction.
+                if op["path"].startswith("parts."):
+                    segs = op["path"].split(".")
+                    if len(segs) == 3 and segs[2] == "preset" and isinstance(obj, dict):
+                        for stale in ("rounds", "bend", "spoon", "dish", "motif", "flat", "pinch"):
+                            obj.pop(stale, None)
+                    elif len(segs) == 2 and isinstance(op["value"], dict) and "preset" in op["value"]:
+                        pass  # full replacement already carries only the new keys
             elif kind == "add":
                 obj, key = _resolve(new, op["path"])
                 obj[key].append(op["value"])
@@ -212,6 +221,12 @@ def apply(spec, ops, validate=True):
         from . import custom
         try:
             custom.prune(new)
+        except ValueError as ex:
+            raise EditError(str(ex)) from ex
+    from .presets import expand as _expand_presets
+    if any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in new.get("parts", [])):
+        try:
+            new = _expand_presets(new)
         except ValueError as ex:
             raise EditError(str(ex)) from ex
     report = {"log": log, "flags": []}

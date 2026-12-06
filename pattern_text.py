@@ -1026,6 +1026,8 @@ def pattern_model(toy):
             "pair": len(ins) == 2 and {side_of(toy, i.name) for i in ins} == {"L", "R"},
             "main_colour": pdef.colour, "uses": uses, "edge": edge_n > 0 and not pdef.dish > 0,
             "spoon": pdef.spoon, "dish": pdef.dish, "press_dims": _press_dims(pdef),
+            **({"cup": getattr(pdef, "cup", 0.0)} if getattr(pdef, "cup", 0.0) > 0 else {}),
+            **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
@@ -1213,6 +1215,10 @@ def pattern_model(toy):
                 st["motif"] = pdef.kind
             if e.get("drape"):
                 st["drape"] = True
+                if e.get("drape_over"):
+                    st["drape_over"] = True
+                if e.get("thick"):
+                    st["thick"] = float(e["thick"]) if e["thick"] is not True else 1.0
             if e.get("anchor") in ("eyes", "eye"):
                 st["anchor"] = e["anchor"]
             at = e.get("_at", at)
@@ -1287,7 +1293,7 @@ def pattern_model(toy):
                             "back" if all(abs(a) >= 90 for a in azs) else "mixed")
         for k in ("size_mm", "shape", "width_st", "height_rounds", "width_mm", "height_mm", "thickness_mm", "rotate",
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
-                  "aspect", "sink", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm"):
+                  "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm"):
             if k in f:
                 it[k] = f[k]
         k_ = len(hosts)
@@ -2515,6 +2521,11 @@ def _press_text(part, lang):
                 f"{_mm(d.get('rim', 0), lang)} thick) and lie behind as a second layer; the piece is about "
                 f"{_mm(d.get('width', 0), lang)} across.<!-- (dish {pct} %) -->")
     pct = int(round(100 * float(part["spoon"])))
+    cup_pct = int(round(100 * float(part.get("cup") or 0)))
+    cup_ru = (f" Заверните нижние уголки основания слегка навстречу друг другу — «чашечка», "
+              f"чтобы края ушка были толстыми и объёмными.<!-- (cup {cup_pct} %) -->") if cup_pct > 0 else ""
+    cup_en = (f" Pinch and curve the lower corners of the base slightly forward into a 3D cup so the "
+              f"outer rim stays plump and curled.<!-- (cup {cup_pct} %) -->") if cup_pct > 0 else ""
     if part.get("stuff", "none") != "none":
         # a plump spoon: a thin layer of stuffing between the walls, the front still pressed into a hollow
         draped = bool((part.get("bend") or {}).get("drape"))
@@ -2526,25 +2537,25 @@ def _press_text(part, lang):
                     f"вдавите переднюю стенку к задней — спереди вогнутая ложечка глубиной ≈ "
                     f"{_mm(d.get('depth', 0), lang)}, сзади выпуклая спинка; ширина ≈ {_mm(d.get('width', 0), lang)}. "
                     f"Край отверстия не складывайте в прямую линию: он остаётся дугой, вогнутой вперёд."
-                    f"<!-- (spoon {pct} %) -->")
+                    f"<!-- (spoon {pct} %) -->{cup_ru}")
         seam_tip = (" Keep the stuffing in the lower part so the last 3 rounds near the edge stay thin and "
                     "fold smoothly at the seam.") if draped else ""
         return (f"Stuff it {STUFF_EN[part['stuff']]} — a thin layer, just enough to hold the walls apart: the ear about "
                 f"{_mm(d.get('layers', 0), lang)} thick, with thick rounded edges.{seam_tip} Then shape it into a spoon: push the "
                 f"front wall toward the back wall — a concave spoon about {_mm(d.get('depth', 0), lang)} deep in front, "
                 f"a rounded back; about {_mm(d.get('width', 0), lang)} wide. Keep the opening a curve, hollow side "
-                f"forward, not a straight line.<!-- (spoon {pct} %) -->")
+                f"forward, not a straight line.<!-- (spoon {pct} %) -->{cup_en}")
     if ru:
         return (f"Не набивайте. Сформируйте «ложечку»: вдавите переднюю стенку внутрь задней (не расплющивая "
                 f"до плоской пластинки) — спереди получится вогнутая ложечка глубиной ≈ {_mm(d.get('depth', 0), lang)}, "
                 f"сзади выпуклая спинка, а по бокам — округлые сгибы в два слоя (≈ {_mm(d.get('layers', 0), lang)} "
                 f"толщиной); ширина ≈ {_mm(d.get('width', 0), lang)}. Край отверстия не складывайте в прямую линию: "
-                f"он остаётся дугой, вогнутой вперёд.<!-- (spoon {pct} %) -->")
+                f"он остаётся дугой, вогнутой вперёд.<!-- (spoon {pct} %) -->{cup_ru}")
     return (f"Do not stuff. Shape it into a spoon: push the front wall into the back wall (not down to a thin plate) "
             f"— a concave spoon about {_mm(d.get('depth', 0), lang)} deep in front, a rounded back, and rounded folds "
             f"of two layers at the sides (about {_mm(d.get('layers', 0), lang)} thick); about "
             f"{_mm(d.get('width', 0), lang)} wide. Keep the opening a curve, hollow side forward, not a straight "
-            f"line.<!-- (spoon {pct} %) -->")
+            f"line.<!-- (spoon {pct} %) -->{cup_en}")
 
 
 def _finish_notes(part, lang):
@@ -2559,6 +2570,23 @@ def _finish_notes(part, lang):
         f" до толщины ≈ {int(round(thick))} мм" if thick else "")
     th_en = f" to about {_num(round(thick / 10, 1), lang)} cm thick" if thick >= 10 else (
         f" to about {int(round(thick))} mm thick" if thick else "")
+    if part.get("sculpt"):
+        sc_raw = json.dumps(part["sculpt"], ensure_ascii=False, separators=(",", ":"))
+        kinds_ru = {"cheek": "пухлые щёки", "snout": "мягкий объём мордочки", "instep": "подъём стопы",
+                    "belly": "округлый животик", "indent": "утяжка"}
+        kinds_en = {"cheek": "full cheeks", "snout": "soft muzzle volume", "instep": "foot instep",
+                    "belly": "rounded belly", "indent": "needle-sculpted indent"}
+        labels = []
+        for s in part["sculpt"]:
+            k = str(s.get("kind") or ("indent" if float(s.get("mm", 0)) < 0 else "cheek"))
+            labels.append((kinds_ru if ru else kinds_en).get(k, k))
+        desc = ", ".join(dict.fromkeys(labels))
+        if ru:
+            out.append(f"Формовка набивкой и утяжкой ({desc}): распределите набивку плотнее в области "
+                       f"выпуклых зон, придав детали мягкий скульптурный объём.<!-- sculpt {sc_raw} -->")
+        else:
+            out.append(f"Shaping ({desc}): pack stuffing firmly into the sculpted zones and shape gently with "
+                       f"fingers/needle sculpting for soft 3D volume.<!-- sculpt {sc_raw} -->")
     if part["closed"] and part["flatten"] > 0:
         out.append(f"Сплющите деталь{th_ru} (в сечении — овал).<!-- press the piece flat by {pct} % -->" if ru else
                    f"Press the piece flat{th_en} (oval cross-section).<!-- press the piece flat by {pct} % -->")
@@ -2917,10 +2945,18 @@ def _assembly(model, lang):
                 s += ("Деталь кладётся вокруг глазка своей стороны. " if ru else
                       "The piece goes around the eye on its side. ")
             if st.get("drape"):
+                hid_d = ""
+                if st.get("drape_over") or st.get("thick"):
+                    bits_d = []
+                    if st.get("drape_over"):
+                        bits_d.append("over 1")
+                    if st.get("thick"):
+                        bits_d.append(f"thick {_num(st['thick'], 'en')}")
+                    hid_d = f"<!-- drape_ext {' '.join(bits_d)} -->"
                 s += ("Накиньте мотив на изгиб детали, не растягивая: от центра ряды ложатся вокруг детали, острый "
-                      "край/середина — вдоль неё. " if ru else
+                      f"край/середина — вдоль неё.{hid_d} " if ru else
                       "Drape it over the curve without stretching: from its centre the rows run around the piece "
-                      "and its length runs along it. ")
+                      f"and its length runs along it.{hid_d} ")
             s += (f"Пришейте {pn(part, 'acc')} плоско, по всему краю, потайным швом; место: "
                   f"{_foot_text(fp, lang, of_ru)}." if ru else
                   f"Sew it flat all round its edge; it covers {_foot_text(fp, lang, of_en)}.")
@@ -3151,6 +3187,9 @@ def _face_extra(it, lang, hexes=None):
     if t in ("safety_eye", "eye"):
         if "sink" in it:
             b.append(f"утоплен на {int(round(100 * it['sink']))} %" if ru else f"sunk {int(round(100 * it['sink']))} %")
+        if "sculpt_mm" in it and float(it["sculpt_mm"]) > 0:
+            b.append(f"утяжка глазниц {_num(it['sculpt_mm'], lang)} мм" if ru else
+                     f"eye-socket needle sculpting {_num(it['sculpt_mm'], lang)} mm")
         if "aspect" in it:
             b.append(f"вытянутость {_num(it['aspect'], lang)}" if ru else f"aspect {_num(it['aspect'], lang)}")
         if "iris" in it:
@@ -3191,7 +3230,7 @@ def _face_extra(it, lang, hexes=None):
     if not b:
         return ""
     # colours are for the person too; everything else (sink %, mm, strands) only for the exact rebuild
-    shown = [x for x in b if x.startswith(("цвет", "радужка", "colour", "iris"))]
+    shown = [x for x in b if x.startswith(("цвет", "радужка", "утяжка", "colour", "iris", "eye-socket"))]
     vis = (" " + "; ".join(shown).capitalize() + ".") if shown else ""
     return vis + _exact(b, lang, "Exact")
 
