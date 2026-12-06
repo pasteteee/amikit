@@ -163,14 +163,15 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Item | Part | Assembly entry |
 | --- | --- | --- |
 | Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink", "hem": 90, "bodice": 4}` | `{"part": "dress", "on": "body", "at": {"round": <0.5-0.55 x N>}}` |
-| Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "#7fb0e0"}` | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
-| Bow (puffy 3D loops + knot, faces forward) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 35}}` or on the neck |
+| Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "red"}` (writes `bandana_bib`, `bandana_tie`) | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
+| Bow (puffy 3D loops + knot, faces forward) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` (defaults `across`, `dir [1,0,0]`, `face [0,0,1]`, `sink` 1.2) |
 | Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "max": <head max + 6>, "cuff": 2, "colour": "red"}` | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
-| Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body", "at": {"round": <0.5-0.55 x N>}}` (auto `around`) |
+| Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body"}` - no `at.round`: waist at 0.52 of the body's height (auto `around`) |
 | Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
 | Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "rows": 11, "colour": "purple"}` | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>, "az": 70}, "mirror": true}` |
 
-- A skirt's waist is on the body, about half its rounds up: a waist at the bottom hangs a lampshade over the legs.
+- A skirt's waist is on the body, about half way up (leave `at.round` out): a waist at the bottom hangs a lampshade
+  over the legs (flag `skirt covers/swallows legs`).
 - On a quadruped loaf (horizontal body) nothing goes `around` the body: neckwear sits on the head's neck.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
@@ -217,5 +218,8 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Toy floats or rests on a prop or tail | move that piece up or back, or hold the prop at the belly |
 | `LEGS SWALLOWED BY BODY` (flag) | the body sits on the floor: more even rounds on the legs / paws, a wider tube, seat them lower |
 | Tail on the middle of the back (flag) | move it to body round <= 0.25 x N (rear quarter) |
-| Bandana bib apart from the band, straps like a bra | the bandana / pinafore preset (§9) |
+| Bandana bib apart from the band (`N mm gap between it and <band>`), straps like a bra | the bandana / pinafore preset (§9) |
+| `skirt covers/swallows legs` | drop the skirt's `at.round` (waist at 0.52 of the body) or raise it |
+| `hanging ear sticks out N deg` | preset `ear` kind `lop` (or `hang: true`), `front [0,-1,0.45]`, sewn on the head's upper side |
+| `flat piece floats up to N mm` | a puffy part instead (bow preset) or sew it lower on the curve, not at the pole |
 | Two builds in a row worse | go back to the best build and try a different single change |
