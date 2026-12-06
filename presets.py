@@ -27,7 +27,7 @@ PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "han
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.38}
 # how far each ear construction is pressed (spoon / dish amount)
 EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.35)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
@@ -143,6 +143,14 @@ def ear_rounds(kind, M, length=None):
     raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, long, floppy)")
 
 
+def _head_rounds(spec):
+    from .rounds import counts
+    for p in spec.get("parts", []):
+        if p.get("id") == "head" and "rounds" in p:
+            return len(counts(p["rounds"]))
+    return 24
+
+
 def _head_max(spec):
     from .rounds import counts
     for p in spec.get("parts", []):
@@ -164,14 +172,19 @@ def beanie_rounds(M, cuff=2):
 
 
 def skirt_rounds(waist=36, hem=72, ruffle=True):
-    """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every other round
-    (at a DK gauge the fabric then stands ~33 degrees off the body: an A-line bell that falls; +6 every round lies
-    almost flat - a tutu disc - and +12 a round only ruffles), a straight round, then the hem: a round of shells (5 dc in one stitch, skip, sc)
-    makes the thick ruffle. Hem at least 1.45 x the waist."""
+    """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every third round
+    (the fabric falls ~25 degrees off the body: an A-line bell; every other round stands out like a tutu, +6 every
+    round lies flat as a disc), two straight rounds, then the hem: a round of shells (5 dc in one stitch, skip, sc)
+    makes the thick ruffle. Hem 1.4..1.7 x the waist."""
     w = _mult(waist, 6, 24)
-    h = max(_mult(int(round(1.45 * w)), 6, w + 24), _mult(hem, 6, 54))
-    steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 2"]
-    steps.append("even 1")
+    # the hem stays within 1.4..1.7 x the waist: wider hems (a designer's 72 on a 36 waist) stood out as a tutu
+    # disc in the control runs 2026-12-07, not the concepts' bell that falls to the knees
+    lo, hi = _mult(int(np.ceil(1.4 * w / 6)) * 6, 6, w + 12), _mult(int(1.7 * w), 6, w + 12)
+    h = min(max(_mult(hem, 6, 24), lo), max(hi, lo))
+    # +6 every third round: the fabric falls ~25 degrees off the body (every other round measured ~40 degrees
+    # with the drape, a tutu); two straight rounds before the ruffle let the bell hang
+    steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 3"]
+    steps.append("even 2")
     if ruffle:
         steps.append("shells 5 every 4")
     return steps
@@ -238,6 +251,7 @@ def expand(spec):
     order = sorted(range(len(parts)), key=lambda i: 0 if parts[i].get("preset") == "cute_head" else 1)
     dish_parts = {}
     hang_parts = set()
+    lop_parts = set()
     wing_parts = set()
     worn_parts = set()
     around_parts = set()
@@ -272,7 +286,12 @@ def expand(spec):
         elif kind == "ear":
             ek = p.get("kind", "round")
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
-            p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length")))
+            L = p.get("length")
+            if ek == "lop" and not L:
+                # a lop bunny's ear hangs from the crown to the shoulder: ~1.1 x the head's rounds (control run
+                # 2026-12-07: 18 rounds on a 30-round head stopped at the cheek and read as stubs / wings)
+                L = int(min(44, max(18, round(1.1 * _head_rounds(out)))))
+            p.setdefault("rounds", ear_rounds(ek, float(M), L))
             p.setdefault("end", "open")
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
             # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
@@ -295,7 +314,13 @@ def expand(spec):
                     b["toward"] = list(HANG_BEND["toward"])
                     if ek == "floppy":
                         b["relax_mm"] = 6.0
+                    if ek == "lop" and not p.get("inner"):
+                        # half-turned: the broad side shows from the front like the concepts' lop ears, its edge
+                        # still lies close to the cheek (0 flares the width out like wings, 1 shows only the edge)
+                        b["twist"] = 0.5
                     p["bend"] = b
+                if ek == "lop":
+                    lop_parts.add(p["id"])
             if p.get("dish"):
                 from .rounds import counts
                 c = counts(p["rounds"])
@@ -372,7 +397,7 @@ def expand(spec):
                     sx = 1.0 if float(dv[0]) >= 0 else -1.0
                     e["dir"] = [sx * HANG_DIR[0], HANG_DIR[1], HANG_DIR[2]]
             e.setdefault("dir", list(HANG_DIR))
-            e.setdefault("front", [0, -1, 0.45])
+            e.setdefault("front", [0, 0.3, 1] if e.get("part") in lop_parts else [0, -1, 0.45])
             e.setdefault("sink", 2.0)
         if e.get("part") in dish_parts and not e.get("applique"):
             e.setdefault("attach", "edge")

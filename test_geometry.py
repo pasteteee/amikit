@@ -138,3 +138,27 @@ class TestTailsAndTies(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestControlRunDefaults(unittest.TestCase):
+    """Control runs 2026-12-07: lop ears long enough to reach the shoulder and half-turned; a bell skirt, not a disc."""
+
+    def test_lop_ear_defaults_scale_with_head(self):
+        spec = {"parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"]},
+                          {"id": "ear", "preset": "ear", "kind": "lop"}],
+                "assembly": [{"part": "ear", "on": "head", "at": {"round": 6, "az": 78}, "mirror": True}]}
+        out = presets.expand(spec)
+        ear = next(p for p in out["parts"] if p["id"] == "ear")
+        head_n = len(counts(spec["parts"][0]["rounds"]))
+        self.assertGreaterEqual(len(counts(ear["rounds"])), round(1.1 * head_n) - 1)
+        self.assertEqual(ear["bend"].get("twist"), 0.5)
+        e = next(x for x in out["assembly"] if x["part"] == "ear")
+        self.assertEqual(e["front"], [0, 0.3, 1])
+
+    def test_skirt_hem_clamped_and_falls(self):
+        c = counts(presets.skirt_rounds(36, 72))[:-1]          # without the shell ruffle round
+        self.assertLessEqual(max(c), 1.7 * 36 + 1)
+        self.assertGreaterEqual(max(c), 1.4 * 36)
+        self.assertLessEqual(max(np.diff(c)), 6)
+        grow = [i for i in range(1, len(c)) if c[i] > c[i - 1]]
+        self.assertTrue(all(b - a >= 3 for a, b in zip(grow, grow[1:])), "increase rounds closer than every third")
