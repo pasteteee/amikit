@@ -1,0 +1,249 @@
+"""Tests of the 2026-12-07 merged-geometry fixes: a soft `cheek` sculpt is a broad dome (no diamond corners), the
+puffy 3D bow (preset bow, entry `across`), a flat piece at a pole lies on its parent (and a floating one is
+flagged), the bandana preset (neckband + triangle bib edge to edge + tie end, upright and quadruped), the skirt's
+default waist and the "skirt swallows legs" flag, and lop ears that hug the head (plump, half turned, flagged when
+they stick out).
+
+Run from the folder that contains amikit/:  python -m unittest amikit.test_merged_geometry
+"""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from .toy import Toy
+from . import presets
+from .rounds import counts
+
+# a standing bunny (lop ears, cheek sculpt, preset bow on the head, preset skirt with no waist round) and a quadruped
+# corgi (horizontal body) wearing a preset bandana round its head's neck
+_SPECS = {
+    "bunny_bow_skirt": '{"name":"t_bunny","title":"Test bunny in dress","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"main":"#efe3d3","pink":"#f2a3b0","dress":"#9cc7e8","black":"#1a1a1a"},"parts":[{"id":"head","preset":"cute_head","max":54,"colour":"main","end":"closed","sculpt":[{"at":{"round":20,"az":62},"radii":[2.6,40],"mm":4.2,"mirror":true,"kind":"cheek"}]},{"id":"body","rounds":["mr 6","inc 6 to 42","even 8","dec 6 to 24","even 2"],"colour":"main","end":"open","stuff":"firm"},{"id":"ear","preset":"ear","kind":"lop","colour":"main","inner":"pink"},{"id":"leg","rounds":["mr 6","inc 6 to 18","blo 18","even 1","dec 6 to 12","even 5"],"colour":"main","end":"open","stuff":"firm"},{"id":"arm","rounds":["mr 6","12","even 6","9"],"colour":"main","end":"open","stuff":"light"},{"id":"skirt","preset":"skirt","waist":42,"colour":"dress"},{"id":"bow","preset":"bow","colour":"pink"}],"assembly":[{"part":"body","axis":[0,1,0]},{"part":"head","on":"body","at":{"round":"end"},"attach":"end","dir":[0,1,0],"sink":5},{"part":"ear","on":"head","at":{"round":6,"az":72},"mirror":true},{"part":"leg","on":"body","at":{"round":3,"az":68},"dir":[0.12,-1,0.04],"mirror":true},{"part":"arm","on":"body","at":{"round":16,"az":80},"dir":[0.3,-1,0.15],"mirror":true},{"part":"skirt","on":"body"},{"part":"bow","on":"head","at":{"round":3,"az":0}}],"face":[{"type":"safety_eye","on":"head","at":{"round":15,"az":24},"size_mm":10,"mirror":true}]}',
+    "corgi_bandana_preset": '{"name":"t_corgi","title":"Test corgi in bandana","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"ginger":"#de8a37","cream":"#f1e7d8","red":"#c8443c","black":"#1a1a1a"},"parts":[{"id":"head","preset":"cute_head","max":48,"colour":"ginger","end":"closed"},{"id":"body","rounds":["mr 6","inc 6 to 42","even 12","dec 6 to 6"],"colour":"ginger","end":"closed","stuff":"firm"},{"id":"paw","rounds":["mr 6","12","blo 12","15","even 4","12"],"colour":"ginger","end":"open","stuff":"firm"},{"id":"ear","preset":"ear","kind":"pointed","colour":"ginger"},{"id":"tail","rounds":["mr 6","12","even 1","9"],"colour":"ginger","end":"open"},{"id":"bandana","preset":"bandana","colour":"red"}],"assembly":[{"part":"body","axis":[0,0,1]},{"part":"head","on":"body","at":{"round":19,"az":0},"attach":"end","dir":[0,1,0.1],"sink":10,"sink_dir":"axis"},{"part":"ear","on":"head","at":{"round":5,"az":62},"dir":[0.5,1,0],"mirror":true},{"part":"paw","name":"front_paw","on":"body","at":{"round":17,"az":140},"dir":[0.3,-1,0.4],"mirror":true},{"part":"paw","name":"hind_paw","on":"body","at":{"round":7,"az":140},"dir":[0.3,-1,-0.15],"mirror":true},{"part":"tail","on":"body","at":{"round":4,"az":0},"dir":[0,0.5,-1]},{"part":"bandana","on":"head","at":{"round":"end"}}],"face":[{"type":"safety_eye","on":"head","at":{"round":14,"az":24},"size_mm":9,"mirror":true}]}',
+}
+
+
+def _m(name):
+    return json.loads(_SPECS[name])
+
+
+def _rebuild(toy):
+    from .pattern_text import write_patterns
+    from .reverse import to_spec, build_toy
+    with tempfile.TemporaryDirectory() as d:
+        write_patterns(toy, Path(d))
+        en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+    r = to_spec(en)
+    return en, build_toy(r[0] if isinstance(r, tuple) else r)
+
+
+class TestSoftCheekSculpt(unittest.TestCase):
+    """Problem 1: a narrow `cheek` sculpt peak (radii [2.6, 40], 4.5 mm) used to raise a 2-3 round ridge: a
+    diamond-faceted head. A soft kind is now a broad low dome whatever radii it is given."""
+
+    def _head(self, sculpt):
+        from .piece import PieceDef
+        yarn = {"stitch_mm": 3.8, "round_mm": 3.4, "thickness_mm": 1.8}
+        return PieceDef("head", {"id": "head", "rounds": presets.head_rounds(54), "end": "closed", "stuff": "firm",
+                                 "sculpt": sculpt}, yarn)
+
+    def test_kernel_is_widened_and_slope_limited(self):
+        from .piece import sculpt_kernel, SCULPT_MAX_SLOPE
+        dr, da, mm, soft = sculpt_kernel({"radii": [2.6, 40], "mm": 9.0, "kind": "cheek"}, 26, 3.4)
+        self.assertTrue(soft)
+        self.assertGreaterEqual(dr, 0.22 * 26 - 1e-9)
+        self.assertGreaterEqual(da, 48.0)  # (58 in practice)
+        self.assertLessEqual(mm, SCULPT_MAX_SLOPE * dr * 3.4 + 1e-9)
+        # other kinds (a needle-sculpted indent) keep their radii
+        self.assertEqual(sculpt_kernel({"radii": [2.6, 40], "mm": -2.0, "kind": "indent"}, 26, 3.4)[:2], (2.6, 40.0))
+
+    def _bumps(self, sculpt):
+        plain, sc = self._head([]), self._head(sculpt)
+        ts = np.linspace(8.0, plain.M - 4.0, 140)
+        th = np.full_like(ts, np.radians(62.0))
+        P, Q = sc.local_points(ts, th, sculpt_sign=1.0), plain.local_points(ts, th, sculpt_sign=1.0)
+        bump = np.hypot(P[:, 0], P[:, 1]) - np.hypot(Q[:, 0], Q[:, 1])
+        z = (ts - ts[0]) * sc.h
+        azs = np.linspace(0, 140, 141)
+        tt = np.full_like(azs, 18.5)
+        P2 = sc.local_points(tt, np.radians(azs), sculpt_sign=1.0)
+        Q2 = plain.local_points(tt, np.radians(azs), sculpt_sign=1.0)
+        r2 = np.hypot(Q2[:, 0], Q2[:, 1])
+        b2 = np.hypot(P2[:, 0], P2[:, 1]) - r2
+        arc = np.radians(azs) * float(r2.mean())
+        k_len = float(np.abs(np.gradient(np.gradient(bump, z), z)).max())
+        k_round = float(np.abs(np.gradient(np.gradient(b2, arc), arc)).max())
+        return bump, k_len, k_round
+
+    def test_cheek_profile_has_no_sharp_break(self):
+        narrow = [{"at": {"round": 19, "az": 62}, "radii": [2.6, 40], "mm": 4.5, "mirror": True, "kind": "cheek"}]
+        bump, k_len, k_round = self._bumps(narrow)
+        self.assertGreater(bump.max(), 2.5, "the cheek still swells")
+        # curvature of the swell (mm per mm^2; a radius of curvature of at least ~7 mm): no crease, no corner
+        self.assertLess(k_len, 0.15)
+        self.assertLess(k_round, 0.15)
+        # the same zone without a soft kind keeps the old narrow peak: 2-3x sharper both ways (a ridge)
+        hard = [dict(narrow[0], kind="instep")]
+        _, k_len_h, k_round_h = self._bumps(hard)
+        self.assertGreater(k_len_h, 2 * k_len)
+        self.assertGreater(k_round_h, 1.5 * k_round)
+
+
+class TestBowAndFlat(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.spec = _m("bunny_bow_skirt")
+        cls.toy = Toy(cls.spec)
+
+    def test_bow_expands_to_a_puffy_tube_with_a_knot(self):
+        out = presets.expand(self.spec)
+        bow = next(p for p in out["parts"] if p["id"] == "bow")
+        c = counts(bow["rounds"])
+        self.assertEqual(bow["end"], "closed")
+        self.assertEqual(bow["stuff"], "light")
+        mid = c[len(c) // 3: 2 * len(c) // 3]
+        self.assertLess(min(mid), 0.7 * max(c), "a pinched knot between two loops")
+        e = next(x for x in out["assembly"] if x["part"] == "bow")
+        self.assertTrue(e["across"])
+
+    def test_bow_is_3d_faces_front_and_sits_on_the_head(self):
+        t = self.toy
+        bow, head = t.inst["bow"], t.inst["head"]
+        P, _, _ = bow.samples(per_round=3, per_stitch=1.0)
+        ext = P.max(0) - P.min(0)
+        self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks forward (wider side to side than deep)")
+        self.assertGreater(ext[2], 6.0, "a puffy 3D bow, not a flat ruler")
+        self.assertLess(float(head.signed_distance(P)[0].min()), 0.0, "its knot is sewn into the head")
+        # every round rests on the head: the lowest point of each round is no more than 3 mm off it
+        ths = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+        n = head.point(3, 0)[1]
+        for tt in np.linspace(0.5, bow.p.M - 0.5, 12):
+            X = bow.base(np.full_like(ths, tt), ths)
+            low = X[np.argmin(X @ n)]
+            self.assertLess(float(head.signed_distance(low[None])[0][0]), 3.0)
+        self.assertFalse([f for f in t.flags if f.startswith("bow")])
+
+    def test_bow_pattern_rebuilds_the_same_bow(self):
+        en, tb = _rebuild(self.toy)
+        self.assertIn("Lay the bow by its knot on this point", en)
+        ths = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+        k = next(n for n in tb.inst if "bow" in n)
+        a = self.toy.inst["bow"]
+        for tt in (0.5, a.p.M / 2, a.p.M - 0.5):
+            d = np.abs(a.base(np.full_like(ths, tt), ths) - tb.inst[k].base(np.full_like(ths, tt), ths))
+            self.assertLess(float(d.max()), 0.5)
+
+    def test_flat_piece_at_the_pole_lies_on_the_head(self):
+        spec = _m("bunny_bow_skirt")
+        spec["parts"] = [p for p in spec["parts"] if p["id"] != "bow"] + [
+            {"id": "patch", "flat": {"width_st": 8, "rows": 4}, "colour": "pink"}]
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] != "bow"] + [
+            {"part": "patch", "on": "head", "at": {"round": 2, "az": 0}, "conform": True}]
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        self.assertFalse([f for f in t.flags if f.startswith("patch") and "floats" in f])
+        # a long stiff strip (no conform) on the top of the head: its ends stand in the air
+        spec["parts"][-1]["flat"] = {"width_st": 16, "rows": 4}
+        spec["assembly"][-1] = {"part": "patch", "on": "head", "at": {"round": 2, "az": 0}}
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        self.assertTrue([f for f in t.flags if f.startswith("patch") and "floats" in f])
+
+
+class TestSkirtWaist(unittest.TestCase):
+    def test_default_waist_is_half_way_up_and_legs_show(self):
+        spec = _m("bunny_bow_skirt")
+        out = presets.expand(spec)
+        e = next(x for x in out["assembly"] if x["part"] == "skirt")
+        body = next(p for p in out["parts"] if p["id"] == "body")
+        z = presets.body_profile(body["rounds"], 3.4, 3.8)
+        self.assertGreaterEqual(z[e["at"]["round"] - 1] / z[-1], 0.45)
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        self.assertFalse([f for f in t.flags if "swallows legs" in f])
+
+    def test_low_skirt_is_flagged(self):
+        spec = _m("bunny_bow_skirt")
+        next(x for x in spec["assembly"] if x["part"] == "skirt")["at"] = {"round": 4}
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        self.assertTrue([f for f in t.flags if "skirt covers/swallows legs" in f])
+
+
+class TestBandanaPreset(unittest.TestCase):
+    def _gap(self, t, band="bandana", bib="bandana_bib"):
+        ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+        B = t.inst[band]
+        rim = np.concatenate([B.base(np.full_like(ths, float(B.p.M)), ths), B.base(np.full_like(ths, 0.0), ths)])
+        P, _, _ = t.inst[bib].samples(per_round=3, per_stitch=1.0)
+        return float(np.linalg.norm(rim[:, None, :] - P[None, :, :], axis=-1).min())
+
+    def test_quadruped_bandana_is_one_garment(self):
+        spec = _m("corgi_bandana_preset")
+        out = presets.expand(spec)
+        ids = {p["id"] for p in out["parts"]}
+        self.assertTrue({"bandana", "bandana_bib", "bandana_tie"} <= ids)
+        bib_e = next(e for e in out["assembly"] if e["part"] == "bandana_bib")
+        self.assertEqual(bib_e["on"], "body", "on a quadruped the bib lies on the chest")
+        t = Toy(spec)
+        self.assertLess(self._gap(t), 1.5)
+        self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("gap" in f or "buried" in f)])
+
+    def test_upright_bandana_is_one_garment(self):
+        spec = _m("bunny_bow_skirt")
+        spec["parts"].append({"id": "bandana", "preset": "bandana", "colour": "pink"})
+        spec["assembly"].append({"part": "bandana", "on": "body", "at": {"round": "end"}})
+        t = Toy(spec)
+        bib_e = next(e for e in t.entries if e["part"] == "bandana_bib")
+        self.assertEqual(bib_e["on"], "body")
+        self.assertLess(self._gap(t), 1.5)
+
+    def test_bandana_pattern_rebuilds_the_same_toy(self):
+        ta = Toy(_m("corgi_bandana_preset"))
+        _, tb = _rebuild(ta)
+        ma, mb = ta.build(ku=2, kv=2), tb.build(ku=2, kv=2)
+        self.assertEqual(len(ma), len(mb))
+        for a, b in zip(ma, mb):
+            if a["V"].shape == b["V"].shape:
+                self.assertLess(float(np.abs(a["V"] - b["V"]).max()), 1.0, a["name"])
+
+
+class TestLopEars(unittest.TestCase):
+    def test_lop_preset_is_plump_and_half_turned(self):
+        out = presets.expand(_m("bunny_bow_skirt"))
+        ear = next(p for p in out["parts"] if p["id"] == "ear")
+        self.assertLessEqual(ear["spoon"], 0.22)
+        self.assertEqual(ear["stuff"], "light")
+        self.assertEqual(ear["bend"]["twist"], presets.LOP_INNER_TWIST)
+
+    def test_hug_dir_limits_the_arch_and_is_idempotent(self):
+        from .toy import HUG_MAX_DEG
+        nP = np.array([0.6, 0.8, 0.0])
+        d = Toy._hug_dir([1.0, 0.2, 0.0], nP)
+        ang = np.degrees(np.arcsin(float(d @ nP)))
+        self.assertLessEqual(ang, HUG_MAX_DEG + 1e-6)
+        self.assertLess(float(d[1]), 0.0, "it runs down the skull")
+        self.assertTrue(np.allclose(Toy._hug_dir(d, nP), d))
+
+    def test_lop_ears_hang_without_flags(self):
+        t = Toy(_m("bunny_bow_skirt"))
+        t.build(ku=3, kv=3)
+        self.assertFalse([f for f in t.flags if "sticks out" in f])
+
+    def test_horizontal_hanging_ear_is_flagged(self):
+        spec = _m("bunny_bow_skirt")
+        ear = next(p for p in spec["parts"] if p["id"] == "ear")
+        ear["bend"] = {"drape": True, "deg": 90, "relax_mm": 400.0, "toward": [0.0, -1.0, 0.0]}
+        e = next(x for x in spec["assembly"] if x["part"] == "ear")
+        e.update({"dir": [1.0, 0.05, 0.0], "hug": False, "at": {"round": 13, "az": 90}})
+        t = Toy(spec)
+        t.build(ku=3, kv=3)
+        self.assertTrue([f for f in t.flags if "sticks out" in f])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -817,6 +817,8 @@ def _fine(inst, e, attach, applique=False):
     if e.get("attach") == "edge":
         f["face"] = [float(x) for x in -inst.R[:, 2]]
         f["dir"] = [float(x) for x in inst.R[:, 0]]
+        if getattr(inst, "laid_dir", None) is not None:
+            f["dir"] = [float(x) for x in inst.laid_dir]      # a laid tie end: its run along the surface
         for k in ("cup", "sink"):
             if k in e:
                 f[k] = float(e[k])
@@ -1176,6 +1178,22 @@ def pattern_model(toy):
             st["fall"] = bool(e.get("fall"))
             st["ring_end"] = r_ == "end"
             st["start_at"] = _dominant(-inst.R[:, 2])
+            steps.append(st)
+            continue
+        elif e.get("across"):
+            # a puffy bow: sewn on by its knot (the narrowest middle round), its loops lying across the parent
+            st["kind"] = "across"
+            st["knot_round"] = int(getattr(inst, "knot_round", max(1, pdef.N // 2)))
+            P_, _, T_ = inst.samples(per_round=3, per_stitch=1.0)
+            sd, _, _ = parent.signed_distance(P_)
+            m = sd <= max(float(np.quantile(sd, 0.05)), 0.6)
+            t, az, _ = loc.locate(parent, P_[m])
+            st["footprint"] = _footprint(parent, t, az)
+            st["at"] = position(parent, at.get("round", "end"), at.get("az", 0.0))
+            st["dir"] = ""
+            st["fine"] = {"dir": [float(x) for x in inst.R[:, 2]], "face": [float(x) for x in inst.R[:, 0]]}
+            if "sink" in e:
+                st["fine"]["sink"] = float(e["sink"])
             steps.append(st)
             continue
         elif e.get("wear"):
@@ -1811,6 +1829,11 @@ def fine_text(st, lang):
         if "pos" in f:
             bits.append(("смещение " if ru else "offset ") + ", ".join(_num(round(float(x), 1), lang) for x in f["pos"])
                         + (" мм" if ru else " mm"))
+    elif kind == "across":
+        bits.append(("ось " if ru else "axis ") + ang_text(f["dir"], lang))
+        bits.append(("лицевая сторона смотрит " if ru else "front face looks ") + ang_text(f["face"], lang))
+        if "sink" in f:
+            bits.append((f"утоплена на {_mm(f['sink'], lang)}" if ru else f"pressed in {_mm(f['sink'], lang)}"))
     elif kind == "by_edge":
         bits.append(("лицевая сторона смотрит " if ru else "front face looks ") + ang_text(f["face"], lang))
         bits.append(("деталь отходит " if ru else "it stands out ") + ang_text(f["dir"], lang))
@@ -3038,6 +3061,20 @@ def _assembly(model, lang):
                 if gap >= 3:
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
+        elif st["kind"] == "across":
+            k_ = st["knot_round"]
+            if ru:
+                s += (f"Туго обмотайте хвостом нити самый узкий ряд в середине (Р{k_}) 6–8 раз — это узелок банта, "
+                      f"по бокам от него — две пухлые петли. Положите бант узелком на эту точку, петлями поперёк "
+                      f"{pn(parent, 'gen')} (из стороны в сторону), плоской стороной вперёд; пришейте узелок и "
+                      f"прихватите низ каждой петли к {pn(parent, 'dat')}, чтобы петли лежали на ней, а не висели в "
+                      f"воздухе; место касания — {_foot_text(fp, lang, of_ru)}.")
+            else:
+                s += (f"Wrap the yarn tail tightly round the narrowest middle round (R{k_}) 6-8 times: the bow's "
+                      f"knot, with a plump loop either side. Lay the bow by its knot on this point, its loops running "
+                      f"across the {par_nom} (side to side), flat side to the front; sew the knot on and tack the "
+                      f"underside of each loop to the {par_nom} so the loops lie on it instead of standing in the "
+                      f"air; it touches {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "closed_end":
             s += (f"Пришейте деталь закрытым концом (последними рядами); место касания — "
                   f"{_foot_text(fp, lang, of_ru)}." if ru else

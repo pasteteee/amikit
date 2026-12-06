@@ -456,10 +456,13 @@ class SculptAndGarmentTests(unittest.TestCase):
         self.assertTrue(ear.get("bend", {}).get("drape"), ear)
         self.assertGreaterEqual(len(ear["rounds"]), 8)
         self.assertTrue(ear2.get("bend", {}).get("drape"), ear2)
-        self.assertIn("flat", bow)
-        self.assertAlmostEqual(bow.get("pinch", 0), 0.72, places=2)
+        # (2026-12-07) preset bow is a puffy 3D bow: a closed lightly stuffed tube pinched in the middle, sewn on by
+        # its knot with its loops across the head; the old flat strip only with "flat": true
+        self.assertNotIn("flat", bow)
+        self.assertEqual(bow.get("end"), "closed")
+        self.assertIn("rounds", bow)
         bow_e = next(e for e in new_spec["assembly"] if e["part"] == "bow")
-        self.assertTrue(bow_e.get("conform"), bow_e)
+        self.assertTrue(bow_e.get("across"), bow_e)
 
 
 if __name__ == "__main__":

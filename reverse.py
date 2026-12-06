@@ -1298,6 +1298,8 @@ def parse_our_assembly(lines, by_name, parts):
             st["kind"] = "onto_opening"
         elif " like a hat: " in rest:
             st["kind"] = "worn"
+        elif "Lay the bow by its knot on this point" in rest:
+            st["kind"] = "across"
         elif re.search(r"the chain ring \(\d+ st\) lies along (?:round|the edge of the last round)", rest):
             st["kind"] = "around"
             mr = re.search(r"lies along round ([\d.]+) of the", rest)
@@ -1739,6 +1741,12 @@ def _our_assembly(spec, doc, by_name, log):
                 ref, plus = _frame_words(parent)
                 n = parent.p.counts[min(max(pos["count_round"], 1), parent.p.N) - 1]
                 e["at"] = {"round": pos["round"], "az": round(az_of(pos, ref, plus, n), 2)}
+            if st["kind"] == "across":
+                e["across"] = True
+                _apply_exact(e, ex, ("dir", "face", "sink"))
+                entries.append(e)
+                toy = None
+                continue
             if st["kind"] == "worn":
                 e["wear"] = True
                 if st.get("dir"):

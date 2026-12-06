@@ -51,6 +51,30 @@ def _smoothstep(x):
     return x * x * (3 - 2 * x)
 
 
+# sculpt kinds that are stuffing volume (a cheek, a muzzle, a belly): never a narrow ridge
+SOFT_SCULPT = ("cheek", "cheeks", "muzzle", "snout", "belly", "jowl")
+SCULPT_MIN_ROUNDS_FRAC = 0.22      # a soft dome spans at least this share of the piece's rounds (half-height)
+SCULPT_MIN_AZ = 58.0               # ... and at least this many degrees round the piece (half-width)
+SCULPT_MAX_SLOPE = 0.30            # its height over its half-height along the piece (mm / mm): a gentle swell
+
+
+def sculpt_kernel(sc, n_rounds, round_mm):
+    """(round half-width, az half-width deg, height mm, soft) a sculpt zone is built with. A soft zone (`kind` cheek,
+    muzzle, belly...) is a broad low dome however it is written: half-widths of at least 22 % of the rounds and
+    58 degrees, and its height limited to 0.30 x its half-height (a cheek swells, it never makes a ridge or a
+    'diamond' corner); other kinds (an indent, an instep) keep the radii given."""
+    rad = sc.get("radii", [3.5, 38.0])
+    dr = max(float(rad[0]), 0.5)
+    da = max(float(rad[1]), 5.0)
+    mm = float(sc.get("mm", 0.0))
+    soft = str(sc.get("kind", "")).lower() in SOFT_SCULPT and mm > 0
+    if soft:
+        dr = max(dr, SCULPT_MIN_ROUNDS_FRAC * float(n_rounds))
+        da = max(da, SCULPT_MIN_AZ)
+        mm = min(mm, SCULPT_MAX_SLOPE * dr * float(round_mm))
+    return dr, da, mm, soft
+
+
 class PieceDef:
     """Geometry of a piece that does not depend on where it is sewn."""
 
@@ -440,17 +464,18 @@ class PieceDef:
             at = sc.get("at") or {}
             r0 = float(at.get("round", self.N / 2.0)) - 0.5
             a0 = float(at.get("az", 0.0))
-            rad = sc.get("radii", [3.5, 38.0])
-            dr = max(float(rad[0]), 0.5)
-            da = max(float(rad[1]), 5.0)
-            mm = float(sc.get("mm", 0.0))
+            dr, da, mm, soft = sculpt_kernel(sc, self.N, self.h)
             if abs(mm) < 1e-6:
                 continue
             targets = (a0, -a0) if (sc.get("mirror") and abs(a0) > 1e-3) else (a0,)
             for ta in targets:
                 daz = (az - ta + 180.0) % 360.0 - 180.0
                 u2 = ((t - r0) / dr) ** 2 + (daz / da) ** 2
-                w = np.where(u2 < 1.0, 0.5 * (1.0 + np.cos(np.pi * np.sqrt(np.minimum(u2, 1.0)))), 0.0)
+                if soft:
+                    # a broad plush dome, curvature-continuous at its rim (no crease where it meets the head)
+                    w = np.where(u2 < 1.0, (1.0 - np.minimum(u2, 1.0)) ** 3, 0.0)
+                else:
+                    w = np.where(u2 < 1.0, 0.5 * (1.0 + np.cos(np.pi * np.sqrt(np.minimum(u2, 1.0)))), 0.0)
                 delta = delta + mm * w
         rr = np.hypot(x, y)
         pole = _smoothstep(rr / max(1.2 * self.w, 1e-6))
