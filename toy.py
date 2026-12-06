@@ -207,6 +207,7 @@ HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far
 HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
                                 # points INTO the skull, and the ear was laid out inside the head (a stub)
 BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the front/back centre lies on the slope
+BOW_LIE_UP = 0.6                # ... or one seated where the surface faces up more than this (near the crown)
 BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
 DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
 COLLAR_FLOAT_MM = 4.0           # a neckband this far off its piece all round is a hoop in the air (flagged)
@@ -520,7 +521,7 @@ class Instance:
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
-        spec = expand_presets(spec, keep=())    # opt-in construction presets -> plain keys (no-op without them)
+        spec = expand_presets(spec, keep=(), strict=True)    # opt-in construction presets -> plain keys (no-op without them)
         self.nosew_kept = []
         if spec.get("construction") == "nosew":
             # no-sew: ears, limbs and tails are crocheted into the parent's rounds (amikit/nosew.py)
@@ -1005,9 +1006,11 @@ class Toy:
         nP = _norm(nP)
         a = np.array(e.get("dir", WORLD_X), float)
         az = float((e.get("at") or {}).get("az", 0.0) or 0.0) if isinstance(e.get("at"), dict) else 0.0
-        if e.pop("lie", False) and abs(((az + 180.0) % 360.0) - 180.0) > BOW_LIE_AZ:
+        if e.pop("lie", False) and (abs(((az + 180.0) % 360.0) - 180.0) > BOW_LIE_AZ or nP[1] > BOW_LIE_UP):
             # a preset bow sewn off the crown (at az 55: on the upper side of the head) lies along the head's
-            # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown
+            # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown;
+            # one sewn on the crown itself (round 3, az 0: the surface faces up) lies on it across the head, its
+            # face turned up and to the front
             a = np.cross(nP, WORLD_Z)
             if np.linalg.norm(a) > 0.2:
                 if a[1] > 0:
@@ -3232,9 +3235,18 @@ class Toy:
                     [[0, 0, 0], np.cumsum(dirs[:-1] * (Lk / (m - 1)), axis=0)])
                 # strands rest on the toy instead of passing through it
                 for o in self.inst.values():
+                    if o is inst and f.get("edge"):
+                        continue        # knotted into the free edge of a strip: they hang off that edge
                     sd, Q, NQ = o.signed_distance(path)
-                    near = np.linalg.norm(path - Q, axis=1) < 1.2 * o.p.max_radius()
-                    push = np.where(near & (sd < th * 0.6), th * 0.6 - sd, 0.0)
+                    dq = np.linalg.norm(path - Q, axis=1)
+                    near = dq < 1.2 * o.p.max_radius()
+                    # off the side of an open rim the nearest-sample normal does not face the point: no push there
+                    facing = np.abs(sd) > 0.5 * dq - 1e-6
+                    # ... and nothing outside the piece's own bounds is inside it (a ring scarf's inward normals
+                    # reached strands a hand's width below it)
+                    Pk = o.kd()[1]
+                    inbox = np.all((path > Pk.min(0) - 1.0) & (path < Pk.max(0) + 1.0), axis=1)
+                    push = np.where(near & facing & inbox & (sd < th * 0.6), th * 0.6 - sd, 0.0)
                     path = path + NQ * push[:, None]
                 tube = tube_mesh(path, np.tile(side, (m, 1)), th / 2, sides=7)
                 ply = 0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2)   # plied twist

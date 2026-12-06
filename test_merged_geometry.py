@@ -119,8 +119,13 @@ class TestBowAndFlat(unittest.TestCase):
         t = self.toy
         bow, head = t.inst["bow"], t.inst["head"]
         P, _, _ = bow.samples(per_round=3, per_stitch=1.0)
-        ext = P.max(0) - P.min(0)
-        self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks forward (wider side to side than deep)")
+        # (on the crown it lies on the head, its face turned up and forward: measured in its own frame)
+        e = next(x for x in t.entries if x["part"] == "bow")
+        R = np.stack([_n(e["dir"]), np.cross(_n(e["face"]), _n(e["dir"])), _n(e["face"])], 1)
+        ext = ((P - P.mean(0)) @ R).max(0) - ((P - P.mean(0)) @ R).min(0)
+        self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks out (wider side to side than deep)")
+        self.assertGreater(_n(e["face"])[1], 0.4, "seated on the crown it lies on it, face turned up")
+        self.assertLessEqual(float(head.signed_distance(P)[0].max()), 14.0, "no crest standing on the crown")
         self.assertGreater(ext[2], 6.0, "a puffy 3D bow, not a flat ruler")
         self.assertGreaterEqual(ext[2], 0.4 * ext[0], "chubby from the side (depth >= 0.4 width), not a fin")
         self.assertLess(float(head.signed_distance(P)[0].min()), 0.0, "its knot is sewn into the head")
