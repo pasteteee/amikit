@@ -223,6 +223,7 @@ EYE_RING_SAT = 1.70            # ... and its chroma against the card colour's (g
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
 BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
+MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
 POMPOM_LIFT = 1.22              # a pompom's strands are drawn this much lighter (they shade each other)
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
 WORN_HUG_MM = 9.0               # fully), by at most this much
@@ -4072,10 +4073,12 @@ class Toy:
     def _thread(self, inst, host, f):
         if inst.name == "muzzle" and abs(float(inst.R[:, 2] @ WORLD_Z)) > 0.7:
             azs = [abs(float(pt[1])) for pt in f.get("points", []) if len(pt) >= 2]
-            if azs and min(azs) < 110.0:
+            # a smile's corners may rise to the muzzle's sides (az ~90: a W right under a top-front nose, as the
+            # concepts draw it); only a line that climbs past the sides onto the upper half rings the nose
+            if azs and min(azs) < MUZZLE_SMILE_AZ:
                 self.flags.append(
                     f"{inst.name}: embroidered line reaches az {min(azs):.0f} (upper half of a forward muzzle — "
-                    f"creates a bull-ring around the nose); keep muzzle smiles strictly on the underside (az 135..180..-135)"
+                    f"creates a bull-ring around the nose); keep muzzle smiles on the lower half (az 90..180..-90)"
                 )
         th = float(f.get("thickness_mm", 1.3))
         P, N = self._thread_path(inst, host, f["points"], lift=th * 0.25)
