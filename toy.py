@@ -218,7 +218,8 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
-EYE_RING = (0.30, 0.34)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING = (0.33, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING_SAT = 1.70            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
 BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
@@ -3975,7 +3976,8 @@ class Toy:
             # dark glass: the ring is a shade under the yarn-card colour, only a little lighter at the bottom, so the
             # eye reads as one deep bead and not as a bright saucer round a hole (the startled, vacant look)
             lit = (EYE_RING[0] + EYE_RING[1] * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
-            C[ring] = np.clip(iris_rgb[None, :] * lit[ring, None], 0.0, 1.0)
+            iris_s = np.clip(iris_rgb @ [0.3, 0.59, 0.11] + EYE_RING_SAT * (iris_rgb - iris_rgb @ [0.3, 0.59, 0.11]), 0.0, 1.0)
+            C[ring] = np.clip(iris_s[None, :] * lit[ring, None], 0.0, 1.0)
         F = S["F"]
         n_dome_v = len(V)
         hl = f.get("highlight")

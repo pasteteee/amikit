@@ -169,11 +169,13 @@ void main(){
     float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
     // dark glass (toy.EYE_RING): the ring stays a shade under its colour and only lifts a little at the bottom,
     // so the eye is one deep bead; a bright glowing ring round the pupil reads as a startled, vacant stare
-    float glow = 0.30 + 0.34 * pow(low, 1.5);
-    vec3 ring_c = iris_c * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
+    float glow = 0.33 + 0.20 * pow(low, 1.5);
+    // (glass deepens a colour as it darkens it: the ring keeps its chroma, EYE_RING_SAT, or it turns to grey mud)
+    vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.70), vec3(0.0));
+    vec3 ring_c = iris_s * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
     // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
     float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
-    vec3 base = mix(vec3(0.0035, 0.0032, 0.0030), ring_c, ring) + vec3(0.050, 0.026, 0.012) * bead;
+    vec3 base = mix(vec3(0.0070, 0.0048, 0.0034), ring_c, ring) + vec3(0.050, 0.026, 0.012) * bead;
     float dk = max(dot(N,key_dir),0.0);
     col = base * (keyc * (0.36 + 0.30 * dk) * mix(0.8, 1.0, sh) + amb * 0.9) * mix(0.75, 1.0, ao);
     vec3 R = reflect(-V, N);
@@ -187,7 +189,7 @@ void main(){
     col += vec3(1.0,0.99,0.97)*spec + room*(0.003 + 0.30*fr)*mix(1.0, ao, 0.45);
     // a soft sheen across the top of the dome: the big soft box seen wide and dim in the glass
     // (only over the upper part of the picture: the pupil's middle and lower half stay deep black)
-    col += vec3(1.0,0.98,0.95) * 0.14 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * sh
+    col += vec3(1.0,0.98,0.95) * 0.10 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * sh
            * smoothstep(0.25, 0.90, v_uv.y);
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
