@@ -192,6 +192,10 @@ def beanie_rounds(M, cuff=2, even=None):
     return steps
 
 
+BEANIE_EYE_GAP = 1.0    # a beanie's cuff ends this many round heights above the eyes' tops
+BEANIE_BROW_GAP = 0.7   # ... and above the brows' highest stitch
+
+
 def _beanie_fit(spec, entry, M, cuff):
     """(M, even, cuff) for a beanie worn on the head so its cuff ends above the eyes: where the hat comes to rest
     is modelled along the head's axis (it sinks until a crown round meets a head round as wide, as the build
@@ -215,7 +219,13 @@ def _beanie_fit(spec, entry, M, cuff):
     k = int(np.argmax(ch))
     top_eye = min(float(np.interp(float(f["at"]["round"]) - 1, range(len(zh)), zh))
                   - 0.5 * float(f.get("size_mm", 10)) for f in eyes)
-    lim = top_eye - 0.5 * h                         # the cuff's edge this far above the eyes' tops
+    lim = top_eye - BEANIE_EYE_GAP * h              # the cuff's edge this far above the eyes' tops
+    # ... and above the brows (stitched lines over the eyes): the cuff covered them
+    for f in spec.get("face", []):
+        if (f.get("on") == on and f.get("type") == "stitch" and "brow" in str(f.get("id", "")).lower()
+                and f.get("points")):
+            r0 = min(float(q[0]) for q in f["points"])
+            lim = min(lim, float(np.interp(r0 - 1, range(len(zh)), zh)) - BEANIE_BROW_GAP * h)
     # its edge goes round the head there, snugly (a little ease): a wider hat (head max + 6) slid down the dome
     # onto the eyes, or sat on it as a flat cap
     c_lim = float(np.interp(lim, zh[:k + 1], ch[:k + 1]))
@@ -437,37 +447,62 @@ def scarf(p, entry, spec):
     return band, band_cols, out, face
 
 
-PINAFORE_LEGS_SHOWN = 0.55   # a pinafore's skirt ends this share of the standing legs' length above the floor
-PINAFORE_HEM_REL = 1.3       # ... and flares to at most this x its waist (an A-line, not a lampshade)
+PINAFORE_LEGS_SHOWN = 0.55   # a pinafore's hem stays at least this share of the standing legs' length above the floor
+PINAFORE_HEM_FLOOR = 0.25    # ... and at least this share of the whole toy's height (legs show below the ruffle)
+PINAFORE_HEM_REL = 1.2       # ... and flares to at most this x its waist (an A-line, not a lampshade)
 SKIRT_DROP = (1.05, 0.52)    # a straight skirt round falls ~this x round_mm, an increase round (flaring) this x (fit
                              # on built pinafores)
 
 
-def _skirt_fit_rounds(spec, parent, on, R):
-    """How far (mm) a skirt worked down from body round R may fall before its hem hides more than
-    1 - PINAFORE_LEGS_SHOWN of the standing legs (each skirt round falls ~0.84 round_mm at its flare); None when the
-    body stands on no legs (a skirt to the floor is then fine)."""
+def _skirt_legs(spec, parent, on):
+    """(exposed leg length mm below the body's bottom, estimated toy height mm) for a body standing on legs sewn
+    into its lower rounds (entries on it at round <= 0.35 of its rounds pointing down); None when it has none."""
     from .rounds import counts
     y = spec.get("yarn", {})
     h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
     parts = {q.get("id"): q for q in spec.get("parts", [])}
-    N = len(counts(parent["rounds"]))
-    legs = []
+    z = body_profile(parent["rounds"], h, w)
+    N = len(z)
+    legs, tops = [], []
     for e in spec.get("assembly", []):
         q = parts.get(e.get("part"))
+        if e.get("on") != on or q is None or "rounds" not in q:
+            continue
         d = e.get("dir") or [0, 0, 0]
         rr = (e.get("at") or {}).get("round")
-        if (e.get("on") == on and q is not None and "rounds" in q and isinstance(rr, (int, float))
-                and float(rr) <= 0.35 * N and len(d) == 3 and float(d[1]) < -0.5 * float(np.linalg.norm(d))):
+        if (isinstance(rr, (int, float)) and float(rr) <= 0.35 * N and len(d) == 3
+                and float(d[1]) < -0.5 * float(np.linalg.norm(d))):
             # (the leg's top is sewn into the body's lower rounds: only what hangs below the body shows)
-            zb = body_profile(parent["rounds"], h, w)[min(max(int(rr), 1), N) - 1]
+            zb = z[min(max(int(rr), 1), N) - 1]
             legs.append(0.8 * len(counts(q["rounds"])) * h * abs(float(d[1])) / float(np.linalg.norm(d)) - zb)
+        elif rr == "end" or (isinstance(rr, (int, float)) and float(rr) >= N - 1):
+            # a head (or anything) sat on the body's top adds its own height
+            tops.append(body_profile(q["rounds"], h, w)[-1] - float(e.get("sink", 0)))
     if not legs or max(legs) <= 0:
         return None
     Lg = max(legs)
-    z = body_profile(parent["rounds"], h, w)
+    return Lg, Lg + z[-1] + (max(tops) if tops else 0.0)
+
+
+def _skirt_fit_rounds(spec, parent, on, R):
+    """How far (mm) a skirt worked down from body round R may fall so that its hem stays above the floor by
+    PINAFORE_LEGS_SHOWN of the standing legs and PINAFORE_HEM_FLOOR of the toy's height (each skirt round falls
+    ~SKIRT_DROP round_mm); None when the body stands on no legs (a skirt to the floor is then fine)."""
+    lg = _skirt_legs(spec, parent, on)
+    if lg is None:
+        return None
+    Lg, H = lg
+    y = spec.get("yarn", {})
+    z = body_profile(parent["rounds"], float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0)))
     zW = z[min(max(int(R), 1), len(z)) - 1]
-    return zW + (1.0 - PINAFORE_LEGS_SHOWN) * Lg
+    return zW + Lg - max(PINAFORE_LEGS_SHOWN * Lg, PINAFORE_HEM_FLOOR * H)
+
+
+def _skirt_min_drop(spec):
+    """The shortest pinafore skirt (mm): ring, a straight round, +6 every other round twice, a straight round,
+    the shells."""
+    hs = float(spec.get("yarn", {}).get("round_mm", 3.6))
+    return 4 * SKIRT_DROP[0] * hs + 4 * SKIRT_DROP[1] * hs
 
 
 def pinafore(p, entry, spec):
@@ -490,7 +525,16 @@ def pinafore(p, entry, spec):
         R0 = skirt_waist_round(parent["rounds"], [], yarn, frac=PINAFORE_WAIST_FRAC)
         w0 = _mult(cb[min(max(R0, 2), N - 3) - 1] + int(p.get("ease", 4)), 6, 24)
         steps = skirt_rounds(w0, int(p.get("hem", int(1.5 * w0))), bool(p.get("ruffle", True)))
-        R = skirt_waist_round(parent["rounds"], steps, yarn, frac=float(p.get("waist_frac", PINAFORE_WAIST_FRAC)))
+        if _skirt_legs(spec, parent, entry["on"]) is not None:
+            # on standing legs the skirt's length is fitted to them below: the waist stays half way up the body,
+            # raised only as far as the shortest skirt needs to end above the knees
+            R = min(max(R0, 2), N - 3)
+            top = min(N - 3, int(round(0.7 * N)))
+            while R < top and _skirt_fit_rounds(spec, parent, entry["on"], R) < _skirt_min_drop(spec):
+                R += 1
+        else:
+            R = skirt_waist_round(parent["rounds"], steps, yarn,
+                                  frac=float(p.get("waist_frac", PINAFORE_WAIST_FRAC)))
         entry["at"] = dict(at, round=R)
     R = int(round(float(R)))
     R = min(max(R, 2), N - 3)

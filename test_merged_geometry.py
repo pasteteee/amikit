@@ -24,6 +24,9 @@ from .rounds import counts
 _SPECS = {
     "bunny_bow_skirt": '{"name":"t_bunny","title":"Test bunny in dress","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"main":"#efe3d3","pink":"#f2a3b0","dress":"#9cc7e8","black":"#1a1a1a"},"parts":[{"id":"head","preset":"cute_head","max":54,"colour":"main","end":"closed","sculpt":[{"at":{"round":20,"az":62},"radii":[2.6,40],"mm":4.2,"mirror":true,"kind":"cheek"}]},{"id":"body","rounds":["mr 6","inc 6 to 42","even 8","dec 6 to 24","even 2"],"colour":"main","end":"open","stuff":"firm"},{"id":"ear","preset":"ear","kind":"lop","colour":"main","inner":"pink"},{"id":"leg","rounds":["mr 6","inc 6 to 18","blo 18","even 1","dec 6 to 12","even 5"],"colour":"main","end":"open","stuff":"firm"},{"id":"arm","rounds":["mr 6","12","even 6","9"],"colour":"main","end":"open","stuff":"light"},{"id":"skirt","preset":"skirt","waist":42,"colour":"dress"},{"id":"bow","preset":"bow","colour":"pink"}],"assembly":[{"part":"body","axis":[0,1,0]},{"part":"head","on":"body","at":{"round":"end"},"attach":"end","dir":[0,1,0],"sink":5},{"part":"ear","on":"head","at":{"round":6,"az":72},"mirror":true},{"part":"leg","on":"body","at":{"round":3,"az":68},"dir":[0.12,-1,0.04],"mirror":true},{"part":"arm","on":"body","at":{"round":16,"az":80},"dir":[0.3,-1,0.15],"mirror":true},{"part":"skirt","on":"body"},{"part":"bow","on":"head","at":{"round":3,"az":0}}],"face":[{"type":"safety_eye","on":"head","at":{"round":15,"az":24},"size_mm":10,"mirror":true}]}',
     "corgi_bandana_preset": '{"name":"t_corgi","title":"Test corgi in bandana","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"ginger":"#de8a37","cream":"#f1e7d8","red":"#c8443c","black":"#1a1a1a"},"parts":[{"id":"head","preset":"cute_head","max":48,"colour":"ginger","end":"closed"},{"id":"body","rounds":["mr 6","inc 6 to 42","even 12","dec 6 to 6"],"colour":"ginger","end":"closed","stuff":"firm"},{"id":"paw","rounds":["mr 6","12","blo 12","15","even 4","12"],"colour":"ginger","end":"open","stuff":"firm"},{"id":"ear","preset":"ear","kind":"pointed","colour":"ginger"},{"id":"tail","rounds":["mr 6","12","even 1","9"],"colour":"ginger","end":"open"},{"id":"bandana","preset":"bandana","colour":"red"}],"assembly":[{"part":"body","axis":[0,0,1]},{"part":"head","on":"body","at":{"round":19,"az":0},"attach":"end","dir":[0,1,0.1],"sink":10,"sink_dir":"axis"},{"part":"ear","on":"head","at":{"round":5,"az":62},"dir":[0.5,1,0],"mirror":true},{"part":"paw","name":"front_paw","on":"body","at":{"round":17,"az":140},"dir":[0.3,-1,0.4],"mirror":true},{"part":"paw","name":"hind_paw","on":"body","at":{"round":7,"az":140},"dir":[0.3,-1,-0.15],"mirror":true},{"part":"tail","on":"body","at":{"round":4,"az":0},"dir":[0,0.5,-1]},{"part":"bandana","on":"head","at":{"round":"end"}}],"face":[{"type":"safety_eye","on":"head","at":{"round":14,"az":24},"size_mm":9,"mirror":true}]}',
+    # review audit 2: the documented pinafore on a 66-st bunny on short legs, a beanie on a penguin with brows
+    "a2_bunny_pinafore": '{"name":"template_standing_biped","title":"Starting standing biped","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"main":"#f6e8d4","belly":"#e4ada9","pink":"#e3a3b3","dark":"#4a2e22","blush":"#f2b6b0"},"parts":[{"id":"head","rounds":["mr 6","inc 6 to 54","even 6","dec 6 to 6"],"colour":"main","end":"closed","stuff":"firm"},{"id":"body","rounds":["mr 6","inc 6 to 66","blo","even 12","dec 6 to 18"],"colour":"main","end":"open","stuff":"firm"},{"id":"arm","rounds":["mr 6","12","even 7","9"],"colour":"main","end":"open"},{"id":"leg","rounds":["mr 6","inc 6 to 24","blo 24","even 1","dec 6 to 18","even 5"],"colour":"main","end":"open","stuff":"firm"},{"id":"ear","preset":"ear","kind":"lop","length":18,"colour":"main"},{"id":"bow","preset":"bow","colour":"pink"},{"id":"dress","preset":"pinafore","colour":"pink","straps":true,"buttons":true}],"assembly":[{"part":"body","axis":[0,1,0]},{"part":"head","on":"body","at":{"round":"end"},"attach":"end","dir":[0,1,0],"sink":4},{"part":"arm","on":"body","at":{"round":25.6,"az":80},"dir":[0.3,-1,0.15],"mirror":true},{"part":"leg","on":"body","at":{"round":3,"az":62},"dir":[0.08,-1,0.03],"mirror":true},{"part":"ear","on":"head","at":{"round":6,"az":80},"mirror":true},{"part":"bow","on":"head","at":{"round":3,"az":0}},{"part":"dress","on":"body"}],"face":[{"id":"eye","type":"safety_eye","on":"head","at":{"round":10,"az":25},"size_mm":10,"mirror":true,"highlight":true},{"id":"nose","type":"satin","on":"head","at":{"round":12,"az":0},"width_mm":7,"height_mm":5,"shape":"oval","colour":"dark"},{"id":"mouth","type":"stitch","on":"head","points":[[13.5,-6],[14.2,0],[13.5,6]],"colour":"dark","thickness_mm":1.0},{"id":"brow","type":"stitch","on":"head","points":[[8,18],[7.5,24],[8,30]],"colour":"dark","thickness_mm":1.0,"mirror":true},{"id":"blush","type":"blush","on":"head","at":{"round":12,"az":45},"size_mm":9,"colour":"blush","mirror":true}]}',
+    "a2_penguin_beanie": '{"name":"template_sitting_biped","title":"Starting sitting biped","yarn":{"weight":"DK","hook_mm":2.5,"stitch_mm":3.8,"round_mm":3.4,"thickness_mm":1.8},"colours":{"main":"#88a5b8","belly":"#eddfcb","mustard":"#e3b23c","dark":"#222222","blush":"#f2b0a8","cream":"#f4ecd8"},"parts":[{"id":"head","rounds":["mr 6","inc 6 to 48","even 6","dec 6 to 6"],"colour":"main","end":"closed","stuff":"firm"},{"id":"body","rounds":["mr 6","inc 6 to 66","blo","even 15","dec 6 to 18"],"colour":"main","end":"open","stuff":"firm"},{"id":"arm","rounds":["mr 6","12","even 8","9"],"colour":"main","end":"open"},{"id":"leg","rounds":["mr 6","12","18","even 5","15"],"colour":"main","end":"open","stuff":"firm"},{"id":"hat","preset":"beanie","cuff":2,"pompom":true,"colour":"mustard"},{"id":"scarf","preset":"scarf","colour":"mustard","stripe":"cream"}],"assembly":[{"part":"body","axis":[0,1,0]},{"part":"head","on":"body","at":{"round":"end"},"attach":"end","dir":[0,1,0],"sink":4},{"part":"arm","on":"body","at":{"round":28.0,"az":80},"dir":[0.3,-1,0.15],"mirror":true},{"part":"leg","on":"body","at":{"round":15,"az":30},"dir":[0.12,-0.08,1],"mirror":true},{"part":"hat","on":"head","at":{"round":1}},{"part":"scarf","on":"body","at":{"round":"end"}}],"face":[{"id":"eye","type":"safety_eye","on":"head","at":{"round":10,"az":25},"size_mm":10,"mirror":true,"highlight":true},{"id":"nose","type":"satin","on":"head","at":{"round":12,"az":0},"width_mm":7,"height_mm":5,"shape":"oval","colour":"dark"},{"id":"mouth","type":"stitch","on":"head","points":[[13.5,-6],[14.2,0],[13.5,6]],"colour":"dark","thickness_mm":1.0},{"id":"brow","type":"stitch","on":"head","points":[[8,18],[7.5,24],[8,30]],"colour":"dark","thickness_mm":1.0,"mirror":true},{"id":"blush","type":"blush","on":"head","at":{"round":12,"az":45},"size_mm":9,"colour":"blush","mirror":true}]}',
 }
 
 
@@ -562,3 +565,42 @@ class TestPenguinExtras(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAudit2(unittest.TestCase):
+    """Review audit 2: the documented pinafore ends well above the floor on a body standing on short legs (legs show
+    below the ruffle), a skirt that hides them is flagged, and a beanie's cuff ends above the brows."""
+
+    @staticmethod
+    def _ys(ms):
+        return min(float(m["V"][:, 1].min()) for m in ms), max(float(m["V"][:, 1].max()) for m in ms)
+
+    def test_documented_pinafore_shows_the_legs(self):
+        t = Toy(_m("a2_bunny_pinafore"))
+        ms = t.build(ku=2, kv=2)
+        lo, hi = self._ys(ms)
+        dress = next(m["V"] for m in ms if m["name"] == "dress")
+        self.assertGreater(float(dress[:, 1].min()) - lo, 0.2 * (hi - lo), "legs show below the ruffle")
+        sk = t.inst["dress"].p.counts
+        self.assertLessEqual(max(sk[:-1]), presets.PINAFORE_HEM_REL * sk[0] + 6, "an A-line, not a bell")
+        self.assertFalse([f for f in t.flags if "swallows legs" in f])
+
+    def test_skirt_to_the_floor_is_flagged(self):
+        spec = _m("a2_bunny_pinafore")
+        spec["parts"] = [p for p in spec["parts"] if p["id"] != "dress"] + [
+            {"id": "skirt", "rounds": ["ring 72", "even 1", "inc 6 to 96 every 2", "even 10", "shells 5 every 4"],
+             "colour": "pink", "end": "open", "stuff": "none"}]
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] != "dress"] + [
+            {"part": "skirt", "on": "body", "at": {"round": 22}, "around": True, "dir": [0, -1, 0]}]
+        t = Toy(spec)
+        t.build(ku=2, kv=2)
+        self.assertTrue([f for f in t.flags if "swallows legs" in f], t.flags)
+
+    def test_beanie_cuff_ends_above_the_brows(self):
+        t = Toy(_m("a2_penguin_beanie"))
+        ms = t.build(ku=2, kv=2)
+        hat = next(m["V"] for m in ms if m["name"] == "hat")
+        eye_top = max(float(m["V"][:, 1].max()) for m in ms if m["name"].startswith("eye@"))
+        brow_top = max(float(m["V"][:, 1].max()) for m in ms if m["name"].startswith("thread@"))
+        self.assertGreater(brow_top, eye_top, "the brows are the threads over the eyes")
+        self.assertGreater(float(hat[:, 1].min()), brow_top, "the cuff ends above the brows")
