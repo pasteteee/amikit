@@ -105,8 +105,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   cup. A lightly stuffed pressed ear is still a soft piece: it lies on what it meets and does not hold other pieces off.
 - `cup` 0..1 (on a `spoon` ear): pinches/curves the lower ear corners forward into a deep 3D cup with thick rolled side rims (`cup: 0.65-0.85` for fox/cat ears).
 - `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
-- `soft`: `"head"` | `"ear"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
-  resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` /
+- `soft`: `"head"` | `"ear"` | `"horn"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
+  resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` / `horn_rounds` (one steady cone) /
   `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
   `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
   A muzzle's key may carry a measured form: `{"form": "muzzle", "w": 20, "profile": [[u, rho], ...], "span": 6}`
