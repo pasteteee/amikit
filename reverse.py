@@ -1514,11 +1514,12 @@ def parse_our_face(lines):
             it["points"] = _pt_list(rest)
         elif tl.startswith(("satin", "embroidered eyes", "eye glint")):
             it["type"] = "satin"
-            it["role"] = "eye" if tl.startswith("embroidered eyes") else "glint" if tl.startswith("eye glint") else None
+            it["role"] = ("eye" if tl.startswith("embroidered eyes") else "glint" if tl.startswith("eye glint") else
+                          "nose" if "padding stitches" in rest else None)
             mc = re.search(r"in ([\w ]+?) thread", rest)
             it["colour"] = mc.group(1).strip().replace(" ", "_") if mc else "black"
-            msh = re.search(r"\ba (triangle|oval|heart)\b", rest)
-            it["shape"] = msh.group(1) if msh else "triangle"
+            msh = re.search(r"\ba (rounded triangle|soft oval|triangle|oval|heart)\b", rest)
+            it["shape"] = msh.group(1).replace(" ", "_") if msh else "triangle"
             mw = re.search(r"([\d.]+) mm wide", rest); mh = re.search(r"([\d.]+) mm tall", rest)
             if mw:
                 it["width_mm"] = float(mw.group(1))

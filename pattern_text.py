@@ -1507,6 +1507,11 @@ def pattern_model(toy):
                   "edge"):
             if k in f:
                 it[k] = f[k]
+        if f["type"] == "satin" and "nose" in (str(f.get("role") or "") + str(f.get("id") or "")).lower():
+            # an embroidered nose is built as a padded cushion in its soft form (toy._satin): the pattern says so
+            it["role"] = "nose"
+            it["shape"] = {"oval": "soft_oval", "triangle": "rounded_triangle"}.get(f.get("shape", "triangle"),
+                                                                                    f.get("shape", "triangle"))
         k_ = len(hosts)
         if f["type"] == "strap":
             L_mm = _path_length(host, f["points"])
@@ -3750,6 +3755,7 @@ def _face(model, lang):
                 otxt = ((" и ".join(bits) + " (если смотреть игрушке в лицо)") if ru else
                         (" and ".join(bits) + " (looking at the toy's face)"))
             role = it.get("role")
+            is_nose = role == "nose"
             if role == "eye":
                 ttl_ru, ttl_en = "Глазки вышивкой", "Embroidered eyes"
             elif role == "glint":
@@ -3757,17 +3763,21 @@ def _face(model, lang):
             else:
                 ttl_ru, ttl_en = "Вышивка гладью", "Satin stitch"
             if ru:
-                shp_ru = {"triangle": "треугольник", "oval": "овал", "heart": "сердечко"}.get(shp, "овал")
+                shp_ru = {"triangle": "треугольник", "oval": "овал", "heart": "сердечко",
+                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал"}.get(shp, "овал")
                 where = (f"центр — {pos_text(it['at'], lang)}" + (f", затем сместите {otxt}" if otxt else ""))
                 over = (" поверх уже вышитого глазка" if role == "glint" else
-                        " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else "")
+                        " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else
+                        " поверх 2–3 настилочных стежков (носик — пухлая подушечка со скруглёнными углами)" if is_nose else "")
                 L.append(f"- **{ttl_ru}** ({host}){pair}: {col}{over} — {shp_ru} {wtxt} и {htxt}, "
                          f"горизонтальными стежками{rtxt}; {where}.")
             else:
                 where = f"centred {pos_text(it['at'], lang)}" + (f", then moved {otxt}" if otxt else "")
                 over = (" over the embroidered eye" if role == "glint" else
-                        " in several layers so it stands out" if it.get("lift_mm") else "")
-                L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, a {shp} {wtxt} and {htxt}, "
+                        " in several layers so it stands out" if it.get("lift_mm") else
+                        " over 2-3 padding stitches (the nose is a plump cushion with round corners)" if is_nose else "")
+                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval"}.get(shp, shp)
+                L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, a {shp_en} {wtxt} and {htxt}, "
                          f"horizontal stitches{rtxt}; {where}.")
         elif t == "blush":
             s = it.get("size_mm", 8)

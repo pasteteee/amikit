@@ -1,0 +1,173 @@
+"""v6 smooth organic geometry: baby-cheeked heads, pillow muzzles, soft ear tips, smooth horns, cushion noses.
+
+    python -m pytest amikit/test_smooth.py -q
+"""
+import copy
+import unittest
+
+import numpy as np
+
+from . import presets
+from .piece import PieceDef
+from .rounds import counts, expand
+from .toy import satin_half
+
+YARN = {"stitch_mm": 3.8, "round_mm": 3.6, "thickness_mm": 1.8}
+
+
+def _dims(steps, **kw):
+    p = PieceDef("p", {"rounds": steps, **kw}, YARN)
+    r, z = np.asarray(p.rb), np.asarray(p.zb)
+    return p, r, z
+
+
+class PlushHead(unittest.TestCase):
+    def test_rounds_are_valid_and_keep_the_asked_size(self):
+        for M, ch, n in ((54, 0, None), (60, 0, 31), (64, 8, 26), (50, 7, 25), (54, 3, 25), (36, 0, None)):
+            st = presets.plush_head_rounds(M, chain=ch, rounds=n)
+            c = counts(st)
+            expand(st)
+            self.assertEqual(max(c), M if not ch else 2 * ch + 6 * round((M - 2 * ch) / 6))
+            if n:
+                self.assertEqual(len(c), n, st)
+            self.assertTrue(all(abs(b - a) <= 6 for a, b in zip(c, c[1:])), st)
+
+    def test_widest_round_sits_low_and_head_is_not_tall(self):
+        sym = ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"]
+        new = presets.plush_head_rounds(60, rounds=len(counts(sym)))
+        for st, lo, hi in ((sym, 0.42, 0.56), (new, 0.56, 0.72)):
+            _, r, z = _dims(st)
+            at = (z[int(np.argmax(r))] - z.min()) / (z.max() - z.min())
+            self.assertTrue(lo <= at <= hi, (st, at))
+        _, r, z = _dims(presets.plush_head_rounds(54))
+        self.assertGreaterEqual(2 * r.max() / (z.max() - z.min()), 1.0)       # width >= height
+        # the forehead is narrower than the cheeks at the same distance from the widest round
+        c = counts(new)
+        i = c.index(max(c))
+        self.assertLess(c[i - 3], c[i])
+
+    def test_cheeks_zero_is_the_plain_head_and_the_preset_opts_in(self):
+        self.assertEqual(presets.plush_head_rounds(54, cheeks=0)[1], "inc 6 to 54")
+        base = {"parts": [{"id": "head", "preset": "cute_head", "max": 54}], "assembly": []}
+        self.assertEqual(presets.expand(copy.deepcopy(base))["parts"][0]["rounds"], presets.head_rounds(54))
+        ck = {"parts": [{"id": "head", "preset": "cute_head", "max": 54, "cheeks": 0.6}], "assembly": []}
+        got = presets.expand(ck)["parts"][0]
+        self.assertEqual(got["rounds"], presets.plush_head_rounds(54, cheeks=0.6))
+        self.assertNotIn("cheeks", got)
+        ob = presets.plush_head_rounds(54, oblate=0.8)
+        self.assertLess(len(counts(ob)), len(counts(presets.plush_head_rounds(54))))
+
+
+class PillowMuzzle(unittest.TestCase):
+    def test_tip_thins_out_and_base_flares(self):
+        for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4)):
+            st = presets.snout_rounds(w, n, ch)
+            c = counts(st)
+            expand(st)
+            self.assertEqual(len(c), n, st)
+            self.assertGreater(c[-1], w)                                      # the skirt
+            self.assertLessEqual(c[-1], w + 4)                                # ... barely wider than asked
+            self.assertIn(w - 2, c)
+            inc = [b - a for a, b in zip(c, c[1:]) if b > a and b <= w - 2]
+            self.assertTrue(all(x >= y for x, y in zip(inc, inc[1:])), st)    # the tip's increases thin out
+        self.assertEqual(counts(presets.snout_rounds(22, 9, 5, flare=False))[-1], 22)
+        once = {"rounds": presets.snout_rounds(22, 9, 5), "soft": "muzzle"}
+        self.assertFalse(presets.reshape(once))                              # stable: a second pass changes nothing
+
+    def test_preset_seats_on_the_curve(self):
+        spec = {"parts": [{"id": "head", "preset": "cute_head", "max": 54},
+                          {"id": "muzzle", "preset": "muzzle", "max": 22, "length": 8}],
+                "assembly": [{"part": "head"}, {"part": "muzzle", "on": "head", "at": {"round": 15, "az": 0}}]}
+        out = presets.expand(spec)
+        mz = next(p for p in out["parts"] if p["id"] == "muzzle")
+        self.assertEqual(mz["end"], "open")
+        self.assertEqual(len(counts(mz["rounds"])), 8)
+        e = next(a for a in out["assembly"] if a.get("part") == "muzzle")
+        self.assertEqual(e["seat"], "curve")
+
+
+class SoftEarsAndHorns(unittest.TestCase):
+    def test_soft_ear_tip_is_neither_spike_nor_paddle(self):
+        for M, n in ((27, 14), (21, 10), (15, 7), (30, 16)):
+            st = presets.soft_ear_rounds(M, n)
+            c = counts(st)
+            self.assertEqual((c[0], max(c), len(c)), (6, M, n), st)
+            self.assertLess(c[1], 12)                                         # not a paddle: no 6 -> 12 jump
+            # rounder than a straight-sided spike: half way down the widening rounds it is past half the width
+            k = c.index(M)
+            if M >= 21:
+                self.assertGreaterEqual(c[k // 2], 6 + 0.5 * (M - 6) - 0.5, st)
+        out = presets.expand({"parts": [{"id": "head", "preset": "cute_head", "max": 54},
+                                        {"id": "ear", "preset": "ear", "kind": "upright", "max": 24}],
+                              "assembly": [{"part": "head"},
+                                           {"part": "ear", "on": "head", "at": {"round": 6, "az": 60}, "mirror": True}]})
+        ear = next(p for p in out["parts"] if p["id"] == "ear")
+        self.assertEqual((ear["stuff"], ear["cup"]), ("light", 0.78))
+        self.assertEqual(next(a for a in out["assembly"] if a.get("part") == "ear")["seat"], "curve")
+
+    def test_horn_is_a_smooth_taper(self):
+        for M, n, rib in ((10, 9, False), (12, 9, True), (8, 5, False), (14, 12, False), (8, 8, True)):
+            c = counts(presets.horn_rounds(M, n, rib))
+            self.assertEqual((c[0], c[-1], len(c)), (5, M, n))
+            self.assertTrue(all(0 <= b - a <= 2 for a, b in zip(c, c[1:])))
+        # no barrels: the stuffed radius never shrinks toward the base, and no round bulges past the next
+        _, r, _ = _dims(presets.horn_rounds(10, 9, False), end="open", stuff="firm")
+        self.assertTrue(all(b >= a - 0.15 for a, b in zip(r[1:], r[2:])), r)
+
+
+class SoftFormSurvivesResize(unittest.TestCase):
+    def _spec(self):
+        return {"name": "t", "yarn": dict(YARN), "colours": {"main": "#e8a05a", "cream": "#f3e8d4"},
+                "parts": [{"id": "head", "rounds": presets.plush_head_rounds(60, rounds=31), "colour": "main",
+                           "soft": "head"},
+                          {"id": "muzzle", "rounds": presets.snout_rounds(22, 9, 5), "colour": "cream", "end": "open",
+                           "stuff": "light", "soft": "muzzle"},
+                          {"id": "ear", "rounds": presets.soft_ear_rounds(27, 14), "colour": "main", "end": "open",
+                           "stuff": "light", "spoon": 0.36, "soft": "ear"}],
+                "assembly": [{"part": "head", "axis": [0, 1, 0]},
+                             {"part": "muzzle", "on": "head", "at": {"round": 19, "az": 0}, "dir": [0, 0.05, 1],
+                              "seat": "curve"},
+                             {"part": "ear", "on": "head", "at": {"round": 8, "az": 80}, "dir": [0.5, 1, 0],
+                              "seat": "curve", "mirror": True}],
+                "face": [{"type": "safety_eye", "on": "head", "at": {"round": 15, "az": 25}, "size_mm": 12,
+                          "mirror": True}]}
+
+    def test_shape_ops_keep_the_soft_forms(self):
+        from . import custom
+        from .toy import Toy
+        spec = self._spec()
+        for op in ({"op": "shape", "target": "head", "size": 1.08}, {"op": "shape", "target": "head", "length": 0.9},
+                   {"op": "shape", "target": "muzzle", "length": 1.35}, {"op": "shape", "target": "ear", "length": 1.25},
+                   {"op": "shape", "target": "ear", "size": 0.9}):
+            custom.apply_op(spec, op)
+        by = {p["id"]: p for p in spec["parts"]}
+        ch, cm, ce = (counts(by[k]["rounds"]) for k in ("head", "muzzle", "ear"))
+        self.assertEqual(by["head"]["rounds"], presets.plush_head_rounds(max(ch), rounds=len(ch)))
+        self.assertEqual(by["ear"]["rounds"], presets.soft_ear_rounds(max(ce), len(ce)))
+        self.assertGreater(cm[-1], cm[-3])                                   # the muzzle still ends in its skirt
+        self.assertGreater(len(cm), 9)                                       # ... and did get longer
+        self.assertTrue(all(abs(b - a) <= 6 for a, b in zip(ch, ch[1:])), ch)
+        toy = Toy(spec)                                                       # builds, and the audit stays clean
+        self.assertFalse([f for f in toy.flags if "unknown" in f.lower()], toy.flags)
+
+    def test_unmarked_pieces_are_left_alone(self):
+        p = {"id": "head", "rounds": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"]}
+        self.assertFalse(presets.reshape(p))
+        self.assertEqual(p["rounds"], ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"])
+
+
+class CushionNose(unittest.TestCase):
+    def test_soft_shapes(self):
+        for shape in ("rounded_triangle", "soft_oval"):
+            hw = [satin_half(shape, s) for s in np.linspace(0.02, 0.98, 49)]
+            self.assertLessEqual(max(hw), 1.05)
+            self.assertGreater(max(hw), 0.9)
+            self.assertLess(hw[0], 0.6)                                       # a round top corner, not a square one
+            self.assertLess(hw[-1], 0.6)                                      # a blunt round chin
+        tri = [satin_half("rounded_triangle", s) for s in np.linspace(0.02, 0.98, 49)]
+        self.assertLess(int(np.argmax(tri)), 24)                              # widest above the middle
+        self.assertGreater(tri[-6], 0.25)                                     # ... and never a razor point
+
+
+if __name__ == "__main__":
+    unittest.main()

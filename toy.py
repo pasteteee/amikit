@@ -665,7 +665,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "sculpt",
-                 "motif", "split", "opening", "layer", "group", "ribs", "fold"},
+                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -1529,7 +1529,13 @@ class Toy:
         inst.sink_vec = mv if sd not in (None, "normal") else None
         if attach == "end" and not pdef.closed:
             arc = e.get("rim_arc")
-            self._seat_rim(inst, parent, nP, e.get("seat", "mid"), arc=arc)
+            # (a rim that flares - a skirt of widening rounds after straight ones, a pillow muzzle's base - is
+            # sewn following the parent's curve: the skirt spreads onto it. Read from the rounds themselves, so
+            # the written pattern alone gives the same seat)
+            cs = pdef.counts
+            flared = (len(cs) >= 4 and cs[-1] > cs[-2] and (cs[-2] == cs[-3] or cs[-3] == cs[-4])
+                      and cs[-1] <= 1.3 * cs[-3] and pdef.stuff != "none")
+            self._seat_rim(inst, parent, nP, e.get("seat", "curve" if flared else "mid"), arc=arc)
             if sink:
                 inst.origin = inst.origin + mv * sink
             if e.get("_join"):
@@ -3537,7 +3543,10 @@ class Toy:
                     ring = ring + np.exp(-(Vv / 0.3) ** 2)
                 if b < p.N and p.rounds[b].loop in ("blo", "flo"):
                     ring = ring + np.exp(-((1 - Vv) / 0.3) ** 2)
-                roff = roff + Nn * (0.3 * w * relief * ring)[..., None]
+                # (fine rings: on a thin horn a full-height loop ring is a fifth of its radius - a stack of
+                # beads, not a ribbed cone - so the ring is kept in proportion to the piece's girth)
+                k_ring = float(np.clip(p.max_radius() / (2.6 * w), 0.35, 1.0))
+                roff = roff + Nn * (0.3 * w * relief * k_ring * ring)[..., None]
             X = B + roff
             j = np.mod(np.floor(U + LEAN * T).astype(int), n)    # the stitch whose V is drawn here
             rd = p.rounds[min(b, p.N) - 1]
@@ -4037,26 +4046,24 @@ class Toy:
         lift = float(f.get("lift_mm", 0.0))
         out = []
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
+        # a nose is a plump little cushion (padding stitches under the satin), softly rounded: never a hard flat
+        # oval sticker or a razor triangle. "oval" / "triangle" on a nose build as their soft forms
+        is_nose = "nose" in (str(f.get("role") or "") + str(f.get("id") or "")).lower()
+        if is_nose:
+            shape = {"oval": "soft_oval", "triangle": "rounded_triangle"}.get(shape, shape)
+        pad = float(f.get("pad_mm", min(0.24 * min(wid, hgt), 1.9) if is_nose else 0.9))
         for k in range(nstr):
             s_ = (k + 0.5) / nstr                      # 0 top .. 1 bottom
-            if shape == "triangle":
-                # softly rounded plush inverted-triangle nose (no razor-sharp top corners)
-                top_round = np.sqrt(min(1.0, s_ / 0.22))
-                half = 0.5 * wid * top_round * (1.0 - 0.88 * s_) ** 0.82
-            elif shape == "heart":
-                top_round = np.sqrt(min(1.0, s_ / 0.18))
-                half = 0.5 * wid * top_round * min(1.0, 1.18 * (1.0 - 0.86 * s_)) * (0.85 + 0.15 * np.sin(np.pi * s_))
-            else:
-                half = 0.5 * wid * np.sqrt(max(1 - (2 * s_ - 1) ** 2, 0))
+            half = 0.5 * wid * satin_half(shape, s_)
             half = max(half, th_eff * 0.45)
             y = hgt / 2 - s_ * hgt
             xs = np.linspace(-half, half, 18)
             # gentle plush dome puff in the center, smoothly tucked into the yarn at both strand ends
             u_x = np.clip(1.0 - (xs / max(half, 1e-6)) ** 2, 0.0, 1.0)
-            dome = np.sqrt(u_x) * np.sin(np.pi * s_)
+            dome = np.sqrt(u_x) * np.sin(np.pi * s_) ** (0.7 if is_nose else 1.0)
             edge_tuck = (u_x ** 0.35 - 0.55) * (th_eff * 0.65)
             pts = P + xs[:, None] * side + y * up
-            pts = self._project(host, pts, n, lift) + n * (edge_tuck + 0.90 * dome)[:, None]
+            pts = self._project(host, pts, n, lift) + n * (edge_tuck + pad * dome)[:, None]
             tube = tube_mesh(pts, np.tile(n, (len(pts), 1)), th_eff * 0.54, sides=8)
             out.append({"name": f"satin@{inst.name}", "V": tube["V"], "F": tube["F"],
                         "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"], "H": np.ones(len(tube["V"])),
@@ -4241,6 +4248,29 @@ def sphere(nu, nv):
             a = i * nv + j; b = ((i + 1) % nu) * nv + j
             F += [[a, b, b + 1], [a, b + 1, a + 1]]
     return {"V": V, "F": np.array(F)}
+
+
+def satin_half(shape, s):
+    """Half-width (0..1 of the patch's half width) of a satin-stitched shape at height s (0 = top, 1 = bottom)."""
+    s = float(np.clip(s, 0.0, 1.0))
+    if shape == "triangle":
+        # softly rounded plush inverted-triangle nose (no razor-sharp top corners)
+        return float(np.sqrt(min(1.0, s / 0.22)) * (1.0 - 0.88 * s) ** 0.82)
+    if shape == "rounded_triangle":
+        # a plump upside-down triangle with every corner round: a full round top edge, widest a third of the way
+        # down, sides curving in to a blunt round chin (a puppy's / a bear's button nose)
+        top = (1.0 - (1.0 - min(1.0, s / 0.34)) ** 2.4) ** (1 / 2.4)
+        side = 1.0 - 0.62 * max(0.0, (s - 0.30) / 0.70) ** 1.35
+        chin = (1.0 - (1.0 - min(1.0, (1.0 - s) / 0.30)) ** 2.2) ** (1 / 2.2)
+        return float(top * side * chin)
+    if shape == "heart":
+        return float(np.sqrt(min(1.0, s / 0.18)) * min(1.0, 1.18 * (1.0 - 0.86 * s))
+                     * (0.85 + 0.15 * np.sin(np.pi * s)))
+    if shape == "soft_oval":
+        # a bean / cushion: a superellipse (fuller than an ellipse at its ends) a little wider above its middle
+        e = (1.0 - abs(2.0 * s - 1.0) ** 2.5) ** (1 / 2.5)
+        return float(e * (1.0 - 0.14 * (s - 0.42)))
+    return float(np.sqrt(max(1 - (2 * s - 1) ** 2, 0)))
 
 
 def rounded_triangle(nu, nv, rounding=0.32):

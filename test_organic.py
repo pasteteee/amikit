@@ -143,7 +143,8 @@ class TestPresets(unittest.TestCase):
     def test_horn_rounds(self):
         r = horn_rounds(12, 9, True)
         c = counts(r)
-        self.assertEqual(c[0], 4)
+        self.assertEqual(c[0], 5)                                              # (v6: a round tip, a ring of 5)
+        self.assertTrue(all(b - a <= 2 for a, b in zip(c, c[1:])))             # a smooth taper: no steps
         self.assertTrue(all(b >= a for a, b in zip(c, c[1:])))                 # widens to its base
         self.assertEqual(c[-1], 12)
         self.assertGreaterEqual(sum(1 for x in r if str(x).startswith("blo")), 3)
@@ -216,7 +217,7 @@ class TestPattern(unittest.TestCase):
     def test_horn_toes_tip_spikes_text(self):
         en, ru = patterns("dragon")
         horn = en.split("### Horn")[1].split("###")[0]
-        self.assertIn("4 sc in MR", horn)
+        self.assertIn("5 sc in MR", horn)
         self.assertIn("(BLO)", horn)
         self.assertIn("Bend", horn)
         self.assertIn("### Toe — make 6", en)
