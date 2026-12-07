@@ -631,6 +631,8 @@ def _bend_info(inst):
     drape = None
     if b.get("drape"):
         drape = {k: b[k] for k in ("relax_mm", "min_radius_mm", "clear_mm") if k in b}
+        if b.get("snug"):
+            drape["snug"] = 1.0                    # (a lop ear / scarf end hugs what it hangs over)
         tw = inst.lp.get("drape_twist")
         if tw:
             drape["twist"] = float(tw[1])          # as built (its default follows the inner colour): always stated
@@ -1311,7 +1313,8 @@ def pattern_model(toy):
                             "back" if all(abs(a) >= 90 for a in azs) else "mixed")
         for k in ("size_mm", "shape", "width_st", "height_rounds", "width_mm", "height_mm", "thickness_mm", "rotate",
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
-                  "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm"):
+                  "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
+                  "edge"):
             if k in f:
                 it[k] = f[k]
         k_ = len(hosts)
@@ -1326,6 +1329,11 @@ def pattern_model(toy):
                 it["rows"] = rows_
                 it["width_mm"] = float(f["width_mm"])
             extra_m[c] = extra_m.get(c, 0) + k_ * (per_st_m * it["chains"] * (1.6 + rows_) + 0.35)
+        if f["type"] == "pompom":
+            c = f.get("colour", "black")
+            D_ = float(f.get("size_mm", 35))
+            it["wraps"] = int(round(2.2 * D_))           # winds round a pompom maker of that diameter
+            extra_m[c] = extra_m.get(c, 0) + k_ * (it["wraps"] * 2.4 * D_ + 300) / 1000.0
         if f["type"] == "fringe":
             cols = f.get("colours") or [f.get("colour", "black")]
             n_ = int(f.get("count", 12)); L_ = float(f.get("length_mm", 20))
@@ -1470,6 +1478,7 @@ PART_RU = {
     "comb": ("гребешок", "гребешок", "гребешка", "гребешку", "гребешке"),
     "hair": ("причёска", "причёску", "причёски", "причёске", "причёске"),
     "fringe": ("чёлка", "чёлку", "чёлки", "чёлке", "чёлке"),
+    "pompom": ("помпон", "помпон", "помпона", "помпону", "помпоне"),
     "blanket": ("одеяльце", "одеяльце", "одеяльца", "одеяльцу", "одеяльце"),
     "bib": ("нагрудник", "нагрудник", "нагрудника", "нагруднику", "нагруднике"),
     "skirt": ("юбочка", "юбочку", "юбочки", "юбочке", "юбочке"),
@@ -2466,25 +2475,25 @@ def _bend_text(part, lang):
     if bi.get("drape") is not None:
         dr = bi["drape"]
         hid = "<!-- drape" + "".join(f" {k} {_num(dr[k], 'en', 2)}" for k in ("relax_mm", "min_radius_mm", "clear_mm",
-                                                                             "twist") if k in dr) + " -->"
+                                                                             "twist", "snug") if k in dr) + " -->"
         tw = dr.get("_twist")
         turned = tw is not None and tw < 0.75
         # the ear keeps facing where it was sewn (its inside shows: a pinched seam) or lies flat on the head
         end_ru = ("Пусть ушко висит развёрнутым так, как оно пришито (у шва его можно чуть защипнуть): внутренняя "
                   "сторона остаётся видна, к голове плашмя ушко не прижимайте." if turned else
-                  "Если ушко торчит, разгладьте его рукой вниз по голове.")
+                  "Если деталь торчит, разгладьте её рукой вниз по основе.")
         end_en = ("Let it hang still turned the way it is sewn on (pinch it a little at the seam): its inside stays "
                   "visible, it does not lie against the head." if turned else
-                  "If the ear sticks out, smooth it down along the head by hand.")
+                  "If it sticks out, smooth it down along the piece under it by hand.")
         if ru:
             return (f"Изгиб ≈ {_num(deg, lang, 0)}° около {_num(bi['at'], lang)}-го ряда"
                     f"<!-- изгиб занимает {_num(bi['over'], lang)} р. -->{hid}. Деталь мягкая, без набивки: "
                     f"складку не подшивайте. Пришитая так, как сказано в сборке, она сама перегибается через "
-                    f"голову и свисает вниз; внутренняя сторона изгиба на готовой игрушке смотрит "
+                    f"основу и свисает вниз; внутренняя сторона изгиба на готовой игрушке смотрит "
                     f"{DIR_RU[bi['inner']]} (на детали это {where}). {end_ru}")
         return (f"Bend ≈ {_num(deg, lang, 0)}° around round {_num(bi['at'], lang)}"
                 f"<!-- the bend spreads over {_num(bi['over'], lang)} rounds -->{hid}. The piece is soft and "
-                f"unstuffed: do not tack a fold. Sewn on as the assembly says, it bends over the head by itself "
+                f"unstuffed: do not tack a fold. Sewn on as the assembly says, it bends over the piece it is sewn on by itself "
                 f"and hangs down; the inner side of the bend faces {DIR_EN[bi['inner']]} on the finished toy "
                 f"(on the piece: {where}). {end_en}")
     stuffed = part["stuff"] != "none"
@@ -3269,6 +3278,8 @@ def _face_extra(it, lang, hexes=None):
         if "doubled" in it:
             b.append(("пряди сложены вдвое" if it["doubled"] else "одиночные пряди") if ru else
                      ("doubled" if it["doubled"] else "single strands"))
+        if it.get("edge"):
+            b.append("в свободный край детали" if ru else "on the free edge")
     if not b:
         return ""
     # colours are for the person too; everything else (sink %, mm, strands) only for the exact rebuild
@@ -3321,6 +3332,23 @@ def _face(model, lang):
                          "fold each in half and attach with a lark's head knot (pull through a stitch with the hook) along "
                          + " -> ".join(pos_text(p, lang) for p in pts) +
                          f", evenly spaced. Trim to about {L_:.0f} mm." + _curl_ref(it, lang))
+            continue
+        if t == "pompom":
+            D_ = float(it.get("size_mm", 35))
+            ex = [f"{it['count']} strands" if "count" in it else "", f"seed {it['seed']}" if "seed" in it else ""]
+            ex = [x for x in ex if x]
+            if ru:
+                L.append(f"- **Помпон** ({host}){pair}: пряжей цвета «{colour_word(it['colour'], lang)}» намотайте "
+                         f"≈ {it.get('wraps', 80)} витков на помпонницу (или два картонных кольца) диаметром "
+                         f"{_num(D_ / 10, lang)} см, крепко завяжите посередине, разрежьте петли и подстригите в "
+                         f"шар ≈ {_num(D_ / 10, lang)} см. Пришейте его за завязку: {pos_text(it['at'], lang)}."
+                         + _exact(ex, lang, "Exact"))
+            else:
+                L.append(f"- **Pompom** ({host}){pair}: with {colour_word(it['colour'], 'en')}, wind about "
+                         f"{it.get('wraps', 80)} turns round a {_num(D_ / 10, lang)} cm pompom maker (or two card "
+                         f"rings), tie tightly in the middle, cut the loops and trim to a ball about "
+                         f"{_num(D_, lang)} mm across. Sew it on by the tie: {pos_text(it['at'], lang)}."
+                         + _exact(ex, lang, "Exact"))
             continue
         if t == "strap":
             col = yarn_ru(it["colour"]) if ru else colour_word(it["colour"], "en")

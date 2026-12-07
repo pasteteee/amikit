@@ -207,6 +207,7 @@ HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far
 HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
                                 # points INTO the skull, and the ear was laid out inside the head (a stub)
 BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the front/back centre lies on the slope
+BOW_LIE_UP = 0.6                # ... or one seated where the surface faces up more than this (near the crown)
 BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
 DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
 COLLAR_FLOAT_MM = 4.0           # a neckband this far off its piece all round is a hoop in the air (flagged)
@@ -520,7 +521,7 @@ class Instance:
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
-        spec = expand_presets(spec, keep=())    # opt-in construction presets -> plain keys (no-op without them)
+        spec = expand_presets(spec, keep=(), strict=True)    # opt-in construction presets -> plain keys (no-op without them)
         self.nosew_kept = []
         if spec.get("construction") == "nosew":
             # no-sew: ears, limbs and tails are crocheted into the parent's rounds (amikit/nosew.py)
@@ -635,7 +636,7 @@ class Toy:
                   "across", "below", "hug", "lie"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
-                 "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "link_mm",
+                 "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
                  "strength", "rotate", "notes"},
     }
@@ -1005,9 +1006,11 @@ class Toy:
         nP = _norm(nP)
         a = np.array(e.get("dir", WORLD_X), float)
         az = float((e.get("at") or {}).get("az", 0.0) or 0.0) if isinstance(e.get("at"), dict) else 0.0
-        if e.pop("lie", False) and abs(((az + 180.0) % 360.0) - 180.0) > BOW_LIE_AZ:
+        if e.pop("lie", False) and (abs(((az + 180.0) % 360.0) - 180.0) > BOW_LIE_AZ or nP[1] > BOW_LIE_UP):
             # a preset bow sewn off the crown (at az 55: on the upper side of the head) lies along the head's
-            # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown
+            # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown;
+            # one sewn on the crown itself (round 3, az 0: the surface faces up) lies on it across the head, its
+            # face turned up and to the front
             a = np.cross(nP, WORLD_Z)
             if np.linalg.norm(a) > 0.2:
                 if a[1] > 0:
@@ -2620,10 +2623,33 @@ class Toy:
                         )
                         break
         self._check_garments_ears(parts, ymin)
+        self._check_feet_pompoms()
         for m in parts:
             m["V"][:, 1] -= ymin
         self.ground_shift = -ymin
         return parts
+
+    FOOT_WORDS = ("foot", "feet", "paw", "flipper_foot", "webbed")
+
+    def _check_feet_pompoms(self):
+        """A foot crocheted as an open, unstuffed cup and pressed (nearly) flat is two layers of fabric: a thin
+        sliver under the toy (penguin feet in review). A pompom crocheted as a closed piece of a few rounds is a squat
+        studded disc, not the fluffy ball of a yarn pompom. Both are flagged with what to use instead."""
+        seen = set()
+        for inst in self.inst.values():
+            p = inst.p
+            if p.id in seen:
+                continue
+            seen.add(p.id)
+            name = (p.id + " " + str(getattr(p, "name_en", "") or "")).lower()
+            if (any(w in name for w in self.FOOT_WORDS) and not p.closed and p.stuff == "none"
+                    and p.flatten >= 0.8):
+                self.flags.append(f"{p.id}: foot is an unstuffed cup pressed {p.flatten * 100:.0f}% flat - a thin "
+                                  f"sliver of two fabric layers; use preset foot (a lightly stuffed oval paddle) or "
+                                  f"stuff it lightly with flatten <= 0.5")
+            if "pompom" in name or "pom-pom" in name or "pom_pom" in name:
+                self.flags.append(f"{p.id}: pompom crocheted as a piece reads as a studded disc; use a yarn pompom "
+                                  f"(face item type pompom, or preset beanie with pompom: true)")
 
     SKIRT_WORDS = ("skirt", "dress", "pinafore", "tutu")
 
@@ -2975,6 +3001,8 @@ class Toy:
             parts.extend(self._fringe(inst, host, f))
         elif kind == "felt":
             parts.append(self._felt(inst, host, f))
+        elif kind == "pompom":
+            parts.append(self._pompom(inst, host, f))
         else:
             self.flags.append(f"face item type {kind!r} not supported")
 
@@ -3232,9 +3260,18 @@ class Toy:
                     [[0, 0, 0], np.cumsum(dirs[:-1] * (Lk / (m - 1)), axis=0)])
                 # strands rest on the toy instead of passing through it
                 for o in self.inst.values():
+                    if o is inst and f.get("edge"):
+                        continue        # knotted into the free edge of a strip: they hang off that edge
                     sd, Q, NQ = o.signed_distance(path)
-                    near = np.linalg.norm(path - Q, axis=1) < 1.2 * o.p.max_radius()
-                    push = np.where(near & (sd < th * 0.6), th * 0.6 - sd, 0.0)
+                    dq = np.linalg.norm(path - Q, axis=1)
+                    near = dq < 1.2 * o.p.max_radius()
+                    # off the side of an open rim the nearest-sample normal does not face the point: no push there
+                    facing = np.abs(sd) > 0.5 * dq - 1e-6
+                    # ... and nothing outside the piece's own bounds is inside it (a ring scarf's inward normals
+                    # reached strands a hand's width below it)
+                    Pk = o.kd()[1]
+                    inbox = np.all((path > Pk.min(0) - 1.0) & (path < Pk.max(0) + 1.0), axis=1)
+                    push = np.where(near & facing & inbox & (sd < th * 0.6), th * 0.6 - sd, 0.0)
                     path = path + NQ * push[:, None]
                 tube = tube_mesh(path, np.tile(side, (m, 1)), th / 2, sides=7)
                 ply = 0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2)   # plied twist
@@ -3252,6 +3289,43 @@ class Toy:
         d = np.linalg.norm(host["V"] - P, axis=1)
         w = strength * np.exp(-(d / rad) ** 2 * 1.6)
         host["C"] = host["C"] * (1 - w[:, None]) + col * w[:, None]
+
+    def _pompom(self, inst, host, f):
+        """A yarn pompom (wound round a pompom maker or two card rings, tied in the middle, the loops cut and
+        trimmed to a ball of `size_mm`) sewn on at `at`: a ball of cut strands radiating from its tied middle, which
+        sits a little more than its radius off the surface (it is sewn by the tie, the strands puff round it).
+        `count` strands (default from the size: the cut ends that show), `seed` varies them."""
+        P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
+        D = float(f.get("size_mm", 35.0))
+        R = D / 2
+        th = float(self.yarn.get("thickness_mm", 1.9))
+        cnt = int(f.get("count", max(60, int(1.15 * (D / th) ** 2))))
+        rng = np.random.default_rng(int(f.get("seed", 11)))
+        C = P + n * (0.88 * R)
+        k = np.arange(cnt) + 0.5
+        phi = np.arccos(1 - 2 * k / cnt)
+        tht = np.pi * (1 + 5 ** 0.5) * k
+        dirs = np.stack([np.cos(tht) * np.sin(phi), np.cos(phi), np.sin(tht) * np.sin(phi)], 1)
+        dirs = _norm(dirs + rng.normal(0, 0.06, dirs.shape))
+        Vs, Fs, Hs = [], [], []
+        off = 0
+        for dv in dirs:
+            L = R * (1 + rng.normal(0, 0.05))
+            # strands toward the surface are pressed against it (the ball flattens a little where it is sewn)
+            down = float(dv @ n)
+            if down < -0.2:
+                L *= 0.85 + 0.15 * (1 + down)
+            ts = np.array([0.12, 0.45, 0.8, 1.0]) * L
+            side = _norm(np.cross(dv, WORLD_X if abs(dv[0]) < 0.9 else WORLD_Y))
+            wob = rng.normal(0, 0.06, 3) * L
+            path = C + ts[:, None] * dv + (ts[:, None] / L) ** 2 * wob
+            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.55, sides=6)
+            Vs.append(tube["V"]); Fs.append(tube["F"] + off); off += len(tube["V"])
+            Hs.append(0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2))
+        V = np.concatenate(Vs)
+        col = self.colours.get(f.get("colour", "black"), hex_rgb("#888888"))
+        return {"name": f"pompom@{inst.name}", "V": V, "F": np.concatenate(Fs), "C": np.tile(col, (len(V), 1)),
+                "UV": np.zeros((len(V), 2)), "H": np.concatenate(Hs), "mat": MAT["yarn"]}
 
     def _felt(self, inst, host, f):
         """A felt or crocheted flat shape glued/sewn on (ellipse in mm, rotated), following the surface."""

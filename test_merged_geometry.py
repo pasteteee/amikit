@@ -119,8 +119,13 @@ class TestBowAndFlat(unittest.TestCase):
         t = self.toy
         bow, head = t.inst["bow"], t.inst["head"]
         P, _, _ = bow.samples(per_round=3, per_stitch=1.0)
-        ext = P.max(0) - P.min(0)
-        self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks forward (wider side to side than deep)")
+        # (on the crown it lies on the head, its face turned up and forward: measured in its own frame)
+        e = next(x for x in t.entries if x["part"] == "bow")
+        R = np.stack([_n(e["dir"]), np.cross(_n(e["face"]), _n(e["dir"])), _n(e["face"])], 1)
+        ext = ((P - P.mean(0)) @ R).max(0) - ((P - P.mean(0)) @ R).min(0)
+        self.assertGreater(ext[0], 1.5 * ext[2], "its broad face looks out (wider side to side than deep)")
+        self.assertGreater(_n(e["face"])[1], 0.4, "seated on the crown it lies on it, face turned up")
+        self.assertLessEqual(float(head.signed_distance(P)[0].max()), 14.0, "no crest standing on the crown")
         self.assertGreater(ext[2], 6.0, "a puffy 3D bow, not a flat ruler")
         self.assertGreaterEqual(ext[2], 0.4 * ext[0], "chubby from the side (depth >= 0.4 width), not a fin")
         self.assertLess(float(head.signed_distance(P)[0].min()), 0.0, "its knot is sewn into the head")
@@ -409,6 +414,150 @@ class TestLopEars(unittest.TestCase):
         t = Toy(spec)
         t.build(ku=3, kv=3)
         self.assertTrue([f for f in t.flags if "sticks out" in f])
+
+
+class TestAudit1(unittest.TestCase):
+    """Review audit 1: the documented preset examples build what the concepts show - a pinafore with an explicit waist
+    still has a bodice to the chest and a skirt above the knees, a head max + 6 beanie leaves the eyes open, dragon
+    wings are small and off the floor, a scarf hangs a fringed end; a preset without an entry is an error only when
+    the toy is built."""
+
+    def _dressed(self, part, entry, drop=("skirt", "bow")):
+        spec = _m("bunny_bow_skirt")
+        spec["parts"] = [p for p in spec["parts"] if p["id"] not in drop] + [part]
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] not in drop] + [entry]
+        return spec
+
+    def test_documented_pinafore_with_a_waist_round(self):
+        from .rounds import counts
+        body = next(p for p in _m("bunny_bow_skirt")["parts"] if p["id"] == "body")
+        N = len(counts(body["rounds"]))
+        spec = self._dressed({"id": "dress", "preset": "pinafore", "colour": "dress", "hem": 90, "bodice": 4,
+                              "straps": True, "buttons": True},
+                             {"part": "dress", "on": "body", "at": {"round": round(0.52 * N, 1)}})
+        out = presets.expand(spec, keep=())
+        bod = next(p for p in out["parts"] if p["id"] == "dress_bodice")
+        be = next(e for e in out["assembly"] if e["part"] == "dress_bodice")
+        self.assertGreaterEqual(be["at"]["round"] + len(counts(bod["rounds"])) - 1, 0.75 * N, "bodice to the chest")
+        sk = counts(next(p for p in out["parts"] if p["id"] == "dress")["rounds"])
+        self.assertLessEqual(sk[-2], presets.PINAFORE_HEM_REL * sk[0] + 6, "an A-line, not a lampshade")
+        t = Toy(spec)
+        ms = {m["name"]: m["V"] for m in t.build(ku=2, kv=2)}
+        floor = min(float(v[:, 1].min()) for v in ms.values())
+        body_low = float(ms["body"][:, 1].min())
+        self.assertGreater(float(ms["dress"][:, 1].min()) - floor, 0.4 * (body_low - floor), "legs show")
+
+    def test_head_max_plus_6_beanie_leaves_the_eyes_open(self):
+        hm = presets._head_max(presets.expand(_m("bunny_bow_skirt"), keep=()))
+        spec = self._dressed({"id": "hat", "preset": "beanie", "max": hm + 6, "cuff": 2, "colour": "pink"},
+                             {"part": "hat", "on": "head", "at": {"round": 1}}, drop=("bow", "ear"))
+        t = Toy(spec)
+        ms = t.build(ku=2, kv=2)
+        hat = next(m["V"] for m in ms if m["name"] == "hat")
+        eye_top = max(float(m["V"][:, 1].max()) for m in ms if m["name"].startswith("eye@"))
+        self.assertGreater(float(hat[:, 1].min()), eye_top - 1.0, "the cuff ends above the eyes")
+        self.assertFalse([f for f in t.flags if "hovers" in f])
+
+    def test_dragon_wings_small_and_off_the_floor(self):
+        spec = self._dressed({"id": "wing", "preset": "dragon_wing", "rows": 11, "colour": "pink"},
+                             {"part": "wing", "on": "body", "at": {"round": 13, "az": 70}, "mirror": True})
+        t = Toy(spec)
+        ms = {m["name"]: m["V"] for m in t.build(ku=2, kv=2)}
+        floor = min(float(v[:, 1].min()) for v in ms.values())
+        body = ms["body"]
+        for side in ("wing_L", "wing_R"):
+            w = ms[side]
+            self.assertGreater(float(w[:, 1].min()) - floor, 0.25 * float(np.ptp(body[:, 1])), side + " off the floor")
+            self.assertLess(float(w[:, 2].mean()), float(body[:, 2].mean()), side + " on the back")
+        self.assertFalse([f for f in t.flags if "rests on wing" in f])
+
+    def test_scarf_hangs_a_fringed_end(self):
+        spec = self._dressed({"id": "scarf", "preset": "scarf", "colour": "pink", "stripe": "dress"},
+                             {"part": "scarf", "on": "body", "at": {"round": "end"}})
+        out = presets.expand(spec, keep=())
+        ids = {p["id"] for p in out["parts"]}
+        self.assertTrue({"scarf", "scarf_tail"} <= ids)
+        self.assertTrue([f for f in out["face"] if f.get("id") == "scarf_fringe" and f["on"] == "scarf_tail"])
+        self.assertEqual(presets.expand(spec)["parts"][-1].get("preset"), "scarf", "kept as one preset by default")
+        t = Toy(spec)
+        ms = t.build(ku=2, kv=2)
+        V = {m["name"]: m["V"] for m in ms}
+        self.assertLess(float(V["scarf_tail"][:, 1].min()), float(V["scarf"][:, 1].min()) - 25.0, "it hangs down")
+        self.assertGreater(float(V["scarf_tail"][:, 2].mean()), 0.0, "down the front")
+        fr = [m["V"] for m in ms if m["name"] == "fringe@scarf_tail"]
+        self.assertTrue(fr)
+        tail_low = float(V["scarf_tail"][:, 1].min())
+        for f in fr:                          # every strand hangs from the end, none stands off as a stick
+            self.assertLess(float(f[:, 1].max()), tail_low + 8.0)
+        _, tb = _rebuild(t)
+        mb = tb.build(ku=2, kv=2)
+        self.assertEqual(len(ms), len(mb))
+        for a, b in zip(ms, mb):
+            if a["V"].shape == b["V"].shape:
+                self.assertLess(float(np.abs(a["V"] - b["V"]).max()), 1.0, a["name"])
+
+    def test_preset_without_entry_expands_but_does_not_build(self):
+        spec = _m("bunny_bow_skirt")
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] != "ear"]
+        presets.expand(spec)                                 # a spec being written piece by piece
+        with self.assertRaisesRegex(ValueError, "ear.*no assembly entry"):
+            Toy(spec)
+
+
+class TestPenguinExtras(unittest.TestCase):
+    """Penguin review: a yarn pompom is a fluffy ball (face item `pompom`, also preset beanie `pompom: true`), a paddle
+    foot is a plump cushion (preset foot), and the thin-sliver foot / crocheted-disc pompom are flagged."""
+
+    def _penguin(self):
+        spec = _m("bunny_bow_skirt")
+        spec["parts"] = [p for p in spec["parts"] if p["id"] not in ("skirt", "bow", "ear", "leg")] + [
+            {"id": "hat", "preset": "beanie", "cuff": 2, "colour": "pink", "pompom": True},
+            {"id": "foot", "preset": "foot", "colour": "pink"}]
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] not in ("skirt", "bow", "ear", "leg")] + [
+            {"part": "hat", "on": "head", "at": {"round": 1}},
+            {"part": "foot", "on": "body", "at": {"round": 4, "az": 30}, "dir": [0.3, -0.1, 1], "mirror": True}]
+        return spec
+
+    def test_pompom_is_a_fluffy_ball_on_the_crown(self):
+        t = Toy(self._penguin())
+        ms = t.build(ku=2, kv=2)
+        pom = next(m["V"] for m in ms if m["name"].startswith("pompom@"))
+        hat = next(m["V"] for m in ms if m["name"] == "hat")
+        ext = np.ptp(pom, 0)
+        self.assertGreater(ext.min(), 0.8 * ext.max(), "a ball, not a disc")
+        self.assertGreater(float(pom[:, 1].mean()), float(hat[:, 1].max()) - 2.0, "on top of the hat")
+        self.assertFalse([f for f in t.flags if "pompom" in f])
+
+    def test_paddle_foot_is_plump(self):
+        t = Toy(self._penguin())
+        ms = t.build(ku=2, kv=2)
+        foot = next(m["V"] for m in ms if m["name"] == "foot_L")
+        self.assertGreater(float(np.ptp(foot, 0).min()), 8.0, "a cushion, not a sliver")
+        self.assertFalse([f for f in t.flags if "sliver" in f])
+
+    def test_sliver_foot_and_crocheted_pompom_are_flagged(self):
+        spec = self._penguin()
+        spec["parts"] = [p for p in spec["parts"] if p["id"] != "foot"] + [
+            {"id": "foot", "rounds": ["mr 6", "inc 6 to 12", "15", "even 3"], "colour": "pink", "end": "open",
+             "stuff": "none", "flatten": 0.85},
+            {"id": "pompom", "rounds": ["mr 6", "inc 6 to 24", "even 2", "dec 6 to 6"], "colour": "pink",
+             "end": "closed", "stuff": "firm"}]
+        spec["assembly"].append({"part": "pompom", "on": "hat", "at": {"round": "start"}, "attach": "end",
+                                 "dir": [0, 1, 0], "sink": 5})
+        t = Toy(spec)
+        t.build(ku=2, kv=2)
+        self.assertTrue([f for f in t.flags if f.startswith("foot:") and "sliver" in f])
+        self.assertTrue([f for f in t.flags if f.startswith("pompom:") and "yarn pompom" in f])
+
+    def test_pompom_pattern_rebuilds_the_same_toy(self):
+        ta = Toy(self._penguin())
+        en, tb = _rebuild(ta)
+        self.assertIn("pompom maker", en)
+        ma, mb = ta.build(ku=2, kv=2), tb.build(ku=2, kv=2)
+        self.assertEqual(len(ma), len(mb))
+        for a, b in zip(ma, mb):
+            self.assertEqual(a["V"].shape, b["V"].shape, a["name"])
+            self.assertLess(float(np.abs(a["V"] - b["V"]).max()), 1.0, a["name"])
 
 
 if __name__ == "__main__":

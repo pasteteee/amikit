@@ -1442,6 +1442,8 @@ def parse_face_exact(rest):
                 out[mm.group(1)] = mm.group(2).strip().replace(" ", "_")
             elif bit in ("doubled", "single strands"):
                 out["doubled"] = bit == "doubled"
+            elif bit == "on the free edge":
+                out["edge"] = True
     return out
 
 
@@ -1545,6 +1547,22 @@ def parse_our_face(lines):
             if mr_:
                 it["rotate"] = float(mr_.group(1)) * (1 if mr_.group(2) == "clockwise" else -1)
             it["pos"] = parse_pos(rest.split("glue or sew on:")[-1])
+        elif tl.startswith("pompom"):
+            it["type"] = "pompom"
+            mc = re.search(r"with ([\w ]+?), wind", rest)
+            it["colour"] = mc.group(1).strip().replace(" ", "_") if mc else "black"
+            ms = re.search(r"trim to a ball about ([\d.]+) mm", rest)
+            it["size_mm"] = float(ms.group(1)) if ms else 35.0
+            it["pos"] = parse_pos(rest.split("Sew it on by the tie:")[-1].split("<!--")[0])
+            mx = re.search(r"Exact: (.+?)\.\s*-->", rest)
+            if mx:
+                for bit in mx.group(1).split("; "):
+                    mm = re.match(r"^(\d+) strands$", bit)
+                    if mm:
+                        it["count"] = int(mm.group(1))
+                    mm = re.match(r"^seed (\d+)$", bit)
+                    if mm:
+                        it["seed"] = int(mm.group(1))
         elif tl.startswith("strap"):
             it["type"] = "strap"
             mc = re.search(r"with ([\w ]+?), ch", rest)
@@ -1948,7 +1966,7 @@ def _our_face(spec, doc, by_name, log):
             f["points"] = [pt_of(p) for p in pts]
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
-                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled"):
+                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":
