@@ -109,9 +109,14 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` /
   `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
   `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
+  A muzzle's key may carry a measured form: `{"form": "muzzle", "w": 20, "profile": [[u, rho], ...], "span": 6}`
+  (`presets.snout_profile` turns a snout's outline - depth behind the tip -> half height, mm - into `profile`: the
+  half height as a share `rho` of the root's at a share `u` of the walk along the surface). `snout_rounds(w,
+  length, chain, profile=, span=)` then counts the rounds off THAT form (the chain's own round first, never
+  narrower, at most +6 a round); rounds past `span` are straight, so a lengthened snout keeps its form.
 - An open stuffed piece whose last round(s) widen after straight rounds, or whose last two rounds widen faster
   than the ones before (a skirt: a soft muzzle's base), is seated following the parent's curve (as
-  `seat: "curve"`) without being told, and its rim is eased onto the parent over as many rounds as the far side
+  `seat: "curve"`) without being told, and its rim (or that of any entry with `seat: "curve"`) is eased onto the parent over as many rounds as the far side
   of the rim has to reach (up to 45 % of the piece, instead of `conform_span` 1.6: no lip folded under a muzzle
   sewn low on a round head): the rounds say it, so the written pattern alone gives the same model.
 - `dish` 0..1 (unstuffed cups, open or closed): the cup is pressed along its axis — the magic ring becomes the centre
