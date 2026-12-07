@@ -3793,13 +3793,19 @@ def _face(model, lang):
                          f"horizontal stitches{rtxt}; {where}.")
         elif t == "blush":
             s = it.get("size_mm", 8)
+            oval = isinstance(s, (list, tuple)) and float(s[0]) != float(s[1])
+            s = s if oval or not isinstance(s, (list, tuple)) else s[0]
             if ru:
                 pr = ", с обеих сторон симметрично" if it["pair"] else ""
-                L.append(f"- **Румянец** ≈ {_num(s, lang)} мм сухой пастелью/румянами ({host}{pr}): "
+                stxt = (f"{_num(s[0], lang)} мм в ширину и {_num(s[1], lang)} мм в высоту (овал)" if oval
+                        else f"{_num(s, lang)} мм")
+                L.append(f"- **Румянец** ≈ {stxt} сухой пастелью/румянами ({host}{pr}): "
                          f"{pos_text(it['at'], lang)}.")
             else:
                 pr = ", both sides" if it["pair"] else ""
-                L.append(f"- **Blush** about {_num(s, lang)} mm, dry pastel or blush ({host}{pr}): "
+                stxt = (f"{_num(s[0], lang)} mm wide and {_num(s[1], lang)} mm tall" if oval
+                        else f"{_num(s, lang)} mm")
+                L.append(f"- **Blush** about {stxt}, dry pastel or blush ({host}{pr}): "
                          f"{pos_text(it['at'], lang)}.")
         elif t == "felt":
             pair = _pair_note(it, lang, count=False)

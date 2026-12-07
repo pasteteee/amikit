@@ -4230,13 +4230,24 @@ class Toy:
 
     def _blush(self, inst, host, f, parts):
         P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
-        rad = float(f.get("size_mm", 8)) / 2
+        # `size_mm`: one number is a round blush; [width, height] is an oval, its width laid round the piece and
+        # its height up the piece (a cheek on the turn of a head is rubbed in wider than tall to LOOK round from
+        # the front)
+        s = f.get("size_mm", 8)
+        wide, tall = (float(s[0]), float(s[1])) if isinstance(s, (list, tuple)) else (float(s), float(s))
         col = self.colours.get(f.get("colour", "pink"), hex_rgb(BLUSH_COLOUR))
         strength = float(f.get("strength", 0.72))
         # measure on the base surface under stitch relief so stitch crowns & valleys blend smoothly without speckling
         V = host["V"] - host["ROFF"] if "ROFF" in host and len(host["ROFF"]) == len(host["V"]) else host["V"]
-        d = np.linalg.norm(V - P, axis=1)
-        u = d / max(rad, 1e-6)
+        D = V - P
+        across = np.cross(inst.R[:, 2], n)
+        if wide == tall or float(np.linalg.norm(across)) < 1e-6:   # round, or on a pole (no "round the piece" there)
+            u = np.linalg.norm(D, axis=1) / max(min(wide, tall) / 2, 1e-6)
+        else:
+            across = _norm(across)
+            up = np.cross(n, across)
+            u = np.sqrt((D @ across / (wide / 2)) ** 2 + (D @ up / (tall / 2)) ** 2
+                        + (D @ n / (min(wide, tall) / 2)) ** 2)
         # a kawaii blush: a clean warm core that holds its colour over the inner half of the circle and a soft
         # even edge that is gone just past `size_mm` - a tidy round cheek, not a haze over half the head
         w = strength * (1.0 - _smooth01((u - BLUSH_CORE) / (BLUSH_EDGE - BLUSH_CORE)))

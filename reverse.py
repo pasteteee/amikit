@@ -1555,6 +1555,9 @@ def parse_our_face(lines):
             it["type"] = "blush"
             ms = re.search(r"about ([\d.]+) mm", title + rest)
             it["size_mm"] = float(ms.group(1)) if ms else 8
+            mo = re.search(r"about ([\d.]+) mm wide and ([\d.]+) mm tall", title + rest)
+            if mo:
+                it["size_mm"] = [float(mo.group(1)), float(mo.group(2))]
             it["pair"] = "both sides" in rest
             mst = re.search(r"strength ([\d.]+)", rest)
             if mst:
