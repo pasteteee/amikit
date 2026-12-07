@@ -262,6 +262,39 @@ class SoftFormSurvivesResize(unittest.TestCase):
         self.assertEqual(p["rounds"], ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"])
 
 
+class TracedHead(unittest.TestCase):
+    PROFILE = [[0.0, 0.0], [0.15, 0.6], [0.3, 0.92], [0.45, 1.0], [0.62, 0.97], [0.78, 0.84], [0.9, 0.45], [1.0, 0.0]]
+
+    def test_rounds_are_real_crochet(self):
+        for ch in (0, 4):
+            steps = presets.traced_head_rounds(60, 24, ch, self.PROFILE)
+            c = counts(steps)
+            self.assertEqual(len(c), 24)
+            self.assertEqual(c[0], 2 * ch if ch else 6)
+            self.assertEqual(max(c), 60)
+            self.assertLessEqual(c[-1], 8)
+            self.assertTrue(all(abs(b - a) <= 6 for a, b in zip(c, c[1:])), c)
+            self.assertGreater(c[1], c[0])                                    # no dimple round at the crown
+
+    def test_widest_row_follows_the_profile(self):
+        low = [[u, r] for u, r in self.PROFILE]
+        high = [[0.0, 0.0], [0.12, 0.7], [0.25, 1.0], [0.45, 0.95], [0.7, 0.8], [0.9, 0.45], [1.0, 0.0]]
+        eq = []
+        for prof in (high, low):
+            pd = PieceDef("head", {"rounds": presets.traced_head_rounds(54, 22, 0, prof), "end": "closed",
+                                   "stuff": "firm"}, YARN)
+            rb, zb = np.asarray(pd.rb), np.asarray(pd.zb)
+            eq.append(float(np.mean(np.abs(zb[rb >= 0.985 * rb.max()] - zb[0]))))
+        self.assertLess(eq[0], eq[1])                                         # an earlier widest row sits higher
+
+    def test_resize_keeps_the_traced_form(self):
+        p = {"id": "head", "rounds": presets.traced_head_rounds(60, 24, 0, self.PROFILE), "end": "closed",
+             "soft": {"form": "head", "profile": self.PROFILE}}
+        p["rounds"] = ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 6"]         # (what a resize leaves: a plain ball)
+        self.assertTrue(presets.reshape(p))
+        self.assertEqual(p["rounds"], presets.traced_head_rounds(48, len(counts(p["rounds"])), 0, self.PROFILE))
+
+
 class CushionNose(unittest.TestCase):
     def test_soft_shapes(self):
         for shape in ("rounded_triangle", "soft_oval"):
