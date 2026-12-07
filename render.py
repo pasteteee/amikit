@@ -164,11 +164,13 @@ void main(){
     float ring = smoothstep(v_amp - pw, v_amp + pw + 0.015, er) * (1.0 - smoothstep(0.955, 0.975, rho)) * has_iris;
     float ang = atan(v_uv.y, v_uv.x);
     float low = clamp(0.5 - 0.5 * v_uv.y / max(er, 1e-4), 0.0, 1.0);            // 1 at the bottom of the ring
-    float fib = 0.86 + 0.28 * vnoise(vec2(ang * 16.0, er * 5.0));
+    float fib = 0.93 + 0.14 * vnoise(vec2(ang * 16.0, er * 5.0));
     float limb = 1.0 - 0.70 * smoothstep(0.84, 0.965, rho);
     float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
-    float glow = 0.32 + 1.55 * pow(low, 1.5);
-    vec3 ring_c = iris_c * fib * limb * inner * glow * vec3(1.07, 1.0, 0.90) + iris_c * vec3(1.0, 0.82, 0.55) * 0.30 * pow(low, 3.0) * limb;
+    // dark glass (toy.EYE_RING): the ring stays a shade under its colour and only lifts a little at the bottom,
+    // so the eye is one deep bead; a bright glowing ring round the pupil reads as a startled, vacant stare
+    float glow = 0.30 + 0.34 * pow(low, 1.5);
+    vec3 ring_c = iris_c * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
     // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
     float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
     vec3 base = mix(vec3(0.0035, 0.0032, 0.0030), ring_c, ring) + vec3(0.050, 0.026, 0.012) * bead;
@@ -181,9 +183,12 @@ void main(){
     float rk = max(dot(R,key_dir),0.0);
     float spec = (1.0 - v_h) * (smoothstep(0.978, 0.991, rk)*5.8*sh + pow(rk, 46.0)*0.38*sh);
     vec3 room = mix(gnd*1.1, sky*1.45, smoothstep(-0.15, 0.35, R.y)) * (0.58 + 0.42*smoothstep(0.0, 0.12, abs(R.y)));
-    col += vec3(1.0,0.99,0.97)*spec + room*(0.020 + 0.34*fr)*mix(1.0, ao, 0.45);
+    // (the room in the glass only toward the rim: a flat veil over the whole lens turns the black pupil grey)
+    col += vec3(1.0,0.99,0.97)*spec + room*(0.003 + 0.30*fr)*mix(1.0, ao, 0.45);
     // a soft sheen across the top of the dome: the big soft box seen wide and dim in the glass
-    col += vec3(1.0,0.98,0.95) * 0.05 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 6.0) * sh;
+    // (only over the upper part of the picture: the pupil's middle and lower half stay deep black)
+    col += vec3(1.0,0.98,0.95) * 0.14 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * sh
+           * smoothstep(0.25, 0.90, v_uv.y);
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
     float dk = max(dot(N,key_dir),0.0);

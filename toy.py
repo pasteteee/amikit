@@ -213,10 +213,13 @@ BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of th
 BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
 WORN_HUG_FROM = 0.45            # a worn hat's rounds below this share of its length pull in to the head (the cuff
 EYE_LOOK_N = 0.42              # the gaze of an eye on a cheek: this much the surface normal, the rest straight ahead
-EYE_SHIFT = 0.30               # ... and how far the pupil's centre moves toward it (of the tangential gaze, in radii)
+EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward it (of the tangential gaze, in radii):
+                               # a hint only - pupils pulled toward the nose read cross-eyed and vacant, a bead's pupil is centred
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
+EYE_RING = (0.30, 0.34)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
 BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
 POMPOM_LIFT = 1.22              # a pompom's strands are drawn this much lighter (they shade each other)
@@ -3969,17 +3972,19 @@ class Toy:
             pupil = float(np.clip(f.get("pupil", EYE_PUPIL), 0.3, 0.92))
             ring = (er > pupil) & (rho < 0.97) & (SV[:, 2] >= 0)
             low = np.clip(0.5 - 0.5 * UV[:, 1] / np.maximum(er, 1e-6), 0.0, 1.0)      # 1 at the bottom of the ring
-            lit = (0.40 + 0.95 * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
+            # dark glass: the ring is a shade under the yarn-card colour, only a little lighter at the bottom, so the
+            # eye reads as one deep bead and not as a bright saucer round a hole (the startled, vacant look)
+            lit = (EYE_RING[0] + EYE_RING[1] * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
             C[ring] = np.clip(iris_rgb[None, :] * lit[ring, None], 0.0, 1.0)
         F = S["F"]
         n_dome_v = len(V)
         hl = f.get("highlight")
         if hl:
-            # a living double catchlight, laid on the lens in the gaze frame so it sits the same in both eyes: the
-            # soft box, a big softly rounded pure white oval in the upper left (about a fifth of the eye across),
-            # and a tiny bright spark opposite it in the lower right
+            # ONE catchlight, laid on the lens in the gaze frame so it sits at the same spot in both eyes: a small,
+            # crisp, round pure white dot high on the pupil, a touch to the viewer's right (EYE_GLINT). A second
+            # spark or a big oval reads as a glassy stare; the wide dim sheen of the soft box is the renderer's.
             k = 1.0 if hl is True else float(hl)
-            for (u_s, u_u, rad, asp, tilt) in ((-0.34, 0.36, 0.205 * k, 0.72, 0.55), (0.36, -0.36, 0.072 * k, 1.0, 0.0)):
+            for (u_s, u_u, rad, asp, tilt) in ((EYE_GLINT[0], EYE_GLINT[1], EYE_GLINT[2] * k, 1.0, 0.0),):
                 p0 = on_dome(centre + (side_l * u_s + up_l * u_u * aspect) * r * k_l)
                 nn = dome_normal(p0)
                 e2 = _norm(up_l - (up_l @ nn) * nn); e1 = np.cross(e2, nn)
