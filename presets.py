@@ -154,6 +154,8 @@ def ear_rounds(kind, M, length=None, min_len=0):
             g = min(gap, left - (1 if n - 2 >= lo else 0))
             if g > 0:
                 steps.append(f"even {g}"); left -= g
+        if left > 0:
+            steps.append(f"even {left}")      # (the rounds still owed: the ear is as long as asked, to the chin)
         return steps
     if kind == "floppy":
         # a dog floppy ear: soft teardrop long enough to drape down past eye level (default 5 even rounds, not 3)
