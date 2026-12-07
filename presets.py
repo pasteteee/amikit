@@ -47,7 +47,7 @@ HANG_DIR = [0.72, -0.68, 0.02]
 LOP_DIR = [0.38, -0.92, 0.04]   # a lop ear is sewn pointing ~22 deg off straight down (it falls along the cheek)
 LOP_DIR_MIN_DOWN = -0.85        # a designer's lop dir less steep than this (~32 deg) is replaced by LOP_DIR
 BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
-BOW_MAX_REL = 0.28        # ... by default this share of the head's widest round (66 -> 18): ~0.3 head wide
+BOW_MAX_REL = 0.34        # ... by default this share of the head's widest round: the bow about 0.4 of the head wide
 BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
 PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
 PINAFORE_CHEST_FRAC = 0.76  # ... its bodice reaches this share of the body's rounds (the armpits)
@@ -387,14 +387,19 @@ def bandana(p, entry, spec):
              "thick": 1.15, "lift": 1.2, "roll": 180, "below": pid}       # (roll: its point hangs down)
     out = [(bib, bib_e)]
     if p.get("tie", True):
+        # the knot: a small stuffed ball where the band is tied, two leaf ends spread from under it (one leaf alone
+        # read as a loose tab stuck to the neck). At the side of the neck, where the front and the side both show it
+        leaf = {"kind": "leaf", "chain": 5, "tall": "sc", "tip": "none"}
         tie = {"id": f"{pid}_tie", "name_en": "Bandana tie end", "name_ru": "Кончик завязки банданы",
-               "motif": {"kind": "leaf", "chain": 5, "tall": "sc", "tip": "none"}, "colour": col}
+               "motif": dict(leaf), "colour": col}
+        tie2 = {"id": f"{pid}_tie2", "name_en": "Bandana second tie end", "name_ru": "Второй кончик завязки банданы",
+                "motif": dict(leaf, chain=4), "colour": col}
+        knot = {"id": f"{pid}_knot", "name_en": "Bandana knot", "name_ru": "Узел банданы",
+                "rounds": ["mr 6", "even 2"], "end": "closed", "stuff": "light", "colour": col}
         t_round = (len(cp) - 0.5) if rr == "end" else float(rr)
         if bib_on != on:
-            # a quadruped's neck: the head's lowest rounds are inside the body; the knot end lies on the side of
-            # the chest just behind the band
-            # (on the body just behind the band, beside the nape: the knot lies on the withers, seen from the side
-            # and the back - not a flap on the chest beside the triangle)
+            # a quadruped's neck: the head's lowest rounds are inside the body; the knot lies on the body just
+            # behind the band at the side of the neck (seen from the front, the side and the back)
             hr = (pe.get("at") or {}).get("round") if pe is not None else None
             if isinstance(hr, (int, float)):
                 y = spec.get("yarn", {})
@@ -403,18 +408,30 @@ def bandana(p, entry, spec):
                         "az": float((pe.get("at") or {}).get("az", 0)) + BANDANA_TIE_AZ}
             else:
                 t_at = {"round": round(max(1.0, nb - 3.0), 1), "az": 60}
-            tie_e = {"part": f"{pid}_tie", "on": bib_on, "at": t_at, "attach": "edge", "dir": [0.7, 0.1, -1],
-                     "lay": True, "beside": {"band": pid, "az": BANDANA_TIE_AZ}}
+            bs = {"band": pid, "az": BANDANA_TIE_AZ}
+            t_on, dirs = bib_on, ([0.5, -0.6, -1], [1, -0.9, -0.2])
         else:
-            tie_e = {"part": f"{pid}_tie", "on": on, "at": {"round": round(t_round, 1), "az": 180}, "attach": "edge",
-                     "dir": [0, -1, -0.3], "lay": True}
-        out.append((tie, tie_e))
+            # (`beside`: when the toy fits the band to the neck joint, the knot goes to the band's own edge)
+            t_at, bs = {"round": round(t_round, 1), "az": BANDANA_KNOT_AZ}, {"band": pid, "az": 180 - BANDANA_KNOT_AZ}
+            t_on, dirs = on, ([0.35, -1, 0.1], [1, -0.75, -0.35])
+        for q, d_ in ((tie, dirs[0]), (tie2, dirs[1])):
+            q_e = {"part": q["id"], "on": t_on, "at": dict(t_at), "attach": "edge", "dir": list(d_), "lay": True}
+            if bs:
+                q_e["beside"] = dict(bs)
+            out.append((q, q_e))
+        k_e = {"part": knot["id"], "on": t_on, "at": dict(t_at), "sink": 1.5}
+        if bs:
+            k_e["beside"] = dict(bs)
+        out.append((knot, k_e))
     return band, out
 
 
-BANDANA_TIE_AZ = 40       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
+BANDANA_TIE_AZ = 80       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
+BANDANA_KNOT_AZ = 80      # an upright toy's: at the side of the neck (az on the piece the band goes round)
 FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
-WING_REL = 0.62           # a dragon wing's half circle reaches this share of the body's radius
+WING_FINGERS = 3          # a dragon wing's fingers (points of its edge, a rib to each)
+WING_POINT_CH = 5         # ... each a chain this long worked back
+WING_REL = 1.0           # a dragon wing's half circle reaches this share of the body's radius
 WING_AZ = 125             # ... sewn on the back, behind the side (when the entry gives no az)
 WING_AZ_MIN = 100         # ... an entry az nearer the front than this is moved there
 SCARF_TAIL_REL = 0.55     # a scarf's hanging end has this share of the rounds of the piece it hangs down
@@ -865,8 +882,15 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 y = out.get("yarn", {})
                 rb = max(_cnt(par["rounds"])) * float(y.get("stitch_mm", 4.0)) / (2 * np.pi)
                 rows_n = max(5, min(rows_n, int(round(WING_REL * rb / float(y.get("round_mm", 3.6))))))
+            # (a bat wing: the membrane in the wing's colour, its curved edge in WING_FINGERS chain points - the
+            # finger tips - and ribs of the body's colour from the root to each point and along the leading edge)
+            rib_col = p.get("rib_colour") or (par or {}).get("colour", "main")
+            n_last = 3 * rows_n
             p.setdefault("motif", {"kind": "half_circle", "rows": rows_n,
-                                   "edging": {"kind": "shell", "k": 5, "every": 6, "where": "curve"}})
+                                   "edging": {"kind": "point", "every": max(4, n_last // WING_FINGERS),
+                                              "length": WING_POINT_CH, "where": "curve", "colour": rib_col}})
+            p.setdefault("ribs", {"colour": rib_col, "edge": True})
+            p.pop("rib_colour", None)
             wing_parts.add(p["id"])
         else:
             raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, dragon_wing, bow, foot)")
