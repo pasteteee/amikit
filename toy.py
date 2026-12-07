@@ -236,6 +236,7 @@ BELOW_TUCK_FRAC = 0.85          # ... and at least this share of the band's widt
 NECK_MAX_ROUNDS = 4             # a ring of at most this many rounds round a piece's neck end is a neckband
 NECK_LOW_FRAC = 0.55            # ... its ring from this share of the piece's rounds toward its seam is "the neck"
 NECK_BRIDGE = 0.8               # a neckband's rounds stand this far out to the widest one (it bridges the crease)
+NECK_BRIDGE_OWN = 0.3           # ... a band lying on the piece's own shoulders under the head
 NECK_FIT_ST = 2                 # a neckband's ring is refitted when it is off the neck's own round by more stitches
 
 
@@ -2057,7 +2058,9 @@ class Toy:
             step = (lift - sdm) / cos
             out = np.maximum(out + np.clip(step, -2.0, 4.0), 0.0)
         if out.shape[0] > 1:
-            out = (1 - NECK_BRIDGE) * out + NECK_BRIDGE * out.max(axis=0, keepdims=True)
+            # (a band on the shoulders lies on their slope: little to bridge)
+            br = NECK_BRIDGE_OWN if nk.get("own_side") else NECK_BRIDGE
+            out = (1 - br) * out + br * out.max(axis=0, keepdims=True)
         ker = np.array([0.25, 0.5, 0.25])
         for _ in range(2):
             out = np.stack([np.convolve(np.concatenate([r[-1:], r, r[:1]]), ker, mode="valid") for r in out])
@@ -3435,8 +3438,7 @@ class Toy:
             rim_amp = 0.0
             if getattr(p, "fold", 0.0) > 0 or layers == 2:
                 # a folded piece (a leaf rolled into an ear) has no one plane: its back lies a fabric's thickness
-                # behind along its own normals; two layers joined by the border round: a plump double edge, the
-                # back layer in the piece's main colour
+                # behind along its own normals; two layers joined by the border round: a plump double edge
                 Nf = np.concatenate(nrmls)
                 if getattr(p, "opening", None) is not None:
                     Nf = Nf[used]
@@ -3452,7 +3454,9 @@ class Toy:
                 tube["UV"] = np.column_stack([tube["UV"][:, 0] / max(w, 1.0), tube["UV"][:, 1] / np.pi])
                 rim_amp = 0.17 * w * relief
                 if layers == 2:
-                    Cb = np.tile(self.colours.get(p.colour, C[0]), (len(V), 1))
+                    # (the back leaf is worked in the border round's colour)
+                    lastc = chart[-1]
+                    Cb = np.tile(self.colours.get(max(set(lastc), key=lastc.count), C[0]), (len(V), 1))
             else:
                 back = V - face * gap
                 ol = inst.to_world(p.outline_local(mirror_y=inst.mirror)) - face * (gap / 2)
@@ -3578,7 +3582,15 @@ class Toy:
             for k, th in enumerate(th_r):
                 P = inst.base(ts, np.full_like(ts, th))
                 N = inst.base_normal(ts, np.full_like(ts, th))
-                tube = tube_mesh(P, N, rad * (1.25 if k >= len(th_r) - n_edge else 1.0), sides=8)
+                face = getattr(inst, "edge_face", None)
+                rk = rad * (1.25 if k >= len(th_r) - n_edge else 1.0)
+                if face is not None:
+                    # a wing standing on its edge is a fabric with two sides: the cord runs through its middle
+                    # and stands proud of both
+                    half = 0.75 * float(inst.p.thick)
+                    P = P - np.asarray(face, float) * half
+                    rk = max(rk, half + 0.75)
+                tube = tube_mesh(P, N, rk, sides=8)
                 out.append({"name": f"rib@{inst.name}", "V": tube["V"], "F": tube["F"],
                             "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"],
                             "H": 0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 1.6), "mat": MAT["yarn"]})

@@ -230,7 +230,7 @@ def _toes(p, spec, new_parts, new_entries, face):
                              "points": [[round(max(1.0, rr - 1.3), 2), az], [round(min(len(c), rr + 0.9), 2), az]],
                              "colour": col, "thickness_mm": 1.5, **({"mirror": True} if e.get("mirror") else {})})
                 continue
-            te = {"part": f"{pid}_toe", "name": f"{nm}_toe{i + 1}", "on": nm, "at": {"round": rr, "az": az},
+            te = {"part": f"{pid}_toe", "name": f"{nm}_toe" + (str(i) if i else ""), "on": nm, "at": {"round": rr, "az": az},
                   "sink": 1.0 if kind == "bead" else 0.6}
             if e.get("mirror"):
                 te["mirror"] = True
@@ -314,11 +314,14 @@ def _spine_spikes(p, spec, new_parts):
                         sizes[part] = m_i
                         new_parts.append({"id": part, "rounds": cone(m_i), "end": "open", "stuff": "light",
                                           "colour": p.get("colour", "main"),
-                                          **({"name_en": p["name_en"]} if p.get("name_en") else {}),
-                                          **({"name_ru": p["name_ru"]} if p.get("name_ru") else {})})
+                                          "name_en": ("Medium " if part.endswith("_m") else "Small ")
+                                          + str(p.get("name_en", "spike")).lower(),
+                                          "name_ru": str(p.get("name_ru", "Шип"))
+                                          + (" поменьше" if part.endswith("_m") else " самый маленький")})
             k += 1
             ne = {kk: vv for kk, vv in e.items() if kk not in ("count", "rounds", "taper", "at", "part", "name")}
-            ne.update({"part": part, "name": f"{e.get('name', pid)}{k}",
+            # (copies are numbered from the plain name on: spike, spike1 = no. 2 ...)
+            ne.update({"part": part, "name": pid if k == 1 else f"{pid}{k - 1}",
                        "at": dict(at, round=round(float(r0) + (float(r1) - float(r0)) * f, 2))})
             ne.setdefault("seat", "curve")
             ne.setdefault("dir_mode", "normal")
@@ -1307,7 +1310,8 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             u = np.array([np.cos(sw), 0.0, -np.sin(sw)])
             e.setdefault("attach", "edge")
             e.setdefault("dir", [round(float(v), 3) for v in np.cos(ri) * u + np.sin(ri) * np.array([0, 1.0, 0])])
-            e.setdefault("face", [round(float(np.sin(sw)), 3), 0.0, round(float(np.cos(sw)), 3)])
+            # (its right side looks back and inward: on the toy's left wing the fingers hang below the joint)
+            e.setdefault("face", [round(float(-np.sin(sw)), 3), 0.0, round(float(-np.cos(sw)), 3)])
             e.setdefault("sink", 2.0)
         if e.get("part") in folded_parts and not e.get("applique"):
             # sewn by its pinched base on the side of the head, standing out and up, the hollow open to the front

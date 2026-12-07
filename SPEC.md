@@ -135,9 +135,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
   is the neckband (`ring` of the neck's count + `ease` 2, at least `neck` x the piece's widest count, `rows`
   straight rounds, around the neck), `<id>_bib` a
-  triangle motif (`bib_width` stitches, worked down to the point) sewn edge to edge under the band's lower front
-  edge (`below`: 0 mm gap; on a loaf it lies on the body's chest, `bib_on` to choose another piece) and `<id>_tie`
-  a small leaf knot tail laid at the back (`"tie": false` without). Do not build band, bib and tie by hand;
+  triangle motif (`bib_width` stitches, worked down to the point) sewn stitch to stitch along the band's lower
+  front edge (entry key `hang`: the band's entry - the top edge follows the band's front arc, every column of
+  stitches falls from it over the chest, 1.7 mm off it: one cloth with the band, no stretched corners, on an
+  upright toy, a sitting quadruped and a loaf alike; `bib_on` to choose the piece it is stated on), a small ball
+  `<id>_knot` and two equal leaf ends (part `<id>_tie`, sewn twice: `<id>_tie`, `<id>_tie2`) in a V of 32 deg
+  lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (`"tie": false` without).
+  A band stated on the body's last round goes round the same neck, lying on the shoulders under the head. Do not build band, bib and tie by hand;
   `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
   `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
   whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
@@ -154,11 +158,36 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie);
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
-  `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "at": {"round": 0.7 x N},
-  "mirror": true}` — a half-circle motif reaching 0.62 of the body's radius (`rows` is the most it has) with a
-  scalloped (shell) edging along the curve, sewn by its straight edge on the back behind the shoulder (az 125; an
-  az nearer the front than 100 is moved there unless the entry sets its own `dir` / `face`), spread out, back and
-  up (`attach: "edge"`);
+  `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "mirror": true}` — a real
+  bat wing, motif `bat_wing`: a fan of turned rows from a magic ring (the joint / elbow), its last row making
+  `fingers` (3; 2..5) pointed tips (chain points worked back) with deep hollow arches between them (sl st, sc,
+  hdc, dc, tr graded down and up again) and slip stitches along the sewn wedge; `rows` is the most it has,
+  `rib_colour` (default: the body's colour) the colour of the arch row and of the ribs (part key `ribs`:
+  {"colour", "edge": true, "arm": true} - raised surface-slip-stitch cords from the joint to every finger tip
+  and along both straight edges, seen on both sides; the pattern tells the maker to work them). Sewn by its inner
+  straight edge on the shoulder blade (az 135, round 0.74 x N unless the entry gives its own; an az nearer the
+  front than 100 is moved there unless the entry sets `dir` / `face`), swept back `sweep` 48 deg and rising `rise`
+  34 deg (entry keys): along the back in the side view, spread with the elbow and the lower points showing from
+  the front and the back (`attach: "edge"`);
+  `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
+  leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
+  layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
+  and the lower side edges folded inward toward each other (`fold` 0.4..0.95, default 0.78; `cup` 0.5: how deep
+  the hollow) into a cone open to the front and side, pinched at the base and sewn by it on the side of the head
+  (`attach: "edge"`, default at 0.36 x the head's rounds, az 80). The pattern (RU / EN) tells the maker to make
+  the second layer, join, fold, pinch and sew; `fold` / `cup` / `layers` ride in a comment for reverse.py;
+  `{"preset": "horn", "colour": "yellow"}` (optional `max`, `length`, `ribbed`: true = every other round BLO, the
+  rings show; `bend` deg, default 18, back and out; `splay` deg, default 28; entry defaults at 0.2 x the head's
+  rounds, az 42, `seat: "curve"`) — `mr 4` widening by 2 every other round to its base, open, stuffed firmly;
+  `{"preset": "spine_spikes", "colour": "mint", "max": 8}` — small cones `mr 4 -> 6 -> 8`. Each assembly entry of
+  the part is a RUN: `{"part": "spike", "on": "tail", "at": {"az": 0}, "rounds": [16, 5], "count": 5, "taper":
+  true}` puts `count` spikes evenly between those rounds, each `seat: "curve"` along the piece's own normal (on a
+  bent tail too); `taper` makes the far ones the smaller cones `<id>_m` (4 -> 6) and `<id>_s`;
+  part key `toes`: `{"count": 3, "colour": "yellow", "kind": "bead"|"bobble"|"stitch"}` on a paw / leg / foot —
+  bead: closed `mr 5` beads, bobble: open `mr 6` cups (parts `<id>_toe`, sewn on the front edge of every copy),
+  stitch: three embroidered lines (face items); optional `round`, `az`, `spread`;
+  part key `tip`: `"spade"|"heart"|"tuft"` on a tapering tail — a small heart motif `<id>_tip` sewn on the tail's
+  start by its notch (spade: point outward) or by its point (heart), or a pompom tuft;
   `{"preset": "scarf", "colour": "mustard", "stripe": "cream"}` (optional `ring`, `rows` 4, `tail` rounds, `width`,
   `fringe` strands, `fringe_mm`, `side`) with ONE entry `{"part": "scarf", "on": "body", "at": {"round": "end"}}`
   — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other
@@ -328,7 +357,9 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
 {"id": "pad", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2}}         // + sc rounds around the lobes: a bigger lobed disc
 {"id": "petal", "motif": {"kind": "petal", "chain": 6, "tall": "dc"}}                     // graded up one side, 6 dc fan at the tip, back down
-{"id": "wing", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // bat wing
+{"id": "fin", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // a fan with points
+{"id": "wing", "motif": {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"}, "ribs": {"colour": "mint", "edge": true, "arm": true}}  // bat wing
+{"id": "ear", "motif": {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1, "fold": 0.78, "cup": 0.5, "layers": 2}}  // folded leaf ear
 ```
 Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller); leaf `tall` (hdc/dc/tr);
 heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the notch stays); star `points` (3..8),

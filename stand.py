@@ -55,7 +55,7 @@ def dragon(bandana=True, tie_pos="back"):
         {"part": "tail", "on": "body", "at": {"round": 5, "az": 180}, "dir": [0, -0.1, -1]},
         {"part": "wing", "on": "body", "mirror": True},
         {"part": "spike", "on": "body", "at": {"az": 180}, "rounds": [17, 7], "count": 4},
-        {"part": "spike", "name": "tspike", "on": "tail", "at": {"az": 0}, "rounds": [19, 6], "count": 5,
+        {"part": "spike", "name": "tspike", "on": "tail", "at": {"az": 0}, "rounds": [16, 5], "count": 5,
          "taper": True},
     ]
     if bandana:
@@ -139,7 +139,7 @@ def stands():
         "bandana_loaf": (loaf(), [("front", 0, 5, None, 1.0), ("side", 90, 5, None, 1.0),
                                   ("back", 180, 12, None, 1.0), ("neck", 35, 15, ["bandana", "bandana_bib"], 2.2)]),
         "details": (dragon(), [("paw toes", 20, 25, ["fleg_L"], 1.6), ("horn", 30, 10, ["horn_L", "horn_R"], 2.0),
-                               ("tail + crest", 100, 18, ["tail"], 1.4), ("crest top", 180, 50, ["tail", "body"], 1.1)]),
+                               ("tail + crest", 155, 42, ["tail", "tail_tip"], 1.15), ("crest top", 180, 50, ["tail", "body"], 1.1)]),
     }
 
 

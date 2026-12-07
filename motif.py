@@ -908,8 +908,8 @@ def layout(kind, m, rows, w, h):
         beta = 2.0 * math.asin(min(0.95, w / (2.0 * H)))            # a wedge: r stitches wide r rows from the joint
         s_c = np.arange(W + 1) / W                                  # the finger lines (wedge 0 = the sewn wedge)
 
-        def er(i):                                                  # (the fan opens clockwise: on the toy's left
-            return np.array([math.cos(i * beta), -math.sin(i * beta)])   # wing the fingers hang below the joint)
+        def er(i):                                                  # (the fan opens the way every motif's rows run)
+            return np.array([math.cos(i * beta), math.sin(i * beta)])
         curves.append(_Curve([0, 1], [[0, 0], [0, 0]], False))
         for r_ in range(1, R + 1):
             curves.append(_Curve(s_c, [r_ * H * er(i) for i in range(W + 1)], False, linear=True))
@@ -923,7 +923,7 @@ def layout(kind, m, rows, w, h):
         for i in range(W):
             a, b = rho * er(i), rho * er(i + 1)
             tm = (b - a) / max(np.linalg.norm(b - a), 1e-9)
-            nm = np.array([-tm[1], tm[0]])                          # outward (the fan runs clockwise)
+            nm = np.array([tm[1], -tm[0]])                          # outward
             if i == 0:                                              # the sewn wedge: slip stitches, a straight edge
                 for f in (0.0, 0.5, 0.97):
                     S.append((i + f) / W); P.append(a + (b - a) * f + nm * 0.3 * h)
