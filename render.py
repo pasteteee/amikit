@@ -187,8 +187,8 @@ void main(){
     col += vec3(1.0,0.99,0.97)*spec + room*(0.003 + 0.30*fr)*mix(1.0, ao, 0.45);
     // a soft sheen across the top of the dome: the big soft box seen wide and dim in the glass
     // (only over the upper part of the picture: the pupil's middle and lower half stay deep black)
-    col += vec3(1.0,0.98,0.95) * 0.075 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * sh
-           * smoothstep(0.15, 0.75, v_uv.y);
+    col += vec3(1.0,0.98,0.95) * 0.14 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * sh
+           * smoothstep(0.25, 0.90, v_uv.y);
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
     float dk = max(dot(N,key_dir),0.0);
