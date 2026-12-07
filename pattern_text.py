@@ -825,6 +825,8 @@ def _fine(inst, e, attach, applique=False):
         for k in ("cup", "sink"):
             if k in e:
                 f[k] = float(e[k])
+        if e.get("lay") is False:
+            f["free"] = True                    # a short stiff tip (a kerchief's corner): not laid on the body
         return f
     if applique:
         f["front"] = [float(x) for x in inst.R[:, 0]]
@@ -2047,6 +2049,8 @@ def fine_text(st, lang):
     elif kind == "by_edge":
         bits.append(("лицевая сторона смотрит " if ru else "front face looks ") + ang_text(f["face"], lang))
         bits.append(("деталь отходит " if ru else "it stands out ") + ang_text(f["dir"], lang))
+        if f.get("free"):
+            bits.append("торчит свободно, к телу не прижата" if ru else "stands free, not laid on the body")
         if "cup" in f:
             bits.append((f"край выгнут вперёд на {_mm(f['cup'], lang)}" if ru else
                          f"rim brought forward {_mm(f['cup'], lang)}"))

@@ -1166,6 +1166,8 @@ def parse_exact(rest):
             out["conform"] = False; continue
         if bit == "base rim not pulled in":
             out["conform_parent"] = False; continue
+        if bit == "stands free, not laid on the body":
+            out["lay"] = False; continue
         for rx, key in _EXACT_NUM:
             mn = re.search(rx, bit)
             if mn:
@@ -1842,7 +1844,7 @@ def _our_assembly(spec, doc, by_name, log):
                     e["cup"] = st["cup"]
                 if st.get("sew") and "motif" in part:
                     part["motif"]["sew"] = st["sew"]
-                _apply_exact(e, ex, ("face", "dir", "cup", "sink"))
+                _apply_exact(e, ex, ("face", "dir", "cup", "sink", "lay"))
             elif st["kind"] in ("flat", "cord"):
                 for k in ("roll", "lift", "conform", "toward"):
                     if k in st and st[k] not in (None, False):

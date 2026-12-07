@@ -926,7 +926,10 @@ def bandana(p, entry, spec):
         # `tie_pos`: "back" (default: a compact horizontal knot on the nape's centre line, two equal ends spread below
         # it in a V) or "side" (the knot at the side of the neck, seen from the front too)
         side = str(p.get("tie_pos", "back")) == "side"
-        leaf = {"kind": "leaf", "chain": 7, "tall": "sc", "tip": "none"}
+        # (`tie_len`: the foundation chain of an end. A side knot's two ends are short tips that stand out from the
+        # knot, as a kerchief's corners do; the ends of a knot at the nape are longer and lie down the back)
+        leaf = {"kind": "leaf", "chain": int(np.clip(int(p.get("tie_len", BANDANA_TIE_SIDE_CH if side else 7)), 3, 12)),
+                "tall": "sc", "tip": "none"}
         tie = {"id": f"{pid}_tie", "name_en": "Bandana tie end", "name_ru": "Кончик завязки банданы",
                "motif": dict(leaf), "colour": col}
         knot = {"id": f"{pid}_knot", "name_en": "Bandana knot", "name_ru": "Узел банданы",
@@ -948,7 +951,7 @@ def bandana(p, entry, spec):
             bs = {"band": pid, "az": k_az, "drop": BANDANA_KNOT_DROP}
             t_on = bib_on
             # (the ends run back along the spine from the nape, or down the flank from the side of the neck)
-            dirs = ([0.5, -0.6, -1], [1, -0.9, -0.2]) if side else \
+            dirs = BANDANA_TIE_SIDE_DIRS if side else \
                 ([float(np.sin(va)), -0.15, -float(np.cos(va))], [-float(np.sin(va)), -0.15, -float(np.cos(va))])
         else:
             # (`beside`: when the toy fits the band to the neck joint, the knot goes to the band's own lower edge)
@@ -956,11 +959,12 @@ def bandana(p, entry, spec):
             t_at, bs = {"round": round(t_round, 1), "az": k_az}, {"band": pid, "az": 180 - k_az,
                                                                   "drop": BANDANA_KNOT_DROP}
             t_on = on
-            dirs = ([0.35, -1, 0.1], [1, -0.75, -0.35]) if side else \
+            dirs = BANDANA_TIE_SIDE_DIRS if side else \
                 ([float(np.sin(va)), -float(np.cos(va)), -0.18], [-float(np.sin(va)), -float(np.cos(va)), -0.18])
         for i, d_ in enumerate(dirs):
             q_e = {"part": tie["id"], "name": tie["id"] if i == 0 else f"{pid}_tie2", "on": t_on, "at": dict(t_at),
-                   "attach": "edge", "dir": [round(float(v), 3) for v in d_], "lay": True}
+                   "attach": "edge", "dir": [round(float(v), 3) for v in d_]}
+            q_e["lay"] = not side               # (a side knot's short tips stand free: too short and stiff to lie)
             if bs:
                 q_e["beside"] = dict(bs)
             out.append((tie if i == 0 else None, q_e))
@@ -971,6 +975,8 @@ def bandana(p, entry, spec):
     return band, out
 
 
+BANDANA_TIE_SIDE_CH = 5   # a side knot's two ends: short tips on a chain this long (too short to hang) ...
+BANDANA_TIE_SIDE_DIRS = ([1, 0.45, -0.35], [1, 0.05, -0.7])   # ... standing out from the knot, sideways and back
 BANDANA_TIE_AZ = 80       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
 BANDANA_KNOT_AZ = 80      # an upright toy's: at the side of the neck (az on the piece the band goes round)
 BANDANA_KNOT_DROP = 0.6   # the knot sits snugly right on the band's lower edge: covers tie junction, clear of spikes
