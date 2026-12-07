@@ -210,6 +210,9 @@ BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the f
 BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side goes down to where the surface faces
 BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
 BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
+WORN_HUG_FROM = 0.45            # a worn hat's rounds below this share of its length pull in to the head (the cuff
+WORN_HUG_MM = 9.0               # fully), by at most this much
+SHELL_PUFF_MM = 2.6             # a draped skirt's shell edging: each shell cups this far outward (a puffy ruffle)
 BOW_LIE_UP = 0.6                # ... or one seated where the surface faces up more than this (near the crown)
 BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
 DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
@@ -635,7 +638,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "sculpt",
-                 "motif", "split", "opening", "layer", "group"},
+                 "motif", "split", "opening", "layer", "group", "ribs"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -647,7 +650,7 @@ class Toy:
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
-                 "strength", "rotate", "notes"},
+                 "strength", "rotate", "notes", "layer", "group", "name_en", "name_ru"},
     }
 
     def _check_keys(self):
@@ -1280,8 +1283,18 @@ class Toy:
         X_all = inst.base(T, TH).reshape(-1, 3)
         sd_all, _, N_all = parent.signed_distance(X_all)
         pen = np.where(keep, np.maximum(0.0, clear - sd_all), 0.0)
-        if float(pen.max()) > 0.15:
-            push = (pen[:, None] * N_all).reshape(len(tg), ng, 3)
+        # ... and its ribbed cuff and lower walls are elastic: where they would stand off the parent (a brim round
+        # a narrower head, a mushroom cap) they pull in until they hug it - the cuff lies on the head all round
+        hugw = np.clip((T - WORN_HUG_FROM * p.M) / max((1 - WORN_HUG_FROM) * p.M - 1.0, 1e-6), 0.0, 1.0).reshape(-1)
+        # (the ribbing itself grips: no stuffing under it, the fabric on the head - and its very edge turns in)
+        ribr = np.array([float(r.loop == "rib") for r in p.rounds] + [0.0])
+        ribw = ribr[np.clip(np.ceil(T - 1e-6).astype(int) - 1, 0, p.N)].reshape(-1)
+        edge = np.clip((T - (p.M - 0.5)) / 0.5, 0.0, 1.0).reshape(-1) * ribw
+        clear_r = clear - ribw * (pad - 0.25) - edge * 0.35 * float(p.thick)
+        pen = np.where(keep, np.maximum(0.0, clear_r - sd_all), 0.0)
+        slack = np.where(keep, np.clip(sd_all - clear_r, 0.0, WORN_HUG_MM), 0.0) * np.maximum(hugw, ribw)
+        if float(pen.max()) > 0.15 or float(slack.max()) > 0.15:
+            push = ((pen - slack)[:, None] * N_all).reshape(len(tg), ng, 3)
             # smooth circumferentially & longitudinally so knit stretches evenly without sharp ridges
             ker_t = np.array([0.15, 0.22, 0.26, 0.22, 0.15])
             ker_a = np.array([0.15, 0.22, 0.26, 0.22, 0.15])
@@ -1296,7 +1309,7 @@ class Toy:
             # re-verify minimum clearance after smoothing so parent never pokes through the hat
             X_pushed = X_all + push.reshape(-1, 3)
             sd_after, _, N_after = parent.signed_distance(X_pushed)
-            extra_pen = np.where(keep, np.maximum(0.0, clear - sd_after), 0.0)
+            extra_pen = np.where(keep, np.maximum(0.0, np.minimum(clear_r, clear) - sd_after), 0.0)
             push = push + (extra_pen[:, None] * N_after).reshape(len(tg), ng, 3)
             inst.push = (tg, ng, push)
             inst.invalidate()
@@ -1721,8 +1734,7 @@ class Toy:
         if r_ in ("end", "start"):
             if (r_ == "end") != by_end:
                 return None
-        elif not isinstance(r_, (int, float)) or \
-                not ((float(r_) >= NECK_LOW_FRAC * N) if by_end else (float(r_) <= (1 - NECK_LOW_FRAC) * N)):
+        elif not isinstance(r_, (int, float)) or                 not ((float(r_) >= NECK_LOW_FRAC * N) if by_end else (float(r_) <= (1 - NECK_LOW_FRAC) * N)):
             return None
         M = float(parent.p.M)
         ts = np.linspace(0.02, M - 0.02, 161)
@@ -2366,6 +2378,15 @@ class Toy:
                     A = 0.9 * lam / np.pi * np.sqrt(ex)
                     ramp = min(1.0, (tg[i] - 0.5) / 1.5)
                     ext[i] = nrm[i] * (A * ramp * (0.5 + 0.5 * np.sin(k * ths)))[:, None]
+            if getattr(p, "shell", None) is not None and p.N >= 2:
+                # ... and every shell (5 dc crowded into one stitch) cups outward: a thick ruffle of little
+                # bobbles round the hem, not a flat paper scallop
+                g_, hs_ = p.shell
+                fsh = np.clip((np.interp(np.mod(ths, 2 * np.pi), g_, hs_) - 0.3) / 1.7, 0.0, 1.0)
+                for i in range(len(tg)):
+                    v = tg[i] - (p.M - 1)
+                    if v > 0:
+                        ext[i] = ext[i] + nrm[i] * (SHELL_PUFF_MM * np.sin(np.pi * min(v, 1.0)) * fsh)[:, None]
         inst.push = (tg, ng, P - P0 + ext)
         inst.invalidate()
 
@@ -2747,6 +2768,7 @@ class Toy:
         parts.extend(copy.deepcopy(self.cord_meshes))
         parts.extend(copy.deepcopy(self.flat_meshes))
         parts.extend(self._knot_wraps(parts))
+        parts.extend(self._wing_ribs())
         self._recess_appliques(parts)
         self._face(parts)
         by_name = {m["name"]: m for m in parts}
@@ -3054,7 +3076,7 @@ class Toy:
                 # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between
                 fr = np.mod(U, 1.0)
                 odd = np.mod(np.floor(U), 2) == 1
-                H = np.where(odd, 0.12 + 0.12 * np.sin(np.pi * fr), 0.55 + 0.6 * np.sin(np.pi * fr) ** 0.7)
+                H = np.where(odd, 0.3 + 0.1 * np.sin(np.pi * fr), 0.55 + 0.45 * np.sin(np.pi * fr) ** 0.7)
             if getattr(p, "motif", None) is not None:
                 amp = 0.22 * w * relief
             else:
@@ -3069,7 +3091,7 @@ class Toy:
             if (not p.closed) and b == p.N:
                 amp = amp * np.clip((1 - Vv) * 3, 0.3, 1.0)
             if rib:
-                amp = amp * 1.8
+                amp = amp * 1.25
             roff = Nn * (amp * (H - 0.45))[..., None]
             X = B + roff
             j = np.mod(np.floor(U + LEAN * T).astype(int), n)    # the stitch whose V is drawn here
@@ -3200,6 +3222,42 @@ class Toy:
         m = {"name": inst.name, "V": V, "F": F, "C": C, "UV": UV,
              "H": Hh, "T": Tt, "mat": MAT["yarn"], "inst": inst, "AMP": AMP, "ROFF": ROFF}
         return m
+
+    def _wing_ribs(self):
+        """A flat fan's ribs (part key `ribs`: {"colour", "edge": true} - a bat or dragon wing): surface slip
+        stitches worked from the fan's start out to each point of its edging (the wing's fingers), and along its
+        upper straight edge (the leading edge) - raised cords of the rib colour on both sides of the membrane."""
+        out = []
+        defs = {q.get("id"): q for q in self.spec.get("parts", [])}
+        for inst in self.inst.values():
+            rb = (defs.get(inst.p.id) or {}).get("ribs")
+            if not rb or getattr(inst.p, "motif", None) is None:
+                continue
+            M = float(inst.p.M)
+            ths = np.linspace(0.0, 2 * np.pi, 361)
+            rim = inst.base(np.full_like(ths, M), ths)
+            c0 = inst.base(np.array([0.0]), np.array([np.pi]))[0]
+            r = np.linalg.norm(rim - c0, axis=1)
+            # the fingers end in the edging's points: where the edge stands furthest out
+            tips = [i for i in range(3, 358) if r[i] >= r[i - 3:i + 4].max() - 1e-9 and r[i] > np.median(r) + 0.25 * inst.p.w]
+            keep = []
+            for i in tips:
+                if not keep or i - keep[-1] > 12:
+                    keep.append(i)
+            th_r = [float(ths[i]) for i in keep]
+            if rb.get("edge", True):
+                th_r.append(0.02 if rim[0, 1] >= rim[-1, 1] else 2 * np.pi - 0.02)
+            col = self.colours.get(rb.get("colour", "main"), hex_rgb("#888888"))
+            rad = float(rb.get("thickness_mm", 2.6)) / 2
+            ts = np.linspace(0.15, M, 18)
+            for k, th in enumerate(th_r):
+                P = inst.base(ts, np.full_like(ts, th))
+                N = inst.base_normal(ts, np.full_like(ts, th))
+                tube = tube_mesh(P, N, rad * (1.25 if k == len(th_r) - 1 and rb.get("edge", True) else 1.0), sides=8)
+                out.append({"name": f"rib@{inst.name}", "V": tube["V"], "F": tube["F"],
+                            "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"],
+                            "H": 0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 1.6), "mat": MAT["yarn"]})
+        return out
 
     def _knot_wraps(self, parts):
         """The yarn wrapped round a puffy bow's knot (the pattern's "wrap the middle tightly"): three turns of the
@@ -3574,7 +3632,7 @@ class Toy:
         D = float(f.get("size_mm", 35.0))
         R = D / 2
         th = float(self.yarn.get("thickness_mm", 1.9))
-        cnt = int(f.get("count", max(60, int(1.15 * (D / th) ** 2))))
+        cnt = int(f.get("count", max(160, int(2.6 * (D / th) ** 2))))
         rng = np.random.default_rng(int(f.get("seed", 11)))
         C = P + n * (0.88 * R)
         k = np.arange(cnt) + 0.5
@@ -3585,18 +3643,25 @@ class Toy:
         Vs, Fs, Hs = [], [], []
         off = 0
         for dv in dirs:
-            L = R * (1 + rng.normal(0, 0.05))
+            L = R * (1 + rng.normal(0, 0.025))             # trimmed to a ball: the cut ends make an even sphere
             # strands toward the surface are pressed against it (the ball flattens a little where it is sewn)
             down = float(dv @ n)
             if down < -0.2:
                 L *= 0.85 + 0.15 * (1 + down)
             ts = np.array([0.12, 0.45, 0.8, 1.0]) * L
             side = _norm(np.cross(dv, WORLD_X if abs(dv[0]) < 0.9 else WORLD_Y))
-            wob = rng.normal(0, 0.06, 3) * L
+            wob = rng.normal(0, 0.035, 3) * L
             path = C + ts[:, None] * dv + (ts[:, None] / L) ** 2 * wob
-            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.55, sides=6)
+            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.62, sides=6)
             Vs.append(tube["V"]); Fs.append(tube["F"] + off); off += len(tube["V"])
             Hs.append(0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2))
+        # the packed strands under the cut ends: a dense ball, no daylight between the strands
+        core = sphere(28, 16)
+        cv = C + core["V"] * (0.86 * R)
+        dn = core["V"] @ n
+        cv = cv - n * (np.clip(-dn - 0.2, 0.0, None) * 0.15 * R)[:, None]
+        Vs.append(cv); Fs.append(core["F"] + off); off += len(cv)
+        Hs.append(0.35 + 0.3 * rng.random(len(cv)))
         V = np.concatenate(Vs)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#888888"))
         return {"name": f"pompom@{inst.name}", "V": V, "F": np.concatenate(Fs), "C": np.tile(col, (len(V), 1)),
