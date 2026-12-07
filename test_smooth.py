@@ -104,6 +104,26 @@ class TracedMuzzle(unittest.TestCase):
         self.assertEqual(c, counts(presets.snout_rounds(24, 9, 3, profile=prof, span=6)))
 
 
+class NoseOverTheTip(unittest.TestCase):
+    """An embroidered nose is measured ALONG the surface it is worked over (a muzzle's tip is strongly curved)."""
+
+    def test_a_drawing_is_wrapped_round_a_ball(self):
+        from amikit.toy import Toy
+        R = 8.0
+        rng = np.random.default_rng(1)
+        V = rng.normal(size=(60000, 3))
+        V = R * V / np.linalg.norm(V, axis=1, keepdims=True)
+        P, n = np.array([0.0, 0.0, R]), np.array([0.0, 0.0, 1.0])
+        xs = np.array([0.0, 4.0, 8.0, 0.0, 0.0])
+        ys = np.array([0.0, 0.0, 0.0, -6.0, 6.0])
+        pts, nn = Toy._wrap_drawing(None, {"V": V}, P, n, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), xs, ys)
+        self.assertTrue(np.allclose(np.linalg.norm(pts, axis=1), R, atol=0.35))            # on the ball
+        arc = R * np.arccos(np.clip(pts @ n / R, -1, 1))
+        self.assertTrue(np.allclose(arc, np.hypot(xs, ys), atol=0.6), arc)                 # as far as drawn
+        # (projected flat along n, the 8 mm point would sit at the ball's equator: 12.6 mm of surface away)
+        self.assertTrue(np.all(np.einsum("ij,ij->i", nn, pts / R) > 0.9))                  # the surface's own normals
+
+
 class PillowMuzzle(unittest.TestCase):
     def test_tip_thins_out_and_base_flares(self):
         for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4), (22, 8, 3), (24, 7, 6)):

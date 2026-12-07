@@ -103,6 +103,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`medium` 2.6x); the pattern says «Набейте слегка — тонким слоем… Затем сформируйте ложечку». Concept-style soft ears
   (puppy drops, lop bunny cups, big fox cones, kitten cups) look right this way; a bare two-layer spoon reads as a thin
   cup. A lightly stuffed pressed ear is still a soft piece: it lies on what it meets and does not hold other pieces off.
+- A satin nose (`id` / `role` nose) is laid ALONG the surface: its `width_mm` x `height_mm` are walked over the piece from `at` (a nose as wide as a muzzle's tip wraps the tip like a button; projected flat it lost its lower half and lay on top like a lid).
 - `cup` 0..1 (on a `spoon` ear): pinches/curves the lower ear corners forward into a deep 3D cup with thick rolled side rims (`cup: 0.65-0.85` for fox/cat ears).
 - `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
 - `soft`: `"head"` | `"ear"` | `"horn"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a

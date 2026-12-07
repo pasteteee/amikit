@@ -4159,6 +4159,35 @@ class Toy:
             pts = pts + n * h[:, None]
         return pts + n * lift
 
+    def _wrap_drawing(self, host, P, n, side, up, xs, ys, lift=0.0, step=1.2):
+        """A drawing in mm laid ON a curved surface: the point (x, y) of the drawing is where a walk of its length
+        from P ends, going its way along the surface (each step re-seated on the fabric around it, the heading
+        turned with the surface). Projected flat along one normal instead, a patch as wide as the tip of a muzzle
+        it is worked over lost its lower half down the muzzle's side and lay on top like a lid. -> points, their
+        surface normals."""
+        if "_kd" not in host:
+            host["_kd"] = cKDTree(host["V"])
+        xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+        r = np.hypot(xs, ys)
+        d = (xs[:, None] * side + ys[:, None] * up) / np.maximum(r, 1e-9)[:, None]
+        pts, nn = np.tile(np.asarray(P, float), (len(xs), 1)), np.tile(n, (len(xs), 1))
+        k = max(1, int(np.ceil(float(r.max()) / step)))
+        for _ in range(k):
+            pts = pts + d * (r / k)[:, None]
+            _, idx = host["_kd"].query(pts, k=12)
+            nb = host["V"][idx]
+            c = nb.mean(axis=1)
+            m = np.linalg.svd(nb - c[:, None, :], full_matrices=False)[2][:, 2, :]     # the fabric's plane there
+            m = m * np.sign(np.einsum("ij,ij->i", m, nn))[:, None]
+            m = _norm(0.5 * (m + nn))                       # (half way: a single stitch's bump does not steer it)
+            pts = pts - m * np.einsum("ij,ij->i", pts - c, m)[:, None]
+            d = d - m * np.einsum("ij,ij->i", d, m)[:, None]
+            d = d / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+            nn = m
+        _, idx = host["_kd"].query(pts, k=10)
+        h = np.percentile(np.einsum("ijk,ik->ij", host["V"][idx] - pts[:, None, :], nn), 70, axis=1)
+        return pts + nn * (h + lift)[:, None], nn
+
     def _strap(self, inst, host, f):
         """A crocheted chain (or a narrow strip) sewn along the surface: backpack straps, headbands, collars."""
         th = float(f.get("thickness_mm", self.yarn["stitch_mm"] * 0.8))
@@ -4214,9 +4243,15 @@ class Toy:
             u_x = np.clip(1.0 - (xs / max(half, 1e-6)) ** 2, 0.0, 1.0)
             dome = np.sqrt(u_x) * np.sin(np.pi * s_) ** (0.7 if is_nose else 1.0)
             edge_tuck = (u_x ** 0.35 - 0.55) * (th_eff * 0.65)
-            pts = P + xs[:, None] * side + y * up
-            pts = self._project(host, pts, n, lift) + n * (edge_tuck + pad * dome)[:, None]
-            tube = tube_mesh(pts, np.tile(n, (len(pts), 1)), th_eff * 0.54, sides=8)
+            if is_nose:
+                # (a nose is worked OVER the tip of a muzzle: its millimetres run along the surface)
+                pts, nn = self._wrap_drawing(host, P, n, side, up, xs, np.full_like(xs, y), lift)
+                pts = pts + nn * (edge_tuck + pad * dome)[:, None]
+            else:
+                pts = P + xs[:, None] * side + y * up
+                pts = self._project(host, pts, n, lift) + n * (edge_tuck + pad * dome)[:, None]
+                nn = np.tile(n, (len(pts), 1))
+            tube = tube_mesh(pts, nn, th_eff * 0.54, sides=8)
             out.append({"name": f"satin@{inst.name}", "V": tube["V"], "F": tube["F"],
                         "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"], "H": np.ones(len(tube["V"])),
                         "mat": MAT["thread"]})
