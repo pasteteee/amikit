@@ -122,8 +122,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   counts + `ease` (4) up to the chest (0.78 of the body's rounds; a smaller `bodice` is raised to that, also with
   an explicit waist round), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice
   top in front over the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice. The
-  skirt flares to at most 1.3 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
-  above the knees: straight rounds down to where ~55% of the legs below the body still show.
+  skirt flares to at most 1.2 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
+  above the knees: its hem stays at least 25% of the toy's height (and 55% of the legs below the body) off the
+  floor, so the legs show below the ruffle; a skirt whose hem hangs lower than 18% of the toy's height is flagged.
   `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `tie`, `bib_on`) with ONE assembly entry on
   the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
   withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
@@ -144,7 +145,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   domed hat worked from the crown with a ribbed cuff of `cuff` rounds; `wear: true` puts it ON the crown (it rests
   on the head, it is not sunk into it). With the head's eyes in the spec it fits the head: its widest round goes
   snugly round the head just above the eyes (`max`, default head max + 6, is the most it has) and straight /
-  cuff rounds are left out until its edge clears the eyes;
+  cuff rounds are left out until its edge ends a round above the eyes and above the brows (`stitch` items whose
+  id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie);
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
   `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "at": {"round": 0.7 x N},

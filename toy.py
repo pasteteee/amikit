@@ -213,6 +213,7 @@ DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is
 COLLAR_FLOAT_MM = 4.0           # a neckband this far off its piece all round is a hoop in the air (flagged)
 HANG_MAX_DEG = 35.0             # a hanging ear's seam-to-tip line this far from straight down sticks out (flagged)
 SKIRT_LEG_VISIBLE = 0.40        # a skirt leaving less than this share of a standing leg below its hem swallows it
+SKIRT_HEM_FLOOR = 0.18          # ... or whose hem hangs lower than this share of the toy's height off the floor
 LAY_MAX_DEG = 50.0              # a laid tie end runs at most this far from straight down the surface
 BELOW_TUCK_MM = 1.5             # a bib's top edge goes this far under the band above it (edge to edge, no gap)
 
@@ -2693,12 +2694,15 @@ class Toy:
             if not (any(w in key for w in self.SKIRT_WORDS) or flare) or not legs:
                 continue
             hem = float(m["V"][:, 1].min())
+            ytop = max(float(np.asarray(q["V"])[:, 1].max()) for q in parts)
             for lg in legs:
                 top = float(lg["V"][:, 1].max())
                 bot = float(lg["V"][:, 1].min())
                 L = max(top - bot, 1e-6)
                 vis = (hem - bot) / L
-                if vis < SKIRT_LEG_VISIBLE:
+                # (a leg's top is sewn up inside the body: 46% of a short leg "showed" below a bell skirt whose
+                # ruffle hung 15 mm off the floor on a 157 mm bunny - the legs were hidden in every view)
+                if vis < SKIRT_LEG_VISIBLE or hem - ymin < SKIRT_HEM_FLOOR * max(ytop - ymin, 1e-6):
                     self.flags.append(f"{nm}: skirt covers/swallows legs - its hem is {max(hem - ymin, 0):.0f} mm above "
                                       f"the floor, {max(vis, 0) * 100:.0f}% of {lg['name']} shows below it; put its "
                                       f"ring higher on the body (waist ~50-55% of the body's height) or shorten it")
