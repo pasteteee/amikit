@@ -207,6 +207,9 @@ HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far
 HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
                                 # points INTO the skull, and the ear was laid out inside the head (a stub)
 BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the front/back centre lies on the slope
+BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side goes down to where the surface faces
+BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
+BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
 BOW_LIE_UP = 0.6                # ... or one seated where the surface faces up more than this (near the crown)
 BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
 DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
@@ -1017,11 +1020,25 @@ class Toy:
             # slope, a little diagonal, its face turned half up - not a crest standing straight across the crown;
             # one sewn on the crown itself (round 3, az 0: the surface faces up) lies on it across the head, its
             # face turned up and to the front
+            azs = ((az + 180.0) % 360.0) - 180.0
+            at = e.get("at")
+            if abs(azs) > BOW_LIE_AZ and isinstance(at, dict) and isinstance(at.get("round"), (int, float))                     and abs(float(parent.R[:, 2] @ WORLD_Y)) > 0.7:
+                # ... and one written almost on the crown but to one side (round 3.5, az 55) is a bow on the
+                # temple: it goes down its own meridian to where the head starts to slope (the surface faces up no
+                # more than BOW_TEMPLE_UP), so it sits diagonally beside the ear, not as a crest across the crown
+                r = float(at["round"])
+                while nP[1] > BOW_TEMPLE_UP and r < BOW_TEMPLE_MAX * parent.p.N:
+                    r += 0.25
+                    P, nP = parent.point(r, az)
+                    nP = _norm(nP)
+                if r != float(at["round"]):
+                    e["at"] = dict(at, round=round(r, 2))
             a = np.cross(nP, WORLD_Z)
             if np.linalg.norm(a) > 0.2:
-                if a[1] > 0:
-                    a = -a
-                e["face"] = [float(v) for v in _norm(0.65 * nP + 0.35 * WORLD_Z)]
+                # (its loops run along the surface's own level line turned down the slope: on the left temple from
+                # the upper inner end to the lower outer one, on the right temple mirrored)
+                a = _norm(a) * (1.0 if azs >= 0 else -1.0)
+                e["face"] = [float(v) for v in _norm(0.75 * nP + 0.25 * WORLD_Z)]
             else:
                 a = np.array(e.get("dir", WORLD_X), float)
         a = a - (a @ nP) * nP
@@ -1052,6 +1069,7 @@ class Toy:
         mid = (tg > 0.3 * M) & (tg < 0.7 * M)
         k = int(np.nonzero(mid)[0][np.argmin(rad[mid])])         # the knot: narrowest round in the middle
         inst.knot_round = int(min(max(int(np.floor(tg[k])) + 1, 1), p.N))
+        inst.knot_t = float(tg[k])
         sink = float(e.get("sink", 1.2))
         low = float(((X[k] - C[k]) @ nP).min())
         inst.origin = P - C[k] - nP * (low + sink)
@@ -2728,6 +2746,7 @@ class Toy:
             parts.append(self._mesh_piece(inst, ku, kv, relief))
         parts.extend(copy.deepcopy(self.cord_meshes))
         parts.extend(copy.deepcopy(self.flat_meshes))
+        parts.extend(self._knot_wraps(parts))
         self._recess_appliques(parts)
         self._face(parts)
         by_name = {m["name"]: m for m in parts}
@@ -3181,6 +3200,32 @@ class Toy:
         m = {"name": inst.name, "V": V, "F": F, "C": C, "UV": UV,
              "H": Hh, "T": Tt, "mat": MAT["yarn"], "inst": inst, "AMP": AMP, "ROFF": ROFF}
         return m
+
+    def _knot_wraps(self, parts):
+        """The yarn wrapped round a puffy bow's knot (the pattern's "wrap the middle tightly"): three turns of the
+        bow's own yarn side by side round its narrowest round - a narrow raised band that pinches the two loops
+        apart, as on the real toy."""
+        out = []
+        by = {m["name"]: m for m in parts}
+        for inst in self.inst.values():
+            tk = getattr(inst, "knot_t", None)
+            m = by.get(inst.name)
+            if tk is None or m is None:
+                continue
+            ths = np.linspace(0, 2 * np.pi, 33)
+            col = np.asarray(m["C"], float).mean(axis=0) * 0.94
+            h = float(inst.p.h)
+            for k in (-1, 0, 1):
+                t = float(np.clip(tk + k * 1.7 * BOW_WRAP_MM / h, 0.0, inst.p.M))
+                ring = inst.base(np.full_like(ths, t), ths)
+                c = ring[:-1].mean(axis=0)
+                nrm = _norm(ring - c)
+                ring = ring + nrm * (0.5 * float(inst.p.thick) + 0.3 * BOW_WRAP_MM)
+                tube = tube_mesh(ring, nrm, BOW_WRAP_MM, sides=8)
+                out.append({"name": f"wrap@{inst.name}", "V": tube["V"], "F": tube["F"],
+                            "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"],
+                            "H": np.ones(len(tube["V"])), "mat": MAT["yarn"]})
+        return out
 
     # face ------------------------------------------------------------------------------------------------
     def _face(self, parts):

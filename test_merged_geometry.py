@@ -221,6 +221,27 @@ class TestBlockB(unittest.TestCase):
         hw = float(np.ptp(head.samples(per_round=1, per_stitch=0.5)[0][:, 0]))
         self.assertLessEqual(ext[0], 0.45 * hw)
 
+    def test_bow_written_beside_the_crown_sits_diagonally_on_the_temple(self):
+        for sgn in (1, -1):
+            spec = _m("bunny_bow_skirt")
+            next(x for x in spec["assembly"] if x["part"] == "bow")["at"] = {"round": 3.5, "az": 55 * sgn}
+            t = Toy(spec)
+            parts = t.build(ku=2, kv=2)
+            e = next(x for x in t.entries if x["part"] == "bow")
+            head = t.inst["head"]
+            self.assertGreater(e["at"]["round"], 5.0, "down from the crown to the temple")
+            self.assertLessEqual(e["at"]["round"], 0.36 * head.p.N)
+            d = _n(e["dir"])
+            self.assertGreater(d[0] * sgn, 0.5, "its loops run out to the side ...")
+            self.assertLess(d[1], -0.4, "... and down the slope: diagonal, not a crest across the crown")
+            n = _n(head.point(e["at"]["round"], 55 * sgn)[1])
+            self.assertGreater(float(_n(e["face"]) @ n), 0.6, "its face lies on the head, turned a little forward")
+            self.assertEqual(t.inst["bow"].p.flatten, presets.BOW_FLATTEN)
+            wrap = [m for m in parts if m["name"] == "wrap@bow"]
+            self.assertEqual(len(wrap), 3, "the yarn wrapped round the knot (three turns)")
+            P, _, _ = t.inst["bow"].samples(per_round=3, per_stitch=1.0)
+            self.assertLessEqual(float(head.signed_distance(P)[0].max()), 14.0)
+
     def test_quadruped_bandana_on_a_low_head_round_keeps_the_bib_on_the_chest(self):
         spec = _m("corgi_bandana_preset")
         next(e for e in spec["assembly"] if e["part"] == "bandana")["at"] = {"round": 17}
@@ -398,6 +419,25 @@ class TestLopEars(unittest.TestCase):
         self.assertLessEqual(ear["spoon"], 0.22)
         self.assertEqual(ear["stuff"], "light")
         self.assertEqual(ear["bend"]["twist"], presets.LOP_INNER_TWIST)
+
+    def test_lop_preset_is_a_plump_teardrop_to_the_chin(self):
+        from .rounds import counts as _c
+        spec = _m("bunny_bow_skirt")
+        ear = next(p for p in spec["parts"] if p["id"] == "ear")
+        ear.pop("length", None)
+        ear.pop("inner", None)              # (a coloured inside is pressed a little deeper: INNER_SPOON)
+        out = presets.expand(spec)
+        ear = next(p for p in out["parts"] if p["id"] == "ear")
+        head = next(p for p in out["parts"] if p["id"] == "head")
+        c, hc = _c(ear["rounds"]), _c(head["rounds"])
+        self.assertGreaterEqual(max(c), 0.34 * max(hc) - 1)
+        self.assertLessEqual(max(c), 0.38 * max(hc) + 1)
+        self.assertLessEqual(ear["spoon"], 0.16)
+        self.assertEqual(ear["stuff"], "light")
+        self.assertGreaterEqual(len(c), 0.9 * len(hc))
+        self.assertLessEqual(len(c), 1.1 * len(hc))
+        self.assertLess(c.index(max(c)), len(c) / 3, "widest in its lower (tip) third")
+        self.assertLessEqual(c[-1], 0.6 * max(c), "tapering to the seam: a teardrop")
 
     def test_hug_dir_limits_the_arch_and_is_idempotent(self):
         from .toy import HUG_MAX_DEG
@@ -633,6 +673,42 @@ class TestAudit2(unittest.TestCase):
         sk = t.inst["dress"].p.counts
         self.assertLessEqual(max(sk[:-1]), presets.PINAFORE_HEM_REL * sk[0] + 6, "an A-line, not a bell")
         self.assertFalse([f for f in t.flags if "swallows legs" in f])
+
+    def test_pinafore_on_a_slim_body(self):
+        """A slim body (42 round, not a 66 barrel): bodice up to the upper chest, short straps buttoned where they
+        meet it, a flared skirt with a shell ruffle that leaves the standing legs in view."""
+        from .rounds import counts as _c
+        spec = _m("a2_bunny_pinafore")
+        body = next(p for p in spec["parts"] if p["id"] == "body")
+        body["rounds"] = ["mr 6", "inc 6 to 42", "blo", "even 14", "dec 6 to 18"]
+        N = len(_c(body["rounds"]))
+        for e in spec["assembly"]:
+            r = (e.get("at") or {}).get("round")
+            if e.get("on") == "body" and isinstance(r, (int, float)):
+                e["at"]["round"] = 21.5 if r > 10 else 3
+        out = presets.expand(json.loads(json.dumps(spec)), keep=())
+        dress = next(p for p in out["parts"] if p["id"] == "dress")
+        bod = next(p for p in out["parts"] if p["id"] == "dress_bodice")
+        R = next(e for e in out["assembly"] if e["part"] == "dress_bodice")["at"]["round"]
+        top = R + len(_c(bod["rounds"])) - 1
+        self.assertGreaterEqual(top / N, 0.70)
+        self.assertLessEqual(top / N, 0.82)
+        cd = _c(dress["rounds"])
+        self.assertGreaterEqual(cd[-2] / cd[0], 1.2, "a flared skirt")
+        self.assertTrue(any("shells" in str(r) for r in dress["rounds"]), "with a shell ruffle")
+        strap = next(f for f in out["face"] if f["id"] == "dress_strap")
+        btn = next(f for f in out["face"] if f["id"] == "dress_button")
+        self.assertLessEqual(abs(btn["at"]["round"] - strap["points"][0][0]), 1.0, "the button where the strap starts")
+        self.assertEqual(btn["at"]["az"], strap["points"][0][1])
+        self.assertLessEqual(max(pt[0] for pt in strap["points"]) - strap["points"][0][0], 6.0, "short straps")
+        t = Toy(spec)
+        parts = t.build(ku=2, kv=2)
+        by = {m["name"]: m for m in parts}
+        y0 = min(float(m["V"][:, 1].min()) for m in parts)
+        leg_top = max(float(m["V"][:, 1].max()) for n, m in by.items() if n.startswith("leg"))
+        hem = float(by["dress"]["V"][:, 1].min())
+        self.assertGreaterEqual((hem - y0) / (leg_top - y0), 0.45)
+        self.assertFalse([f for f in t.flags if "skirt" in f or "dress" in f], t.flags)
 
     def test_skirt_to_the_floor_is_flagged(self):
         spec = _m("a2_bunny_pinafore")

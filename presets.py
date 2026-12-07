@@ -33,13 +33,13 @@ PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "han
                "pompom_colour")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.25}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.36}
 # how far each ear construction is pressed (spoon / dish amount)
 # a lop ear is pressed only lightly (0.2): lightly stuffed it stays a plump soft ear seen from the front AND the side,
 # not a thin stick in front view and a flat pancake in profile (blind look 2026-12-07, 0.35-0.42 did both)
-EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.2)}
+EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.16)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
-INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.22}
+INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.18}
 # a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it arches gently
 # off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
 HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 5.5, "toward": [0.12, -1.0, 0.04]}
@@ -50,10 +50,10 @@ BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
 BOW_MAX_REL = 0.28        # ... by default this share of the head's widest round (66 -> 18): ~0.3 head wide
 BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
 PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
-PINAFORE_CHEST_FRAC = 0.78  # ... its bodice reaches this share of the body's rounds (the armpits)
+PINAFORE_CHEST_FRAC = 0.76  # ... its bodice reaches this share of the body's rounds (the armpits)
 BOW_SPAN_REL = 0.5        # a bow at most this share of the head's width from loop end to loop end
 BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
-LOP_REACH = 1.05          # a lop ear has at least this share of the head's rounds: sewn high on the side of
+LOP_REACH = 0.95          # a lop ear has at least this share of the head's rounds: sewn high on the side of
                           # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
 LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
 LOP_INNER_TWIST = 0.5      # a lop ear with a coloured inside turns half way below the seam
@@ -146,7 +146,7 @@ def ear_rounds(kind, M, length=None, min_len=0):
         flat = max(2, rest // 3)
         steps.append(f"even {flat}")
         n, left = M, rest - flat
-        lo = max(9, int(round(M * 0.62)))
+        lo = max(9, int(round(M * 0.55)))
         nsteps = max(1, (M - lo) // 2)
         gap = max(1, (left - nsteps) // nsteps)
         while n - 2 >= lo and left > 0:
@@ -588,7 +588,7 @@ def pinafore(p, entry, spec):
                      "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 6.5})
     if p.get("buttons", True):
         face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": 24},
-                     "mirror": True, "width_mm": 4.5, "height_mm": 4.5, "shape": "oval",
+                     "mirror": True, "width_mm": 6.0, "height_mm": 6.0, "shape": "oval",
                      "colour": p.get("button_colour", "white" if col != "white" else "pink")})
     # the skirt ends above the knees: as many rounds as fit before it hides 2/3 of the standing legs (the hem asked
     # for is the most it flares to)
