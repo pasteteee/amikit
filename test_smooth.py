@@ -150,6 +150,33 @@ class ArrowTailTip(unittest.TestCase):
         self.assertIn("tail_tip", toy.inst)
 
 
+class SideKnot(unittest.TestCase):
+    """A bandana tied at the side of the neck: a small knot with two short tips beside it (a kerchief's corners),
+    not a ball with two long strings down the flank."""
+
+    def _toy(self, pos):
+        from .test_merged_geometry import _m
+        from .toy import Toy
+        spec = _m("corgi_bandana_preset")
+        next(p for p in spec["parts"] if p["id"] == "bandana")["tie_pos"] = pos
+        return Toy(spec)
+
+    def test_side_ends_are_short_and_do_not_hang(self):
+        side, back = self._toy("side"), self._toy("back")
+        self.assertEqual(side.flags, [])
+        ch = lambda t: int(next(p for p in t.spec["parts"] if p["id"] == "bandana_tie")["motif"]["chain"])
+        self.assertEqual(ch(side), presets.BANDANA_TIE_SIDE_CH)
+        self.assertLess(ch(side), ch(back))
+        K = side.inst["bandana_knot"].samples(per_round=3, per_stitch=1.0)[0]
+        c, top = K.mean(0), float(K[:, 1].max())
+        for nm in ("bandana_tie", "bandana_tie2"):
+            T = side.inst[nm].samples(per_round=3, per_stitch=1.0)[0]
+            self.assertLess(float(np.linalg.norm(T - c, axis=1).max()), 26.0, nm + " is a short tip")
+            # (the long ends used to run 15 mm and more down the flank under the knot)
+            self.assertGreater(float(T[:, 1].min()), float(K[:, 1].min()) - 8.0, nm + " does not hang")
+            self.assertLess(float(T[:, 1].max()), top + 8.0)
+
+
 class PillowMuzzle(unittest.TestCase):
     def test_tip_thins_out_and_base_flares(self):
         for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4), (22, 8, 3), (24, 7, 6)):

@@ -174,7 +174,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   stitches falls from it over the chest, 1.7 mm off it: one cloth with the band, no stretched corners, on an
   upright toy, a sitting quadruped and a loaf alike; `bib_on` to choose the piece it is stated on), a small ball
   `<id>_knot` and two equal leaf ends (part `<id>_tie`, sewn twice: `<id>_tie`, `<id>_tie2`) in a V of 32 deg
-  lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (`"tie": false` without).
+  lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (the knot at the side of the
+  neck with two short tips standing out from it, a kerchief's corners; `tie_len` = an end's chain, 7 at the back,
+  5 at the side; `"tie": false` without).
   A band stated on the body's last round goes round the same neck, lying on the shoulders under the head. Do not build band, bib and tie by hand;
   `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
   `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
@@ -251,7 +253,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   entry states what was used (flags say so), and «tail buried inside body» is flagged when a third stays inside.
 - Flat tie ends (motif or rows) sewn by their edge (`attach: "edge"`) on a stuffed piece, whose id/name says
   tie/bandana/scarf/ribbon/sash/kerchief, lie on the body (`lay`, default for those; `"lay": false` keeps them
-  standing out): face against the surface, hanging down it along the chord to where the far end meets it.
+  standing out): face against the surface, hanging down it along the chord to where the far end meets it. The
+  pattern states `"lay": false` ("stands free, not laid on the body") and the reverse reader takes it back.
 - `bend` + `"coil": q` (q > 1, `true` = 4): a spiral instead of one arc - from round `at` to the free tip the
   curvature grows q-fold, so the piece winds inward and may turn past 360° (a seahorse / chameleon tail, `deg`
   360-540); `pitch_mm` (default ~2 yarn thicknesses) moves each turn sideways. The pattern says to roll it up from
