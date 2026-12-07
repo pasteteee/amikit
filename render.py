@@ -136,17 +136,17 @@ void main(){
   float fiber = 0.5;
   float detail = 0.0;
   if(v_amp > 0.0 && v_mat < 0.5){
-    // per-pixel hand-crocheted single crochet: a pillowy bead of two fat twisted legs, rounds interlocking, a
+    // per-pixel hand-crocheted single crochet: one plump round cushion per stitch (a pearl), rounds as rows of pearls, a
     // soft dimple at each foot, every stitch a little different
     vec2 fw = fwidth(v_uv);
     // far away (a stitch under ~3 px) the relief fades to its average, so distant views neither shimmer nor
     // change brightness
     detail = 1.0 - smoothstep(0.22, 0.50, max(fw.x, fw.y));
     vec4 sy = stitch_yarn(v_uv);
-    hpx = mix(0.67, sy.x, detail);
-    yarn_var = mix(1.0, sy.y * (0.95 + 0.05 * sy.w), detail);
+    hpx = mix(0.62, sy.x, detail);
+    yarn_var = mix(1.0, sy.y * (0.95 + 0.05 * sy.w) * PEARL_GAIN, detail);
     fiber = sy.z;
-    N = bump_normal(normalize(v_nb), v_amp * 0.93 * (hpx - 0.52));
+    N = bump_normal(normalize(v_nb), v_amp * 1.55 * (hpx - 0.52));
   } else if(v_mat > 1.5 && v_mat < 2.5){
     // embroidery floss: two plies twisted round the strand (v_uv = mm along the strand, angle round it)
     float tw = 0.5 + 0.5 * cos(2.0 * v_uv.y + v_uv.x * 5.2);
@@ -192,7 +192,7 @@ void main(){
     float df = max((dot(N,fill_dir)+0.68)/1.68, 0.0);
     float ndv = max(dot(N,V), 0.0);
     float crown = (v_mat < 0.5) ? smoothstep(0.32, 0.88, hpx) : 1.0;
-    vec3 yalb = alb * yarn_var * (0.978 + 0.044 * fiber);
+    vec3 yalb = alb * yarn_var * (0.962 + 0.076 * fiber);
     vec3 light = keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb;
     col = yalb * light * cavc * ao_chroma;
     // soft plush fuzz halo: loose cotton fibres catch the studio tent light at grazing angles (warm lifted yarn
@@ -205,7 +205,7 @@ void main(){
     col += fuzz_col * rim * rimc * 0.44 * ao;
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
-    col += yalb * keyc * 0.028 * pow(max(dot(N,H),0.0), 7.5) * crown * sh * ao_key;
+    col += yalb * keyc * 0.050 * pow(max(dot(N,H),0.0), 7.5) * crown * sh * ao_key;
   } else if(v_mat < 1.5 && v_amp > 1.5){
     // a catchlight on a safety eye: the soft box itself, pure white whatever the light does (never grey)
     frag = vec4(1.0, 1.0, 1.0, 1.0);
@@ -331,6 +331,12 @@ void main(){
 }
 """
 
+# the pearl stitch's shape (stitch units): half-widths of the cushion, how square it is (2 = an ellipse), how full
+# its dome is (smaller = flatter top, steeper shoulder), how far two cushions round into each other, the depth of
+# the crease between a stitch's legs, the ply twist, and the level of the yarn showing between cushions
+PEARL = {"RX": 0.60, "RY": 0.64, "SQ": 2.3, "DOME": 1.0, "BLEND": 0.10, "CREASE": 0.17, "PLY": 0.10, "BACK": 0.20,
+         "GAIN": 1.10}       # (the cushion's lit crown is the yarn's card colour: amikit.calibrate keeps it there)
+
 STITCH_GLSL = """
 // Deterministic hash for per-stitch hand-made variation & fine cotton fibre grain
 float hash21(vec2 p){
@@ -345,27 +351,16 @@ float vnoise(vec2 p){
   float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-// One strand of yarn from a to b, a soft round cord of radius rad (stitch units): its pillow height 0..1 (full
-// in the middle, a soft shoulder, no hard wall at its edge), and where the point is along it (s 0..1) and
-// across it (ac -1..1) for the ply twist.
-float yarn_leg(vec2 p, vec2 a, vec2 b, float rad, out float s, out float ac){
-  vec2 d = b - a; vec2 q = p - a;
-  s = clamp(dot(q, d) / dot(d, d), 0.0, 1.0);
-  vec2 r = q - s * d;
-  ac = dot(r, normalize(vec2(-d.y, d.x))) / rad;
-  float t2 = dot(r, r) / (rad * rad);
-  return t2 < 1.0 ? pow(1.0 - t2, 0.66) : 0.0;
-}
-// the higher of two heights, their meeting line rounded over k (two strands pressed together, not a knife cut)
+// the higher of two heights, their meeting line rounded over k (two beads pressed together, not a knife cut)
 float smax(float a, float b, float k){
   float t = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
   return mix(b, a, t) + k * t * (1.0 - t);
 }
-// A plump hand-crocheted single crochet as it looks on a soft toy: one pillowy bead. Two fat legs start pressed
-// together at the foot and open to the shoulders, where they round into each other; the round above lies snug
-// over them, so rounds nest instead of lying as stripes with a deep groove between them. What is left
-// between stitches is a small soft dimple at each foot - no triangular teeth, no pits.
-// uv = (stitches along the round, rounds). Neighbour stitches & adjacent rows are evaluated for smooth interlocking.
+// A plump hand-crocheted single crochet as it looks on a soft toy: one round cushion per stitch, a pearl. The
+// cushion is a soft squircle a little wider than its cell, so neighbours press into each other along a shallow
+// valley and leave a small soft dimple only where four of them meet; the two legs of the stitch show as a faint
+// crease down its upper half and the plies as a light twist across each leg. Rounds read as rows of pearls.
+// uv = (stitches along the round, rounds): one cushion per stitch of the pattern, never more or fewer.
 // Returns (height 0..1, tone of this stitch, fibre grain 0..1, ply 0..1 = on a ply's crown).
 vec4 stitch_yarn(vec2 uv){
   float row0 = floor(uv.y);
@@ -374,40 +369,36 @@ vec4 stitch_yarn(vec2 uv){
   for(int dr = -1; dr <= 1; dr++){
     float row = row0 + float(dr);
     float y = y0 - float(dr);
-    if(y < -0.45 || y > 1.60) continue;
     for(int k = -1; k <= 1; k++){
       vec2 id = vec2(floor(uv.x) + float(k), row);
-      // hand-made charm: slight per-stitch offset, vertical drift, lean, height and tone
+      // hand-made charm: slight per-stitch offset, size, lean and tone
       float r1 = hash21(id) - 0.5;
       float r2 = hash21(id + vec2(19.7, 7.3)) - 0.5;
       float r3 = hash21(id + vec2(3.1, 41.9)) - 0.5;
       float x = uv.x - id.x;
-      float jx = r1 * 0.040, jy = r2 * 0.022, lean = 0.03 + r2 * 0.040, hs = 1.0 + r3 * 0.040;
-      float hst = 0.0, pl = 0.5, fb = 0.5;
-      for(int j = 0; j < 2; j++){
-        float sg = (j == 0) ? -1.0 : 1.0;
-        vec2 a = vec2(0.5 + jx + sg * 0.120, 0.16 + jy);
-        vec2 b = vec2(0.5 + jx + sg * 0.285 + lean, 0.80 + jy + r3 * 0.02);
-        float s, ac;
-        float e = yarn_leg(vec2(x, y), a, b, 0.290, s, ac);
-        if(e <= 0.0) continue;
-        // soft 3-ply cotton twist along the leg
-        float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 3.0 + ac * 0.42 + r1 * 3.0));
-        float hh = e * (0.80 + 0.20 * sin(3.14159265 * s)) * hs * ((j == 1) ? 1.0 : 0.96) * (0.90 + 0.10 * tw);
-        if(hh > hst){ pl = tw; fb = vnoise(vec2(s * 11.0 + id.x * 3.1, ac * 3.5 + id.y * 5.7)); }
-        hst = (hst > 0.0) ? smax(hst, hh, 0.11) : hh;
-      }
-      if(hst <= 0.0) continue;
-      // the round above lies over this one's shoulders: a stitch of the row below yields to the feet over it
-      float over = (dr < 0) ? 0.88 : 1.0;
-      hst *= over;
-      if(hst > top){ top = hst; ply = pl; fib = fb; tone = 1.0 + r1 * 0.030 + r2 * 0.014; }
-      h = (h > 0.0) ? smax(h, hst, 0.10) : hst;
+      vec2 c = vec2(0.5 + r1 * 0.050, 0.5 + r2 * 0.036);
+      vec2 q = (vec2(x, y) - c) / (vec2(PEARL_RX, PEARL_RY) * (1.0 + r3 * 0.05));
+      q.x -= (0.05 + r2 * 0.05) * q.y;                                  // (a stitch leans a little, as the hook pulls it)
+      float d = pow(pow(abs(q.x), PEARL_SQ) + pow(abs(q.y), PEARL_SQ), 1.0 / PEARL_SQ);
+      if(d >= 1.0) continue;
+      float e = pow(1.0 - d * d, PEARL_DOME);
+      // the stitch's two legs: a faint crease between them down the upper half, open to the top
+      float crease = exp(-q.x * q.x / 0.012) * smoothstep(-0.25, 0.55, q.y);
+      // plies: a light twist across each leg, mirrored on the two legs (they lean apart)
+      float sgx = (q.x < 0.0) ? -1.0 : 1.0;
+      float tw = 0.5 + 0.5 * cos(6.2831853 * (q.y * 1.55 + sgx * q.x * 1.25 + r1 * 3.0));
+      float hst = e * (1.0 - PEARL_CREASE * crease) * (1.0 - PEARL_PLY + PEARL_PLY * tw) * (1.0 + r3 * 0.04);
+      // the round above lies over this one's shoulders
+      if(dr < 0) hst *= 0.93;
+      if(hst > top){ top = hst; ply = tw; tone = 1.0 + r1 * 0.030 + r2 * 0.014;
+                     fib = 0.6 * vnoise(vec2(q.y * 7.0 + id.x * 3.1, q.x * 16.0 + id.y * 5.7))
+                         + 0.4 * vnoise(vec2(q.y * 19.0 + id.x * 1.3, q.x * 31.0 + id.y * 2.9)); }
+      h = (h > 0.0) ? smax(h, hst, PEARL_BLEND) : hst;
     }
   }
-  // between the beads the fabric's own yarn shows, close under them: a shallow warm dimple, never a hole
+  // between the pearls the fabric's own yarn shows, close under them: a shallow warm dimple, never a hole
   {
-    float back = 0.36 + 0.07 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
+    float back = PEARL_BACK + 0.06 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
     if(back > h){ ply = 0.5; fib = vnoise(vec2(uv.x * 11.0 + 7.0, uv.y * 4.0 + row0 * 3.3)); tone = 0.985; }
     h = smax(h, back, 0.10);
   }
@@ -415,6 +406,9 @@ vec4 stitch_yarn(vec2 uv){
   return vec4(h, tone, fib, ply);
 }
 """
+for _k, _v in PEARL.items():
+    STITCH_GLSL = STITCH_GLSL.replace("PEARL_" + _k, repr(float(_v)))
+    _FS = _FS.replace("PEARL_" + _k, repr(float(_v)))
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL)
 
 _DEPTH_VS = """
