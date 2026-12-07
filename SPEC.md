@@ -221,7 +221,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   bead: closed `mr 5` beads, bobble: open `mr 6` cups (parts `<id>_toe`, sewn on the front edge of every copy),
   stitch: three embroidered lines (face items); optional `round`, `az`, `spread`;
   part key `tip`: `"spade"|"heart"|"tuft"` on a tapering tail — a small heart motif `<id>_tip` sewn on the tail's
-  start by its notch (spade: point outward) or by its point (heart), or a pompom tuft;
+  start by its notch (spade: point outward) or by its point (heart), or a pompom tuft; `{"kind": "arrow"}`
+  (`width` 5, `every` 2): an arrowhead - a small flat `triangle` motif sewn by the middle of its chain, point
+  outward, its corners standing out either side of the tail as barbs;
   `{"preset": "scarf", "colour": "mustard", "stripe": "cream"}` (optional `ring`, `rows` 4, `tail` rounds, `width`,
   `fringe` strands, `fringe_mm`, `side`) with ONE entry `{"part": "scarf", "on": "body", "at": {"round": "end"}}`
   — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other

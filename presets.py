@@ -550,9 +550,10 @@ def _toes(p, spec, new_parts, new_entries, face):
 
 
 def _tail_tip(p, spec, new_parts, new_entries, face):
-    """Part key `tip` ("spade" | "heart" | "tuft", or {"kind", "colour", "rounds"}): what a tapering tail ends in -
-    a small flat heart motif sewn on its tip by the notch, point outward (a spade, an arrowhead), or by the point,
-    lobes outward (a heart), or a yarn tuft tied on (a small pompom)."""
+    """Part key `tip` ("spade" | "heart" | "tuft" | "arrow", or {"kind", "colour", "rounds"}): what a tapering tail
+    ends in - a small flat heart motif sewn on its tip by the notch, point outward (a spade: a round leaf), or by
+    the point, lobes outward (a heart), a yarn tuft tied on (a small pompom), or an arrowhead (a small flat
+    triangle sewn by the middle of its chain, point outward: {"kind": "arrow", "width": 5, "every": 2})."""
     from .rounds import counts
     tp = p.pop("tip")
     if not tp:
@@ -576,6 +577,14 @@ def _tail_tip(p, spec, new_parts, new_entries, face):
                          "size_mm": round(d, 1), "colour": col, **({"mirror": True} if e.get("mirror") else {})})
             continue
         tid = f"{pid}_tip"
+        if kind == "arrow" and not any(q.get("id") == tid for q in new_parts):
+            # an arrowhead: a small flat triangle (turned rows of sc from a chain, a decrease at both ends of every
+            # `every`-th row down to one stitch), sewn by the middle of its chain on the tail's tip, point outward;
+            # its corners stand out either side of the tail as the arrow's barbs
+            new_parts.append({"id": tid, "colour": col, "name_en": "Tail tip (arrow)",
+                              "name_ru": "Кончик хвоста (стрелка)",
+                              "motif": {"kind": "triangle", "width": int(np.clip(int(tp.get("width", 5)), 3, 9)),
+                                        "every": int(np.clip(int(tp.get("every", 2)), 1, 3)), "sew": "base"}})
         if not any(q.get("id") == tid for q in new_parts):
             new_parts.append({"id": tid, "colour": col,
                               "name_en": "Tail tip (spade)" if kind == "spade" else "Tail tip (heart)",
@@ -981,7 +990,7 @@ HORN_MAX_REL = 0.2        # a horn's base: this share of the head's widest round
 HORN_SPLAY_DEG = 28       # ... leaning this far out from straight up (a V), a little back
 HORN_AT = (0.2, 42)       # ... sewn at this share of the head's rounds, this far round from the front
 TOE_KINDS = ("bead", "bobble", "stitch")
-TIP_KINDS = ("spade", "heart", "tuft")
+TIP_KINDS = ("spade", "heart", "tuft", "arrow")
 SPIKE_SIZES = (10, 8, 6)  # a crest's spikes: base stitches of the big, middle and small cone
 SCARF_TAIL_REL = 0.55     # a scarf's hanging end has this share of the rounds of the piece it hangs down
 SCARF_TAIL_AZ = 24        # ... sewn under the band this far round from the front (the toy's left)
