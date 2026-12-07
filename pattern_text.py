@@ -1000,6 +1000,9 @@ def _viewer_layers(toy, parts, face_steps, face):
     for e in toy.entries:
         if e["part"] in getattr(toy, "cords", {}) or e["part"] in getattr(toy, "flats", {}):
             nodes.setdefault(e["part"], []).append(e.get("name", e["part"]))
+    for name, inst in toy.inst.items():         # the yarn wrapped round a bow's knot goes with its bow (toy._knot_wraps)
+        if getattr(inst, "knot_t", None) is not None:
+            nodes.setdefault(inst.p.id, []).append(f"wrap@{name}")
     groups = {}
 
     def into(gid, layer, pid=None, names=()):
