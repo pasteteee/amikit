@@ -3050,6 +3050,8 @@ class Toy:
         self._seam_pinch(parts)
         self._face(parts)
         by_name = {m["name"]: m for m in parts}
+        patch_names = {e.get("name") for e in self.entries if e.get("applique")} \
+            | {e.get("name_r") for e in self.entries if e.get("applique")}
         for entry_d in self.dimples:
             name, c, n_eye, rad, depth = entry_d[:5]
             sculpt_cheek = entry_d[5] if len(entry_d) > 5 else False
@@ -3059,6 +3061,29 @@ class Toy:
             d = np.linalg.norm(dv, axis=1)
             w = np.exp(-(d / rad) ** 2 * 1.5)
             m["V"] = m["V"] - n_eye * (depth * w)[:, None]
+            # patches sewn flat over the socket (a penguin's face mask, a dog's eye patch) are pulled in with the
+            # fabric under them, and the eye sits ON the patch: left where they were, the patch closed over a sunk
+            # eye like a lid and the eye tore through it
+            cover = 0.0
+            for m2 in parts:
+                i2 = m2.get("inst")
+                if i2 is None or i2.app is None or getattr(i2.app[0], "name", None) != name or "ROFF" not in m2 \
+                        or m2.get("name") not in patch_names:
+                    continue
+                dv2 = m2["V"] - c
+                d2 = np.linalg.norm(dv2, axis=1)
+                if not (d2 < rad).any():
+                    continue
+                near = d2 < 0.75 * rad
+                if near.any():
+                    cover = max(cover, float(np.percentile(dv2[near] @ n_eye, 90)) - float(np.percentile(dv[d < 0.75 * rad] @ n_eye, 90)) if (d < 0.75 * rad).any() else 0.0)
+                m2["V"] = m2["V"] - n_eye * (depth * np.exp(-(d2 / rad) ** 2 * 1.5))[:, None]
+            if cover > 0.3:
+                for m3 in parts:
+                    fi = m3.get("face_item") or {}
+                    if fi.get("type") == "safety_eye" and fi.get("on") == name.split("@")[0] \
+                            and float(np.linalg.norm(m3["V"].mean(0) - c)) < rad:
+                        m3["V"] = m3["V"] + n_eye * min(cover, 4.0)
             if sculpt_cheek and depth > 1.5:
                 # real needle sculpting (утяжка) slightly puffs the lower cheek just below/outside the socket
                 ring = np.exp(-((d - rad * 1.35) / (rad * 0.55)) ** 2) * np.clip(-(dv[:, 1]) / max(rad, 1e-6), 0.0, 1.0)
@@ -3104,8 +3129,13 @@ class Toy:
             V_sample = m["V"][::max(1, len(m["V"]) // 400)]
             # 1) Detached/floating attached piece
             if not e.get("applique") and not e.get("around") and not e.get("wear"):
-                d_min = float(_kd_of(par_nm).query(V_sample)[0].min())
-                if d_min > 2.6:
+                # (every vertex of the piece: a sparse sample steps over the seam ring of a coarse build)
+                d_min = float(_kd_of(par_nm).query(m["V"])[0].min())
+                # (the distance is to the parent's nearest sampled VERTEX: on a coarse build they stand far apart,
+                # and a seam landing in the middle of a face is not a gap - half the vertex spacing is allowed for)
+                kd_p = _kd_of(par_nm)
+                spacing = float(np.median(kd_p.query(kd_p.data[::max(1, len(kd_p.data) // 200)], k=2)[0][:, 1]))
+                if d_min > 2.6 + 0.5 * max(spacing - 2.0, 0.0):
                     self.flags.append(
                         f"{nm}: floats {d_min:.1f} mm away from {par_nm} (detached seam — check at / dir / sink / bend)"
                     )
@@ -3414,6 +3444,7 @@ class Toy:
                 else:
                     g = 1.0 - (1.0 - (1.0 - k1 * np.exp(-(d / r1) ** 2)) * (1.0 - k2 * np.exp(-(d / r2) ** 2))) * side
                 f[idx] = np.minimum(f[idx], g)
+            m.setdefault("C0", m["C"])       # the yarn's own colours (the pattern's), before the contact shade
             m["C"] = m["C"] * f[:, None]
 
     def _mesh_piece(self, inst, ku, kv, relief):

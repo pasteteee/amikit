@@ -98,27 +98,30 @@ void main(){
   if(dot(N,V) < 0.0 && v_mat < 3.5) N = -N;
   vec3 alb = to_lin(v_col);
   float shd = shadow();
-  float sh = mix(0.30, 1.0, shd);     // a big soft box: shadows are soft, never black, but they are shadows
+  float sh = mix(0.42, 1.0, shd);     // a big soft box: shadows are soft, never black, but they are shadows
   float ao = v_ao;
   vec3 col;
   // studio: one warm key soft box, a weak cool fill, a rim, and a dim room. The fill and the room are kept low
   // on purpose - with them high every fold fills in and yarn turns to chalk.
-  vec3 keyc = vec3(1.0,0.955,0.89)*2.30; vec3 fillc = vec3(0.93,0.94,1.0)*0.38; vec3 rimc = vec3(1.0,0.96,0.90)*0.70;
+  vec3 keyc = vec3(1.0,0.955,0.89)*2.30; vec3 fillc = vec3(0.93,0.94,1.0)*0.56; vec3 rimc = vec3(1.0,0.96,0.90)*0.70;
   vec3 sky = vec3(0.93,0.95,1.0)*0.50; vec3 gnd = vec3(0.92,0.83,0.73)*0.62;   // warm bounce off the backdrop
   vec3 amb = mix(gnd, sky, N.y*0.5+0.5);
   // ambient occlusion at photo strength: it closes the room light fully, and the soft boxes partly (a fold
   // under a chin or inside a curled ear is hidden from most of a big light too)
-  float ao_amb = pow(ao, 1.6);
-  float ao_key = mix(1.0, ao, 0.45);
-  float ao_fill = mix(1.0, ao, 0.70);
+  float ao_amb = pow(ao, 1.25);
+  float ao_key = mix(1.0, ao, 0.30);
+  float ao_fill = mix(1.0, ao, 0.55);
   if(v_mat < 0.5 || v_mat > 2.5){
     // cotton / milk-cotton amigurumi yarn
     // the holes between stitches and the grooves between rounds: down to 0.40 of the yarn's brightness in the
     // deepest point, as in a macro photo; the yarn inside them is lit by yarn, so they go deeper in colour,
     // not grey
-    float cav = (v_mat < 0.5) ? mix(0.40, 1.0, smoothstep(0.03, 0.66, hpx)) : 1.0;
+    // (a mesh without per-pixel stitches - a folded cuff's back layer, a rim - carries no hole depth: its own
+    // relief shades it, softly)
+    float cav_lo = (v_amp > 0.0) ? 0.40 : 0.80;
+    float cav = (v_mat < 0.5) ? mix(cav_lo, 1.0, smoothstep(0.03, 0.66, hpx)) : 1.0;
     float mx = max(max(alb.r, alb.g), max(alb.b, 1e-3));
-    vec3 cavc = pow(vec3(cav), vec3(1.0) + 0.55 * (1.0 - alb / mx));
+    vec3 cavc = pow(vec3(cav), vec3(1.0) + 0.10 * (1.0 - alb / mx));
     float wrap = 0.38;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+0.6)/1.6, 0.0);
@@ -138,7 +141,7 @@ void main(){
     // cotton has a faint broad sheen on the crowns of the plies facing the key (micro-roughness, no gloss)
     vec3 H = normalize(key_dir + V);
     col += yalb * keyc * 0.035 * pow(max(dot(N,H),0.0), 9.0) * crown * sh * ao_key;
-    col *= mix(1.0, ao, 0.22);
+    col *= mix(1.0, ao, 0.12);
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome that mirrors the studio
     float dk = max(dot(N,key_dir),0.0);
