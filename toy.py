@@ -1567,7 +1567,8 @@ class Toy:
             elif e.get("conform", True):
                 span = e.get("conform_span")
                 if span is None:
-                    span = self._rim_span(inst, parent, arc) if default_seat(pdef) == "curve" else 1.6
+                    span = self._rim_span(inst, parent, arc) \
+                        if e.get("seat", default_seat(pdef)) == "curve" else 1.6
                 self._conform(inst, parent, float(pdef.N), span, arc=arc)
         else:
             if sink is None:

@@ -58,6 +58,52 @@ class PlushHead(unittest.TestCase):
         self.assertLess(len(counts(ob)), len(counts(presets.plush_head_rounds(54))))
 
 
+class TracedMuzzle(unittest.TestCase):
+    """A muzzle whose rounds follow a snout outline measured off a concept (depth behind the tip -> half height)."""
+    BULLET = [[0, 2.1], [1, 3.8], [2, 5.2], [3, 5.9], [4, 7.2], [5, 8.3], [6, 9.0], [7, 9.4], [8, 10.0], [9, 10.3],
+              [10, 10.4], [12, 10.8], [14, 11.1], [16, 11.5]]
+    CONE = [[s, 1.0 + 0.6 * s] for s in range(0, 17)]
+
+    def test_the_outline_is_walked_along_its_surface(self):
+        sp = presets.snout_profile(self.CONE)
+        self.assertAlmostEqual(sp["half_mm"], 10.6, places=2)
+        self.assertAlmostEqual(sp["arc_mm"], 1.0 + 16 * (1 + 0.36) ** 0.5, places=1)     # the tip's flat end + the side
+        us, rs = zip(*sp["profile"])
+        self.assertEqual((us[0], us[-1], rs[-1]), (0.0, 1.0, 1.0))
+        self.assertTrue(all(b >= a for a, b in zip(rs, rs[1:])))
+        self.assertIsNone(presets.snout_profile([[0, 1], [1, 2]]))
+
+    def test_the_rounds_follow_the_form(self):
+        bullet, cone = (presets.snout_profile(c)["profile"] for c in (self.BULLET, self.CONE))
+        for ch, w, n in ((3, 20, 6), (4, 26, 7), (5, 28, 6)):
+            cb, cc = counts(presets.snout_rounds(w, n, ch, profile=bullet)), counts(presets.snout_rounds(w, n, ch, profile=cone))
+            for c in (cb, cc):
+                expand(presets.snout_rounds(w, n, ch, profile=bullet))
+                self.assertEqual((len(c), c[0], c[-1]), (n, 2 * ch, w))
+                d = [b - a for a, b in zip(c, c[1:])]
+                self.assertTrue(all(0 <= x <= 6 for x in d), c)                       # real crochet: no ruffle
+            # a cushion is plumper than a cone of the same size half way along
+            self.assertGreater(cb[n // 2], cc[n // 2])
+
+    def test_a_longer_snout_keeps_its_form(self):
+        prof = presets.snout_profile(self.BULLET)["profile"]
+        short = counts(presets.snout_rounds(20, 6, 3, profile=prof, span=6))
+        long_ = counts(presets.snout_rounds(20, 9, 3, profile=prof, span=6))
+        self.assertEqual(long_[:5], short[:5])                    # the same tip ...
+        self.assertEqual(long_[5:], [20] * 4)                     # ... and straight rounds, not a thinner cone
+
+    def test_a_resize_keeps_the_measured_form(self):
+        prof = presets.snout_profile(self.BULLET)["profile"]
+        part = {"rounds": presets.snout_rounds(20, 6, 3, profile=prof), "soft": {"form": "muzzle", "w": 20,
+                                                                              "profile": prof, "span": 6}}
+        part["rounds"] = ["ch 3", "10", "12", "14", "16", "18", "20", "22", "24"]          # (an edit's plain resample)
+        self.assertTrue(presets.reshape(part, 1.2))
+        c = counts(part["rounds"])
+        self.assertEqual((len(c), c[-1]), (9, 24))
+        self.assertEqual(part["soft"]["profile"], prof)
+        self.assertEqual(c, counts(presets.snout_rounds(24, 9, 3, profile=prof, span=6)))
+
+
 class PillowMuzzle(unittest.TestCase):
     def test_tip_thins_out_and_base_flares(self):
         for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4), (22, 8, 3), (24, 7, 6)):

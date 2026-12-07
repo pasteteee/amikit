@@ -142,7 +142,57 @@ def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
     return steps
 
 
-def snout_rounds(w, length=None, chain=4, flare=True):
+def snout_profile(curve):
+    """A snout's measured outline as the form of a crocheted piece. `curve`: [[s, half], ...] - at depth `s` (mm
+    behind the tip) the snout is 2 x `half` mm tall (read off the concept's profile view). A piece worked in rounds
+    from the tip grows along its own SURFACE, one round per round height, so the outline is walked along its arc
+    (the tip's flat end first, then down the side):
+
+      arc_mm    the walk from the middle of the tip to the root: the piece's length (rounds x round height)
+      half_mm   the half height at the root: the last round's size
+      profile   [[u, rho], ...]  the half height (a share `rho` of the root's) at a share `u` of the walk - the
+                form alone, whatever the size: a cone is a straight line, a cushion rises fast and levels off,
+                a skirt into the cheeks rises again at the end. This is what `snout_rounds(profile=...)` and the
+                part key `soft` carry, so a resize keeps the form.
+
+    None for an outline too short to walk."""
+    pts = [(float(a), float(b)) for a, b in (curve or [])]
+    if len(pts) < 3 or pts[-1][0] <= pts[0][0]:
+        return None
+    half = np.maximum.accumulate(np.array([b for _, b in pts]))
+    s = np.array([a for a, _ in pts])
+    arc = half[0] + np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(s), np.diff(half)))])
+    if half[-1] <= 0.0 or arc[-1] <= 0.0:
+        return None
+    n = int(np.clip(len(pts), 6, 12))
+    us = np.linspace(0.0, 1.0, n)
+    rho = np.interp(us * arc[-1], np.concatenate([[0.0], arc]), np.concatenate([[0.0], half])) / half[-1]
+    return {"arc_mm": round(float(arc[-1]), 2), "half_mm": round(float(half[-1]), 2),
+            "profile": [[round(float(u), 3), round(float(r), 3)] for u, r in zip(us, rho)]}
+
+
+def _profile_counts(w, L, chain, profile, span=None):
+    """The stitch counts of `L` rounds from a chain-`chain` tip to a seam of `w` stitches that follow `profile`
+    ([[u, rho], ...], see snout_profile). The chain makes the piece an oval: 2 x (chain - 1) of every round's
+    stitches lie along its straight sides and the rest go round its ends, so only the rest follows the form.
+    Real crochet: the tip is the chain's own round, no round is narrower than the one before, none grows by more
+    than 6 (a flat disc is +6 a round: more would ruffle). `span`: the rounds the form takes (default: all `L`);
+    a piece made longer than that keeps its form and goes on straight at `w` (a lengthened snout is the same
+    snout standing further out, not a thinner one)."""
+    n0, flat = 2 * int(chain), 2 * (int(chain) - 1)
+    span = float(np.clip(span or L, 2.0, L))
+    us = [float(p[0]) for p in profile]
+    rs = list(np.maximum.accumulate([float(p[1]) for p in profile]))
+    cnt = [n0]
+    for i in range(1, L):
+        u = min(1.0, (i + 0.5) / span) if i < L - 1 else 1.0
+        n = flat + (w - flat) * float(np.interp(u, us, rs))
+        cnt.append(int(np.clip(round(n), cnt[-1], cnt[-1] + 6)))
+    cnt[-1] = max(cnt[-1], min(int(w), cnt[-2] + 6)) if L > 1 else cnt[-1]
+    return cnt
+
+
+def snout_rounds(w, length=None, chain=4, flare=True, profile=None, span=None):
     """A sewn-on muzzle from its tip to its open seam (v6): a soft cone that grows out of the face, not a tube
     (or a ball on a neck) stuck onto it.
 
@@ -155,9 +205,16 @@ def snout_rounds(w, length=None, chain=4, flare=True):
       a right angle.
 
     `length`: the rounds in all (default: the tip, three body rounds and the skirt). Without `flare`: the cushion
-    tip and straight rounds at `w` (a plain pad)."""
+    tip and straight rounds at `w` (a plain pad).
+
+    `profile` ([[u, rho], ...] from snout_profile: the form measured off the concept's profile view): the rounds
+    follow THAT form instead of the built-in one, from the chain's own round to `w` stitches at the seam, over
+    `span` rounds (default: all of them; the rounds past `span` are straight)."""
     n0 = 2 * int(chain)
     w = max(n0 + 4, int(w))
+    if profile:
+        L = max(3, int(length) if length else int(round((w - n0) / 4.0)) + 2)
+        return _steps(chain, _profile_counts(w, L, chain, profile, span))
     if not flare:
         steps, n, k = [f"ch {int(chain)}"], n0, 1
         while n < w:
@@ -198,6 +255,11 @@ def snout_rounds(w, length=None, chain=4, flare=True):
         cnt += [base + f // 2, base + f]
     elif n_fl == 1:
         cnt.append(base + max(3, f // 2))
+    return _steps(chain, cnt)
+
+
+def _steps(chain, cnt):
+    """Round counts from a chain start as round steps (equal rounds in a row as `even n`)."""
     steps, i = [f"ch {int(chain)}"], 1
     while i < len(cnt):
         j = i
@@ -256,14 +318,17 @@ def reshape(part, factor=1.0):
         elif kind == "muzzle":
             if not ch:
                 return False
+            prof = soft.get("profile") if isinstance(soft, dict) else None
             if isinstance(soft, dict) and soft.get("w"):
                 # (`factor`: the size / width factor of the edit just made - the resampled counts of a short
                 # flared piece are no measure of it)
                 w = max(2 * ch + 4, int(round(float(soft["w"]) * float(factor) / 2.0)) * 2)
             else:
                 w = int(round(max(c) / 1.17 / 2.0)) * 2 if c[-1] > c[-2] else max(c)
-            new = snout_rounds(w, len(c), ch)
-            part["soft"] = {"form": "muzzle", "w": w}
+            span = soft.get("span") if prof else None
+            new = snout_rounds(w, len(c), ch, profile=prof, span=span)
+            part["soft"] = {"form": "muzzle", "w": w, **({"profile": prof} if prof else {}),
+                            **({"span": span} if span else {})}
         else:
             new = soft_ear_rounds(max(c), len(c))
         if len(counts(new)) != len(c) or new == list(part["rounds"]):
