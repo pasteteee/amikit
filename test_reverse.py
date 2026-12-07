@@ -150,6 +150,29 @@ class ReverseTests(unittest.TestCase):
         _, _, spec2 = self._texts(self._spec(face=[cord]))
         self.assertNotIn("width_mm", next(f for f in spec2["face"] if f["type"] == "strap"))
 
+    def test_oval_blush_is_wider_than_tall_and_comes_back_from_the_text(self):
+        """`size_mm: [width, height]` is an oval rubbed in round the piece: the tint is that much wider than tall,
+        both patterns give the two sizes and the reader returns them; one number stays a round blush."""
+        import numpy as np
+        at = {"type": "blush", "on": "body", "at": {"round": 10, "az": 0}, "colour": "suit", "strength": 1.0}
+
+        def extent(size):
+            spec = self._spec(face=[{**at, "size_mm": size}])
+            a = next(m for m in Toy(spec).build(ku=4, kv=3) if m["name"] == "body")
+            b = next(m for m in Toy(self._spec()).build(ku=4, kv=3) if m["name"] == "body")
+            w = np.linalg.norm(a["C"] - b["C"], axis=1)
+            P = a["V"][w >= 0.5 * w.max()]
+            return float(np.ptp(P[:, 0])), float(np.ptp(P[:, 1]))          # (az 0 faces +z: x is round, y is up)
+        wide, tall = extent([18, 9])
+        self.assertGreater(wide, 1.6 * tall)
+        rw, rt = extent(12)
+        self.assertLess(abs(rw - rt), 3.5)                                   # (within a stitch)
+        en, ru, spec2 = self._texts(self._spec(face=[{**at, "size_mm": [18, 9]}]))
+        self.assertIn("about 18 mm wide and 9 mm tall", en)
+        self.assertIn("18 мм в ширину и 9 мм в высоту", ru)
+        self.assertEqual(next(f for f in spec2["face"] if f["type"] == "blush")["size_mm"], [18.0, 9.0])
+        _, _, spec2 = self._texts(self._spec(face=[{**at, "size_mm": 12}]))
+        self.assertEqual(next(f for f in spec2["face"] if f["type"] == "blush")["size_mm"], 12.0)
     def test_designer_patterns_build(self):
         for name in ("smugly_bear", "tiny_whale", "lola_cat"):
             src = HERE / "reverse_tests" / name / "source.txt"
