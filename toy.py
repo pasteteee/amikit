@@ -212,6 +212,13 @@ BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side g
 BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
 BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
 WORN_HUG_FROM = 0.45            # a worn hat's rounds below this share of its length pull in to the head (the cuff
+EYE_LOOK_N = 0.42              # the gaze of an eye on a cheek: this much the surface normal, the rest straight ahead
+EYE_SHIFT = 0.30               # ... and how far the pupil's centre moves toward it (of the tangential gaze, in radii)
+EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
+EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
+EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
+BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
+BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
 POMPOM_LIFT = 1.22              # a pompom's strands are drawn this much lighter (they shade each other)
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
 WORN_HUG_MM = 9.0               # fully), by at most this much
@@ -3866,54 +3873,121 @@ class Toy:
         P, n, Pm = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
         sink = float(f.get("sink", 0.48))
         sculpt_mm = float(f.get("sculpt_mm", 0.0))
-        # Real safety eyes seated into soft yarn sockets on rounded cheeks gently face forward toward the viewer
-        # without lifting the outer rim off the curved cheek in strict side profile.
+        # Two axes. The DOME follows the head's surface (n_dome, nearly the surface normal), so its rim lies snug on
+        # the fabric all round and nothing sticks out at the side in profile. The LOOK (pupil, iris ring, glints)
+        # turns well toward the viewer in front (n_look): the picture inside the lens is centred where the dome
+        # faces forward and is laid out in the plane across the gaze, so at az 30..40 the toy looks at you and not
+        # out to the sides.
         fwd = _norm(inst.R[:, 0]) if float(inst.R[:, 0] @ WORLD_Z) > 0.3 else WORLD_Z
-        n_look = _norm(0.78 * n + 0.22 * fwd) if float(n @ fwd) > 0.35 else n
-        # a safety eye's washer pulls the eye gently into the fabric: it sits in a soft socket (seat), bright enough
-        # that the glossy dome and iris catch studio light cleanly instead of hiding in a dark pit.
+        facing = float(n @ fwd) > 0.35
+        n_dome = _norm(0.86 * n + 0.14 * fwd) if facing else n
+        n_look = _norm(EYE_LOOK_N * n + (1.0 - EYE_LOOK_N) * fwd) if facing else n
+        # a safety eye's washer pulls the eye into the fabric: it sits in a soft socket (seat), its rim under the
+        # stitches round it, not on the surface like a button. Needle sculpting (sculpt_mm) deepens that further.
         seat = 0.06 * r if sculpt_mm <= 0 else 0.0
         c = P + n * (r * (0.40 - sink) + 0.20 - 0.65 * sculpt_mm - seat)
-        S = sphere(48, 40) if f.get("iris") else sphere(24, 16)    # (a lens's rim is a crisp ring)
+        S = sphere(64, 48)
         aspect = f.get("aspect", 1.0)       # oval eyes: taller than wide
-        up = _norm(WORLD_Y - (WORLD_Y @ n_look) * n_look)
-        side = np.cross(n_look, up)
-        # real safety eyes are domed mushroom-cap lenses (~0.62*r deep), not bulging full spheres
-        Mx = np.stack([side * r, up * r * aspect, n_look * r * 0.62], axis=1)
-        V = S["V"] @ Mx.T + c
+        up = _norm(WORLD_Y - (WORLD_Y @ n_dome) * n_dome)
+        side = np.cross(n_dome, up)
+        # a cabochon, not a ball: a low dome (EYE_DOME of the radius deep) with a full, softly rounded shoulder
+        # (a superellipse profile), as moulded safety eyes are
+        SV = S["V"].copy()
+        rho = np.clip(np.hypot(SV[:, 0], SV[:, 1]), 0.0, 1.0)
+        zq = (1.0 - rho ** EYE_SHOULDER) ** (1.0 / EYE_SHOULDER)
+        SV[:, 2] = np.where(SV[:, 2] >= 0, zq, -zq)
+        Mx = np.stack([side * r, up * r * aspect, n_dome * r * EYE_DOME], axis=1)
+        V = SV @ Mx.T + c
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
+        # the gaze frame: where the lens faces the viewer most (a gentle shift, never over the rim), and the plane
+        # across the gaze in which the pupil is round
+        t_l = n_look - (n_look @ n_dome) * n_dome
+        shift = EYE_SHIFT * t_l                                # of the radius, toward the viewer's side
+        up_l = _norm(WORLD_Y - (WORLD_Y @ n_look) * n_look)
+        side_l = np.cross(up_l, n_look)                        # (toward the viewer's right)
+        Minv = np.linalg.inv(Mx)
+
+        def _g(l):
+            return np.hypot(l[0], l[1]) ** EYE_SHOULDER + max(l[2], 0.0) ** EYE_SHOULDER - 1.0
+
+        def on_dome(q):
+            """The lens point in front of q along the gaze (q in world, near the dome)."""
+            a0, d0 = Minv @ (q - c), Minv @ n_look
+            lo_, hi_ = 0.0, 4.0 * r                              # (inside the cabochon .. well in front of it)
+            # start under the surface: slide back along the gaze until inside
+            t0 = -(a0[2] / d0[2]) if abs(d0[2]) > 1e-9 else 0.0   # on the dome's base plane
+            lo_ = t0
+            for _ in range(40):
+                mid = 0.5 * (lo_ + hi_)
+                if _g(a0 + mid * d0) > 0.0:
+                    hi_ = mid
+                else:
+                    lo_ = mid
+            return q + n_look * (0.5 * (lo_ + hi_))
+
+        def dome_normal(p):
+            l = Minv @ (p - c)
+            rh = max(np.hypot(l[0], l[1]), 1e-9)
+            g = np.array([rh ** (EYE_SHOULDER - 2.0) * l[0], rh ** (EYE_SHOULDER - 2.0) * l[1],
+                          max(l[2], 1e-9) ** (EYE_SHOULDER - 1.0)])
+            return _norm(Minv.T @ g)
+        centre = on_dome(c + shift * r)
+        # the nearest rim sets the picture's scale: the pupil keeps a ring of iris on every side (the ring itself
+        # runs out to the lens's own rim, so it is a little wider on the side the eye looks away from)
+        rim = c + np.stack([np.cos(np.linspace(0, 2 * np.pi, 48, endpoint=False)),
+                            np.sin(np.linspace(0, 2 * np.pi, 48, endpoint=False)), np.zeros(48)], 1) @ Mx.T
+        dr_ = rim - centre
+        k_l = 0.5 + 0.5 * float(np.min(np.hypot((dr_ @ side_l) / r, (dr_ @ up_l) / (r * aspect))))
+        dv = V - centre
+        UV = np.stack([(dv @ side_l) / (r * k_l), (dv @ up_l) / (r * aspect * k_l)], 1)
+        UV[SV[:, 2] < 0] *= 4.0                                # (the back of the housing: outside the picture)
+        er = np.hypot(UV[:, 0], UV[:, 1])
+        iris_rgb = None
+        pupil = 1.0
         C = np.tile(col, (len(V), 1))
         if f.get("iris"):
-            # a coloured safety eye: iris over the visible dome, black pupil in the middle
-            zc = S["V"][:, 2]
-            C[zc > 0.25] = self.colours.get(f["iris"], hex_rgb(f["iris"]) if str(f["iris"]).startswith("#") else col)
-            pupil = float(f.get("pupil", 0.5))
-            C[zc > np.cos(np.radians(70.0 * pupil))] = col
+            # a coloured safety eye: a deep black pupil (EYE_PUPIL of the eye by default) and a thin warm ring of
+            # iris round it, lit from below as a glass lens throws the light, a fine dark limbus at the very rim.
+            # The vertex colours are the same picture the studio renderer draws per pixel (the GLB carries them).
+            iris_rgb = np.asarray(self.colours.get(f["iris"], hex_rgb(f["iris"]) if str(f["iris"]).startswith("#") else col), float)
+            pupil = float(np.clip(f.get("pupil", EYE_PUPIL), 0.3, 0.92))
+            ring = (er > pupil) & (rho < 0.97) & (SV[:, 2] >= 0)
+            low = np.clip(0.5 - 0.5 * UV[:, 1] / np.maximum(er, 1e-6), 0.0, 1.0)      # 1 at the bottom of the ring
+            lit = (0.40 + 0.95 * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
+            C[ring] = np.clip(iris_rgb[None, :] * lit[ring, None], 0.0, 1.0)
         F = S["F"]
+        n_dome_v = len(V)
         hl = f.get("highlight")
         if hl:
-            # Subtle, jewel-like glossy catchlights (small crisp primary glint upper-left + tiny secondary pinpoint)
-            # seated flush on the lens surface — never huge milky white protruding lumps.
+            # a living double catchlight, laid on the lens in the gaze frame so it sits the same in both eyes: the
+            # soft box, a big softly rounded pure white oval in the upper left (about a fifth of the eye across),
+            # and a tiny bright spark opposite it in the lower right
             k = 1.0 if hl is True else float(hl)
-            sgn = 1.0 if side @ np.array([1.0, 0, 0]) > 0 else -1.0     # u_s < 0: the main glint toward -X
-            for (u_s, u_u, rad) in ((-0.28, 0.34, 0.185 * k), (0.28, -0.26, 0.07 * k)):
-                u = np.array([u_s * sgn, u_u, 0.0]); u[2] = np.sqrt(max(1 - u[0] ** 2 - u[1] ** 2, 0.05))
-                p0 = c + Mx @ u
-                nn = _norm(np.linalg.solve(Mx.T, u)) if abs(np.linalg.det(Mx)) > 1e-9 else n_look
-                H_ = sphere(14, 10)
-                Mh = np.stack([side * r * rad, up * r * rad, nn * r * rad * 0.14], axis=1)
+            for (u_s, u_u, rad, asp, tilt) in ((-0.34, 0.36, 0.205 * k, 0.72, 0.55), (0.36, -0.36, 0.072 * k, 1.0, 0.0)):
+                p0 = on_dome(centre + (side_l * u_s + up_l * u_u * aspect) * r * k_l)
+                nn = dome_normal(p0)
+                e2 = _norm(up_l - (up_l @ nn) * nn); e1 = np.cross(e2, nn)
+                a1 = np.cos(tilt) * e1 + np.sin(tilt) * e2; a2 = -np.sin(tilt) * e1 + np.cos(tilt) * e2
+                H_ = sphere(20, 12)
+                HV = H_["V"].copy()
+                hr = np.hypot(HV[:, 0], HV[:, 1])
+                HV[:, :2] *= (np.maximum(np.abs(HV[:, 0]), np.abs(HV[:, 1])) / np.maximum(hr, 1e-9))[:, None] ** 0.35 if asp < 1 else 1.0
+                Mh = np.stack([a1 * r * rad, a2 * r * rad * asp, nn * r * rad * 0.10], axis=1)
                 F = np.vstack([F, H_["F"] + len(V)])
-                V = np.vstack([V, H_["V"] @ Mh.T + p0 + nn * 0.03])
-                C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(H_["V"]), 1))])
+                V = np.vstack([V, HV @ Mh.T + p0 + nn * (0.03 + 0.06 * r * rad)])
+                C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
         if sculpt_mm > 0:
             self.dimples.append((inst.name, c, n, r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r)), True))
         else:
             self.dimples.append((inst.name, c, n, r * 1.35, 0.18 * r + seat))
-        # the dome's own coordinates (0 at its centre .. 1 at its rim) for the renderer's iris; glints have none
-        UV = np.zeros((len(V), 2))
-        UV[:len(S["V"])] = S["V"][:, :2]
+        # the picture's own coordinates in the gaze plane (0 at the pupil's centre .. 1 at the nearest rim) for the
+        # renderer's lens; the glints carry none (0, 0) and are told by EYE's count of dome vertices
+        UVa = np.zeros((len(V), 2))
+        UVa[:n_dome_v] = UV
         return {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
-                "UV": UV, "H": np.ones(len(V)), "mat": MAT["plastic"]}
+                "UV": UVa, "H": np.ones(len(V)), "mat": MAT["plastic"],
+                "EYE": {"iris": iris_rgb, "pupil": pupil, "n_dome": n_dome_v, "glints": bool(hl),
+                        "rho": np.where(SV[:, 2] >= 0, rho, 2.0)}}
 
     def _nose(self, inst, host, f):
         size = f.get("size_mm", [10, 7])
@@ -4136,14 +4210,15 @@ class Toy:
     def _blush(self, inst, host, f, parts):
         P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
         rad = float(f.get("size_mm", 8)) / 2
-        col = self.colours.get(f.get("colour", "pink"), hex_rgb("#f2a0a8"))
+        col = self.colours.get(f.get("colour", "pink"), hex_rgb(BLUSH_COLOUR))
         strength = float(f.get("strength", 0.72))
         # measure on the base surface under stitch relief so stitch crowns & valleys blend smoothly without speckling
         V = host["V"] - host["ROFF"] if "ROFF" in host and len(host["ROFF"]) == len(host["V"]) else host["V"]
         d = np.linalg.norm(V - P, axis=1)
         u = d / max(rad, 1e-6)
-        # soft flat-topped circular blush glow: clean warm rosy core fading smoothly to zero at the edge
-        w = np.where(u < 2.2, strength * np.exp(-1.15 * (u ** 2.4)), 0.0)
+        # a kawaii blush: a clean warm core that holds its colour over the inner half of the circle and a soft
+        # even edge that is gone just past `size_mm` - a tidy round cheek, not a haze over half the head
+        w = strength * (1.0 - _smooth01((u - BLUSH_CORE) / (BLUSH_EDGE - BLUSH_CORE)))
         host["C"] = host["C"] * (1 - w[:, None]) + col * w[:, None]
 
     def _pompom(self, inst, host, f):
@@ -4219,6 +4294,11 @@ class Toy:
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
         return {"name": f"felt@{inst.name}", "V": V, "F": np.array(F), "C": np.tile(col, (len(V), 1)),
                 "UV": np.zeros((len(V), 2)), "H": np.ones(len(V)), "mat": MAT["felt"]}
+
+
+def _smooth01(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3.0 - 2.0 * x)
 
 
 # ---- mesh helpers ----------------------------------------------------------------------------------------
