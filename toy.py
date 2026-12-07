@@ -1283,6 +1283,7 @@ class Toy:
         X_all = inst.base(T, TH).reshape(-1, 3)
         sd_all, _, N_all = parent.signed_distance(X_all)
         pen = np.where(keep, np.maximum(0.0, clear - sd_all), 0.0)
+        # (a hat with a ribbed cuff only: a wig, a hood or a plain cap keeps its worked shape and stands off)
         # ... and its ribbed cuff and lower walls are elastic: where they would stand off the parent (a brim round
         # a narrower head, a mushroom cap) they pull in until they hug it - the cuff lies on the head all round
         hugw = np.clip((T - WORN_HUG_FROM * p.M) / max((1 - WORN_HUG_FROM) * p.M - 1.0, 1e-6), 0.0, 1.0).reshape(-1)
@@ -1292,7 +1293,7 @@ class Toy:
         edge = np.clip((T - (p.M - 0.5)) / 0.5, 0.0, 1.0).reshape(-1) * ribw
         clear_r = clear - ribw * (pad - 0.25) - edge * 0.35 * float(p.thick)
         pen = np.where(keep, np.maximum(0.0, clear_r - sd_all), 0.0)
-        slack = np.where(keep, np.clip(sd_all - clear_r, 0.0, WORN_HUG_MM), 0.0) * np.maximum(hugw, ribw)
+        slack = np.where(keep, np.clip(sd_all - clear_r, 0.0, WORN_HUG_MM), 0.0) * np.maximum(hugw, ribw) * float(ribr.any())
         if float(pen.max()) > 0.15 or float(slack.max()) > 0.15:
             push = ((pen - slack)[:, None] * N_all).reshape(len(tg), ng, 3)
             # smooth circumferentially & longitudinally so knit stretches evenly without sharp ridges
@@ -1734,7 +1735,8 @@ class Toy:
         if r_ in ("end", "start"):
             if (r_ == "end") != by_end:
                 return None
-        elif not isinstance(r_, (int, float)) or                 not ((float(r_) >= NECK_LOW_FRAC * N) if by_end else (float(r_) <= (1 - NECK_LOW_FRAC) * N)):
+        elif not isinstance(r_, (int, float)) or \
+                not ((float(r_) >= NECK_LOW_FRAC * N) if by_end else (float(r_) <= (1 - NECK_LOW_FRAC) * N)):
             return None
         M = float(parent.p.M)
         ts = np.linspace(0.02, M - 0.02, 161)

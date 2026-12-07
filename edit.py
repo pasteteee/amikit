@@ -255,10 +255,10 @@ def apply(spec, ops, validate=True):
         except ValueError as ex:
             raise EditError(str(ex)) from ex
     _reset_stale_placement(new, ops)
-    from .presets import expand as _expand_presets
+    from .presets import expand as _expand_presets, KEEP_PRESETS
     if any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in new.get("parts", [])):
         try:
-            new = _expand_presets(new)
+            new = _expand_presets(new, keep=KEEP_PRESETS)
         except ValueError as ex:
             raise EditError(str(ex)) from ex
     report = {"log": log, "flags": []}
@@ -275,11 +275,18 @@ def apply(spec, ops, validate=True):
 def summary(spec):
     """Compact human/LLM-readable summary of a spec (what can be addressed by edits)."""
     from .rounds import counts
-    from .presets import expand as expand_presets
-    spec = expand_presets(spec)
+    from .presets import expand as expand_presets, KEEP_PRESETS
+    spec = expand_presets(spec, keep=KEEP_PRESETS)
     lines = [f"toy {spec.get('name')}: {spec.get('title', '')}"]
     lines.append("colours: " + ", ".join(f"{k}={v}" for k, v in spec.get("colours", {}).items()))
     for p in spec["parts"]:
+        if "rounds" not in p and p.get("preset"):
+            # a composite or toy-sized preset: its rounds are made for the toy as it is when it is built
+            keys = ", ".join(f"{k}={p[k]}" for k in p if k not in ("id", "preset", "colour", "layer", "name_en",
+                                                                    "name_ru", "group"))
+            lines.append(f"part {p['id']}: preset {p['preset']} (sized for the toy at build; change it through its "
+                         f"own keys){', ' + keys if keys else ''}, colour={p.get('colour')}")
+            continue
         if "rounds" not in p:
             kind = "chain cord" if "cord" in p else ("worked flat in rows" if "flat" in p else "no rounds")
             lines.append(f"part {p['id']}: {kind} {p.get('cord') or p.get('flat') or ''}, colour={p.get('colour')}")

@@ -453,6 +453,10 @@ class SculptAndGarmentTests(unittest.TestCase):
         ])
         ear = next(p for p in new_spec["parts"] if p["id"] == "ear")
         ear2 = next(p for p in new_spec["parts"] if p["id"] == "ear2")
+        # a bow is sized for the head it is on: an edit keeps it a preset, the build turns it into rounds
+        self.assertEqual(next(p for p in new_spec["parts"] if p["id"] == "bow").get("preset"), "bow")
+        from amikit import presets as _presets
+        new_spec = _presets.expand(new_spec, keep=())
         bow = next(p for p in new_spec["parts"] if p["id"] == "bow")
         self.assertTrue(ear.get("bend", {}).get("drape"), ear)
         self.assertGreaterEqual(len(ear["rounds"]), 8)

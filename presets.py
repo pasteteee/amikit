@@ -630,6 +630,10 @@ def pinafore(p, entry, spec):
 
 
 COMPOSITE_PRESETS = ("bandana", "pinafore", "scarf")   # presets that add pieces bound to each other (band + bib + tie ...)
+# presets sized from the toy they are put on (a beanie from the head's girth, a bow and a wing from the piece under
+# them): expanded when a spec is edited, they stayed the size of the first head while the fit resized it
+TOY_SIZED_PRESETS = ("beanie", "bow", "dragon_wing")
+KEEP_PRESETS = COMPOSITE_PRESETS + TOY_SIZED_PRESETS
 
 
 def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
@@ -639,7 +643,8 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
 
     keep: preset kinds left as presets. By default the composite ones (bandana, pinafore) stay ONE preset in a
     spec that edits and fits pass along (expanded into loose pieces, later edits moved a bandana's band and bib
-    apart); the build (Toy) expands everything with keep=()."""
+    apart); an edit (edit.apply) also keeps the toy-sized ones (keep=KEEP_PRESETS: the build sizes them for the
+    toy as it is then); the build (Toy) expands everything with keep=()."""
     if not any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in spec.get("parts", [])):
         return spec
     out = copy.deepcopy(spec)

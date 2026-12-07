@@ -108,7 +108,9 @@ class TestBowAndFlat(unittest.TestCase):
         cls.toy = Toy(cls.spec)
 
     def test_bow_expands_to_a_puffy_tube_with_a_knot(self):
-        out = presets.expand(self.spec)
+        self.assertEqual(next(p for p in presets.expand(self.spec, keep=presets.KEEP_PRESETS)["parts"] if p["id"] == "bow").get("preset"),
+                         "bow", "kept a preset in a spec that is edited: the build sizes it for the head")
+        out = presets.expand(self.spec, keep=())
         bow = next(p for p in out["parts"] if p["id"] == "bow")
         c = counts(bow["rounds"])
         self.assertEqual(bow["end"], "closed")
@@ -117,6 +119,25 @@ class TestBowAndFlat(unittest.TestCase):
         self.assertLess(min(mid), 0.7 * max(c), "a pinched knot between two loops")
         e = next(x for x in out["assembly"] if x["part"] == "bow")
         self.assertTrue(e["across"])
+
+    def test_toy_sized_presets_follow_the_head_after_an_edit(self):
+        """The live loop: a beanie, a bow and a wing were turned into rounds by the first edit (autofit), sized for
+        the first head, and stayed that size when the fit resized the head. They stay presets through edits and
+        the build sizes them for the toy as it is."""
+        from . import edit
+        spec = _m("a2_penguin_beanie")
+        girth = {}
+        for f in (1.0, 1.4):
+            new, _ = edit.apply(spec, [{"op": "scale_part", "part": "head", "factor": f}] if f != 1.0 else
+                                [{"op": "set", "path": "assembly.head.sink", "value": 3}])
+            hat = next(p for p in new["parts"] if p["id"] == "hat")
+            self.assertEqual(hat.get("preset"), "beanie")
+            self.assertNotIn("rounds", hat)
+            built = next(p for p in presets.expand(new, keep=())["parts"] if p["id"] == "hat")
+            girth[f] = max(counts(built["rounds"]))
+        self.assertGreater(girth[1.4], girth[1.0] + 12, "the hat is made for the head as it is after the edit")
+        new, _ = edit.apply(_m("bunny_bow_skirt"), [{"op": "set", "path": "assembly.head.sink", "value": 3}])
+        self.assertEqual(next(p for p in new["parts"] if p["id"] == "bow").get("preset"), "bow")
 
     def test_bow_is_3d_faces_front_and_sits_on_the_head(self):
         t = self.toy
@@ -142,7 +163,7 @@ class TestBowAndFlat(unittest.TestCase):
         self.assertFalse([f for f in t.flags if f.startswith("bow")])
 
     def test_bow_loops_are_widest_at_their_ends(self):
-        out = presets.expand(self.spec)
+        out = presets.expand(self.spec, keep=())
         c = counts(next(p for p in out["parts"] if p["id"] == "bow")["rounds"])
         k = c.index(min(c[2:-2]))
         self.assertTrue(all(a <= b for a, b in zip(c[k:], c[k + 1:k + 3])), "each loop flares out from the knot")
