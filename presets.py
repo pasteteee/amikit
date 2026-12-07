@@ -48,7 +48,7 @@ LOP_DIR = [0.38, -0.92, 0.04]   # a lop ear is sewn pointing ~22 deg off straigh
 LOP_DIR_MIN_DOWN = -0.85        # a designer's lop dir less steep than this (~32 deg) is replaced by LOP_DIR
 BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
 BOW_MAX_REL = 0.28        # ... by default this share of the head's widest round (66 -> 18): ~0.3 head wide
-BIB_LOW_ROUND_FRAC = 0.65 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
+BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
 PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
 PINAFORE_CHEST_FRAC = 0.78  # ... its bodice reaches this share of the body's rounds (the armpits)
 BOW_SPAN_REL = 0.5        # a bow at most this share of the head's width from loop end to loop end
@@ -346,9 +346,18 @@ def bandana(p, entry, spec):
         # ring fits that round snugly (a ring that size round the closing rounds hung off them like a hoop)
         need = float(p.get("neck", 0.5)) * max(cp)
         k = max(i for i, c in enumerate(cp) if c >= need)
+        ring = cp[k]
+        pe0 = next((e for e in asm if e.get("part") == on), None)
+        if "neck" not in p and pe0 is not None and pe0.get("on") and pe0.get("attach", "end") == "end":
+            # ... and where that is: a head sewn on by its closed end sits `sink` mm into the body, so its neck is
+            # the round that far above its last one (the toy then fits the ring to the joint it builds: _neck_fit)
+            y = spec.get("yarn", {})
+            zh = body_profile(parent["rounds"], float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0)))
+            up = [i for i in range(len(cp)) if zh[-1] - zh[i] >= float(pe0.get("sink", 3.0))]
+            if up:
+                k = max(max(up), int(np.argmax(cp)))
         rr = k + 1
         entry["at"] = dict(at, round=rr)
-        ring = cp[k]
     ring = _mult(ring + int(p.get("ease", 2)), 2, 18)
     band = [f"ring {ring}", f"even {max(1, int(p.get('rows', 2)))}"]
     # the bib goes on the piece under the band's front: the band's own parent on an upright toy; on a quadruped
@@ -369,7 +378,7 @@ def bandana(p, entry, spec):
     else:
         r0 = len(cp) if rr == "end" else float(rr)
         b_at = {"round": round(max(1.0, r0 - 3.0), 1), "az": 0}
-    width = int(p.get("bib_width", max(10, int(round(ring * 0.5)))))
+    width = int(p.get("bib_width", max(10, int(round(ring * 0.6)))))
     bib = {"id": f"{pid}_bib", "name_en": "Bandana triangle", "name_ru": "Треугольник банданы",
            "motif": {"kind": "triangle", "width": width, "every": 1, "stitch": "sc"}, "colour": col}
     bib_e = {"part": f"{pid}_bib", "on": bib_on, "at": b_at, "applique": True, "drape": True, "drape_over": True,
@@ -382,8 +391,18 @@ def bandana(p, entry, spec):
         if bib_on != on:
             # a quadruped's neck: the head's lowest rounds are inside the body; the knot end lies on the side of
             # the chest just behind the band
-            tie_e = {"part": f"{pid}_tie", "on": bib_on, "at": {"round": round(max(1.0, nb - 3.0), 1), "az": 60},
-                     "attach": "edge", "dir": [0.6, -1, -0.4], "lay": True}
+            # (on the body just behind the band, beside the nape: the knot lies on the withers, seen from the side
+            # and the back - not a flap on the chest beside the triangle)
+            hr = (pe.get("at") or {}).get("round") if pe is not None else None
+            if isinstance(hr, (int, float)):
+                y = spec.get("yarn", {})
+                back = ring * float(y.get("stitch_mm", 4.0)) / (2 * np.pi) / float(y.get("round_mm", 3.6))
+                t_at = {"round": round(max(1.0, min(float(hr), float(nb)) - back - 0.5), 1),
+                        "az": float((pe.get("at") or {}).get("az", 0)) + BANDANA_TIE_AZ}
+            else:
+                t_at = {"round": round(max(1.0, nb - 3.0), 1), "az": 60}
+            tie_e = {"part": f"{pid}_tie", "on": bib_on, "at": t_at, "attach": "edge", "dir": [0.7, 0.1, -1],
+                     "lay": True, "beside": {"band": pid, "az": BANDANA_TIE_AZ}}
         else:
             tie_e = {"part": f"{pid}_tie", "on": on, "at": {"round": round(t_round, 1), "az": 180}, "attach": "edge",
                      "dir": [0, -1, -0.3], "lay": True}
@@ -391,6 +410,7 @@ def bandana(p, entry, spec):
     return band, out
 
 
+BANDANA_TIE_AZ = 40       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
 FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
 WING_REL = 0.62           # a dragon wing's half circle reaches this share of the body's radius
 WING_AZ = 125             # ... sewn on the back, behind the side (when the entry gives no az)

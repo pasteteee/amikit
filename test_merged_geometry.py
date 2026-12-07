@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .toy import Toy
+from .toy import Toy, _norm
 from . import presets
 from .rounds import counts
 
@@ -274,11 +274,33 @@ class TestSkirtWaist(unittest.TestCase):
 
 class TestBandanaPreset(unittest.TestCase):
     def _gap(self, t, band="bandana", bib="bandana_bib"):
+        """The gap a viewer sees between the band's lower front edge and the bib's top edge (mm, the worst place
+        across the front): how far short of the edge the bib's stitches stop, measured up the band. <= 0: the bib
+        runs in under the band everywhere (one garment)."""
+        B, I = t.inst[band], t.inst[bib]
         ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
-        B = t.inst[band]
-        rim = np.concatenate([B.base(np.full_like(ths, float(B.p.M)), ths), B.base(np.full_like(ths, 0.0), ths)])
-        P, _, _ = t.inst[bib].samples(per_round=3, per_stitch=1.0)
-        return float(np.linalg.norm(rim[:, None, :] - P[None, :, :], axis=-1).min())
+        r0, r1 = B.base(np.full_like(ths, 0.0), ths), B.base(np.full_like(ths, float(B.p.M)), ths)
+        lo, hi = (r1, r0) if r1[:, 1].mean() <= r0[:, 1].mean() else (r0, r1)
+        if getattr(B, "neck", None) is not None:
+            # (a band round a neck joint bridges the crease: its lower edge is seen against the piece under it)
+            for _ in range(2):
+                sd, _, N = I.app[0].signed_distance(lo)
+                lo = lo - sd[:, None] * N
+        P, _, _ = I.samples(per_round=4, per_stitch=2.0)
+        c = lo.mean(0)
+        dx = np.abs(lo[:, 0] - c[0])
+        worst = -1e9
+        for j in np.nonzero((lo[:, 2] > c[2]) & (dx < 0.5 * dx.max()))[0]:
+            up = _norm(hi[j] - lo[j])
+            lat = _norm(np.cross(up, np.cross(lo[(j + 1) % 96] - lo[j - 1], up)))
+            rel = P - lo[j]
+            rel = rel[np.abs(rel @ lat) < 3.0]
+            if not len(rel):
+                return 99.0
+            d = np.linalg.norm(rel, axis=1)
+            close = d < 6.0
+            worst = max(worst, -float((rel[close] @ up).max()) if close.any() else float(d.min()))
+        return worst
 
     def test_quadruped_bandana_is_one_garment(self):
         spec = _m("corgi_bandana_preset")
@@ -288,7 +310,7 @@ class TestBandanaPreset(unittest.TestCase):
         bib_e = next(e for e in out["assembly"] if e["part"] == "bandana_bib")
         self.assertEqual(bib_e["on"], "body", "on a quadruped the bib lies on the chest")
         t = Toy(spec)
-        self.assertLess(self._gap(t), 1.5)
+        self.assertLessEqual(self._gap(t), 0.0)
         self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("gap" in f or "buried" in f)])
 
     def test_upright_bandana_is_one_garment(self):
@@ -298,7 +320,33 @@ class TestBandanaPreset(unittest.TestCase):
         t = Toy(spec)
         bib_e = next(e for e in t.entries if e["part"] == "bandana_bib")
         self.assertEqual(bib_e["on"], "body")
-        self.assertLess(self._gap(t), 1.5)
+        self.assertLessEqual(self._gap(t), 0.0)
+        t.build(ku=2, kv=2)
+        self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("gap" in f or "face" in f
+                                                                             or "floats" in f)], t.flags)
+
+    def test_quadruped_neckband_lies_on_the_neck_joint(self):
+        """The band goes round the real neck (where the head meets the body), fitted to it, not round the jaw as a
+        stiff hoop; the bib runs in under its lower front edge and nothing covers the face."""
+        for sink, at, d in ((10, {"round": 19, "az": 0}, [0, 1, 0.1]), (6, {"round": 22, "az": 0}, [0, 0.6, 0.8]),
+                            (3, {"round": 19, "az": 0}, [0, 1, 0.1])):
+            spec = _m("corgi_bandana_preset")
+            next(e for e in spec["assembly"] if e["part"] == "head").update({"sink": sink, "at": at, "dir": d})
+            t = Toy(spec)
+            B = t.inst["bandana"]
+            self.assertIsNotNone(getattr(B, "neck", None))
+            ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+            mid = B.base(np.full_like(ths, 0.5 * float(B.p.M)), ths)
+            sd = np.minimum(t.inst["head"].signed_distance(mid)[0], t.inst["body"].signed_distance(mid)[0])
+            self.assertLess(float(np.percentile(sd, 90)), 5.0, "snug all round the neck")
+            self.assertGreater(float(sd.min()), 0.0, "never inside the head or the body")
+            self.assertLessEqual(self._gap(t), 0.0)
+            t.build(ku=2, kv=2)
+            self.assertFalse([f for f in t.flags if "bandana" in f], t.flags)
+            # the knot's end starts at the band, wherever the neck is
+            tie = t.inst["bandana_tie"].samples(per_round=3, per_stitch=1.0)[0]
+            rim = np.concatenate([B.base(np.full_like(ths, v), ths) for v in (0.0, float(B.p.M))])
+            self.assertLess(float(np.linalg.norm(rim[:, None] - tie[None], axis=-1).min()), 4.0)
 
     def test_bandana_stays_one_preset_through_edits(self):
         from . import edit
@@ -310,7 +358,7 @@ class TestBandanaPreset(unittest.TestCase):
         self.assertTrue(any(p.get("preset") == "bandana" for p in new["parts"]), "an edit keeps the preset")
         self.assertFalse(any(p["id"] == "bandana_bib" for p in new["parts"]))
         t = Toy(new)
-        self.assertLess(self._gap(t), 1.5)
+        self.assertLessEqual(self._gap(t), 0.0)
 
     def test_quadruped_bandana_put_on_the_body_goes_round_the_neck(self):
         spec = _m("corgi_bandana_preset")
@@ -325,6 +373,7 @@ class TestBandanaPreset(unittest.TestCase):
         out = presets.expand(_m("corgi_bandana_preset"), keep=())
         e = next(x for x in out["assembly"] if x["part"] == "bandana")
         e.update({"on": "body", "at": {"round": "end"}, "dir": [0, -1, 0]})   # (a loose band moved onto the body)
+        next(p for p in out["parts"] if p["id"] == "bandana")["rounds"] = ["ring 60", "even 2"]
         t = Toy(out)
         t.build(ku=2, kv=2)
         self.assertTrue([f for f in t.flags if f.startswith("bandana:") and "floats" in f])
