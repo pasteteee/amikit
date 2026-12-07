@@ -198,13 +198,15 @@ def soft_ear_rounds(M, length=None, tip=0.7):
 SOFT_FORMS = ("head", "muzzle", "ear")
 
 
-def reshape(part):
-    """Part key `soft` ("head" | "muzzle" | "ear"): the piece keeps its v6 soft form through edits. A resize
-    (custom.op_shape: scale_part resamples the counts, change_length adds straight rounds) leaves rounds of the new
-    size but of a plain or mangled profile; this writes the soft form again for the SAME number of rounds and the
-    same width (head / ear: the widest round; muzzle: its straight rounds' count, the skirt comes on top), so face
-    items placed by round stay where they are. True when the rounds were rewritten."""
-    kind = part.get("soft")
+def reshape(part, factor=1.0):
+    """Part key `soft` ("head" | "muzzle" | "ear", or {"form": ..., "w": N}): the piece keeps its v6 soft form
+    through edits. A resize (custom.op_shape: scale_part resamples the counts, change_length adds straight rounds)
+    leaves rounds of the new size but of a plain or mangled profile; this writes the soft form again for the SAME
+    number of rounds and the same width (head / ear: the widest round; muzzle: its nominal width `w`, kept in the
+    key and scaled by the edit's `factor`), so face items placed by round stay where they are. True when the rounds were
+    rewritten."""
+    soft = part.get("soft")
+    kind = soft.get("form") if isinstance(soft, dict) else soft
     if kind not in SOFT_FORMS or "rounds" not in part:
         return False
     from .rounds import counts, expand as _exp
@@ -217,10 +219,14 @@ def reshape(part):
         elif kind == "muzzle":
             if not ch:
                 return False
-            # (the width: the count most rounds are worked at - the tip is below it, the skirt above)
-            vals = sorted(set(c), key=lambda v: (c.count(v), v))
-            w = vals[-1] if c.count(vals[-1]) >= 2 else c[-1]
-            new = snout_rounds(w + 2, len(c), ch)
+            if isinstance(soft, dict) and soft.get("w"):
+                # (`factor`: the size / width factor of the edit just made - the resampled counts of a short
+                # flared piece are no measure of it)
+                w = max(2 * ch + 4, int(round(float(soft["w"]) * float(factor) / 2.0)) * 2)
+            else:
+                w = int(round(max(c) / 1.14 / 2.0)) * 2 + 2 if c[-1] > c[-2] else max(c)
+            new = snout_rounds(w, len(c), ch)
+            part["soft"] = {"form": "muzzle", "w": w}
         else:
             new = soft_ear_rounds(max(c), len(c))
         if len(counts(new)) != len(c) or new == list(part["rounds"]):
@@ -1163,7 +1169,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             p.setdefault("end", "open")
             p.setdefault("stuff", "light")
             if p.get("flare", True):
-                p.setdefault("soft", "muzzle")
+                p.setdefault("soft", {"form": "muzzle", "w": M})
             muzzle_parts.add(p["id"])
             for k_ in ("flare", "chain"):
                 p.pop(k_, None)

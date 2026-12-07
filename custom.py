@@ -908,7 +908,8 @@ def op_shape(spec, op):
         if op.get("width"):
             change_width(spec, pid, float(op["width"]))
         from .presets import reshape
-        reshape(_part(spec, pid))    # (a piece marked `soft` keeps its baby-cheek / pillow / round-tip form)
+        # (a piece marked `soft` keeps its baby-cheek / pillow / round-tip form)
+        reshape(_part(spec, pid), float(op.get("size") or 1.0) * float(op.get("width") or 1.0))
 
 
 def op_eyes(spec, op):

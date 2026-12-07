@@ -71,8 +71,25 @@ class PillowMuzzle(unittest.TestCase):
             inc = [b - a for a, b in zip(c, c[1:]) if b > a and b <= w - 2]
             self.assertTrue(all(x >= y for x, y in zip(inc, inc[1:])), st)    # the tip's increases thin out
         self.assertEqual(counts(presets.snout_rounds(22, 9, 5, flare=False))[-1], 22)
-        once = {"rounds": presets.snout_rounds(22, 9, 5), "soft": "muzzle"}
-        self.assertFalse(presets.reshape(once))                              # stable: a second pass changes nothing
+        for w, n in ((22, 9), (22, 5), (26, 8), (32, 10)):
+            once = {"rounds": presets.snout_rounds(w, n, 5), "soft": "muzzle"}
+            self.assertFalse(presets.reshape(once), (w, n))                  # stable: a second pass changes nothing
+            self.assertEqual(once["soft"]["w"], w)
+
+    def test_a_short_muzzle_made_longer_keeps_its_width(self):
+        from . import custom
+        spec = {"name": "t", "yarn": dict(YARN), "colours": {"main": "#e8a05a"},
+                "parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"], "colour": "main"},
+                          {"id": "muzzle", "rounds": presets.snout_rounds(22, 5, 5), "colour": "main", "end": "open",
+                           "stuff": "light", "soft": {"form": "muzzle", "w": 22}}],
+                "assembly": [{"part": "head", "axis": [0, 1, 0]},
+                             {"part": "muzzle", "on": "head", "at": {"round": 19, "az": 0}, "dir": [0, 0.05, 1]}],
+                "face": []}
+        for k in (1.4, 1.3, 0.8, 1.25):
+            custom.apply_op(spec, {"op": "shape", "target": "muzzle", "length": k})
+        c = counts(spec["parts"][1]["rounds"])
+        self.assertEqual(c, counts(presets.snout_rounds(22, len(c), 5)))
+        self.assertGreater(len(c), 5)
 
     def test_preset_seats_on_the_curve(self):
         spec = {"parts": [{"id": "head", "preset": "cute_head", "max": 54},
