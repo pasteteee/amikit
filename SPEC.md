@@ -104,6 +104,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   cup. A lightly stuffed pressed ear is still a soft piece: it lies on what it meets and does not hold other pieces off.
 - `cup` 0..1 (on a `spoon` ear): pinches/curves the lower ear corners forward into a deep 3D cup with thick rolled side rims (`cup: 0.65-0.85` for fox/cat ears).
 - `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
+- `soft`: `"head"` | `"ear"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
+  resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` /
+  `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
+  `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
+- An open stuffed piece whose last round(s) widen after straight rounds (a skirt: a pillow muzzle's base) is seated
+  following the parent's curve (as `seat: "curve"`) without being told: the rounds say it, so the written pattern
+  alone gives the same model.
 - `dish` 0..1 (unstuffed cups, open or closed): the cup is pressed along its axis — the magic ring becomes the centre
   of a concave front face (rounds up to the first widest round lie as a disc), the rounds after it roll back into a
   thick rounded rim (at least two layers + the fold; more rounds at full width = a fatter rim) and lie behind as a
@@ -118,6 +125,20 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "cute_head", "max": 54, "oval": false}` — a head wider than tall with full low cheeks: +6 every round
   to max-12, the last two increases every other round, max/18 straight rounds, decreases every other round to
   max-12, then +6 decreases to close (`oval: true` starts from a chain: wider still).
+  With `"cheeks": 0.6` (0..1; also `"chain": N` for an oval start, `"rows": N` for the rounds in all, `"oblate": 0..1`
+  for fewer straight rounds) it is a baby-cheeked head (`presets.plush_head_rounds`): a domed forehead (the last
+  two crown increases every other round), an upper band 6 (cheeks >= 0.75: 12) stitches narrower than the widest
+  round, the cheek increases below it, the cheek band, then -6 every round — the widest round sits ~0.6 of the way
+  down, not in the middle. Every change is a real increase / decrease round of the pattern.
+  `{"preset": "muzzle", "max": 22, "length": 9, "chain": 5}` — a soft pillow muzzle (`presets.snout_rounds`): a
+  chain-oval tip whose increases thin out (a cushion end, not a flat lid), straight rounds at `max`, a skirt of two
+  widening rounds (+14 %) sewn `seat: "curve"` so the base spreads into the cheeks (`"flare": false` = no skirt).
+  `{"preset": "ear", "kind": "upright", "max": 27, "length": 14}` — a standing ear with a soft round tip
+  (`presets.soft_ear_rounds`: stitches ~ rounds^0.7, a rounded leaf — not a spike, not a square paddle), spoon 0.36,
+  cup 0.78, sewn `seat: "curve"`.
+  `{"preset": "horn", "max": 10, "length": 9}` — a smooth cone with a round tip: a ring of 5, one stitch more at a
+  time spread evenly to `max` (no +2 steps: they bulged like stacked barrels); `"ribbed": true` works every other
+  round in back loops.
   `{"preset": "skirt"|"dress", "waist": 42, "hem": 72}` — a chain ring at the waist, then +6 every other round
   (an A-line bell standing ~33° off the body; +6 every round lies flat like a tutu) to a hem >= 1.45 x the waist,
   a straight round and a shell ruffle (`"ruffle": false` without);
@@ -486,7 +507,11 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 {"type": "safety_nose", "on": "muzzle", "at": {"round": 1.6, "az": 0}, "size_mm": [9, 6.5], "shape": "oval"|"triangle"}
 {"type": "stitch", "on": "muzzle", "points": [[0.9, 180], [2.8, 180]], "colour": "black", "thickness_mm": 1.2}
 {"type": "satin", "on": "muzzle", "at": {"round": 1.5, "az": 0}, "width_mm": 8, "height_mm": 5,
- "shape": "triangle"|"oval"|"heart", "thickness_mm": 1.4, "rotate": 0}   // horizontal strands, toy's up = up
+ "shape": "triangle"|"oval"|"heart"|"rounded_triangle"|"soft_oval", "thickness_mm": 1.4, "rotate": 0}
+                      // horizontal strands, toy's up = up. A nose (`"id": "nose"` or `"role": "nose"`) is a padded
+                      // cushion (`pad_mm`, default ~0.24 x its smaller side) in its soft form: "oval" builds as
+                      // soft_oval (a bean a little wider above its middle), "triangle" as rounded_triangle (every
+                      // corner round, a blunt chin); the pattern says "over 2-3 padding stitches"
 {"type": "strap", "on": "body", "points": [[16, 105], [12, 78], [3, 52]], "colour": "green", "thickness_mm": 3.4,
  "mirror": true}      // a crocheted chain sewn along the surface: backpack straps, headbands, collars, belts
                       // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat

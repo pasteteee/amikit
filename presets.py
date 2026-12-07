@@ -33,13 +33,13 @@ PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "han
                "pompom_colour", "depth", "size", "ribbed", "splay", "fingers", "rib_colour", "tie_pos")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.36}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.36}
 # how far each ear construction is pressed (spoon / dish amount)
 # a lop ear is pressed only lightly (0.2): lightly stuffed it stays a plump soft ear seen from the front AND the side,
 # not a thin stick in front view and a flat pancake in profile (blind look 2026-12-07, 0.35-0.42 did both)
-EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.16)}
+EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "upright": ("spoon", 0.36), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.16)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
-INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.18}
+INNER_SPOON = {"pointed": 0.55, "upright": 0.5, "long": 0.45, "floppy": 0.42, "lop": 0.18}
 # a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it arches gently
 # off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
 HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 5.5, "toward": [0.12, -1.0, 0.04]}
@@ -82,6 +82,159 @@ def head_rounds(M, oval=False):
                 f"dec 6 to {M2 - 12} every 2", f"dec 6 to {last}"]
     return ["mr 6", f"inc 6 to {M - 12}", f"inc 6 to {M} every 2", f"even {even}", f"dec 6 to {M - 12} every 2",
             "dec 6 to 6"]
+
+
+def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
+    """A baby-cheeked head, crown to neck, every shape change a real increase / decrease round (v6):
+
+    - a domed forehead: +6 a round near the start, the last two crown increases every other round (a gentle,
+      round brow - not a flat lid with a corner);
+    - an upper band `drop` stitches narrower than the widest round (`cheeks` < 0.75: 6 stitches, else 12);
+    - the cheek increases: +6 every other round down to the widest count M, which therefore sits LOW (about 0.6 of
+      the height from the crown instead of the middle), then the cheek band;
+    - a quick close under the cheeks (-6 every round): full low cheeks over a short chin.
+
+    `chain`: stitches of a foundation chain worked round (a side-to-side oval start: a head wider than deep);
+    0 = a magic ring of 6. `rounds`: the rounds in all (the straight rounds are fitted to it; default: a head about
+    as wide as tall, or wider). `oblate` 0..1 takes straight rounds out (a lower, wider head). `cheeks` 0 gives the
+    plain symmetric head of the same counts."""
+    n0 = 2 * int(chain) if chain else 6
+    M = n0 + 6 * max(3, int(round((int(M) - n0) / 6.0)))
+    c = float(np.clip(float(cheeks), 0.0, 1.0))
+    drop = 0 if c <= 0 else (12 if (c >= 0.75 and M - 12 >= n0 + 24) else 6)
+    if M - drop < n0 + 18:
+        drop = 0
+    U = M - drop
+    first = f"ch {int(chain)}" if chain else "mr 6"
+    crown = [first]
+    n_crown = 1
+    if drop:
+        # (the dome: the last two crown increases every other round)
+        if U - 12 > n0:
+            crown.append(f"inc 6 to {U - 12}")
+            n_crown += (U - 12 - n0) // 6
+        crown += [f"inc 6 to {U} every 2"]
+        n_crown += 3                                   # (increase, even, increase)
+        n_cheek = 2 * (drop // 6) - 1                  # (the cheek increase rounds, an even round between two)
+    else:
+        crown.append(f"inc 6 to {U}")
+        n_crown += (U - n0) // 6
+        n_cheek = 0
+    n_close = (M - n0) // 6
+    k_ob = float(np.clip(float(oblate), 0.0, 1.0))
+    if rounds:
+        even = int(rounds) - n_crown - n_cheek - n_close
+    else:
+        even = int(round((1.0 - 0.45 * k_ob) * M / 9.0)) - (1 if drop else 0)
+    even = max(3 if drop else 2, even)
+    if not drop:
+        return crown + [f"even {even}", f"dec 6 to {n0}"]
+    a = max(1, int(round(0.45 * even)))                # (straight rounds above the cheek increases ...)
+    b = max(2, even - a)                               # (... and the cheek band below them)
+    steps = crown + [f"even {a}"]
+    n = U
+    while n < M:
+        if n > U:
+            steps.append("even 1")
+        n += 6
+        steps.append(str(n))
+    steps += [f"even {b}", f"dec 6 to {n0}"]
+    return steps
+
+
+def snout_rounds(w, length=None, chain=4, flare=True):
+    """A sewn-on muzzle from its tip to its open seam (v6): a soft pillow, not a tube stuck on the face.
+
+    - a chain-oval tip whose increases thin out (+6, then smaller steps: a round cushion end, not a flat lid);
+    - straight rounds at `w` - 2 stitches (`w`: the muzzle's nominal width);
+    - `flare`: the last two rounds widen by ~14 % (a skirt): sewn following the head's curve, the base spreads
+      into the cheeks instead of meeting them at a right angle. The seam is w + 1..3 stitches round.
+
+    `length`: the rounds in all (default: the tip, two straight rounds and the skirt)."""
+    n0 = 2 * int(chain)
+    w = max(n0 + 4, int(w))
+    if flare and w - 2 >= n0 + 4:
+        w -= 2                    # (the skirt is shared: the pillow a touch slimmer, the seam a touch wider than w)
+    steps, n, k = [f"ch {int(chain)}"], n0, 1
+    while n < w:
+        g = w - n
+        n += 6 if g >= 10 else max(2, min(g, 2 * int(round(0.3 * g))))
+        steps.append(str(n))
+        k += 1
+    f = max(3, int(round(0.14 * w))) if flare else 0
+    n_fl = 0 if not f else 2
+    even = max(1, (int(length) if length else k + 2 + n_fl) - k - n_fl)
+    if f and length and int(length) - k < 3:
+        n_fl, even = 1, max(0, int(length) - k - 1)       # a short pad: one skirt round
+    if even:
+        steps.append(f"even {even}")
+    if n_fl == 2:
+        steps += [str(w + f // 2), str(w + f)]
+    elif n_fl == 1:
+        steps.append(str(w + f))
+    return steps
+
+
+def soft_ear_rounds(M, length=None, tip=0.7):
+    """An upright ear (corgi, fox, kitten) with a soft round tip, tip to base: the counts follow a gentle curve
+    (stitches ~ rounds ** `tip`: 1.0 would be a straight-sided spike, 0.5 a blunt paddle), so the pressed ear's
+    outline is a rounded leaf - neither a needle point nor a square shovel end with corners - then straight rounds
+    to the base. `M`: the widest round; `length`: the rounds in all (default ~ M / 2)."""
+    M = max(12, int(M))
+    L = int(length) if length else max(6, int(round(M / 2.0)))
+    L = max(5, L)
+    k = int(np.clip(round(0.64 * L), 4, max(4, L - 2)))            # the rounds that widen
+    cnt = [6]
+    for i in range(2, k + 1):
+        n = int(round(M * (i / float(k)) ** float(tip)))
+        n = int(np.clip(n, cnt[-1] + 1, cnt[-1] + 6))             # (at most +6 a round: it stays a cone, not a disc)
+        cnt.append(min(n, M))
+    cnt[-1] = M
+    for i in range(len(cnt) - 2, 0, -1):                          # (never more than +6 into the last round either)
+        cnt[i] = max(cnt[i], cnt[i + 1] - 6)
+    return ["mr 6"] + [str(n) for n in cnt[1:]] + [f"even {max(1, L - k)}"]
+
+
+SOFT_FORMS = ("head", "muzzle", "ear")
+
+
+def reshape(part, factor=1.0):
+    """Part key `soft` ("head" | "muzzle" | "ear", or {"form": ..., "w": N}): the piece keeps its v6 soft form
+    through edits. A resize (custom.op_shape: scale_part resamples the counts, change_length adds straight rounds)
+    leaves rounds of the new size but of a plain or mangled profile; this writes the soft form again for the SAME
+    number of rounds and the same width (head / ear: the widest round; muzzle: its nominal width `w`, kept in the
+    key and scaled by the edit's `factor`), so face items placed by round stay where they are. True when the rounds were
+    rewritten."""
+    soft = part.get("soft")
+    kind = soft.get("form") if isinstance(soft, dict) else soft
+    if kind not in SOFT_FORMS or "rounds" not in part:
+        return False
+    from .rounds import counts, expand as _exp
+    try:
+        c = counts(part["rounds"])
+        first = _exp(part["rounds"])[0]
+        ch = int(first.chain) if first.start == "ch" else 0
+        if kind == "head":
+            new = plush_head_rounds(max(c), chain=ch, rounds=len(c), cheeks=float(part.get("cheeks", 0.6)))
+        elif kind == "muzzle":
+            if not ch:
+                return False
+            if isinstance(soft, dict) and soft.get("w"):
+                # (`factor`: the size / width factor of the edit just made - the resampled counts of a short
+                # flared piece are no measure of it)
+                w = max(2 * ch + 4, int(round(float(soft["w"]) * float(factor) / 2.0)) * 2)
+            else:
+                w = int(round(max(c) / 1.14 / 2.0)) * 2 + 2 if c[-1] > c[-2] else max(c)
+            new = snout_rounds(w, len(c), ch)
+            part["soft"] = {"form": "muzzle", "w": w}
+        else:
+            new = soft_ear_rounds(max(c), len(c))
+        if len(counts(new)) != len(c) or new == list(part["rounds"]):
+            return False
+        part["rounds"] = new
+        return True
+    except Exception:                                  # (an edit never fails over a nicer shape)
+        return False
 
 
 def round_crown_rounds(M, w=4.0, h=3.6):
@@ -128,6 +281,8 @@ def ear_rounds(kind, M, length=None, min_len=0):
             steps.append(str(M))
         steps.append("even 1")
         return steps
+    if kind == "upright":
+        return soft_ear_rounds(M, length)
     if kind == "long":
         M = _mult(M, 6, 12)
         L = int(length or 9)
@@ -167,22 +322,28 @@ def ear_rounds(kind, M, length=None, min_len=0):
 
 
 def horn_rounds(M=10, length=None, ribbed=False):
-    """A conical horn: a magic ring of 4, then +2 stitches every other round up to the base's M (a slow, even
-    cone - not a ball on a stick); `ribbed`: the round after each increase round is worked in back loops only, so
-    the free front loops stand out as a ring round the horn. `length`: rounds in all (straight rounds at the base
-    make up the rest)."""
+    """A conical horn with a soft round tip (v6): a magic ring of 5, then ONE stitch more at a time, the increase
+    rounds spread evenly down the horn to the base's M - a smooth taper. (+2 every other round, the old horn, made
+    a stack of bulging steps: each pair of rounds a little barrel.) `ribbed`: every other round is worked in back
+    loops only, so the free front loops stand out as fine rings round the horn (the taper under them stays
+    smooth). `length`: rounds in all; the last one or two are straight (the base that is sewn on)."""
     M = max(6, int(round(M / 2.0)) * 2)
-    steps = ["mr 4"]
-    n = 4
-    while n < M:
-        n += 2
-        steps.append(str(n))
-        steps.append(f"blo {n}" if ribbed else "even 1")
-    from .rounds import expand as _exp
-    have = len(_exp(steps))
-    if length and int(length) > have:
-        extra = int(length) - have
-        steps += [f"blo {M}"] * extra if ribbed else [f"even {extra}"]
+    L = int(length) if length else (M - 5) + 3
+    L = max(4, L)
+    base = 1 if L < 7 else 2                              # straight rounds at the base
+    k = L - base                                          # rounds from the ring to the first full round
+    cnt = [5]
+    for i in range(1, k):
+        want = 5 + (M - 5) * (i / float(k - 1)) ** 0.9 if k > 1 else M
+        n = int(np.clip(int(round(want)), cnt[-1], cnt[-1] + 2))
+        cnt.append(min(n, M))
+    cnt[-1] = M
+    for i in range(len(cnt) - 2, 0, -1):                  # (a short horn: never more than +2 into a round)
+        cnt[i] = max(cnt[i], cnt[i + 1] - 2)
+    cnt += [M] * base
+    steps = ["mr 5"]
+    for i, n in enumerate(cnt[1:], start=1):
+        steps.append(f"blo {n}" if (ribbed and i % 2 == 0) else str(n))
     return steps
 
 
@@ -941,6 +1102,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
     flat_bows = set()
     new_parts, new_entries = [], []
     folded_parts, horn_parts = set(), {}
+    muzzle_parts, upright_parts = set(), set()
     for i in order:
         p = parts[i]
         kind = p.get("preset")
@@ -966,8 +1128,21 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 y = out.get("yarn", {})
                 p.setdefault("rounds", round_crown_rounds(int(p.get("max", 54)), float(y.get("stitch_mm", 4.0)),
                                                           float(y.get("round_mm", 3.6))))
+            elif p.get("cheeks") or p.get("oblate") or p.get("chain"):
+                # baby cheeks (v6): the widest round sits low, the forehead is a round dome; `chain` = an oval
+                # start (wider than deep), `oblate` = fewer straight rounds, `rows` = the rounds in all
+                ck = p.get("cheeks", 0.6)
+                ck = 0.6 if ck is True else float(ck or 0.0)
+                M_ = int(p.get("max", 54))
+                ch_ = int(p.get("chain") or (max(4, int(round(M_ / 9))) if p.get("oval") else 0))
+                p.setdefault("rounds", plush_head_rounds(M_, chain=ch_, rounds=p.get("rows"), cheeks=ck,
+                                                         oblate=float(p.get("oblate") or 0.0)))
+                if ck > 0:
+                    p.setdefault("soft", "head")
             else:
                 p.setdefault("rounds", head_rounds(int(p.get("max", 54)), bool(p.get("oval"))))
+            for k_ in ("cheeks", "oblate", "chain", "rows"):
+                p.pop(k_, None)
             p.setdefault("stuff", "firm")
         elif kind == "ear" and p.get("kind") == "folded":
             # a folded leaf ear (dragon, elf, deer, kitten): a flat pointed leaf worked round a chain with a firm
@@ -985,6 +1160,19 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             for k in ("chain", "fold", "cup"):
                 p.pop(k, None)
             folded_parts.add(p["id"])
+        elif kind == "muzzle":
+            # a soft pillow muzzle: a cushion tip, a skirt of two widening rounds sewn following the head's curve
+            hm = _head_max(out)
+            M = int(p.get("max") or max(14, int(round(0.4 * hm / 2.0)) * 2))
+            p.setdefault("rounds", snout_rounds(M, p.get("length"), int(p.get("chain", 4)),
+                                                bool(p.get("flare", True))))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "light")
+            if p.get("flare", True):
+                p.setdefault("soft", {"form": "muzzle", "w": M})
+            muzzle_parts.add(p["id"])
+            for k_ in ("flare", "chain"):
+                p.pop(k_, None)
         elif kind == "horn":
             # a conical horn: mr 4 widening slowly to its base, optionally ribbed (back-loop rounds), a soft bend
             hm = _head_max(out)
@@ -1013,10 +1201,14 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
             # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
             is_hang = ek == "lop" or (ek in ("long", "floppy") and bool(p.get("hang")))
-            p.setdefault("stuff", "light" if is_hang else "none")
+            p.setdefault("stuff", "light" if (is_hang or ek == "upright") else "none")
             key, amount = EAR_PRESS[ek]
             if "spoon" not in p and "dish" not in p:
                 p[key] = amount
+            if ek == "upright":
+                p.setdefault("cup", 0.78)              # (base corners folded forward: a deep ear with a rolled rim)
+                p.setdefault("soft", "ear")
+                upright_parts.add(p["id"])
             if p.get("inner"):
                 # the inside of the ear in its own colour, shaped like the ear (toy.py _inner_mask); a coloured
                 # inside reads as a hollow only when the spoon is pressed deeper (blind look 2026-10-07: 0.55)
@@ -1240,7 +1432,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
         elif kind == "bat_wing":
             raise ValueError(f"part {p.get('id')}: the preset is called dragon_wing (its motif is bat_wing)")
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, dragon_wing, bow, foot, horn, spine_spikes)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, dragon_wing, bow, foot, horn, muzzle, spine_spikes)")
         for k in PRESET_KEYS:
             if k == "pinch" and "flat" in p:
                 continue
@@ -1352,6 +1544,12 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 e["at"] = {"round": round(HORN_AT[0] * _head_rounds(out), 1), "az": HORN_AT[1], **(e.get("at") or {})}
             e.setdefault("dir", [round(float(np.sin(sp)), 3), round(float(np.cos(sp)), 3), -0.15])
             e.setdefault("seat", "curve")
+        if e.get("part") in upright_parts:
+            e.setdefault("seat", "curve")
+            e.setdefault("sink", 2.5)
+        if e.get("part") in muzzle_parts:
+            e.setdefault("seat", "curve")
+            e.setdefault("dir", [0, 0.05, 1])
         if e.get("part") in flat_bows:
             e.setdefault("conform", True)
             e.setdefault("lift", 1.0)

@@ -126,7 +126,8 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         return float(f[0]), (f[1:] - f[0]) / dx
 
     x0 = np.concatenate([r_rest[free_r], z0[1:]])
-    bounds = [(0.0, None)] * nr + [(None, None)] * M
+    # a flat sole stands on the plane through its centre: its rounds never sag below the start
+    bounds = [(0.0, None)] * nr + [(0.0, None) if i < flat_base_end else (None, None) for i in range(M)]
     res = minimize(fun_jac, x0, jac=True, method="L-BFGS-B", bounds=bounds,
                    options={"maxiter": 3000, "maxfun": 200000})
     r, z = unpack(res.x)
