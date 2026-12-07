@@ -22,6 +22,7 @@ from scipy.spatial import cKDTree
 
 from .piece import LEAN
 from .rounds import compress, check
+from .toy import default_seat
 
 # ---------------------------------------------------------------------------------------------------------------
 # small helpers
@@ -1450,6 +1451,8 @@ def pattern_model(toy):
             t, az, _ = loc.locate(parent, rim)
             st["footprint"] = _footprint(parent, t, az, child_n=pdef.counts[-1])
             st["opening"] = pdef.counts[-1]
+            if e.get("seat") in ("curve", "mid") and e["seat"] != default_seat(pdef):
+                st["seat"] = e["seat"]          # (how deep the rim sits: not what its rounds alone would give)
             if e.get("rim_arc"):
                 # sewn by part of its rim only: how many stitches, and which way that part faces on the toy
                 a0, a1 = (float(x) for x in e["rim_arc"])
@@ -3198,7 +3201,7 @@ def _assembly(model, lang):
         if st["kind"] == "around":
             rr = _num(st["ring_round"], lang)
             if ru:
-                s = (f"{n}. **{title} → {par_nom}**. Наденьте {pn(part, 'acc')} на {pn(parent, 'acc')}: кольцо из "
+                s = (f"{n}. **{title} → {par_nom}**{cnt_ru}. Наденьте {pn(part, 'acc')} на {pn(parent, 'acc')}: кольцо из "
                      f"цепочки ({st['ring_n']} п.) ложится " + (f"по краю последнего ряда {pn(parent, 'gen')}" if st.get("ring_end")
                                                   else f"по {rr}-му ряду {pn(parent, 'gen')}") + ", ряды расходятся "
                      f"{dirt or 'вниз'}; пришейте кольцо к {pn(parent, 'dat')} по кругу, остальное полотно свободно "
@@ -3206,7 +3209,7 @@ def _assembly(model, lang):
                      + (f" Полотно свисает с кольца и ложится на {pn(parent, 'acc')} ниже него." if st.get("fall")
                         else ""))
             else:
-                s = (f"{n}. **{title} → {par_nom}**. Put the {pn(part)} around the {pn(parent)}: the chain ring "
+                s = (f"{n}. **{title} → {par_nom}**{cnt_en}. Put the {pn(part)} around the {pn(parent)}: the chain ring "
                      f"({st['ring_n']} st) lies along " + (f"the edge of the last round of the {pn(parent)}" if st.get("ring_end")
                                                     else f"round {rr} of the {pn(parent)}") + ", the rounds spreading "
                      f"{dirt or 'down'}; sew the ring to the {pn(parent)} all round and let the rest lie free on it"
@@ -3354,6 +3357,15 @@ def _assembly(model, lang):
                       f"{_parent_text(st, lang, pn, 'gen')}, оба слоя пришиваются." if ru else
                       " Keep the spoon hollow side forward; the opening lies in a curve following the "
                       f"{par_nom}, both layers sewn down.")
+            if st.get("seat") == "curve":
+                s += (f" Посадите деталь глубоко, по изгибу {_parent_text(st, lang, pn, 'gen')}: примерно половина "
+                      "края утапливается в поверхность, затем пришейте край по кругу." if ru else
+                      f" Seat it deep, following the curve of the {par_nom}: let about half of the edge sink into "
+                      "the surface, then sew the edge down all round.")
+            elif st.get("seat") == "mid":
+                s += (f" Посадите деталь неглубоко: до пришивания край касается {_parent_text(st, lang, pn, 'gen')} "
+                      "только ближней точкой." if ru else
+                      f" Seat it shallow: before you sew, the edge only touches the {par_nom} at its nearest point.")
         elif st["kind"] == "worn":
             a_, b_ = st["rest_rounds"]
             rows_ru = f"по {a_}-му ряду" if a_ == b_ else f"по рядам {a_}–{b_}"

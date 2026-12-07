@@ -62,6 +62,94 @@ class ReverseTests(unittest.TestCase):
             self.assertTrue(res["counts_ok"], name)
             self.assertLess(res["max_mm"], 2.0, f"{name}: {res['max_mm']} mm")
 
+    # ---- what the text must carry (no geometry comparison: these read the text and the reader's spec) ----
+    BASE = {
+        "name": "honesty", "yarn": {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 3.8, "round_mm": 3.4,
+                                    "thickness_mm": 1.8},
+        "colours": {"main": "#f3ddb8", "suit": "#9eb394", "dark": "#6b3a25"},
+        "parts": [
+            {"id": "body", "rounds": ["mr 6", "inc 6 to 48", "even 10", "dec 6 to 30"], "colour": "main",
+             "end": "open", "stuff": "firm", "name_en": "Body", "name_ru": "Тело"},
+            {"id": "arm", "rounds": ["mr 6", "12", "18", "even 5", "15", "even 1"], "colour": "main", "end": "open",
+             "stuff": "light", "name_en": "Arm", "name_ru": "Ручка"},
+        ],
+        "assembly": [
+            {"part": "body", "axis": [0, 1, 0]},
+            {"part": "arm", "on": "body", "at": {"round": 18.5, "az": 80}, "dir": [0.75, -0.65, 0.12],
+             "mirror": True},
+        ],
+        "face": [],
+    }
+
+    def _texts(self, spec):
+        with tempfile.TemporaryDirectory() as d:          # (write_patterns: the spec's own piece names are used)
+            write_patterns(Toy(spec), d)
+            en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+            ru = (Path(d) / "PATTERN_RU.md").read_text(encoding="utf8")
+        return en, ru, to_spec(en)[0]
+
+    def _spec(self, parts=(), assembly=(), face=()):
+        s = json.loads(json.dumps(self.BASE))
+        s["parts"] += list(parts); s["assembly"] += list(assembly); s["face"] += list(face)
+        return s
+
+    def test_piece_around_each_of_a_pair_is_made_twice(self):
+        """A sleeve put around each arm: the step says 2 in both languages and the reader rebuilds both."""
+        spec = self._spec(
+            parts=[{"id": "sleeve", "rounds": ["ring 18", "even 3"], "colour": "suit", "end": "open",
+                    "stuff": "none", "name_en": "Sleeve", "name_ru": "Рукав"}],
+            assembly=[{"part": "sleeve", "on": "arm", "at": {"round": "end"}, "around": True, "mirror": True}])
+        en, ru, spec2 = self._texts(spec)
+        step_en = next(l for l in en.splitlines() if "**Sleeve →" in l)
+        step_ru = next(l for l in ru.splitlines() if l[:1].isdigit() and "Наденьте" in l)
+        self.assertIn("(2 — one on each", step_en)
+        self.assertIn("(2 шт.", step_ru)
+        e = next(e for e in spec2["assembly"] if e.get("around"))
+        self.assertTrue(e.get("mirror"))
+        self.assertEqual(len(build_toy(spec2).inst), len(Toy(spec).inst))
+
+    def test_numbered_copy_of_a_piece_named_with_a_bracket(self):
+        """'Spike (small) (no. 2)' is copy no. 2 of the piece 'Spike (small)', not of the piece 'Spike'."""
+        spike = {"colour": "main", "end": "open", "stuff": "light"}
+        spec = self._spec(
+            parts=[{**spike, "id": "spike", "rounds": ["mr 4", "6", "8", "even 1"], "name_en": "Spike",
+                    "name_ru": "Шип"},
+                   {**spike, "id": "spike_small", "rounds": ["mr 4", "6", "8"], "name_en": "Spike (small)",
+                    "name_ru": "Шип (малый)"}],
+            assembly=[{"part": "spike", "name": f"spike_{i}", "on": "body", "at": {"round": r, "az": 180},
+                       "dir": [0, 0, -1]} for i, r in ((1, 14), (2, 11))]
+                     + [{"part": "spike_small", "name": f"spike_s{i}", "on": "body", "at": {"round": r, "az": 180},
+                         "dir": [0, 0, -1]} for i, r in ((1, 8), (2, 5))])
+        ta, tb = Toy(spec), build_toy(self._texts(spec)[2])
+        self.assertEqual([i.p.counts for i in ta.inst.values()], [i.p.counts for i in tb.inst.values()])
+
+    def test_seat_of_an_open_rim_is_written_when_it_is_not_the_default(self):
+        """`seat` moves the piece by millimetres: the pattern says it, the reader gives it back; a default seat
+        adds no words."""
+        ear = {"id": "nub", "rounds": ["mr 6", "12", "even 3"], "colour": "main", "end": "open", "stuff": "light",
+               "name_en": "Nub", "name_ru": "Шишка"}
+        at = {"part": "nub", "on": "body", "at": {"round": 12, "az": 0}, "dir": [0, 0, 1]}
+        en, ru, spec2 = self._texts(self._spec(parts=[ear], assembly=[{**at, "seat": "curve"}]))
+        self.assertIn("Seat it deep, following the curve of the Body", en)
+        self.assertIn("Посадите деталь глубоко, по изгибу", ru)
+        self.assertEqual(next(e for e in spec2["assembly"] if e["part"] == "nub").get("seat"), "curve")
+        for e in ({**at}, {**at, "seat": "mid"}):          # ('mid' is what these rounds give anyway)
+            en, ru, spec2 = self._texts(self._spec(parts=[ear], assembly=[e]))
+            self.assertNotIn("Seat it", en)
+            self.assertNotIn("Посадите деталь", ru)
+            self.assertNotIn("seat", next(x for x in spec2["assembly"] if x["part"] == "nub"))
+
+    def test_flat_strap_keeps_its_width(self):
+        """A strap of sc rows is a band: its written width comes back (a chain cord has none)."""
+        pts = [[8, 30], [12, 40], [16, 60]]
+        band = {"id": "strap", "type": "strap", "on": "body", "points": pts, "colour": "suit", "thickness_mm": 2.4,
+                "width_mm": 8.0}
+        _, _, spec2 = self._texts(self._spec(face=[band]))
+        self.assertEqual(next(f for f in spec2["face"] if f["type"] == "strap").get("width_mm"), 8.0)
+        cord = {k: v for k, v in band.items() if k != "width_mm"}
+        _, _, spec2 = self._texts(self._spec(face=[cord]))
+        self.assertNotIn("width_mm", next(f for f in spec2["face"] if f["type"] == "strap"))
+
     def test_designer_patterns_build(self):
         for name in ("smugly_bear", "tiny_whale", "lola_cat"):
             src = HERE / "reverse_tests" / name / "source.txt"

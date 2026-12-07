@@ -1250,7 +1250,8 @@ def _title_ids(title, by_name):
     m = re.match(r"(.+?)\s*(?:->|→)\s*(.+)$", t) or re.match(r"(.+?)\s+onto the\s+(.+)$", t)
     child, parent = (m.group(1), m.group(2)) if m else (re.sub(r"\s+is the base.*$", "", t), None)
     q = None
-    mq = re.match(r"(.+?)\s*\((.+?)\)\s*$", child)
+    # the LAST bracket is the qualifier: 'Back spikes (medium) (no. 2)' is the piece 'Back spikes (medium)', copy no. 2
+    mq = re.match(r"(.+?)\s*\(([^()]+)\)\s*$", child)
     if mq:
         child, q = mq.group(1), mq.group(2)
     return child.strip(), q, (parent.strip() if parent else None)
@@ -1337,6 +1338,10 @@ def parse_our_assembly(lines, by_name, parts):
             st["kind"] = "by_start"
         else:
             st["kind"] = "by_opening"
+        if "Seat it deep, following the curve" in rest:
+            st["seat"] = "curve"
+        elif "Seat it shallow:" in rest:
+            st["seat"] = "mid"
         st["mirror"] = bool(re.search(r"\((?:make 2|2 - one on each [^)]*)\)", rest))
         st["on_pair"] = bool(re.search(r"\(2 - one on each", rest))
         mo_ = re.search(r"\(2 - one on each ([\w ]+?)\)", rest)
@@ -1591,7 +1596,10 @@ def parse_our_face(lines):
             mt = re.search(r"strap ([\d.]+) mm thick", rest)
             if mt:
                 it["thickness_mm"] = float(mt.group(1))
-            it["points"] = _pt_list(rest.split("Sew it along")[-1])
+            mw = re.search(r"\(a strip \S+ ([\d.]+) mm wide\)", rest)       # (rows of sc on the chain: a flat band)
+            if mw:
+                it["width_mm"] = float(mw.group(1))
+            it["points"] = _pt_list(re.split(r"Sew it (?:flat )?along", rest)[-1])
         elif "pieces of yarn" in rest:
             it["type"] = "fringe"
             mn = re.search(r"cut (\d+) pieces of yarn \(([^)]*)\)", rest)
@@ -1837,7 +1845,7 @@ def _our_assembly(spec, doc, by_name, log):
                     e["attach"] = "start"
                 if st.get("dir"):
                     e["dir"] = st["dir"]
-                for k in ("sink", "roll", "conform_span"):
+                for k in ("sink", "roll", "conform_span", "seat"):
                     if k in st:
                         e[k] = st[k]
                 if st.get("front_vec"):

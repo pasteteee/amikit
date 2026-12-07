@@ -563,6 +563,16 @@ class _Palette(dict):
         return default
 
 
+def default_seat(pdef):
+    """How an open rim is seated on its parent when the entry has no `seat`: 'curve' for a rim that flares (a skirt
+    of widening rounds after straight ones, a pillow muzzle's base), else 'mid'. Read from the rounds themselves, so
+    the written pattern alone gives the same seat; an entry's own `seat` that differs is said in the pattern."""
+    cs = pdef.counts
+    flared = (len(cs) >= 4 and cs[-1] > cs[-2] and (cs[-2] == cs[-3] or cs[-3] == cs[-4])
+              and cs[-1] <= 1.3 * cs[-3] and pdef.stuff != "none")
+    return "curve" if flared else "mid"
+
+
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
@@ -1539,10 +1549,7 @@ class Toy:
             # (a rim that flares - a skirt of widening rounds after straight ones, a pillow muzzle's base - is
             # sewn following the parent's curve: the skirt spreads onto it. Read from the rounds themselves, so
             # the written pattern alone gives the same seat)
-            cs = pdef.counts
-            flared = (len(cs) >= 4 and cs[-1] > cs[-2] and (cs[-2] == cs[-3] or cs[-3] == cs[-4])
-                      and cs[-1] <= 1.3 * cs[-3] and pdef.stuff != "none")
-            self._seat_rim(inst, parent, nP, e.get("seat", "curve" if flared else "mid"), arc=arc)
+            self._seat_rim(inst, parent, nP, e.get("seat", default_seat(pdef)), arc=arc)
             if sink:
                 inst.origin = inst.origin + mv * sink
             if e.get("_join"):
