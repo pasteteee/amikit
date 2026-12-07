@@ -884,18 +884,18 @@ def layout(kind, m, rows, w, h):
         n = len(tops)
         s = [0.0] + list(_stitch_s(n))                              # the tip first (the join), then the stitches
         last_tip = len(rows) == 1
-        tops = [[Lc + (0.9 * h if last_tip else 0.6 * h), 0.0]] + tops
+        tops = [[Lc + (0.45 * h if last_tip else 0.32 * h), 0.0]] + tops
         base = [[Lc, 0.0]] + base
         curves = [_Curve(s, base, True), _Curve(s, tops, True)]
         P = np.array(tops, float)
         for k, rr in enumerate(rows[1:], 1):
-            # a border round: one sc height outside the round below, a picot's point at the tip in the last one
+            # a border round: one sc height outside the round below, a plump rounded picot tip in the last one
             nn = _outward_normals(P, True)
-            P = P + nn * h
+            P = P + nn * (1.05 * h)
             if k == len(rows) - 1:
-                P[0] = P[0] + np.array([0.9 * h, 0.0])
-            for j, jn in ((1, 2), (len(P) - 1, len(P) - 2)):        # the border runs smoothly into the tip
-                P[j] = 0.5 * P[j] + 0.25 * (P[0] + P[jn])
+                P[0] = P[0] + np.array([0.38 * h, 0.0])
+            for j, jn in ((1, 2), (len(P) - 1, len(P) - 2)):        # soft rounded teardrop shoulders into the tip
+                P[j] = 0.62 * P[j] + 0.16 * P[0] + 0.22 * P[jn]
             curves.append(_Curve(s, P.copy(), True))
         xb = float(P[:, 0].min())
         sew = {"base": ((xb, -0.9 * h), (xb, 0.9 * h), (1.0, 0.0))}
@@ -906,39 +906,64 @@ def layout(kind, m, rows, w, h):
         fan = [r for r in rows if not r.get("arch")]
         R = len(fan)
         beta = 2.0 * math.asin(min(0.95, w / (2.0 * H)))            # a wedge: r stitches wide r rows from the joint
-        s_c = np.arange(W + 1) / W                                  # the finger lines (wedge 0 = the sewn wedge)
 
-        def er(i):                                                  # (the fan opens the way every motif's rows run)
-            return np.array([math.cos(i * beta), math.sin(i * beta)])
+        def er(i):                                                  # CCW fan (same orientation as every motif):
+            return np.array([math.cos(i * beta), math.sin(i * beta)])  # wedges 0..Fg-1 = arches, wedge Fg = sewn wedge
+
         curves.append(_Curve([0, 1], [[0, 0], [0, 0]], False))
         for r_ in range(1, R + 1):
-            curves.append(_Curve(s_c, [r_ * H * er(i) for i in range(W + 1)], False, linear=True))
+            # stacked increases along the finger rays pull the arches slightly inward between fingers in later rows
+            S_r, P_r = [], []
+            rr = r_ * H
+            dip_frac = 0.14 * ((r_ / R) ** 1.5)
+            for i in range(W):
+                a, b = rr * er(i), rr * er(i + 1)
+                tm = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+                nm = np.array([tm[1], -tm[0]])                      # outward (CCW fan)
+                if i == Fg:                                         # the sewn wedge stays straight
+                    for f in (0.0, 0.5):
+                        S_r.append((i + f) / W); P_r.append(a + (b - a) * f)
+                else:
+                    for f in np.linspace(0.0, 1.0, 9, endpoint=False):
+                        scallop = math.sin(math.pi * f) ** 1.15
+                        S_r.append((i + f) / W); P_r.append(a + (b - a) * f - nm * (dip_frac * rr * scallop))
+            S_r.append(1.0); P_r.append(rr * er(W))
+            curves.append(_Curve(S_r, P_r, False, linear=True))
         arch_row = rows[-1]
         ops = arch_row["ops"]
         pk = len(next(o for o in ops if o.startswith("pt:"))[3:].split("."))
         heights = [HT[o] for o in ops if o in HT][:R]               # one arch (they are all alike), finger to finger
         rho = R * H
+        dip_R = 0.14 * rho
         S, P = [], []
-        tip_r = rho + max(heights) * h * 0.55 + pk * w
+        tip_r = rho + 0.42 * max(heights) * h + 0.45 * pk * w
+        corner_r = rho + 0.35 * max(heights) * h
         for i in range(W):
             a, b = rho * er(i), rho * er(i + 1)
             tm = (b - a) / max(np.linalg.norm(b - a), 1e-9)
-            nm = np.array([tm[1], -tm[0]])                          # outward
-            if i == 0:                                              # the sewn wedge: slip stitches, a straight edge
-                for f in (0.0, 0.5, 0.97):
-                    S.append((i + f) / W); P.append(a + (b - a) * f + nm * 0.3 * h)
+            nm = np.array([tm[1], -tm[0]])                          # outward (CCW fan)
+            if i == Fg:                                             # the sewn wedge: slip stitches, smooth from corner
+                for f in (0.15, 0.55, 1.0):
+                    g = 1.0 - f
+                    lift = (0.32 * h) * (1.0 - g ** 2) + (corner_r - rho) * (g ** 2) * 0.65
+                    S.append((i + f) / W); P.append(a + (b - a) * f + nm * lift)
                 continue
-            # a hollow arch from finger to finger: low stitches in the middle, tall ones rising into the chain
-            # points at the finger tips (wedge 1 starts on the body: no point there)
-            low = min(heights) * h
-            ext = (tip_r - rho) * math.cos(beta / 2)
-            e0 = ext if i > 1 else heights[0] * h * 0.6
-            for f in np.linspace(0.0 if i == 1 else 0.03, 0.97, 15):
-                g = abs(2 * f - 1.0)
-                S.append((i + f) / W); P.append(a + (b - a) * f + nm * (low + ((e0 if f < 0.5 else ext) - low) * g ** 1.8))
-            S.append((i + 1) / W); P.append(tip_r * er(i + 1))      # the finger tip: a chain point worked back
+            # sleek concave scalloped arch from finger to finger: smooth crocheted trim with crisp finger points
+            low_off = 0.55 * h - dip_R
+            p0 = tip_r * er(i)
+            p1 = (corner_r if i == Fg - 1 else tip_r) * er(i + 1)
+            if i == 0:
+                S.append(0.0); P.append(p0)                         # outer wingtip: a neat chain point worked back
+            mid_pt = 0.5 * (a + b) + nm * low_off
+            ctrl = mid_pt * 2.0 - 0.5 * (p0 + p1)
+            for f in np.linspace(0.05, 0.95, 15):
+                u0 = (1.0 - f) ** 2
+                u1 = 2.0 * f * (1.0 - f)
+                u2 = f ** 2
+                S.append((i + f) / W); P.append(u0 * p0 + u1 * ctrl + u2 * p1)
+            S.append((i + 1) / W); P.append(p1)
         curves.append(_Curve(S, P, False, linear=True))
-        A0, B0 = rho * er(0) + 0.0, rho * er(1) + 0.0
+        A0, B0 = rho * er(Fg) + 0.0, rho * er(W) + 0.0
         mid = (A0 + B0) / 2
         inward = -mid / max(np.linalg.norm(mid), 1e-9)
         sew = {"base": (tuple(A0), tuple(B0), tuple(inward))}
@@ -1321,13 +1346,15 @@ class MotifDef:
             return X, Y, np.zeros_like(X)
         u = np.clip(X / self._fold_L, 0.0, 1.0)
         W = np.interp(X, self._fold_x, self._fold_w)
-        # the turn of the cross-section: nearly closed at the pinched base, a shallow cup toward the tip
-        phi = 2 * np.pi * self.fold * (1.0 - u) ** 1.5 + 1.5 * self.cup3 * np.sin(np.pi * u ** 0.8) ** 0.6
+        # the turn of the cross-section: nearly closed at the pinched base, staying gently cupped toward the tip
+        phi = 2 * np.pi * self.fold * (1.0 - u) ** 1.45 + 1.65 * self.cup3 * (
+            np.sin(np.pi * u ** 0.72) ** 0.55 + 0.16 * u * (1.0 - 0.5 * u)
+        )
         a = np.maximum(phi / 2.0, 1e-3)
         rho = W / a
         al = np.clip(Y / rho, -a * 1.05, a * 1.05)
         Yf = rho * np.sin(al)
-        Zf = -rho * (1.0 - np.cos(al)) - 0.16 * self.cup3 * self._fold_L * u ** 2
+        Zf = -rho * (1.0 - np.cos(al)) - 0.14 * self.cup3 * self._fold_L * u ** 2
         return X, Yf, Zf
 
     def local_points(self, t, th, mirror_y=False, **kw):

@@ -590,7 +590,7 @@ def bandana(p, entry, spec):
     else:
         r0 = len(cp) if rr == "end" else float(rr)
         b_at = {"round": round(max(1.0, r0 - 3.0), 1), "az": 0}
-    width = int(p.get("bib_width", max(10, int(round(ring * 0.6)))))
+    width = int(p.get("bib_width", max(12, int(round(ring * 0.60)))))
     bib = {"id": f"{pid}_bib", "name_en": "Bandana triangle", "name_ru": "Треугольник банданы",
            "motif": {"kind": "triangle", "width": width, "every": 1, "stitch": "sc"}, "colour": col}
     # (hung from the band: its foundation edge is sewn stitch to stitch along the band's lower front edge and the
@@ -600,16 +600,16 @@ def bandana(p, entry, spec):
              "thick": 1.15}
     out = [(bib, bib_e)]
     if p.get("tie", True):
-        # the knot: a small stuffed ball where the band is tied, two leaf ends spread from under it (one leaf alone
+        # the knot: a compact stuffed ball where the band is tied, two leaf ends spread from under it (one leaf alone
         # read as a loose tab stuck to the neck). At the side of the neck, where the front and the side both show it
-        # `tie_pos`: "back" (default: a compact knot on the nape's centre line, two equal ends spread below it in a
-        # V) or "side" (the knot at the side of the neck, seen from the front too)
+        # `tie_pos`: "back" (default: a compact horizontal knot on the nape's centre line, two equal ends spread below
+        # it in a V) or "side" (the knot at the side of the neck, seen from the front too)
         side = str(p.get("tie_pos", "back")) == "side"
         leaf = {"kind": "leaf", "chain": 7, "tall": "sc", "tip": "none"}
         tie = {"id": f"{pid}_tie", "name_en": "Bandana tie end", "name_ru": "Кончик завязки банданы",
                "motif": dict(leaf), "colour": col}
         knot = {"id": f"{pid}_knot", "name_en": "Bandana knot", "name_ru": "Узел банданы",
-                "rounds": ["mr 6", "even 2"], "end": "closed", "stuff": "light", "colour": col}
+                "rounds": ["mr 6", "9", "6"], "end": "closed", "stuff": "light", "colour": col}
         t_round = (len(cp) - 0.5) if rr == "end" else float(rr)
         va = np.radians(BANDANA_TIE_V_DEG)
         if bib_on != on:
@@ -630,20 +630,20 @@ def bandana(p, entry, spec):
             dirs = ([0.5, -0.6, -1], [1, -0.9, -0.2]) if side else \
                 ([float(np.sin(va)), -0.15, -float(np.cos(va))], [-float(np.sin(va)), -0.15, -float(np.cos(va))])
         else:
-            # (`beside`: when the toy fits the band to the neck joint, the knot goes to the band's own edge)
+            # (`beside`: when the toy fits the band to the neck joint, the knot goes to the band's own lower edge)
             k_az = BANDANA_KNOT_AZ if side else 180.0
             t_at, bs = {"round": round(t_round, 1), "az": k_az}, {"band": pid, "az": 180 - k_az,
                                                                   "drop": BANDANA_KNOT_DROP}
             t_on = on
             dirs = ([0.35, -1, 0.1], [1, -0.75, -0.35]) if side else \
-                ([float(np.sin(va)), -float(np.cos(va)), -0.25], [-float(np.sin(va)), -float(np.cos(va)), -0.25])
+                ([float(np.sin(va)), -float(np.cos(va)), -0.18], [-float(np.sin(va)), -float(np.cos(va)), -0.18])
         for i, d_ in enumerate(dirs):
             q_e = {"part": tie["id"], "name": tie["id"] if i == 0 else f"{pid}_tie2", "on": t_on, "at": dict(t_at),
                    "attach": "edge", "dir": [round(float(v), 3) for v in d_], "lay": True}
             if bs:
                 q_e["beside"] = dict(bs)
             out.append((tie if i == 0 else None, q_e))
-        k_e = {"part": knot["id"], "on": t_on, "at": dict(t_at), "sink": 1.0}
+        k_e = {"part": knot["id"], "on": t_on, "at": dict(t_at), "sink": 2.0}
         if bs:
             k_e["beside"] = dict(bs)
         out.append((knot, k_e))
@@ -652,16 +652,16 @@ def bandana(p, entry, spec):
 
 BANDANA_TIE_AZ = 80       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
 BANDANA_KNOT_AZ = 80      # an upright toy's: at the side of the neck (az on the piece the band goes round)
-BANDANA_KNOT_DROP = 4.5   # the knot sits this far (mm) below the band's edge: clear of the head above it
-BANDANA_TIE_V_DEG = 32    # a bandana's two tie ends spread this far either side of straight down from the knot
+BANDANA_KNOT_DROP = 0.6   # the knot sits snugly right on the band's lower edge: covers tie junction, clear of spikes
+BANDANA_TIE_V_DEG = 30    # a bandana's two tie ends spread this far either side of straight down from the knot
 FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
 WING_FINGERS = 3          # a dragon wing's fingers (points of its edge, a rib to each)
 WING_POINT_CH = 3         # ... each a chain this long worked back
-WING_REL = 1.0            # a dragon wing's arm (its fan's rows, body to joint) reaches this share of the body's radius
-WING_AZ = 135             # ... sewn on the shoulder blade (when the entry gives no az)
-WING_AZ_MIN = 100         # ... an entry az nearer the front than this is moved there
-WING_SWEEP_DEG = 48       # ... swept back this far from straight out to the side (seen from above)
-WING_RISE_DEG = 34        # ... its seam's normal rising this far above level: the arm climbs to the joint
+WING_REL = 1.05           # a dragon wing's arm (its fan's rows, body to joint) reaches this share of the body's radius
+WING_AZ = 136             # ... sewn on the upper back behind the shoulder (when the entry gives no az)
+WING_AZ_MIN = 100         # ... an entry az nearer the front/shoulder than this is moved back
+WING_SWEEP_DEG = 45       # ... swept back this far from straight out to the side (seen from above)
+WING_RISE_DEG = 30        # ... its seam's normal rising gently to shoulder height so outer tip arches outward & down
 WING_ROUND_FRAC = 0.74    # ... at this share of the body's rounds when the entry gives no round
 FOLDED_EAR_CHAIN_REL = 0.125  # a folded ear's foundation chain: this share of the head's widest round
 FOLDED_EAR_AT = (0.36, 80)    # ... sewn at this share of the head's rounds, this far round from the front
@@ -1277,7 +1277,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                     e["dir"] = [sx * hd[0], hd[1], hd[2]]
             e.setdefault("dir", list(LOP_DIR if e.get("part") in lop_parts else HANG_DIR))
             e.setdefault("front", [0, -1, 0.45])
-            e.setdefault("sink", 2.0)
+            e.setdefault("sink", 1.5)
         if e.get("part") in dish_parts and not e.get("applique"):
             e.setdefault("attach", "edge")
             e.setdefault("face", [0.1, 0.25, 1.0])
@@ -1290,16 +1290,27 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             e.setdefault("around", True)
             e.setdefault("dir", [0, -1, 0])
         if e.get("part") in wing_parts:
-            # on the shoulder blade, swept BACK and out: seen from the side the wing runs along the back, from the
-            # front and the back it is spread with its joint up and its finger tips down - never a flat wall
-            # standing across the shoulder
-            # (an az on the flank, < WING_AZ_MIN - the old documented 62..76 - put the wing in front of the arm:
-            # moved back like a designer's lop dir, unless the entry also sets its own dir / face)
+            # on the upper back behind the shoulder, swept BACK and out: seen from the side the wing runs cleanly
+            # back along the back/haunch (clear of any bandana/shoulder), and from front & back the leading edge
+            # rises gently to the wrist joint and arches outward & downward like a cute baby bat cape
             at = e.get("at") if isinstance(e.get("at"), dict) else {}
             az = at.get("az", e.pop("az", None))
-            if az is None or (abs(float(az)) < WING_AZ_MIN and "dir" not in e and "face" not in e):
-                at = dict(at, az=float(WING_AZ) * (-1 if az is not None and float(az) < 0 else 1))
-                e["at"] = at
+            root_e = next((x for x in out.get("assembly", []) if "on" not in x), {})
+            par_e = next((x for x in out.get("assembly", []) if x.get("part") == e.get("on")), root_e)
+            par_axis = par_e.get("axis") or [0, 1, 0]
+            tilted_body = abs(float(par_axis[1])) < 0.72
+            if tilted_body:
+                # on a horizontal/crouching body az=0 is the TOP spine and az=180 is the BELLY:
+                # upper-back shoulder blades sit near az~52, never az=136 (that's the underbelly!)
+                moved_az = az is None
+                if moved_az:
+                    at = dict(at, az=52.0)
+                    e["at"] = at
+            else:
+                moved_az = az is None or (abs(float(az)) < WING_AZ_MIN and "dir" not in e and "face" not in e)
+                if moved_az:
+                    at = dict(at, az=float(WING_AZ) * (-1 if az is not None and float(az) < 0 else 1))
+                    e["at"] = at
             if "round" not in at:
                 par = next((q for q in parts if q.get("id") == e.get("on")), None)
                 if par is not None and "rounds" in par:
@@ -1307,12 +1318,25 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                     e["at"] = dict(at, round=round(WING_ROUND_FRAC * len(_exp(par["rounds"])), 1))
             sw = np.radians(float(e.pop("sweep", WING_SWEEP_DEG)))
             ri = np.radians(float(e.pop("rise", WING_RISE_DEG)))
-            u = np.array([np.cos(sw), 0.0, -np.sin(sw)])
+            sx = -1.0 if float((e.get("at") or {}).get("az", WING_AZ)) < 0 else 1.0
+            u = np.array([sx * np.cos(sw), 0.0, -np.sin(sw)])
+            def_dir = [round(float(v), 3) for v in np.cos(ri) * u + np.sin(ri) * np.array([0, 1.0, 0])]
+            def_face = [round(float(sx * np.sin(sw)), 3), 0.0, round(float(np.cos(sw)), 3)]
+            if moved_az and "dir" in e:
+                # stale shoulder-wing dir pointing sideways/forward: sweep it cleanly backward
+                dv = np.asarray(e["dir"], float)
+                dn = float(np.linalg.norm(dv)) or 1.0
+                if dv[2] / dn > -0.25:
+                    e["dir"] = def_dir
             e.setdefault("attach", "edge")
-            e.setdefault("dir", [round(float(v), 3) for v in np.cos(ri) * u + np.sin(ri) * np.array([0, 1.0, 0])])
-            # (its right side looks back and inward: on the toy's left wing the fingers hang below the joint)
-            e.setdefault("face", [round(float(-np.sin(sw)), 3), 0.0, round(float(-np.cos(sw)), 3)])
-            e.setdefault("sink", 2.0)
+            e.setdefault("dir", def_dir)
+            # front faces forward-outward (+Z side): with bat_wing's clockwise fan, local +Y (the fingers) hangs down
+            e.setdefault("face", def_face)
+            # guard: never let a custom face flip a bat_wing upside-down (fingers pointing up toward ears!)
+            dv = np.asarray(e["dir"], float); fv = np.asarray(e["face"], float)
+            if float(np.cross(-fv, dv)[1]) > 0.05:
+                e["face"] = [round(float(-v), 3) for v in fv]
+            e.setdefault("sink", 1.5)
         if e.get("part") in folded_parts and not e.get("applique"):
             # sewn by its pinched base on the side of the head, standing out and up, the hollow open to the front
             if not isinstance(e.get("at"), dict) or "round" not in e["at"]:

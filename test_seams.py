@@ -41,7 +41,7 @@ class SeamTests(unittest.TestCase):
         self.assertGreater(((f > 1 - k2 - 0.02) & (f < 0.97)).sum(), 10, "no soft halo round the seam")
 
     def test_seam_pinch_depth(self):
-        """The head's fabric gives way along the horn's seam by SEAM_PINCH (0.6..1.2 mm), nowhere else."""
+        """The head's fabric gives way along the horn's seam by SEAM_PINCH (0.35..0.70 mm), nowhere else."""
         flat = self._build(SEAM_PINCH=(0.0, 0.0))["head"]["V"]
         head = self._build()["head"]["V"]
         d = np.linalg.norm(head - flat, axis=1)
@@ -49,6 +49,18 @@ class SeamTests(unittest.TestCase):
         self.assertGreater(d.max(), 0.8 * lo, "the seam did not press the parent in")
         self.assertLessEqual(d.max(), hi + 1e-6)
         self.assertGreater((d < 1e-9).mean(), 0.5, "the pinch moved the whole piece")
+
+    def test_seams_stay_soft_and_wing_ribs_cast_no_dirt(self):
+        """Seams stay natural and soft (never >30% black rings) and wing ribs never darken the wing membrane."""
+        k1, k2 = Toy.SEAM_LINE[0], Toy.SEAM_HALO[0]
+        self.assertLessEqual(1.0 - (1.0 - k1) * (1.0 - k2), 0.30, "seam shading too harsh (charcoal ring)")
+        from .stand import dragon
+        t = Toy(dragon())
+        parts = t.build(ku=3, kv=2)
+        wing = next(m for m in parts if m["name"] == "wing_L")
+        # away from the body seam, the pink membrane keeps its full colour even right next to the ribs
+        ratio = (wing["C"] / np.maximum(wing.get("C0", wing["C"]), 1e-6)).mean(axis=1)
+        self.assertGreater(float(np.median(ratio)), 0.98, "wing ribs darkened the wing membrane")
 
 
 if __name__ == "__main__":
