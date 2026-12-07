@@ -2875,6 +2875,7 @@ class Toy:
         parts.extend(self._knot_wraps(parts))
         parts.extend(self._wing_ribs())
         self._recess_appliques(parts)
+        self._seam_pinch(parts)
         self._face(parts)
         by_name = {m["name"]: m for m in parts}
         for entry_d in self.dimples:
@@ -3122,29 +3123,125 @@ class Toy:
         names = {c["name"] for c in self.cord_meshes}
         return [m for m in parts if m["name"] in names and m["mat"] == MAT["yarn"] and "inst" not in m]
 
+    # the sewn seam in a photo: a narrow deep line where the sewing yarn pulls two pieces together, and a soft
+    # halo of contact shadow round it. (depth, radius mm) of each; colours are multiplied by 1 - both.
+    SEAM_LINE = (0.46, 1.6)
+    SEAM_HALO = (0.16, 4.5)
+    # how far the parent's stuffing is pressed in along the seam of a sewn-on piece (mm, by the piece's size)
+    SEAM_PINCH = (0.6, 1.2)
+
+    def _seam_pinch(self, parts):
+        """Sewing a stuffed piece on pulls the two fabrics together: the parent's stuffing gives way along the
+        seam line, so the piece sits in a shallow crease instead of standing on the surface like a glued shape.
+        Only the mesh moves (0.6-1.2 mm in a band a few mm wide); stitch counts and the pattern are untouched.
+        Appliques, worn and wrapped pieces (they lie on the parent, they are not pulled into it) get none."""
+        by_name = {m["name"]: m for m in parts if m.get("inst") is not None}
+        lo_mm, hi_mm = self.SEAM_PINCH
+        for e in self.entries:
+            nm, par = e.get("name"), e.get("on")
+            if nm not in by_name or par not in by_name or e.get("applique") or e.get("around") or e.get("wear"):
+                continue
+            m, host = by_name[nm], by_name[par]
+            inst = m["inst"]
+            p = inst.p
+            if inst.app is not None or host["inst"].app is not None or getattr(p, "motif", None) is not None:
+                continue
+            V = m["V"]
+            if not p.closed and "T" in m and len(m["T"]) == len(V):
+                # an open piece is sewn on by its opening (or by its start, attach: "start")
+                end = e.get("attach", "end") == "end"
+                sel = (m["T"] >= p.M - 1.5) if end else (m["T"] <= 1.5)
+                cand = V[sel]
+            else:
+                cand = V
+            if not len(cand):
+                continue
+            if "_kd_pinch" not in host:
+                host["_kd_pinch"] = cKDTree(host["V"])
+            d, _ = host["_kd_pinch"].query(cand, distance_upper_bound=1.8)
+            seam = cand[np.isfinite(d)]
+            if len(seam) < 8 or len(seam) > 0.45 * len(V):
+                continue                       # not touching, or lying on the parent all over (not a seam line)
+            # the seam's size sets how hard the yarn pulls: a horn's small ring 0.6 mm, a muzzle or a leg 1.2 mm
+            size = float(np.linalg.norm(seam.max(axis=0) - seam.min(axis=0)))
+            depth = float(np.clip(0.035 * size, lo_mm, hi_mm))
+            sigma = 1.6 + 0.9 * depth
+            tree = cKDTree(seam[::2])
+            lo, hi = seam.min(axis=0) - 3 * sigma, seam.max(axis=0) + 3 * sigma
+            idx = np.flatnonzero(np.all((host["V"] >= lo) & (host["V"] <= hi), axis=1))
+            if not len(idx):
+                continue
+            dh, _ = tree.query(host["V"][idx], distance_upper_bound=3 * sigma)
+            w = np.exp(-(np.minimum(dh, 3 * sigma) / sigma) ** 2)
+            w[~np.isfinite(dh)] = 0.0
+            n0 = vertex_normals(host["V"], host["F"])[idx]
+            host["V"][idx] = host["V"][idx] - n0 * (depth * w)[:, None]
+        for m in parts:
+            m.pop("_kd_pinch", None)
+
     def _seam_shading(self, parts):
         """Darken yarn where two pieces touch (the sewn seam and the crease between pressed pieces), so pieces
-        of the same colour still read as separate pieces, as in a photo."""
-        # appliques lie on their parent everywhere: they get no seam shading and cast none
-        yarn = [m for m in parts if m["mat"] == MAT["yarn"]
-                and not (m.get("inst") is not None and m["inst"].app is not None)]
-        if len(yarn) < 2:
+        of the same colour still read as separate pieces sewn together, as in a photo: a narrow deep seam line
+        (SEAM_LINE) inside a soft halo of contact shadow (SEAM_HALO).
+
+        Only a crease is shaded, not a covered area: a vertex whose nearest neighbour lies straight behind it
+        (a hat's fabric over the head, a garment over the body) faces away from the contact and stays as it is,
+        while the head beside the hat's brim, or beside an ear's base, has the other piece standing next to it."""
+        # flush appliques lie on their parent everywhere: they get no seam shading and cast none. A draped
+        # garment with its own thickness (a bandana, a cape, a scarf) casts its contact shadow on what it lies on.
+        def flush(m):
+            inst = m.get("inst")
+            return inst is not None and inst.app is not None
+
+        def garment(m):
+            return flush(m) and getattr(m["inst"], "drape_thick", 0.0) > 0
+
+        yarn = [m for m in parts if m["mat"] == MAT["yarn"]]
+        recv = [m for m in yarn if not flush(m)]
+        cast = [m for m in yarn if not flush(m) or garment(m)]
+        if len(cast) < 2 and not (len(cast) == 1 and len(recv) > 1):
             return
-        trees = [cKDTree(m["V"][::3]) for m in yarn]
-        # a vertex further than 4 mm from a piece's bounding box has no neighbour of it within 4 mm: only the
+        (k1, r1), (k2, r2) = self.SEAM_LINE, self.SEAM_HALO
+        reach = 2.2 * r2
+        # distances are taken between the surfaces under the stitch relief: measured on the relief itself, every
+        # stitch's hollow is nearer than its crown and the seam comes out as a scribble instead of a soft line
+        def surf(m):
+            return m["V"] - m["ROFF"] if "ROFF" in m and len(m["ROFF"]) == len(m["V"]) else m["V"]
+
+        pts = [surf(m)[::3] for m in cast]
+        trees = [cKDTree(P) for P in pts]
+        # a vertex further than `reach` from a piece's bounding box has no neighbour of it within reach: only the
         # vertices inside the (grown) box are queried; the distances that are used are the same
-        boxes = [(m["V"][::3].min(axis=0) - 4.0, m["V"][::3].max(axis=0) + 4.0) for m in yarn]
-        for i, m in enumerate(yarn):
-            V = m["V"]
-            dmin = np.full(len(V), np.inf)
+        boxes = [(P.min(axis=0) - reach, P.max(axis=0) + reach) for P in pts]
+        for m in recv:
+            V = surf(m)
+            Nv = None
+            f = np.ones(len(V))
             for j, t in enumerate(trees):
-                if i != j:
-                    lo, hi = boxes[j]
-                    idx = np.flatnonzero(np.all((V >= lo) & (V <= hi), axis=1))
-                    if len(idx):
-                        d, _ = t.query(V[idx], distance_upper_bound=4.0)
-                        dmin[idx] = np.minimum(dmin[idx], d)
-            f = 1.0 - 0.2 * np.exp(-(np.minimum(dmin, 50) / 1.4) ** 2)
+                if cast[j] is m:
+                    continue
+                lo, hi = boxes[j]
+                idx = np.flatnonzero(np.all((V >= lo) & (V <= hi), axis=1))
+                if not len(idx):
+                    continue
+                d, k = t.query(V[idx], distance_upper_bound=reach)
+                ok = np.isfinite(d)
+                if not ok.any():
+                    continue
+                idx, d, k = idx[ok], d[ok], k[ok]
+                if Nv is None:
+                    Nv = vertex_normals(V, m["F"])
+                to = pts[j][k] - V[idx]
+                facing = np.einsum("ij,ij->i", to, Nv[idx]) / np.maximum(d, 1e-6)
+                # 0 when the other piece is straight behind this vertex, 1 when it stands beside or over it
+                side = np.clip((facing + 0.75) / 0.45, 0.0, 1.0)
+                side = np.where(d < 0.25, 1.0, side)
+                if garment(cast[j]):
+                    # the cloth lies on this piece: its edge throws the soft halo only (it is not sewn into a seam)
+                    g = 1.0 - k2 * 1.4 * np.exp(-(d / r2) ** 2) * side
+                else:
+                    g = 1.0 - (1.0 - (1.0 - k1 * np.exp(-(d / r1) ** 2)) * (1.0 - k2 * np.exp(-(d / r2) ** 2))) * side
+                f[idx] = np.minimum(f[idx], g)
             m["C"] = m["C"] * f[:, None]
 
     def _mesh_piece(self, inst, ku, kv, relief):
@@ -3465,7 +3562,10 @@ class Toy:
         # without lifting the outer rim off the curved cheek in strict side profile.
         fwd = _norm(inst.R[:, 0]) if float(inst.R[:, 0] @ WORLD_Z) > 0.3 else WORLD_Z
         n_look = _norm(0.78 * n + 0.22 * fwd) if float(n @ fwd) > 0.35 else n
-        c = P + n * (r * (0.36 - sink) + 0.15 - 0.78 * sculpt_mm)
+        # a safety eye's washer pulls the eye into the fabric: it sits in a soft socket (seat), its rim under the
+        # stitches round it, not on the surface like a button. Needle sculpting (sculpt_mm) deepens that further.
+        seat = 0.10 * r if sculpt_mm <= 0 else 0.0
+        c = P + n * (r * (0.36 - sink) + 0.15 - 0.78 * sculpt_mm - seat)
         S = sphere(48, 40) if f.get("iris") else sphere(24, 16)    # (a lens's rim is a crisp ring)
         aspect = f.get("aspect", 1.0)       # oval eyes: taller than wide
         up = _norm(WORLD_Y - (WORLD_Y @ n_look) * n_look)
@@ -3500,9 +3600,12 @@ class Toy:
         if sculpt_mm > 0:
             self.dimples.append((inst.name, c, n, r * 1.55, max(0.25 * r, sculpt_mm), True))
         else:
-            self.dimples.append((inst.name, c, n, r * 1.25, 0.25 * r))
+            self.dimples.append((inst.name, c, n, r * 1.42, 0.25 * r + seat))
+        # the dome's own coordinates (0 at its centre .. 1 at its rim) for the renderer's iris; glints have none
+        UV = np.zeros((len(V), 2))
+        UV[:len(S["V"])] = S["V"][:, :2]
         return {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
-                "UV": np.zeros((len(V), 2)), "H": np.ones(len(V)), "mat": MAT["plastic"]}
+                "UV": UV, "H": np.ones(len(V)), "mat": MAT["plastic"]}
 
     def _nose(self, inst, host, f):
         size = f.get("size_mm", [10, 7])
