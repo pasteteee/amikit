@@ -37,7 +37,8 @@ title), optional `"subject": "bear"` (the animal for the library audit; default 
 ## colours
 
 `"colours": {"brown": "#9c5428", "tan": "#dcb488"}`: names used everywhere else. Use the colour as it looks in a
-photo (the renderer is calibrated so a lit front surface shows that colour). `black` and `white` exist by default.
+photo (the renderer is calibrated so a lit front surface shows that colour, in its own hue up to the white point;
+`python -m amikit.calibrate` prints how true it is on this GL backend, `--write` measures the backend's own curve). `black` and `white` exist by default.
 Common English names (brown, tan, pink, sage, ...) are translated in the Russian pattern; for others add
 `"colour_names_ru": {"tabby": "серо-коричневый"}`.
 
