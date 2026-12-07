@@ -11,8 +11,8 @@ VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
 # (re-measured 2026-12-07 for v6: the pillowy bead stitch and its softer bump, on the soft-plush studio tent
-# lighting and the PBR Neutral shoulder at exposure 0.46. White yarn's lit front rolls off softly to 0.913.)
-CAL_OUT = np.array([0.008, 0.050, 0.160, 0.270, 0.384, 0.495, 0.608, 0.719, 0.838, 0.913])
+# lighting and the PBR Neutral shoulder at exposure 0.46. White yarn's lit front rolls off softly to 0.914.)
+CAL_OUT = np.array([0.008, 0.051, 0.161, 0.272, 0.387, 0.498, 0.611, 0.722, 0.839, 0.914])
 
 _VS = """
 #version 330
@@ -166,8 +166,8 @@ void main(){
     float low = clamp(0.5 - 0.5 * v_uv.y / max(er, 1e-4), 0.0, 1.0);            // 1 at the bottom of the ring
     float fib = 0.86 + 0.28 * vnoise(vec2(ang * 16.0, er * 5.0));
     float limb = 1.0 - 0.70 * smoothstep(0.84, 0.965, rho);
-    float inner = 0.55 + 0.45 * smoothstep(v_amp, v_amp + 0.10, er);            // the pupil's soft shadow on the ring
-    float glow = 0.62 + 1.25 * pow(low, 1.8);
+    float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
+    float glow = 0.32 + 1.55 * pow(low, 1.5);
     vec3 ring_c = iris_c * fib * limb * inner * glow * vec3(1.07, 1.0, 0.90) + iris_c * vec3(1.0, 0.82, 0.55) * 0.30 * pow(low, 3.0) * limb;
     // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
     float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
@@ -295,8 +295,8 @@ float smax(float a, float b, float k){
   return mix(b, a, t) + k * t * (1.0 - t);
 }
 // A plump hand-crocheted single crochet as it looks on a soft toy: one pillowy bead. Two fat legs start pressed
-// together at the foot and open to the shoulders, where they round into each other and tuck under the feet of
-// the round above, so rounds interlock instead of lying as stripes with a groove between them. What is left
+// together at the foot and open to the shoulders, where they round into each other; the round above lies snug
+// over them, so rounds nest instead of lying as stripes with a deep groove between them. What is left
 // between stitches is a small soft dimple at each foot - no triangular teeth, no pits.
 // uv = (stitches along the round, rounds). Neighbour stitches & adjacent rows are evaluated for smooth interlocking.
 // Returns (height 0..1, tone of this stitch, fibre grain 0..1, ply 0..1 = on a ply's crown).
@@ -319,17 +319,16 @@ vec4 stitch_yarn(vec2 uv){
       float hst = 0.0, pl = 0.5, fb = 0.5;
       for(int j = 0; j < 2; j++){
         float sg = (j == 0) ? -1.0 : 1.0;
-        vec2 a = vec2(0.5 + jx + sg * 0.095, 0.10 + jy);
-        vec2 b = vec2(0.5 + jx + sg * 0.305 + lean, 0.92 + jy + r3 * 0.02);
+        vec2 a = vec2(0.5 + jx + sg * 0.120, 0.16 + jy);
+        vec2 b = vec2(0.5 + jx + sg * 0.285 + lean, 0.80 + jy + r3 * 0.02);
         float s, ac;
-        float e = yarn_leg(vec2(x, y), a, b, 0.275, s, ac);
+        float e = yarn_leg(vec2(x, y), a, b, 0.290, s, ac);
         if(e <= 0.0) continue;
         // soft 3-ply cotton twist along the leg
         float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 3.0 + ac * 0.42 + r1 * 3.0));
-        // (fullest at the belly of the leg, dipping under the next round at its top)
-        float hh = e * (0.74 + 0.26 * sin(3.14159265 * min(s * 1.30, 1.0))) * hs * ((j == 1) ? 1.0 : 0.96) * (0.90 + 0.10 * tw);
+        float hh = e * (0.80 + 0.20 * sin(3.14159265 * s)) * hs * ((j == 1) ? 1.0 : 0.96) * (0.90 + 0.10 * tw);
         if(hh > hst){ pl = tw; fb = vnoise(vec2(s * 11.0 + id.x * 3.1, ac * 3.5 + id.y * 5.7)); }
-        hst = (hst > 0.0) ? smax(hst, hh, 0.07) : hh;
+        hst = (hst > 0.0) ? smax(hst, hh, 0.11) : hh;
       }
       if(hst <= 0.0) continue;
       // the round above lies over this one's shoulders: a stitch of the row below yields to the feet over it
@@ -341,7 +340,7 @@ vec4 stitch_yarn(vec2 uv){
   }
   // between the beads the fabric's own yarn shows, close under them: a shallow warm dimple, never a hole
   {
-    float back = 0.30 + 0.07 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
+    float back = 0.36 + 0.07 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
     if(back > h){ ply = 0.5; fib = vnoise(vec2(uv.x * 11.0 + 7.0, uv.y * 4.0 + row0 * 3.3)); tone = 0.985; }
     h = smax(h, back, 0.10);
   }

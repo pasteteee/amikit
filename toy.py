@@ -3953,7 +3953,7 @@ class Toy:
             pupil = float(np.clip(f.get("pupil", EYE_PUPIL), 0.3, 0.92))
             ring = (er > pupil) & (rho < 0.97) & (SV[:, 2] >= 0)
             low = np.clip(0.5 - 0.5 * UV[:, 1] / np.maximum(er, 1e-6), 0.0, 1.0)      # 1 at the bottom of the ring
-            lit = (0.62 + 0.75 * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
+            lit = (0.40 + 0.95 * low ** 1.5) * (1.0 - 0.55 * np.clip((rho - 0.84) / 0.13, 0.0, 1.0))
             C[ring] = np.clip(iris_rgb[None, :] * lit[ring, None], 0.0, 1.0)
         F = S["F"]
         n_dome_v = len(V)
