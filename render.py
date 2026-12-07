@@ -257,7 +257,7 @@ vec4 stitch_yarn(vec2 uv){
       vec2 a = vec2(0.5 + jx + sg * 0.085, 0.13);
       vec2 b = vec2(0.5 + jx + sg * 0.335 + lean, 0.85 + r3 * 0.03);
       float s, ac;
-      float e = yarn_leg(vec2(x, y), a, b, 0.252, s, ac);
+      float e = yarn_leg(vec2(x, y), a, b, 0.285, s, ac);
       if(e <= 0.0) continue;
       // 3-4 plies twisted along the strand: slanted bands, grooves between them
       float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 2.7 + ac * 0.50 + r1 * 3.0));
@@ -279,6 +279,18 @@ vec4 stitch_yarn(vec2 uv){
       float hb = 0.50 * pow(e, 0.55) * (0.88 + 0.12 * tw);
       if(hb > h){ h = hb; ply = tw; fib = vnoise(vec2(uv.x * 13.0, t * 4.0 + row * 5.7)); tone = 1.0; }
     }
+  }
+  // inside the V's mouth and beside its foot there is no empty hole with a flat floor: the stitch's own post
+  // crosses behind the legs (a strand lying across, half a leg deep) and under it the yarn of the fabric's
+  // back, uneven and dark. A flat floor read as a clean cut-out triangle - plastic, not yarn.
+  {
+    float t = (y - 0.50) / 0.20;
+    float e = max(1.0 - t * t, 0.0);
+    float tw = 0.5 + 0.5 * cos(6.2831853 * (uv.x * 3.1 + t * 0.5 + row * 0.37));
+    float post = 0.34 * pow(e, 0.6) * (0.85 + 0.15 * tw);
+    float back = 0.10 + 0.12 * vnoise(vec2(uv.x * 6.0 + row * 1.7, uv.y * 5.0));
+    float fl = max(post, back);
+    if(fl > h){ h = fl; ply = tw; fib = vnoise(vec2(uv.x * 13.0 + 7.0, t * 4.0 + row * 3.3)); tone = 0.97; }
   }
   h = clamp(h + (fib - 0.5) * 0.07 * step(0.001, h), 0.0, 1.0);
   return vec4(h, tone, fib, ply);

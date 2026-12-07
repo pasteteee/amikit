@@ -1492,6 +1492,7 @@ class Toy:
                     push[i] = Pm + Nm * off - X_all.reshape(len(tg), ng, 3)[i]
             inst.push = (tg, ng, push)
             inst.invalidate()
+            inst.fold_from = float(Mv) if fold > 0 else None
         inst.worn = {"pad": pad, "parent": parent.name}
         inst.placed = True
         self.inst[inst.name] = inst
@@ -3095,6 +3096,14 @@ class Toy:
                 # the surface under the stitch relief (dimples, insets included): the renderer lights it with the
                 # relief of every stitch drawn per pixel (render.py), sharper than the mesh can carry
                 m["NB"] = vertex_normals(m["V"] - m["ROFF"], m["F"])
+            ff = getattr(m.get("inst"), "fold_from", None)
+            if ff is not None and "UV" in m and len(m["UV"]) == len(m["V"]):
+                # a folded cuff's turned-up rounds show their other side: the surface there looks the other way
+                # (left as worked, its normals looked INTO the hat and the cuff was lit as a dark glossy band)
+                turned = np.asarray(m["UV"])[:, 1] > ff + 0.35
+                for k in ("N", "NB"):
+                    if k in m:
+                        m[k] = np.where(turned[:, None], -m[k], m[k])
         # warn when two draped appliques sit on top of each other on the same parent (duplicate piece / Z-fighting)
         draped = [e for e in self.entries if e.get("applique") and e.get("drape") and e.get("name") in self.inst]
         for i in range(len(draped)):
@@ -3530,7 +3539,9 @@ class Toy:
             cr = chart[min(b, p.N) - 1]
             C = np.array([self.colours.get(cr[k], np.array([0.8, 0.2, 0.8])) for k in range(n)])[j]
             verts.append(X.reshape(-1, 3)); cols.append(C.reshape(-1, 3)); nrmls.append(Nn.reshape(-1, 3))
-            amps.append((np.zeros_like(T) if rib else np.broadcast_to(amp, T.shape)).reshape(-1))
+            # (ribbing: the posts are geometry, and the yarn of each post still has its stitches - without them a
+            # cuff rendered as a smooth glossy band of plastic)
+            amps.append(np.broadcast_to(0.55 * amp if rib else amp, T.shape).reshape(-1))
             roffs.append(roff.reshape(-1, 3))
             uvs.append(np.stack([U + LEAN * T, T], -1).reshape(-1, 2)); hs.append(H.reshape(-1))
             ts.append(T.reshape(-1))
