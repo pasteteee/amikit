@@ -60,16 +60,59 @@ class PlushHead(unittest.TestCase):
 
 class PillowMuzzle(unittest.TestCase):
     def test_tip_thins_out_and_base_flares(self):
-        for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4)):
+        for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4), (22, 8, 3), (24, 7, 6)):
             st = presets.snout_rounds(w, n, ch)
             c = counts(st)
             expand(st)
             self.assertEqual(len(c), n, st)
-            self.assertGreater(c[-1], w)                                      # the skirt
-            self.assertLessEqual(c[-1], w + 4)                                # ... barely wider than asked
+            self.assertGreater(c[-1], w)                                      # the skirt runs out past the width
+            self.assertLessEqual(c[-1], 1.2 * w + 1, st)                      # ... into the cheeks, not into a brim
             self.assertIn(w - 2, c)
-            inc = [b - a for a, b in zip(c, c[1:]) if b > a and b <= w - 2]
-            self.assertTrue(all(x >= y for x, y in zip(inc, inc[1:])), st)    # the tip's increases thin out
+            d = [b - a for a, b in zip(c, c[1:])]
+            self.assertTrue(all(x >= 0 for x in d), st)
+            # a soft cone, not a tube: never three rounds of the same count (a barrel between two grooves)
+            self.assertFalse(any(a == b == 0 for a, b in zip(d, d[1:])), st)
+            # the tip is a cushion (its first step the biggest), the base widens faster than the body before it
+            self.assertEqual(d[0], max(d[:-2] or d), st)
+            if n >= 6:
+                self.assertGreater(min(d[-2:]), max(d[2:-2] or [0]) - 1, st)
+                self.assertLess(c[1], 0.85 * (w - 2) + 1, st)                 # the tip is slimmer than the body
+
+    def test_soft_cone_has_no_barrel_and_no_neck(self):
+        # stuffed, the muzzle's radius grows all the way from the tip to the seam: no bulge past a later round
+        # (a ball on a neck) and no straight tube
+        for w, n, ch in ((22, 8, 3), (26, 8, 4), (24, 7, 6), (32, 10, 4)):
+            _, r, _ = _dims(presets.snout_rounds(w, n, ch), end="open", stuff="light")
+            self.assertTrue(all(b > a + 0.3 for a, b in zip(r, r[1:])), (w, n, ch, r))
+
+    def test_soft_cone_reads_as_a_flared_rim(self):
+        from .toy import default_seat
+        for w, n, ch in ((22, 8, 3), (26, 8, 4), (24, 7, 6), (32, 10, 4), (22, 9, 5), (14, 5, 4)):
+            p = PieceDef("p", {"rounds": presets.snout_rounds(w, n, ch), "end": "open", "stuff": "light"}, YARN)
+            self.assertEqual(default_seat(p), "curve", (w, n, ch))
+        for st in (["mr 6", "inc 6 to 24", "even 4"], ["mr 6", "12", "18", "24"], ["mr 5", "6", "7", "8", "9", "10"]):
+            self.assertEqual(default_seat(PieceDef("p", {"rounds": st, "end": "open"}, YARN)), "mid", st)
+
+    def test_flared_rim_is_eased_onto_a_curved_head(self):
+        # sewn low on a round head with its axis level, the skirt's lower edge reaches further for the head than
+        # its upper edge: it is eased on over more rounds than a straight rim (no lip folded under the muzzle)
+        from .toy import Toy
+        spec = {"name": "t", "yarn": dict(YARN), "colours": {"main": "#e8a05a"},
+                "parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"], "colour": "main"},
+                          {"id": "muzzle", "rounds": presets.snout_rounds(26, 8, 4), "colour": "main", "end": "open",
+                           "stuff": "light"}],
+                "assembly": [{"part": "head", "axis": [0, 1, 0]},
+                             {"part": "muzzle", "on": "head", "at": {"round": 21, "az": 0}, "dir": [0, 0.05, 1]}],
+                "face": []}
+        toy = Toy(spec)
+        mz, head = toy.inst["muzzle"], toy.inst["head"]
+        span = mz.corrections[-1][1]
+        self.assertGreater(span, 1.6)
+        self.assertLessEqual(span, 0.45 * mz.p.N + 1e-6)
+        ths = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        sd, _, _ = head.signed_distance(mz.base(np.full_like(ths, float(mz.p.N)), ths))
+        self.assertLess(float(np.abs(sd + 0.25 * mz.p.w).max()), 0.6)        # the whole rim lies on the head
+
         self.assertEqual(counts(presets.snout_rounds(22, 9, 5, flare=False))[-1], 22)
         for w, n in ((22, 9), (22, 5), (26, 8), (32, 10)):
             once = {"rounds": presets.snout_rounds(w, n, 5), "soft": "muzzle"}

@@ -570,11 +570,16 @@ class _Palette(dict):
 
 def default_seat(pdef):
     """How an open rim is seated on its parent when the entry has no `seat`: 'curve' for a rim that flares (a skirt
-    of widening rounds after straight ones, a pillow muzzle's base), else 'mid'. Read from the rounds themselves, so
+    of widening rounds after straight ones, or two last rounds that widen faster than the ones before: a soft
+    muzzle's base), else 'mid'. Read from the rounds themselves, so
     the written pattern alone gives the same seat; an entry's own `seat` that differs is said in the pattern."""
     cs = pdef.counts
     flared = (len(cs) >= 4 and cs[-1] > cs[-2] and (cs[-2] == cs[-3] or cs[-3] == cs[-4])
               and cs[-1] <= 1.3 * cs[-3] and pdef.stuff != "none")
+    if not flared and len(cs) >= 4 and pdef.stuff != "none":
+        # (a soft cone muzzle: its body widens a little every round, its last two rounds faster)
+        d1, d2, d3 = cs[-1] - cs[-2], cs[-2] - cs[-3], cs[-3] - cs[-4]
+        flared = d1 > 0 and d2 > 0 and d3 >= 0 and d1 + d2 > 2 * d3 and cs[-1] <= 1.45 * cs[-3]
     return "curve" if flared else "mid"
 
 
@@ -1560,7 +1565,10 @@ class Toy:
             if e.get("_join"):
                 self._join_conform(inst, parent, e, e.get("conform_span", 1.6))
             elif e.get("conform", True):
-                self._conform(inst, parent, float(pdef.N), e.get("conform_span", 1.6), arc=arc)
+                span = e.get("conform_span")
+                if span is None:
+                    span = self._rim_span(inst, parent, arc) if default_seat(pdef) == "curve" else 1.6
+                self._conform(inst, parent, float(pdef.N), span, arc=arc)
         else:
             if sink is None:
                 sink = 0.12 * pdef.max_radius()
@@ -2778,6 +2786,20 @@ class Toy:
             inst.origin = inst.origin - nP * shift
             if abs(shift) < 0.05:
                 break
+
+    def _rim_span(self, inst, parent, arc=None):
+        """Over how many rounds a flared rim (a soft muzzle's skirt) is eased onto its parent. Sewn onto a curved
+        parent with its axis off the surface's normal, one side of the rim meets the parent early and the other has
+        to reach for it: the fabric takes that up over as many rounds as the reach needs at ~0.7 of a round's
+        height each (pulled in over the default 1.6 rounds, the far side folded into a lip under the piece), at
+        most 45 % of the piece. Read from the piece and its seat alone, so the written pattern gives it too."""
+        ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+        if arc:
+            ths = ths[self._arc_weight(inst, ths, arc) > 0.99]
+        rim = inst.base(np.full_like(ths, float(inst.p.N)), ths, with_corr=False)
+        sd, _, _ = parent.signed_distance(rim)
+        reach = float(np.percentile(sd, 97) - np.percentile(sd, 3))
+        return float(np.clip(reach / (0.7 * inst.p.h), 1.6, max(1.6, 0.45 * inst.p.N)))
 
     def _conform(self, inst, target, t_rim, span, arc=None):
         """Pull the rim of `inst` onto the surface of `target`, blending over `span` rounds (with `arc`, only the
