@@ -535,7 +535,7 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
-type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
+`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
 A `safety_nose` with `shape: "triangle"` is a flat-topped rounded triangle pointing down.
 
 ## The designers' library (use it for every part)

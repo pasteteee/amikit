@@ -1462,6 +1462,17 @@ def parse_face_exact(rest):
                 out[key] = int(mm.group(1)) if f is None else round(float(mm.group(1)) * f, 4)
                 break
         else:
+            mw = re.match(r"^eye white: a white felt disc ([\d.]+) mm under the eye, on its post, "
+                          r"shifted ([\d.]+) mm (out|in) and ([\d.]+) mm (up|down)$", bit)
+            if mw:
+                out["white_mm"] = float(mw.group(1))
+                out["white_at"] = [float(mw.group(2)) * (1 if mw.group(3) == "out" else -1),
+                                   float(mw.group(4)) * (1 if mw.group(5) == "up" else -1)]
+                continue
+            mg = re.match(r"^glints (\d+)$", bit)
+            if mg:
+                out["glints"] = int(mg.group(1))
+                continue
             mm = re.match(r"^(iris|colour) ([\w ]+?)(?: `#[0-9a-fA-F]{6}`)?$", bit)
             if mm:
                 out[mm.group(1)] = mm.group(2).strip().replace(" ", "_")
@@ -1999,6 +2010,7 @@ def _our_face(spec, doc, by_name, log):
             pts = [p for p in it["points"] if p]
             f["points"] = [pt_of(p) for p in pts]
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
+                  "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
             if k in it and it[k] is not None:
