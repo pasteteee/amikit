@@ -504,5 +504,61 @@ class TestAudit1(unittest.TestCase):
             Toy(spec)
 
 
+class TestPenguinExtras(unittest.TestCase):
+    """Penguin review: a yarn pompom is a fluffy ball (face item `pompom`, also preset beanie `pompom: true`), a paddle
+    foot is a plump cushion (preset foot), and the thin-sliver foot / crocheted-disc pompom are flagged."""
+
+    def _penguin(self):
+        spec = _m("bunny_bow_skirt")
+        spec["parts"] = [p for p in spec["parts"] if p["id"] not in ("skirt", "bow", "ear", "leg")] + [
+            {"id": "hat", "preset": "beanie", "cuff": 2, "colour": "pink", "pompom": True},
+            {"id": "foot", "preset": "foot", "colour": "pink"}]
+        spec["assembly"] = [e for e in spec["assembly"] if e["part"] not in ("skirt", "bow", "ear", "leg")] + [
+            {"part": "hat", "on": "head", "at": {"round": 1}},
+            {"part": "foot", "on": "body", "at": {"round": 4, "az": 30}, "dir": [0.3, -0.1, 1], "mirror": True}]
+        return spec
+
+    def test_pompom_is_a_fluffy_ball_on_the_crown(self):
+        t = Toy(self._penguin())
+        ms = t.build(ku=2, kv=2)
+        pom = next(m["V"] for m in ms if m["name"].startswith("pompom@"))
+        hat = next(m["V"] for m in ms if m["name"] == "hat")
+        ext = np.ptp(pom, 0)
+        self.assertGreater(ext.min(), 0.8 * ext.max(), "a ball, not a disc")
+        self.assertGreater(float(pom[:, 1].mean()), float(hat[:, 1].max()) - 2.0, "on top of the hat")
+        self.assertFalse([f for f in t.flags if "pompom" in f])
+
+    def test_paddle_foot_is_plump(self):
+        t = Toy(self._penguin())
+        ms = t.build(ku=2, kv=2)
+        foot = next(m["V"] for m in ms if m["name"] == "foot_L")
+        self.assertGreater(float(np.ptp(foot, 0).min()), 8.0, "a cushion, not a sliver")
+        self.assertFalse([f for f in t.flags if "sliver" in f])
+
+    def test_sliver_foot_and_crocheted_pompom_are_flagged(self):
+        spec = self._penguin()
+        spec["parts"] = [p for p in spec["parts"] if p["id"] != "foot"] + [
+            {"id": "foot", "rounds": ["mr 6", "inc 6 to 12", "15", "even 3"], "colour": "pink", "end": "open",
+             "stuff": "none", "flatten": 0.85},
+            {"id": "pompom", "rounds": ["mr 6", "inc 6 to 24", "even 2", "dec 6 to 6"], "colour": "pink",
+             "end": "closed", "stuff": "firm"}]
+        spec["assembly"].append({"part": "pompom", "on": "hat", "at": {"round": "start"}, "attach": "end",
+                                 "dir": [0, 1, 0], "sink": 5})
+        t = Toy(spec)
+        t.build(ku=2, kv=2)
+        self.assertTrue([f for f in t.flags if f.startswith("foot:") and "sliver" in f])
+        self.assertTrue([f for f in t.flags if f.startswith("pompom:") and "yarn pompom" in f])
+
+    def test_pompom_pattern_rebuilds_the_same_toy(self):
+        ta = Toy(self._penguin())
+        en, tb = _rebuild(ta)
+        self.assertIn("pompom maker", en)
+        ma, mb = ta.build(ku=2, kv=2), tb.build(ku=2, kv=2)
+        self.assertEqual(len(ma), len(mb))
+        for a, b in zip(ma, mb):
+            self.assertEqual(a["V"].shape, b["V"].shape, a["name"])
+            self.assertLess(float(np.abs(a["V"] - b["V"]).max()), 1.0, a["name"])
+
+
 if __name__ == "__main__":
     unittest.main()

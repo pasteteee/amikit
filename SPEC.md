@@ -157,7 +157,12 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other
   one in `stripe`, `around`), `<id>_tail` its hanging end (a chain ring of `width` stitches worked `tail` rounds
   with stripes, flattened, not stuffed, sewn under the band at the front side and hanging down the chest) and a
-  yarn fringe knotted into its free edge.
+  yarn fringe knotted into its free edge (`edge: true` on that fringe: it hangs off the edge);
+  `{"preset": "foot", "colour": "orange"}` (optional `max`, `length` 3) — a plump paddle foot (penguin, duck,
+  chick): mr 6, increases to 0.28 of the body's widest round, `length` straight rounds, one round of decreases,
+  lightly stuffed, pressed half flat (an unstuffed cup pressed flat is a thin sliver and is flagged);
+  preset beanie `"pompom": true` (or a diameter in mm, `pompom_colour`) ties a yarn pompom (face `pompom`) on its
+  crown - a pompom crocheted as a closed piece reads as a studded disc and is flagged.
   A skirt / dress entry may leave out `at.round`: the waist then goes at `waist_frac` (0.52) of the body's height,
   raised when the skirt would reach below the body. A waist set too low hangs a lampshade over the legs and the toy
   is flagged `skirt covers/swallows legs`.
@@ -422,6 +427,7 @@ holds them. The engine's check and flags are a comment at the end (a real arithm
 {"type": "blush", "on": "head", "at": {"round": 16, "az": 40}, "size_mm": 9, "colour": "pink", "mirror": true}
 {"type": "felt", "on": "head", "at": {"round": 13, "az": 25}, "size_mm": [12, 9], "rotate": -20, "colour": "black"}
 ```
+{"type": "pompom", "on": "hat", "at": {"round": 1, "az": 0}, "size_mm": 38, "colour": "mustard"}   // a yarn pompom: wound, tied, cut, trimmed to a ball; sewn by its tie (count = strands, seed)
 {"type": "fringe", "on": "head", "points": [[2, 0], [8, 0], [14, 0]], "count": 14, "length_mm": 22,
  "colours": ["pink", "yellow", "mint"], "droop": 0.7, "curl": 0, "spread": 0.25}
      // yarn strands knotted along a line (lark's head, both ends hang): manes, cow fringe, hair; curl > 0 curls them

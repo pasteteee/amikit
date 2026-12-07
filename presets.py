@@ -29,7 +29,8 @@ import numpy as np
 
 PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width",
-               "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side")
+               "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
+               "pompom_colour")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.25}
@@ -380,6 +381,7 @@ def bandana(p, entry, spec):
     return band, out
 
 
+FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
 WING_REL = 0.62           # a dragon wing's half circle reaches this share of the body's radius
 WING_AZ = 125             # ... sewn on the back, behind the side (when the entry gives no az)
 WING_AZ_MIN = 100         # ... an entry az nearer the front than this is moved there
@@ -657,6 +659,17 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if fit is not None:
                 M, ev, cuff = fit
             p.setdefault("rounds", beanie_rounds(M, cuff=cuff, even=ev))
+            pom = p.get("pompom")
+            if pom:
+                # a yarn pompom tied on the crown (face item: wound, tied, cut and trimmed - a fluffy ball, not a
+                # crocheted bobble disc), ~0.55 of the hat's width unless a size in mm is given
+                y = out.get("yarn", {})
+                D = float(pom) if not isinstance(pom, bool) else round(0.55 * M * float(y.get("stitch_mm", 4.0)) / np.pi)
+                existing = {f.get("id") for f in out.get("face", [])}
+                if f"{p['id']}_pompom" not in existing:
+                    out.setdefault("face", []).append({"id": f"{p['id']}_pompom", "type": "pompom", "on": p["id"],
+                                                       "at": {"round": 1, "az": 0}, "size_mm": D,
+                                                       "colour": p.get("pompom_colour", p.get("colour", "black"))})
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             worn_parts.add(p["id"])
@@ -761,6 +774,19 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             around_parts.add(p["id"])
+        elif kind == "foot":
+            # a plump paddle foot (penguin, duck, chick): an oval cup worked from a magic ring to FOOT_REL of the
+            # body's widest round, a few straight rounds, a round of decreases, lightly stuffed and pressed half
+            # flat - a soft cushion the toy stands on, not two layers of fabric pressed into a sliver
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            par = next((q for q in parts if entry is not None and q.get("id") == entry.get("on")), None)
+            from .rounds import counts as _cnt
+            bm = max(_cnt(par["rounds"])) if par is not None and "rounds" in par else 48
+            M = _mult(int(p.get("max") or FOOT_REL * bm), 6, 12)
+            p.setdefault("rounds", ["mr 6", f"inc 6 to {M}", f"even {int(p.get('length', 3))}", f"dec 6 to {M - 6}"])
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "light")
+            p.setdefault("flatten", 0.45)
         elif kind == "dragon_wing":
             # a small bat wing: a half circle reaching WING_REL of the body's radius (the rows asked for are the
             # most it has: 11 rows on a 72-st body made two discs reaching the floor), its curved edge in small
@@ -777,7 +803,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                                    "edging": {"kind": "shell", "k": 5, "every": 6, "where": "curve"}})
             wing_parts.add(p["id"])
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, dragon_wing, bow)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, dragon_wing, bow, foot)")
         for k in PRESET_KEYS:
             if k == "pinch" and "flat" in p:
                 continue
