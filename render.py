@@ -10,9 +10,51 @@ from PIL import Image
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
-# (re-measured 2026-12-07 for v6: the pillowy bead stitch and its softer bump, on the soft-plush studio tent
-# lighting and the PBR Neutral shoulder at exposure 0.46. White yarn's lit front rolls off softly to 0.914.)
-CAL_OUT = np.array([0.008, 0.051, 0.161, 0.272, 0.387, 0.498, 0.611, 0.722, 0.839, 0.914])
+# (re-measured 2026-12-07 on llvmpipe, the server's backend, for the concept-colour pass: exposure 0.56, yarn-lit
+# folds and shadows, the hue-true inverse below. White yarn's lit front is 0.957: a lit cream of the concepts
+# (#f8ebd7) is within reach, and white yarn still keeps its stitch shading. Another backend: cal_out_for.)
+CAL_OUT = np.array([0.0, 0.055, 0.176, 0.298, 0.427, 0.557, 0.690, 0.827, 0.925, 0.957])
+
+
+# the share of a colour's saturation the albedo keeps (measured by calibrate.py on the CHECK yarns)
+CAL_SAT = 0.96
+
+
+def backend_key(gl_renderer: str) -> str:
+    """The name a GL backend's calibration is kept under: every llvmpipe build is one backend (the production
+    server's), a GPU is its own."""
+    g = str(gl_renderer or "")
+    return "llvmpipe" if "llvmpipe" in g.lower() else g
+
+
+def cal_out_for(gl_renderer: str) -> np.ndarray:
+    """The measured curve of this GL backend: CAL_OUT (measured on llvmpipe, what the server renders with) unless
+    calibration.json beside this file has the backend's own (`python -m amikit.calibrate --write` measures and
+    writes it: a GPU shades the same scene a few percent off the software renderer)."""
+    import json
+    from pathlib import Path
+    f = Path(__file__).with_name("calibration.json")
+    try:
+        tab = json.loads(f.read_text(encoding="utf8")).get(backend_key(gl_renderer)) if f.is_file() else None
+    except (OSError, ValueError):
+        tab = None
+    if tab and len(tab) == len(CAL_IN) and all(b >= a for a, b in zip(tab, tab[1:])):
+        return np.asarray(tab, float)
+    return CAL_OUT
+
+
+def calibrated(C, cal_out=None):
+    """Yarn colours (sRGB 0..1, [n x] 3) -> the albedo that renders as them: the inverse of the measured curve, taken
+    at the colour's strongest channel, the other two keeping their ratio to it. Per channel, any channel above the
+    curve's top was clipped while the others were not: a cream lost its red against its green and came out
+    yellow-green, and so did every pale warm yarn, pink and yellow. A colour brighter than white yarn can render
+    comes out as bright as it can be, in its own hue."""
+    C = np.asarray(C, float)
+    m = np.maximum(C.max(axis=-1, keepdims=True), 1e-4)
+    # (yarn lit by yarn in the stitch grooves renders a colour a touch richer than its albedo: taken out here)
+    C = m - (m - C) * CAL_SAT
+    return np.clip(C * (np.interp(m, CAL_OUT if cal_out is None else cal_out, CAL_IN) / m), 0.0, 1.0)
+
 
 _VS = """
 #version 330
@@ -51,7 +93,10 @@ vec3 soft_tone(vec3 c){
   const float d = 1.0 - start;
   float newPeak = 1.0 - d * d / (peak + d - start);
   c *= newPeak / peak;
-  float g = 1.0 - 1.0 / (0.14 * (peak - newPeak) + 1.0);
+  // only what is brighter than lit white yarn (a sheen, a glint) bleaches towards white: a lit yellow or orange
+  // yarn sits on the shoulder too and must keep its colour (bleached from its first step, a butter yellow's
+  // blue rose from 44 to 75 of 255)
+  float g = 1.0 - 1.0 / (0.14 * max(peak - newPeak - 0.5, 0.0) + 1.0);
   return mix(c, vec3(newPeak), g);
 }
 float shadow(){
@@ -116,9 +161,16 @@ void main(){
   vec3 sky = vec3(0.97,0.985,1.0)*0.68; vec3 gnd = vec3(0.97,0.92,0.86)*0.76;   // bright warm cream bounce
   vec3 amb = mix(gnd, sky, N.y*0.5+0.5);
   // soft cozy AO: defines seams and chins cleanly without turning crevices muddy charcoal
-  float ao_amb = pow(ao, 0.92);
-  float ao_key = mix(1.0, ao, 0.16);
-  float ao_fill = mix(1.0, ao, 0.26);
+  // yarn lights yarn: in a fold the light bounces between the two walls, so a pale yarn's folds stay bright and
+  // every yarn's folds go deeper in its own colour, not grey (multi-bounce occlusion, Jimenez et al. 2016). The
+  // concepts show it: the shade of a cream is a richer cream (chroma up by half), never a grey one.
+  vec3 mb_a = 2.0404 * alb - 0.3324, mb_b = -4.7951 * alb + 0.6417, mb_c = 2.7552 * alb + 0.6903;
+  vec3 aoc = max(vec3(ao), ((ao * mb_a + mb_b) * ao + mb_c) * ao);
+  vec3 ao_amb = pow(aoc, vec3(0.92));
+  vec3 ao_key = mix(vec3(1.0), aoc, 0.16);
+  vec3 ao_fill = mix(vec3(1.0), aoc, 0.26);
+  // and a cast shadow on yarn is filled by the lit yarn round it, in that yarn's colour
+  vec3 shc = mix(vec3(sh), vec3(1.0), 0.45 * alb);
   if(v_mat < 0.5 || v_mat > 2.5){
     // soft milk-cotton amigurumi yarn: plump rounded bead stitches with warm self-scattered crevices (richer yarn
     // colour inside stitch grooves, never dark grey/black pits) and generous subsurface-like diffuse wrap.
@@ -128,14 +180,14 @@ void main(){
     vec3 sat_w = 1.0 - alb / mx;
     vec3 cavc = pow(vec3(cav), vec3(1.0) + 0.34 * sat_w);
     // subtle warm interreflection in shaded folds (keeps creases clean yarn chroma rather than muddy grey)
-    vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, ao_amb)), 0.45 * sat_w);
+    vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, pow(ao, 0.92))), 0.45 * sat_w);
     float wrap = 0.58;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+0.68)/1.68, 0.0);
     float ndv = max(dot(N,V), 0.0);
     float crown = (v_mat < 0.5) ? smoothstep(0.32, 0.88, hpx) : 1.0;
     vec3 yalb = alb * yarn_var * (0.978 + 0.044 * fiber);
-    vec3 light = keyc*dk*sh*ao_key + fillc*df*ao_fill + amb*ao_amb;
+    vec3 light = keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb;
     col = yalb * light * cavc * ao_chroma;
     // soft plush fuzz halo: loose cotton fibres catch the studio tent light at grazing angles (warm lifted yarn
     // tint, zero plastic glare)
@@ -412,8 +464,9 @@ class Renderer:
         self.ss = ssaa
         self._eye_spans_new = []
         self.use_calibration = True      # calibrate.py measures the raw transfer curve with this off
+        self.cal_out = cal_out_for(self.ctx.info.get("GL_RENDERER", ""))
         self.bump = 1.0                  # per-pixel stitch relief strength (0 = the mesh's own relief only)
-        self.exposure = 0.46
+        self.exposure = 0.56
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
         self.ctx.enable(moderngl.DEPTH_TEST)
@@ -436,7 +489,7 @@ class Renderer:
                 n_v, n_d = len(p["V"]), int(eye["n_dome"])
                 iris = np.zeros(3) if eye.get("iris") is None else np.asarray(eye["iris"], float)
                 if self.use_calibration:
-                    iris = np.interp(iris, CAL_OUT, CAL_IN)
+                    iris = calibrated(iris, self.cal_out)
                 NB.append(np.tile(iris, (n_v, 1)))
                 UV.append(p["UV"])
                 amp = np.full(n_v, 2.0); amp[:n_d] = float(eye.get("pupil", 1.0)) if eye.get("iris") is not None else 1.0
@@ -481,7 +534,7 @@ class Renderer:
         obj = Mcat < 3.5
         keep = [C[a:b, 0].copy() for a, b in self._eye_spans_new]
         if self.use_calibration:
-            C[obj] = np.interp(C[obj], CAL_OUT, CAL_IN)
+            C[obj] = calibrated(C[obj], self.cal_out)
         for (a, b), k in zip(self._eye_spans_new, keep):
             C[a:b, 0] = k
         self.C = C.astype("f4"); self.H = np.concatenate(H).astype("f4")
