@@ -109,9 +109,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` /
   `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
   `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
-- An open stuffed piece whose last round(s) widen after straight rounds (a skirt: a pillow muzzle's base) is seated
-  following the parent's curve (as `seat: "curve"`) without being told: the rounds say it, so the written pattern
-  alone gives the same model.
+- An open stuffed piece whose last round(s) widen after straight rounds, or whose last two rounds widen faster
+  than the ones before (a skirt: a soft muzzle's base), is seated following the parent's curve (as
+  `seat: "curve"`) without being told, and its rim is eased onto the parent over as many rounds as the far side
+  of the rim has to reach (up to 45 % of the piece, instead of `conform_span` 1.6: no lip folded under a muzzle
+  sewn low on a round head): the rounds say it, so the written pattern alone gives the same model.
 - `dish` 0..1 (unstuffed cups, open or closed): the cup is pressed along its axis — the magic ring becomes the centre
   of a concave front face (rounds up to the first widest round lie as a disc), the rounds after it roll back into a
   thick rounded rim (at least two layers + the fold; more rounds at full width = a fatter rim) and lie behind as a
@@ -131,9 +133,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   two crown increases every other round), an upper band 6 (cheeks >= 0.75: 12) stitches narrower than the widest
   round, the cheek increases below it, the cheek band, then -6 every round — the widest round sits ~0.6 of the way
   down, not in the middle. Every change is a real increase / decrease round of the pattern.
-  `{"preset": "muzzle", "max": 22, "length": 9, "chain": 5}` — a soft pillow muzzle (`presets.snout_rounds`): a
-  chain-oval tip whose increases thin out (a cushion end, not a flat lid), straight rounds at `max`, a skirt of two
-  widening rounds (+14 %) sewn `seat: "curve"` so the base spreads into the cheeks (`"flare": false` = no skirt).
+  `{"preset": "muzzle", "max": 22, "length": 9, "chain": 5}` — a soft cone muzzle (`presets.snout_rounds`): a
+  chain-oval tip whose increases thin out (a cushion end, not a flat lid) up to ~3/4 of the width, a body that
+  widens a little every round up to `max` - 2 (a taper: no tube, no ball on a neck), a skirt of two rounds that
+  widen faster (to ~1.17 x `max`) sewn `seat: "curve"` so the base runs out into the cheeks (`"flare": false` =
+  a cushion tip and straight rounds, no skirt).
   `{"preset": "ear", "kind": "upright", "max": 27, "length": 14}` — a standing ear with a soft round tip
   (`presets.soft_ear_rounds`: stitches ~ rounds^0.7, a rounded leaf — not a spike, not a square paddle), spoon 0.36,
   cup 0.78, sewn `seat: "curve"`.
@@ -308,7 +312,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   normal), `cup` (mm, edge discs: the rim comes forward), `front` (see `bend`).
 - The front reference of a piece is the toy's front, turning smoothly into "up" as the piece points forward or
   back; az 0 is that reference. On the right copy of a pair every az is the mirror image of the left copy's.
-- `conform` (default true for open pieces) / `conform_span` (rounds blended onto the parent, 1.6) /
+- `conform` (default true for open pieces) / `conform_span` (rounds blended onto the parent, 1.6; a flared rim: as many as its reach needs) /
   `conform_parent` (an open parent rim follows a child pressed onto it, e.g. a body's neck onto the head).
 
 ### No-sew: pieces crocheted into the parent's rounds — toy key `construction`, entry key `join`

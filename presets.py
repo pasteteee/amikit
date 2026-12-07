@@ -143,35 +143,72 @@ def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
 
 
 def snout_rounds(w, length=None, chain=4, flare=True):
-    """A sewn-on muzzle from its tip to its open seam (v6): a soft pillow, not a tube stuck on the face.
+    """A sewn-on muzzle from its tip to its open seam (v6): a soft cone that grows out of the face, not a tube
+    (or a ball on a neck) stuck onto it.
 
-    - a chain-oval tip whose increases thin out (+6, then smaller steps: a round cushion end, not a flat lid);
-    - straight rounds at `w` - 2 stitches (`w`: the muzzle's nominal width);
-    - `flare`: the last two rounds widen by ~14 % (a skirt): sewn following the head's curve, the base spreads
-      into the cheeks instead of meeting them at a right angle. The seam is w + 1..3 stitches round.
+    - a chain-oval tip whose increases thin out (+6, then smaller steps: a round cushion end, not a flat lid),
+      up to ~3/4 of the body's width;
+    - a body that keeps widening a little every round up to `w` - 2 (`w`: the muzzle's nominal width): a taper, so the
+      tip is slimmer than the base and no run of equal rounds bulges into a barrel between two grooves;
+    - `flare`: the last two rounds widen faster, to ~1.17 x `w` (a skirt): sewn following the head's curve, the
+      base spreads into the cheeks and the muzzle's side runs into the face in one line instead of meeting it at
+      a right angle.
 
-    `length`: the rounds in all (default: the tip, two straight rounds and the skirt)."""
+    `length`: the rounds in all (default: the tip, three body rounds and the skirt). Without `flare`: the cushion
+    tip and straight rounds at `w` (a plain pad)."""
     n0 = 2 * int(chain)
     w = max(n0 + 4, int(w))
-    if flare and w - 2 >= n0 + 4:
-        w -= 2                    # (the skirt is shared: the pillow a touch slimmer, the seam a touch wider than w)
-    steps, n, k = [f"ch {int(chain)}"], n0, 1
-    while n < w:
-        g = w - n
-        n += 6 if g >= 10 else max(2, min(g, 2 * int(round(0.3 * g))))
-        steps.append(str(n))
-        k += 1
-    f = max(3, int(round(0.14 * w))) if flare else 0
-    n_fl = 0 if not f else 2
-    even = max(1, (int(length) if length else k + 2 + n_fl) - k - n_fl)
-    if f and length and int(length) - k < 3:
-        n_fl, even = 1, max(0, int(length) - k - 1)       # a short pad: one skirt round
-    if even:
-        steps.append(f"even {even}")
+    if not flare:
+        steps, n, k = [f"ch {int(chain)}"], n0, 1
+        while n < w:
+            g = w - n
+            n += 6 if g >= 10 else max(2, min(g, 2 * int(round(0.3 * g))))
+            steps.append(str(n))
+            k += 1
+        steps.append(f"even {max(1, (int(length) if length else k + 2) - k)}")
+        return steps
+    if w - 2 >= n0 + 4:
+        w -= 2                    # (the skirt is shared: the body a touch slimmer, the seam wider than w)
+    # the tip: +6 while far from ~3/4 of the width, then one smaller step (a plump cushion, not a point)
+    top = max(n0 + 2, int(round(0.78 * w / 2.0)) * 2)
+    cnt = [n0]
+    while cnt[-1] < top:
+        g = top - cnt[-1]
+        cnt.append(cnt[-1] + (6 if g >= 8 else max(2, g // 2 * 2)))
+    k = len(cnt)
+    L = int(length) if length else k + 5
+    n_fl = 2 if L - k >= 3 else (1 if L - k >= 1 else 0)
+    body = max(0, L - k - n_fl)
+    while body == 0 and len(cnt) > 2 and L - (len(cnt) - 1) - n_fl >= 1:
+        cnt.pop()                     # (a short pad: the tip gives a round to the body)
+        body = L - len(cnt) - n_fl
+    k = len(cnt)
+    # the body: from the tip's last round up to w in equal steps (never narrower than the round before)
+    for i in range(1, body + 1):
+        n = cnt[k - 1] + (w - cnt[k - 1]) * i / float(body)
+        cnt.append(max(cnt[-1], int(round(n))))
+    if body:
+        cnt[-1] = max(cnt[-1], w)
+    base = max(w, cnt[-1])
+    f = max(5, int(round(0.27 * base)))
+    if body >= 2:
+        f = max(f, 2 * (cnt[-1] - cnt[-2] + 1))       # (the skirt always widens faster than the body before it)
+    f = max(4, min(f, int(1.2 * (base + 2) + 1) - base))   # (... and stays a skirt, not a brim)
     if n_fl == 2:
-        steps += [str(w + f // 2), str(w + f)]
+        cnt += [base + f // 2, base + f]
     elif n_fl == 1:
-        steps.append(str(w + f))
+        cnt.append(base + max(3, f // 2))
+    steps, i = [f"ch {int(chain)}"], 1
+    while i < len(cnt):
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1]:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
     return steps
 
 
@@ -224,7 +261,7 @@ def reshape(part, factor=1.0):
                 # flared piece are no measure of it)
                 w = max(2 * ch + 4, int(round(float(soft["w"]) * float(factor) / 2.0)) * 2)
             else:
-                w = int(round(max(c) / 1.14 / 2.0)) * 2 + 2 if c[-1] > c[-2] else max(c)
+                w = int(round(max(c) / 1.17 / 2.0)) * 2 if c[-1] > c[-2] else max(c)
             new = snout_rounds(w, len(c), ch)
             part["soft"] = {"form": "muzzle", "w": w}
         else:
