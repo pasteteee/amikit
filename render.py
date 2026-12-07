@@ -10,9 +10,9 @@ from PIL import Image
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
-# (re-measured 2026-12-07 for the soft-plush studio tent lighting, braided plump stitches and PBR Neutral shoulder
-# at exposure 0.46: clean linear response through shadows & midtones, rolling off softly to 0.918 for white yarn.)
-CAL_OUT = np.array([0.008, 0.051, 0.162, 0.276, 0.392, 0.506, 0.618, 0.732, 0.850, 0.918])
+# (re-measured 2026-12-07 for v6: the pillowy bead stitch and its softer bump, on the soft-plush studio tent
+# lighting and the PBR Neutral shoulder at exposure 0.46. White yarn's lit front rolls off softly to 0.913.)
+CAL_OUT = np.array([0.008, 0.050, 0.160, 0.270, 0.384, 0.495, 0.608, 0.719, 0.838, 0.913])
 
 _VS = """
 #version 330
@@ -85,8 +85,8 @@ void main(){
   float fiber = 0.5;
   float detail = 0.0;
   if(v_amp > 0.0 && v_mat < 0.5){
-    // per-pixel hand-crocheted single crochet: a plump V of two twisted yarn legs and the top loop, deep
-    // holes between the stitches, every stitch a little different
+    // per-pixel hand-crocheted single crochet: a pillowy bead of two fat twisted legs, rounds interlocking, a
+    // soft dimple at each foot, every stitch a little different
     vec2 fw = fwidth(v_uv);
     // far away (a stitch under ~3 px) the relief fades to its average, so distant views neither shimmer nor
     // change brightness
@@ -95,7 +95,7 @@ void main(){
     hpx = mix(0.67, sy.x, detail);
     yarn_var = mix(1.0, sy.y * (0.95 + 0.05 * sy.w), detail);
     fiber = sy.z;
-    N = bump_normal(normalize(v_nb), v_amp * 1.05 * (hpx - 0.52));
+    N = bump_normal(normalize(v_nb), v_amp * 0.93 * (hpx - 0.52));
   } else if(v_mat > 1.5 && v_mat < 2.5){
     // embroidery floss: two plies twisted round the strand (v_uv = mm along the strand, angle round it)
     float tw = 0.5 + 0.5 * cos(2.0 * v_uv.y + v_uv.x * 5.2);
@@ -142,12 +142,48 @@ void main(){
     float fres = pow(1.0 - ndv, 2.2);
     vec3 fuzz_col = yalb * 1.16 + vec3(0.075, 0.068, 0.056);
     float lit = 0.46 + 0.54 * dk * sh;
-    col += fuzz_col * fres * (0.25 + 0.08 * fiber) * (0.42 + 0.58 * crown) * ao_amb * lit;
+    col += fuzz_col * fres * (0.30 + 0.09 * fiber) * (0.42 + 0.58 * crown) * ao_amb * lit;
     float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.4) * pow(1.0 - ndv, 2.3);
     col += fuzz_col * rim * rimc * 0.44 * ao;
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
     col += yalb * keyc * 0.028 * pow(max(dot(N,H),0.0), 7.5) * crown * sh * ao_key;
+  } else if(v_mat < 1.5 && v_amp > 1.5){
+    // a catchlight on a safety eye: the soft box itself, pure white whatever the light does (never grey)
+    frag = vec4(1.0, 1.0, 1.0, 1.0);
+    return;
+  } else if(v_mat < 1.5 && v_amp > 0.0){
+    // a safety eye's lens (toy._eye): a deep velvet-black pupil, a thin warm ring of iris that glows in its lower
+    // half (a glass dome throws the key light down through itself), a fine dark limbus at the very rim.
+    // v_uv = the gaze plane (0 at the pupil's centre, 1 at the nearest rim), v_amp = the pupil's share.
+    float er = length(v_uv);
+    float pw = max(fwidth(er), 0.004);
+    vec3 iris_c = pow(to_lin(v_nb), vec3(0.80)) * 1.25;        // (glass over it: richer and lighter than the bare colour)
+    float has_iris = step(v_amp, 0.995);
+    float rho = v_col.r;
+    float ring = smoothstep(v_amp - pw, v_amp + pw + 0.015, er) * (1.0 - smoothstep(0.955, 0.975, rho)) * has_iris;
+    float ang = atan(v_uv.y, v_uv.x);
+    float low = clamp(0.5 - 0.5 * v_uv.y / max(er, 1e-4), 0.0, 1.0);            // 1 at the bottom of the ring
+    float fib = 0.86 + 0.28 * vnoise(vec2(ang * 16.0, er * 5.0));
+    float limb = 1.0 - 0.70 * smoothstep(0.84, 0.965, rho);
+    float inner = 0.55 + 0.45 * smoothstep(v_amp, v_amp + 0.10, er);            // the pupil's soft shadow on the ring
+    float glow = 0.62 + 1.25 * pow(low, 1.8);
+    vec3 ring_c = iris_c * fib * limb * inner * glow * vec3(1.07, 1.0, 0.90) + iris_c * vec3(1.0, 0.82, 0.55) * 0.30 * pow(low, 3.0) * limb;
+    // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
+    float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
+    vec3 base = mix(vec3(0.0035, 0.0032, 0.0030), ring_c, ring) + vec3(0.050, 0.026, 0.012) * bead;
+    float dk = max(dot(N,key_dir),0.0);
+    col = base * (keyc * (0.36 + 0.30 * dk) * mix(0.8, 1.0, sh) + amb * 0.9) * mix(0.75, 1.0, ao);
+    vec3 R = reflect(-V, N);
+    float fr = pow(1.0-max(dot(N,V),0.0),5.0);
+    // with drawn catchlights the lens mirrors the room only softly (a third glint beside the two reads as noise);
+    // without them the key soft box is its catchlight
+    float rk = max(dot(R,key_dir),0.0);
+    float spec = (1.0 - v_h) * (smoothstep(0.978, 0.991, rk)*5.8*sh + pow(rk, 46.0)*0.38*sh);
+    vec3 room = mix(gnd*1.1, sky*1.45, smoothstep(-0.15, 0.35, R.y)) * (0.58 + 0.42*smoothstep(0.0, 0.12, abs(R.y)));
+    col += vec3(1.0,0.99,0.97)*spec + room*(0.020 + 0.34*fr)*mix(1.0, ao, 0.45);
+    // a soft sheen across the top of the dome: the big soft box seen wide and dim in the glass
+    col += vec3(1.0,0.98,0.95) * 0.05 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 6.0) * sh;
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
     float dk = max(dot(N,key_dir),0.0);
@@ -242,81 +278,72 @@ float vnoise(vec2 p){
   float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
-// One strand of yarn from a to b, a round cord of radius rad (stitch units): its dome height 0..1, and where
-// the point is along it (s 0..1) and across it (ac -1..1) for the ply twist.
+// One strand of yarn from a to b, a soft round cord of radius rad (stitch units): its pillow height 0..1 (full
+// in the middle, a soft shoulder, no hard wall at its edge), and where the point is along it (s 0..1) and
+// across it (ac -1..1) for the ply twist.
 float yarn_leg(vec2 p, vec2 a, vec2 b, float rad, out float s, out float ac){
   vec2 d = b - a; vec2 q = p - a;
   s = clamp(dot(q, d) / dot(d, d), 0.0, 1.0);
   vec2 r = q - s * d;
   ac = dot(r, normalize(vec2(-d.y, d.x))) / rad;
   float t2 = dot(r, r) / (rad * rad);
-  return t2 < 1.0 ? pow(1.0 - t2, 0.48) : 0.0;
+  return t2 < 1.0 ? pow(1.0 - t2, 0.66) : 0.0;
 }
-// A plump, organic hand-crocheted single crochet stitch: two chubby twisted V-legs that interlock down into the
-// previous round and open softly into a braided, slightly slanted top chain, leaving natural rounded dimples
-// between stitches and inside the V (never a straight waffle grid, never sharp black burlap pits).
+// the higher of two heights, their meeting line rounded over k (two strands pressed together, not a knife cut)
+float smax(float a, float b, float k){
+  float t = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+  return mix(b, a, t) + k * t * (1.0 - t);
+}
+// A plump hand-crocheted single crochet as it looks on a soft toy: one pillowy bead. Two fat legs start pressed
+// together at the foot and open to the shoulders, where they round into each other and tuck under the feet of
+// the round above, so rounds interlock instead of lying as stripes with a groove between them. What is left
+// between stitches is a small soft dimple at each foot - no triangular teeth, no pits.
 // uv = (stitches along the round, rounds). Neighbour stitches & adjacent rows are evaluated for smooth interlocking.
 // Returns (height 0..1, tone of this stitch, fibre grain 0..1, ply 0..1 = on a ply's crown).
 vec4 stitch_yarn(vec2 uv){
   float row0 = floor(uv.y);
   float y0 = clamp(fract(uv.y + 1e-4), 0.0, 1.0);
-  float h = 0.0, tone = 1.0, ply = 0.5, fib = 0.5;
+  float h = 0.0, tone = 1.0, ply = 0.5, fib = 0.5, top = 0.0;
   for(int dr = -1; dr <= 1; dr++){
     float row = row0 + float(dr);
     float y = y0 - float(dr);
-    if(y < -0.35 || y > 1.35) continue;
+    if(y < -0.45 || y > 1.60) continue;
     for(int k = -1; k <= 1; k++){
       vec2 id = vec2(floor(uv.x) + float(k), row);
-      // organic hand-made charm: slight per-stitch offset, vertical drift, lean, height and tone
+      // hand-made charm: slight per-stitch offset, vertical drift, lean, height and tone
       float r1 = hash21(id) - 0.5;
       float r2 = hash21(id + vec2(19.7, 7.3)) - 0.5;
       float r3 = hash21(id + vec2(3.1, 41.9)) - 0.5;
       float x = uv.x - id.x;
-      float jx = r1 * 0.045, jy = r2 * 0.025, lean = 0.04 + r2 * 0.045, hs = 1.0 + r3 * 0.045;
+      float jx = r1 * 0.040, jy = r2 * 0.022, lean = 0.03 + r2 * 0.040, hs = 1.0 + r3 * 0.040;
+      float hst = 0.0, pl = 0.5, fb = 0.5;
       for(int j = 0; j < 2; j++){
         float sg = (j == 0) ? -1.0 : 1.0;
-        // plump V-legs: hug close at the bottom foot (interlocking gently) and fan softly to the upper shoulders
-        vec2 a = vec2(0.5 + jx + sg * 0.075, 0.08 + jy);
-        vec2 b = vec2(0.5 + jx + sg * 0.315 + lean, 0.72 + jy + r3 * 0.02);
+        vec2 a = vec2(0.5 + jx + sg * 0.095, 0.10 + jy);
+        vec2 b = vec2(0.5 + jx + sg * 0.305 + lean, 0.92 + jy + r3 * 0.02);
         float s, ac;
-        float e = yarn_leg(vec2(x, y), a, b, 0.265, s, ac);
+        float e = yarn_leg(vec2(x, y), a, b, 0.275, s, ac);
         if(e <= 0.0) continue;
-        // silky 3-ply cotton twist curving along the yarn leg
-        float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 2.5 + ac * 0.45 + r1 * 3.0));
-        float hh = e * (0.82 + 0.18 * sin(3.14159265 * s)) * hs * ((j == 1) ? 1.0 : 0.94) * (0.91 + 0.09 * tw);
-        if(hh > h){
-          h = hh; ply = tw;
-          tone = 1.0 + r1 * 0.030 + r2 * 0.014;
-          fib = vnoise(vec2(s * 11.0 + id.x * 3.1, ac * 3.5 + id.y * 5.7));
-        }
+        // soft 3-ply cotton twist along the leg
+        float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 3.0 + ac * 0.42 + r1 * 3.0));
+        // (fullest at the belly of the leg, dipping under the next round at its top)
+        float hh = e * (0.74 + 0.26 * sin(3.14159265 * min(s * 1.30, 1.0))) * hs * ((j == 1) ? 1.0 : 0.96) * (0.90 + 0.10 * tw);
+        if(hh > hst){ pl = tw; fb = vnoise(vec2(s * 11.0 + id.x * 3.1, ac * 3.5 + id.y * 5.7)); }
+        hst = (hst > 0.0) ? smax(hst, hh, 0.07) : hh;
       }
-      // slanted braided top-chain strand hugging the top of the V: breaks straight row lines into organic crochet
-      {
-        float s, ac;
-        vec2 ca = vec2(0.15 + jx, 0.77 + jy);
-        vec2 cb = vec2(0.86 + jx + lean * 0.4, 0.90 + jy);
-        float ec = yarn_leg(vec2(x, y), ca, cb, 0.185, s, ac);
-        if(ec > 0.0){
-          float tw = 0.5 + 0.5 * cos(6.2831853 * (s * 2.6 + ac * 0.45 + r2 * 3.0));
-          float hc = 0.86 * ec * (0.85 + 0.15 * sin(3.14159265 * s)) * hs * (0.91 + 0.09 * tw);
-          if(hc > h){
-            h = hc; ply = tw;
-            tone = 1.0 + r1 * 0.024;
-            fib = vnoise(vec2(s * 11.0 + id.x * 2.7, ac * 3.5 + id.y * 5.3));
-          }
-        }
-      }
+      if(hst <= 0.0) continue;
+      // the round above lies over this one's shoulders: a stitch of the row below yields to the feet over it
+      float over = (dr < 0) ? 0.88 : 1.0;
+      hst *= over;
+      if(hst > top){ top = hst; ply = pl; fib = fb; tone = 1.0 + r1 * 0.030 + r2 * 0.014; }
+      h = (h > 0.0) ? smax(h, hst, 0.10) : hst;
     }
   }
-  // snug inner post inside the V and cozy yarn backing in the rounded stitch dimples (never harsh black pits)
+  // between the beads the fabric's own yarn shows, close under them: a shallow warm dimple, never a hole
   {
-    float t = (y0 - 0.46) / 0.24;
-    float e = max(1.0 - t * t, 0.0);
-    float tw = 0.5 + 0.5 * cos(6.2831853 * (uv.x * 2.8 + t * 0.45 + row0 * 0.37));
-    float post = 0.46 * pow(e, 0.55) * (0.91 + 0.09 * tw);
-    float back = 0.22 + 0.07 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
-    float fl = max(post, back);
-    if(fl > h){ h = fl; ply = tw; fib = vnoise(vec2(uv.x * 11.0 + 7.0, t * 4.0 + row0 * 3.3)); tone = 0.985; }
+    float back = 0.30 + 0.07 * vnoise(vec2(uv.x * 5.0 + row0 * 1.7, uv.y * 4.5));
+    if(back > h){ ply = 0.5; fib = vnoise(vec2(uv.x * 11.0 + 7.0, uv.y * 4.0 + row0 * 3.3)); tone = 0.985; }
+    h = smax(h, back, 0.10);
   }
   h = clamp(h + (fib - 0.5) * 0.025 * step(0.001, h), 0.0, 1.0);
   return vec4(h, tone, fib, ply);
@@ -384,6 +411,7 @@ class Renderer:
         self.ctx = moderngl.create_standalone_context()
         self.size = size
         self.ss = ssaa
+        self._eye_spans_new = []
         self.use_calibration = True      # calibrate.py measures the raw transfer curve with this off
         self.bump = 1.0                  # per-pixel stitch relief strength (0 = the mesh's own relief only)
         self.exposure = 0.46
@@ -394,12 +422,31 @@ class Renderer:
     # scene ------------------------------------------------------------------------------------------------
     def set_scene(self, parts, floor=True, ao_dirs=96):
         V = []; N = []; C = []; H = []; M = []; F = []; off = 0
+        self._eye_spans_new = []
         NB = []; UV = []; AMP = []
         for p in parts:
             V.append(p["V"]); N.append(p["N"]); C.append(p["C"]); H.append(p["H"])
             M.append(np.full(len(p["V"]), float(p["mat"]))); F.append(p["F"] + off); off += len(p["V"])
             # per-pixel stitch relief (yarn pieces made by toy._mesh_piece): base normal, stitch coords, amplitude
             nb = p.get("NB")
+            eye = p.get("EYE")
+            if eye is not None:
+                # a safety eye (toy._eye): the lens picture is drawn per pixel. Its attributes ride in the slots a
+                # plastic mesh does not use: in_nb = the iris colour, in_uv = the gaze-plane coordinates,
+                # in_amp = the pupil's share (1 = a plain black bead), 2 on the glints; in_h = 1 with glints
+                n_v, n_d = len(p["V"]), int(eye["n_dome"])
+                iris = np.zeros(3) if eye.get("iris") is None else np.asarray(eye["iris"], float)
+                if self.use_calibration:
+                    iris = np.interp(iris, CAL_OUT, CAL_IN)
+                NB.append(np.tile(iris, (n_v, 1)))
+                UV.append(p["UV"])
+                amp = np.full(n_v, 2.0); amp[:n_d] = float(eye.get("pupil", 1.0)) if eye.get("iris") is not None else 1.0
+                AMP.append(amp)
+                H[-1] = np.full(n_v, 1.0 if eye.get("glints") else 0.0)
+                # (in_col.r of the dome = its own radial coordinate, 0 at the dome's centre .. 1 at its rim)
+                cc = np.array(C[-1], float); cc[:n_d, 0] = eye["rho"]; C[-1] = cc
+                self._eye_spans_new.append((off - n_v, off - n_v + n_d))
+                continue
             NB.append(nb if nb is not None else p["N"])
             UV.append(p["UV"] if (nb is not None and "UV" in p) else np.zeros((len(p["V"]), 2)))
             AMP.append(p["AMP"] * self.bump if (nb is not None and "AMP" in p) else np.zeros(len(p["V"])))
@@ -433,8 +480,11 @@ class Renderer:
         # studio's ambient and sheen; applied to everything but the floor
         Mcat = np.concatenate(M)
         obj = Mcat < 3.5
+        keep = [C[a:b, 0].copy() for a, b in self._eye_spans_new]
         if self.use_calibration:
             C[obj] = np.interp(C[obj], CAL_OUT, CAL_IN)
+        for (a, b), k in zip(self._eye_spans_new, keep):
+            C[a:b, 0] = k
         self.C = C.astype("f4"); self.H = np.concatenate(H).astype("f4")
         self.M = np.concatenate(M).astype("f4"); self.F = np.concatenate(F).astype("i4")
         self.n_obj = n_obj
