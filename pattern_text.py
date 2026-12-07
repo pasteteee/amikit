@@ -1198,6 +1198,9 @@ def pattern_model(toy):
             motif = {"kind": pdef.kind, "params": dict(pdef.m), "size": [round(a_, 0), round(b_, 0)],
                      "rows_turned": any(k == "turn" for r in pdef.rows for k, _ in r["pre"]),
                      "sew": pdef.sew}
+            rb_ = next((q.get("ribs") for q in toy.spec.get("parts", []) if q.get("id") == pid), None)
+            if rb_:
+                motif["ribs"] = dict(rb_)
             edge_n = 0
         size = {"diameter": round(2 * pdef.max_radius(), 0),
                 "length": round(float(pdef.zb.max() - pdef.zb.min()), 0)}
@@ -1423,6 +1426,9 @@ def pattern_model(toy):
                     st["drape_over"] = True
                 if e.get("thick"):
                     st["thick"] = float(e["thick"]) if e["thick"] is not True else 1.0
+                if e.get("hang"):
+                    st["hang"] = e["hang"]
+                    st["hang_pid"] = toy.inst[e["hang"]].p.id
             if e.get("anchor") in ("eyes", "eye"):
                 st["anchor"] = e["anchor"]
             at = e.get("_at", at)
@@ -2403,13 +2409,93 @@ MOTIF_SEW_EN = {("triangle", "base"): "its foundation chain (the longest straigh
                 ("leaf", "base"): "its base (the end with 3 sc in one chain)",
                 ("half_circle", "base"): "its straight edge (the row ends)",
                 ("crescent", "base"): "the middle of its inner (chain) edge",
-                ("petal", "base"): "its narrow base (where the round starts and is joined)"}
+                ("petal", "base"): "its narrow base (where the round starts and is joined)",
+                ("folded_leaf", "base"): "its pinched base (the folded end with 3 sc in one chain)",
+                ("bat_wing", "base"): "its inner straight edge (the row ends next to the 'sl st' end of the last row)",
+                ("heart", "notch"): "its notch (the dip between the two lobes), point outward",
+                ("heart", "base"): "its point"}
 MOTIF_SEW_RU = {("triangle", "base"): "начальной цепочкой (самым длинным прямым краем)",
                 ("triangle", "side"): "прямой стороной (краями рядов без убавок)",
                 ("leaf", "base"): "основанием (концом, где 3 сбн в одну петлю)",
                 ("half_circle", "base"): "прямым краем (краями рядов)",
                 ("crescent", "base"): "серединой внутреннего края (по цепочке)",
-                ("petal", "base"): "узким основанием (там, где ряд начинается и замыкается)"}
+                ("petal", "base"): "узким основанием (там, где ряд начинается и замыкается)",
+                ("folded_leaf", "base"): "прищипнутым основанием (сложенным концом, где 3 сбн в одну петлю)",
+                ("bat_wing", "base"): "внутренним прямым краем (краями рядов у конца последнего ряда, где сс)",
+                ("heart", "notch"): "выемкой (ложбинкой между двумя долями), остриём наружу",
+                ("heart", "base"): "остриём"}
+
+
+def _motif_extra(part, model, lang):
+    """What a shaped flat piece needs besides its rows: the second layer of a double leaf and its fold (a folded
+    leaf ear), the ribs of a wing. The exact values ride in HTML comments (read back by amikit/reverse.py)."""
+    ru = lang == "ru"
+    mo = part["motif"]
+    m = mo["params"]
+    L = []
+    rows = part["rounds"]
+    if mo["kind"] == "folded_leaf":
+        nb = sum(1 for r in rows if r["round"] > 1)
+        back = ([r["change_to"] for r in rows if r["change_to"]] or [part["colour"]])[-1]   # the border's colour
+        c_back = yarn_ru(back) if ru else colour_word(back, "en")
+        if int(m.get("layers", 1) or 1) == 2:
+            L.append("")
+            if ru:
+                L.append(f"Второй слой (изнанка листика): {c_back} свяжите ещё один такой же круг 1 и не обрывайте "
+                         f"нить. Сложите два листика изнаночными сторонами друг к другу (цветной — к себе) и "
+                         + (f"круги 2–{nb + 1}" if nb > 1 else "круг 2")
+                         + " вяжите сразу через оба слоя, вводя крючок под петли обоих листиков: получится пухлый "
+                           "двойной ободок по краю.")
+            else:
+                L.append(f"Second layer (the back of the leaf): with {c_back} make one more round 1 exactly like it "
+                         f"and do not cut the yarn. Hold the two leaves wrong sides together (the coloured one "
+                         f"facing you) and work "
+                         + (f"rounds 2–{nb + 1}" if nb > 1 else "round 2")
+                         + " through both layers at once, inserting the hook under the loops of both leaves: this "
+                           "makes the plump double rim.")
+        fold = float(m.get("fold", 0.78)); cup = float(m.get("cup", 0.5))
+        hid = (f"<!-- fold {fold:g} cup {cup:g} layers {int(m.get('layers', 1) or 1)} -->")
+        pct = int(round(fold * 100))
+        L.append("")
+        if ru:
+            L.append(f"Складка: сложите нижние края листа внутрь навстречу друг другу (кульком, цветной стороной "
+                     f"внутрь), так чтобы у основания они почти сошлись — примерно на {pct} % пути до смыкания; "
+                     f"кончик оставьте раскрытым и острым. Прищипните основание и закрепите складку 2–3 стежками; "
+                     f"этим основанием ушко пришивается к голове.{hid}")
+        else:
+            L.append(f"Fold: fold the lower side edges of the leaf inward toward each other (like a cone, coloured "
+                     f"side inside) until they almost meet at the base — about {pct}% of the way to closing; leave "
+                     f"the tip open and pointed. Pinch the base and fix the fold with 2–3 stitches; the ear is sewn "
+                     f"to the head by this pinched base.{hid}")
+    rb = mo.get("ribs")
+    if rb:
+        col = rb.get("colour", "main")
+        c_ru = yarn_ru(col) if ru else None
+        c_en = colour_word(col, "en")
+        nf = int(m.get("fingers", 3) or 3)
+        arm = bool(rb.get("arm")); edge = rb.get("edge", True)
+        hid = (f"<!-- ribs colour {str(col).replace(' ', '_')} edge {int(bool(edge))} arm {int(arm)} "
+               f"thick {float(rb.get('thickness_mm', 2.6)):g} -->")
+        L.append("")
+        if ru:
+            where = ("вдоль обоих прямых краёв веера (плечо — от тела к суставу, и передняя кромка — от сустава к "
+                     "первому пальцу)" if arm else "вдоль верхнего прямого края (передней кромки)")
+            L.append(f"Рёбра (по готовому мотиву, {c_ru}): проложите рельефные шнуры поверхностными соединительными "
+                     f"столбиками (или пришейте цепочку из в.п.) от кольца амигуруми — это «сустав» — к каждому "
+                     f"острому кончику края ({nf} "
+                     f"{_plural_ru(nf, 'ребро', 'ребра', 'рёбер')})"
+                     + (f", и такой же шнур, чуть толще, — {where}" if edge else "")
+                     + f". Рёбра видны с обеих сторон перепонки.{hid}")
+        else:
+            where = ("along both straight edges of the fan (the arm, from the body to the joint, and the leading "
+                     "edge, from the joint to the first finger)" if arm else
+                     "along the upper straight edge (the leading edge)")
+            L.append(f"Ribs (on the finished motif, with {c_en}): work raised cords of surface slip stitch (or sew "
+                     f"on a chain) from the magic ring — the joint — out to every pointed tip of the edge "
+                     f"({nf} rib{'' if nf == 1 else 's'})"
+                     + (f", and one more, a little thicker, {where}" if edge else "")
+                     + f". The ribs show on both sides of the membrane.{hid}")
+    return L
 
 
 def _motif_section(part, model, lang, head, usage_line):
@@ -2423,15 +2509,18 @@ def _motif_section(part, model, lang, head, usage_line):
     a, b = mo["size"]
     nr = len(part["rounds"])
     turned = mo["rows_turned"]
+    two = int(mo["params"].get("layers", 1) or 1) == 2
+    lay_ru = "два слоя полотна, соединённые обвязкой" if two else "один слой полотна"
+    lay_en = "two layers of fabric joined by the border" if two else "one layer of fabric"
     if ru:
         how = "поворотными рядами" if turned else "по кругу"
-        L.append(f"Плоский мотив — {KIND_RU[mo['kind']]} (вяжется {how}, один слой полотна), ≈ "
+        L.append(f"Плоский мотив — {KIND_RU[mo['kind']]} (вяжется {how}, {lay_ru}), ≈ "
                  f"{_num(a / 10, lang)} × {_num(b / 10, lang)} см; {nr} {_plural_ru(nr, 'ряд', 'ряда', 'рядов')}.")
     else:
         how = "in turned rows" if turned else "in rounds"
         nm = mo["kind"].replace("_", " ")
         extra = "" if KIND_EN[mo["kind"]] == nm else KIND_EN[mo["kind"]] + ", "
-        L.append(f"Flat motif — {nm} ({extra}worked {how}, one layer of fabric), about {_num(a / 10, lang)} × "
+        L.append(f"Flat motif — {nm} ({extra}worked {how}, {lay_en}), about {_num(a / 10, lang)} × "
                  f"{_num(b / 10, lang)} cm; {nr} row{'' if nr == 1 else 's'}.")
     if mo["params"].get("point_up"):
         L[-1] += (" Пришивается углом вверх." if ru else " It is sewn on with a corner at the top.")
@@ -2448,6 +2537,7 @@ def _motif_section(part, model, lang, head, usage_line):
                ("Row" if r["motif_label"] == "row" else "Round"))
         pre = ((f"{c0} " if ru else f"with {c0}: ") if r["round"] == 1 else "")
         L.append(f"{lab} {r['round']}: {pre}{r['text_' + lang]} ({r['n']})")
+    L += _motif_extra(part, model, lang)
     L.append("")
     if ru:
         L.append("Закрепите нить, оставив длинный конец (~30 см) для пришивания. Не набивайте. Спрячьте начальный "
@@ -3176,7 +3266,23 @@ def _assembly(model, lang):
             elif st.get("anchor") == "eye":
                 s += ("Деталь кладётся вокруг глазка своей стороны. " if ru else
                       "The piece goes around the eye on its side. ")
-            if st.get("drape"):
+            if st.get("drape") and st.get("hang"):
+                bname = part_name(st["hang_pid"], "ru" if ru else "en")
+                hid_d = f"<!-- drape_ext hang 1 thick {float(st.get('thick') or 0):g} -->"
+                s += (f"Это продолжение ободка: приложите верхний край (начальную цепочку) к нижнему краю детали "
+                      f"«{bname}» спереди, серединой к центру переда, и пришейте петля в петлю по всей ширине "
+                      f"края — без зазора. Мотив свободно свисает от ободка вниз и ложится по изгибу груди, не "
+                      f"растягиваясь; уголки верхнего края не оттягивайте в стороны.{hid_d} " if ru else
+                      f"It continues the band: hold its top edge (the foundation chain) against the lower front "
+                      f"edge of the {bname.lower()}, its middle at the centre front, and sew stitch to stitch along "
+                      f"the whole width of the edge — no gap. The motif hangs down from the band and lies along "
+                      f"the curve of the chest without stretching; do not pull the corners of the top edge "
+                      f"sideways.{hid_d} ")
+                s += (f"Низ остаётся свободным (можно прихватить остриё одним стежком); место: "
+                      f"{_foot_text(fp, lang, of_ru)}." if ru else
+                      f"The rest stays free (tack the point with one stitch if you like); it covers "
+                      f"{_foot_text(fp, lang, of_en)}.")
+            elif st.get("drape"):
                 hid_d = ""
                 if st.get("drape_over") or st.get("thick"):
                     bits_d = []
@@ -3189,9 +3295,10 @@ def _assembly(model, lang):
                       f"край/середина — вдоль неё.{hid_d} " if ru else
                       "Drape it over the curve without stretching: from its centre the rows run around the piece "
                       f"and its length runs along it.{hid_d} ")
-            s += (f"Пришейте {pn(part, 'acc')} плоско, по всему краю, потайным швом; место: "
-                  f"{_foot_text(fp, lang, of_ru)}." if ru else
-                  f"Sew it flat all round its edge; it covers {_foot_text(fp, lang, of_en)}.")
+            if not (st.get("drape") and st.get("hang")):
+                s += (f"Пришейте {pn(part, 'acc')} плоско, по всему краю, потайным швом; место: "
+                      f"{_foot_text(fp, lang, of_ru)}." if ru else
+                      f"Sew it flat all round its edge; it covers {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "by_opening":
             sm = st.get("seam")
             if st.get("rim_arc"):

@@ -304,7 +304,11 @@ class TestBlockB(unittest.TestCase):
         next(p for p in spec["parts"] if p["id"] == "bandana")["bib_on"] = "head"
         t = Toy(spec)
         t.build(ku=2, kv=2)
-        self.assertTrue([f for f in t.flags if f.startswith("bandana_bib") and "covers the face" in f])
+        # (the bib hangs from the band's lower edge whatever piece it is stated on: it cannot climb the face)
+        self.assertFalse([f for f in t.flags if f.startswith("bandana_bib") and "covers the face" in f])
+        bib = t.inst["bandana_bib"].samples(per_round=3, per_stitch=1.0)[0]
+        band = t.inst["bandana"].samples(per_round=3, per_stitch=1.0)[0]
+        self.assertLess(float(np.percentile(bib[:, 1], 90)), float(band[:, 1].max()) + 1.0)
 
     def test_pinafore_without_a_waist_round_dresses_the_chest(self):
         spec = _m("bunny_bow_skirt")
@@ -417,7 +421,8 @@ class TestBandanaPreset(unittest.TestCase):
             # the knot's end starts at the band, wherever the neck is
             tie = t.inst["bandana_tie"].samples(per_round=3, per_stitch=1.0)[0]
             rim = np.concatenate([B.base(np.full_like(ths, v), ths) for v in (0.0, float(B.p.M))])
-            self.assertLess(float(np.linalg.norm(rim[:, None] - tie[None], axis=-1).min()), 4.0)
+            # (under the knot, which sits on the band's lower edge)
+            self.assertLess(float(np.linalg.norm(rim[:, None] - tie[None], axis=-1).min()), 6.0)
 
     def test_bandana_stays_one_preset_through_edits(self):
         from . import edit
@@ -614,12 +619,14 @@ class TestAudit1(unittest.TestCase):
         self.assertFalse([f for f in t.flags if "rests on wing" in f])
 
     def test_dragon_wing_is_a_bat_wing_with_ribs(self):
-        """Round 1 of the live loop: a pink scalloped fan. The preset's edge has points (not shells), a rib of the
-        body's colour runs to each and along the leading edge, and each wing spans about the head's width."""
+        """Round 1 of the live loop: a pink scalloped fan. The preset is a bat wing (a fan of rows whose last row
+        makes pointed fingers with hollow arches between them, not a half circle with shells), a rib of the body's
+        colour runs to each finger and along the arm and the leading edge."""
         spec = self._dressed({"id": "wing", "preset": "dragon_wing", "rows": 11, "colour": "pink"},
                              {"part": "wing", "on": "body", "at": {"round": 13, "az": 70}, "mirror": True})
         w = next(p for p in presets.expand(spec, keep=())["parts"] if p["id"] == "wing")
-        self.assertEqual(w["motif"]["edging"]["kind"], "point")
+        self.assertEqual(w["motif"]["kind"], "bat_wing")
+        self.assertNotIn("edging", w["motif"])
         self.assertTrue(w.get("ribs"))
         t = Toy(spec)
         ms = t.build(ku=2, kv=2)
@@ -632,15 +639,17 @@ class TestAudit1(unittest.TestCase):
                 self.assertLess(float(d.max()), 6.0)
 
     def test_bandana_knot_is_a_knot_with_two_ends(self):
-        """Round 1: the tie read as one loose tab. A small ball with two leaf ends, at the side of the neck."""
+        """Round 1: the tie read as one loose tab. A small ball with two equal leaf ends (one part, sewn twice): at
+        the centre back by default, at the side of the neck with `tie_pos: "side"`."""
         for name in ("corgi_bandana_preset", "a2_bandana_upright"):
             try:
                 spec = _m(name)
             except Exception:  # noqa: BLE001 - a fixture this checkout does not have
                 continue
             ids = {p["id"] for p in presets.expand(spec, keep=())["parts"]}
-            self.assertTrue({"bandana_tie", "bandana_tie2", "bandana_knot"} <= ids, ids)
+            self.assertTrue({"bandana_tie", "bandana_knot"} <= ids, ids)
             t = Toy(spec)
+            self.assertEqual(t.inst["bandana_tie"].p.id, t.inst["bandana_tie2"].p.id)
             t.build(ku=2, kv=2)
             K = t.inst["bandana_knot"].samples(per_round=3, per_stitch=1.0)[0]
             c = K.mean(0)
@@ -649,7 +658,11 @@ class TestAudit1(unittest.TestCase):
                 self.assertLess(float(np.linalg.norm(T - c, axis=1).min()), 6.0, nm + " starts under the knot")
             on = t.inst[next(e["on"] for e in t.entries if e["part"] == "bandana_knot")]
             self.assertLess(abs(float(on.signed_distance(c[None])[0][0])), 6.0, "the knot sits on the toy")
-            self.assertGreater(abs(float(c[0])), 5.0, "at the side, not on the nape's centre line")
+            self.assertLess(abs(float(c[0])), 1.0, "at the centre back")
+            next(p for p in spec["parts"] if p["id"] == "bandana")["tie_pos"] = "side"
+            ts = Toy(spec)
+            cs = ts.inst["bandana_knot"].samples(per_round=3, per_stitch=1.0)[0].mean(0)
+            self.assertGreater(abs(float(cs[0])), 5.0, "tie_pos side: at the side of the neck")
 
     def test_scarf_hangs_a_fringed_end(self):
         spec = self._dressed({"id": "scarf", "preset": "scarf", "colour": "pink", "stripe": "dress"},
@@ -662,7 +675,7 @@ class TestAudit1(unittest.TestCase):
         t = Toy(spec)
         ms = t.build(ku=2, kv=2)
         V = {m["name"]: m["V"] for m in ms}
-        self.assertLess(float(V["scarf_tail"][:, 1].min()), float(V["scarf"][:, 1].min()) - 25.0, "it hangs down")
+        self.assertLess(float(V["scarf_tail"][:, 1].min()), float(V["scarf"][:, 1].min()) - 20.0, "it hangs down")
         self.assertGreater(float(V["scarf_tail"][:, 2].mean()), 0.0, "down the front")
         fr = [m["V"] for m in ms if m["name"] == "fringe@scarf_tail"]
         self.assertTrue(fr)

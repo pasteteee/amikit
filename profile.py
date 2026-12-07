@@ -54,7 +54,9 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
     M = len(r_rest) - 1
     bend_w = np.ones(M + 1)
     flat_base_end = 0
-    if loops:
+    # (three or more back-loop rounds are ribbing - rings of free front loops round a horn - not fold lines)
+    ribbing = bool(loops) and sum(1 for lp in loops if lp in ("blo", "flo")) >= 3
+    if loops and not ribbing:
         for i, lp in enumerate(loops):
             if lp in ("blo", "flo"):
                 bend_w[i] = 0.03                     # the fold sits at the bottom edge of the BLO round

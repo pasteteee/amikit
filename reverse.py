@@ -876,6 +876,12 @@ def motif_part(p, kind, log):
     if params is None:
         log.append(f"{p['name']}: the rows are not a standard {kind} motif — not read")
         return None
+    notes_ = " ".join(p.get("pre", []) + p.get("notes", []))
+    mf = re.search(r"<!-- fold ([\d.]+) cup ([\d.]+) layers (\d+) -->", notes_)
+    if mf and kind == "folded_leaf":
+        params["fold"] = float(mf.group(1)); params["cup"] = float(mf.group(2))
+        params["layers"] = int(mf.group(3))
+    mr = re.search(r"<!-- ribs colour (\S+) edge (\d) arm (\d) thick ([\d.]+) -->", notes_)
     if kind == "hexagon":
         params.pop("point_up", None)
         if "with a corner at the top" in " ".join(p.get("pre", []) + p.get("notes", [])):
@@ -894,6 +900,10 @@ def motif_part(p, kind, log):
         ed["colour"] = zones.pop()["colour"]
     if zones:
         part["colours"] = zones
+    if mr:
+        part["ribs"] = {"colour": mr.group(1), "edge": bool(int(mr.group(2))), "arm": bool(int(mr.group(3)))}
+        if abs(float(mr.group(4)) - 2.6) > 1e-6:
+            part["ribs"]["thickness_mm"] = float(mr.group(4))
     return part
 
 
@@ -1319,7 +1329,7 @@ def parse_our_assembly(lines, by_name, parts):
         elif ("Stand the joined double circle on its edge" in rest or "Stand the dish on its rim" in rest
               or "Stand the motif on its edge" in rest):
             st["kind"] = "by_edge"
-        elif "Sew it flat all round its edge" in rest:
+        elif "Sew it flat all round its edge" in rest or "against the lower front edge of the" in rest:
             st["kind"] = "applique"
         elif "by its closed end" in rest:
             st["kind"] = "closed_end"
@@ -1366,7 +1376,11 @@ def parse_our_assembly(lines, by_name, parts):
             st["offset_mm"] = [float(mo.group(1)), float(mo.group(2))]
         if re.search(r"long side along the (?:ear|piece|parent)", rest):
             st["along"] = "parent"
-        if "Drape it over the curve" in rest:
+        mh = re.search(r"against the lower front edge of the ([\w ]+?), its middle at the centre front", rest)
+        if mh:
+            st["drape"] = True
+            st["hang_pid"] = _lookup(mh.group(1).strip(), by_name)
+        if "Drape it over the curve" in rest or mh:
             st["drape"] = True
             mdx = re.search(r"<!-- drape_ext ([^-]+?) -->", rest)
             if mdx:
@@ -1380,6 +1394,8 @@ def parse_our_assembly(lines, by_name, parts):
             st["join"] = "crochet"            # no-sew: crocheted into the parent's round (amikit/nosew.py)
         if "sew it on by its straight side (the row ends that have no decreases)" in rest:
             st["sew"] = "side"
+        if "sew it on by its notch (the dip between the two lobes)" in rest:
+            st["sew"] = "notch"
         mfv = re.search(r"facing \(([-\d., ]+)\)", rest)
         if mfv:
             st["face_vec"] = [float(x) for x in mfv.group(1).split(",")]
@@ -1786,6 +1802,8 @@ def _our_assembly(spec, doc, by_name, log):
                     e["drape_over"] = True
                 if st.get("thick"):
                     e["thick"] = st["thick"]
+                if st.get("hang_pid"):
+                    e["hang"] = st["hang_pid"]          # (the band's entry carries its part's id as its name)
                 for k in ("lift", "pad", "inset", "roll", "offset_mm", "along", "front_vec"):
                     if k in st:
                         e[{"front_vec": "front"}.get(k, k)] = st[k]
