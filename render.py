@@ -294,7 +294,9 @@ void main(){
     float dk = max((dot(N,key_dir)+0.35)/1.35,0.0);
     float groove = mix(0.62, 1.0, smoothstep(0.05, 0.6, hpx));
     vec3 talb = alb * (0.95 + 0.10 * fiber) + vec3(0.010, 0.008, 0.007) * fiber;   // (black floss is never a hole)
-    col = talb*(keyc*dk*sh*ao_key*0.72 + fillc*0.52 + amb*ao_amb) * groove;
+    // (x1.28: the curve is calibrated on yarn, and floss under the same light came out 10-14 % darker than its
+    // colour - a pink satin nose read 12 L under the concept's)
+    col = talb*(keyc*dk*sh*ao_key*0.72 + fillc*0.52 + amb*ao_amb) * groove * 1.28;
     vec3 H = normalize(key_dir+V);
     col += (talb*0.6 + vec3(0.045,0.04,0.035))*keyc*0.14*pow(max(dot(N,H),0.0),22.0)*sh*hpx;
     col += (talb + vec3(0.025))*pow(1.0-max(dot(N,V),0.0), 3.0)*0.10*ao;
