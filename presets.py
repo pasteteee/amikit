@@ -30,7 +30,7 @@ import numpy as np
 PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width",
                "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
-               "pompom_colour", "size")
+               "pompom_colour", "depth", "size")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.36}
@@ -210,6 +210,7 @@ def _beanie_lid(rounds):
     return int(m1.group(1)), int(m2.group(1)) if m2 else 0, int(m3.group(2))
 
 
+BEANIE_DEPTH_MM = (12.0, 90.0)   # a beanie's `depth` key is kept within this (mm)
 BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
 BEANIE_POMPOM_REL = 0.6   # a beanie's pompom: this share of the hat's width (pompom: true) ...
 BEANIE_POMPOM_MIN = 0.5   # ... and a size given in mm is at least this share (a marble on a hat reads as a button)
@@ -819,6 +820,15 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if fit is not None:
                 M, ev, cuff = fit
             M = _mult(int(round(M * _size_key(p))), 6, 36)
+            if p.get("depth") and "rounds" not in p:
+                # `depth` (mm): how far the hat comes down, from the top of its crown to its lower edge with the
+                # cuff folded, measured straight down - as many wall rounds as that takes (the fit above only keeps
+                # it off the brows)
+                y = out.get("yarn", {})
+                hs, ws = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+                want = float(np.clip(float(p["depth"]), *BEANIE_DEPTH_MM))
+                ev = next((k for k in range(0, 15)
+                           if body_profile(beanie_rounds(M, cuff=cuff, even=k), hs, ws)[-1] >= want - 0.5 * hs), 14)
             lid = _beanie_lid(p.get("rounds"))
             if lid is not None and p.get("fold", True):
                 # written out as a flat lid on a cylinder (every increase in consecutive rounds, a wall, a cuff): the

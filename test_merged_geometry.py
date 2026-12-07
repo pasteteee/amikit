@@ -154,6 +154,20 @@ class TestBowAndFlat(unittest.TestCase):
         big = next(p for p in presets.expand(new, keep=())["parts"] if p["id"] == "hat")
         self.assertGreater(max(counts(big["rounds"])), max(counts(built["rounds"])))
 
+    def test_beanie_depth_key_sets_how_far_the_hat_comes_down(self):
+        spec = _m("a2_penguin_beanie")
+        deep = {}
+        for d in (25, 45):
+            sp = json.loads(json.dumps(spec))
+            hat = next(p for p in sp["parts"] if p["id"] == "hat")
+            hat.pop("rounds", None)
+            hat["depth"] = d
+            built = next(p for p in presets.expand(sp, keep=())["parts"] if p["id"] == "hat")
+            vis = built["rounds"][:-1] + [f"rib {max(counts(built['rounds']))} x{built['fold']}"]
+            deep[d] = presets.body_profile(vis, 3.6, 4.0)[-1]
+        self.assertGreater(deep[45], deep[25] + 12)
+        self.assertLess(abs(deep[45] - 45), 6)
+
     def test_bow_is_3d_faces_front_and_sits_on_the_head(self):
         t = self.toy
         bow, head = t.inst["bow"], t.inst["head"]
