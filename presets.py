@@ -50,8 +50,8 @@ BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
 BOW_MAX_REL = 0.34        # ... by default this share of the head's widest round: the bow about 0.4 of the head wide
 BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
 PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
-PINAFORE_CHEST_FRAC = 0.80  # ... its bodice reaches this share of the body's rounds (the armpits)
-BOW_SPAN_REL = 0.5        # a bow at most this share of the head's width from loop end to loop end
+PINAFORE_CHEST_FRAC = 0.74  # ... its bodice reaches this share of the body's rounds (the armpits)
+BOW_SPAN_REL = 0.56       # a bow at most this share of the head's width from loop end to loop end
 BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
 LOP_REACH = 0.95          # a lop ear has at least this share of the head's rounds: sewn high on the side of
                           # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
@@ -194,6 +194,20 @@ def beanie_rounds(M, cuff=2, even=None, fold=False):
     if int(cuff or 0) > 0:
         steps.append(f"rib {M} x{int(cuff) * (2 if fold else 1)}")
     return steps
+
+
+def _beanie_lid(rounds):
+    """(girth, wall rounds, cuff rounds) of beanie rounds written as a flat lid on a cylinder - exactly
+    mr 6 / inc 6 to M / [even W] / rib M xC - else None."""
+    import re
+    if not isinstance(rounds, list) or len(rounds) not in (3, 4) or str(rounds[0]).strip() != "mr 6":
+        return None
+    m1 = re.fullmatch(r"inc 6 to (\d+)", str(rounds[1]).strip())
+    m3 = re.fullmatch(r"rib (\d+) x(\d+)", str(rounds[-1]).strip())
+    m2 = re.fullmatch(r"even (\d+)", str(rounds[2]).strip()) if len(rounds) == 4 else None
+    if not m1 or not m3 or (len(rounds) == 4 and not m2) or m1.group(1) != m3.group(1) or int(m1.group(1)) < 36:
+        return None
+    return int(m1.group(1)), int(m2.group(1)) if m2 else 0, int(m3.group(2))
 
 
 BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
@@ -520,6 +534,7 @@ def scarf(p, entry, spec):
 
 PINAFORE_BIB_AZ = 32         # a pinafore's straps and buttons stand this far (degrees) either side of the front: the bib
                              # between them is as wide as the chest between the arms
+PINAFORE_STRAP_ROUNDS = 5    # body rounds left above a pinafore's bib for its straps to show
 PINAFORE_LEGS_SHOWN = 0.55   # a pinafore's hem stays at least this share of the standing legs' length above the floor
 PINAFORE_HEM_FLOOR = 0.25    # ... and at least this share of the whole toy's height (legs show below the ruffle)
 PINAFORE_HEM_REL = 1.2       # ... and flares to at most this x its waist (an A-line, not a lampshade)
@@ -578,6 +593,23 @@ def _skirt_min_drop(spec):
     return 4 * SKIRT_DROP[0] * hs + 4 * SKIRT_DROP[1] * hs
 
 
+def _button_colour(spec, col):
+    """A button colour the spec has: white when it is in the palette, else the palette's lightest colour that is not
+    the dress's own (a key the palette lacks is drawn magenta: two neon dots on the bib)."""
+    pal = spec.get("colours") or {}
+    if "white" in pal and col != "white":
+        return "white"
+
+    def lum(h):
+        try:
+            h = str(h).lstrip("#")
+            return 0.299 * int(h[0:2], 16) + 0.587 * int(h[2:4], 16) + 0.114 * int(h[4:6], 16)
+        except (ValueError, IndexError):
+            return -1.0
+    keys = [k for k, v in pal.items() if k != col and lum(v) >= 0]
+    return max(keys, key=lambda k: lum(pal[k])) if keys else col
+
+
 def pinafore(p, entry, spec):
     """A pinafore dress, all as crocheted: a chain ring round the body at the waist; the bodice worked UP from it
     (rows that follow the body's own counts + a little ease, so it lies on the chest instead of standing off), the
@@ -620,6 +652,10 @@ def pinafore(p, entry, spec):
     # (a smaller `bodice` than that is raised to it: 4 rounds from a waist on a round body stopped at its equator)
     B = max(int(p.get("bodice", 0)), max(3, int(round(PINAFORE_CHEST_FRAC * N)) - R))
     B = max(1, min(B, N - R - 2))
+    if p.get("straps", True) and "bodice" not in p:
+        # (PINAFORE_STRAP_ROUNDS of the body left above the bib: under a big head the straps of a bib that reaches
+        # the neck are never seen)
+        B = max(3, min(B, N - R - PINAFORE_STRAP_ROUNDS))
     bod = [f"ring {w}"]
     for k in range(1, B + 1):
         c = cb[min(R - 1 + k, N - 1)] + ease
@@ -638,11 +674,11 @@ def pinafore(p, entry, spec):
         face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
                      "points": [[top, PINAFORE_BIB_AZ], [0.5 * (top + sh), PINAFORE_BIB_AZ + 14], [sh, 68],
                                 [sh, 112], [0.5 * (top + sh), 166 - PINAFORE_BIB_AZ], [top, 180 - PINAFORE_BIB_AZ]],
-                     "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 6.5})
+                     "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 8.0})
     if p.get("buttons", True):
         face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": PINAFORE_BIB_AZ},
                      "mirror": True, "width_mm": 6.0, "height_mm": 6.0, "shape": "oval",
-                     "colour": p.get("button_colour", "white" if col != "white" else "pink")})
+                     "colour": p.get("button_colour") or _button_colour(spec, col)})
     # the skirt ends above the knees: as many rounds as fit before it hides 2/3 of the standing legs (the hem asked
     # for is the most it flares to)
     # (and the hem asked for is the most it flares to, at most PINAFORE_HEM_REL x the waist: a 90 hem on a 66 waist
@@ -783,6 +819,14 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if fit is not None:
                 M, ev, cuff = fit
             M = _mult(int(round(M * _size_key(p))), 6, 36)
+            lid = _beanie_lid(p.get("rounds"))
+            if lid is not None and p.get("fold", True):
+                # written out as a flat lid on a cylinder (every increase in consecutive rounds, a wall, a cuff): the
+                # same girth and depth as a dome with a folded cuff - a lid's crown is a disc, its cuff a tall band
+                M, wall, cuff = lid
+                top = max(24, _mult(int(round(BEANIE_DOME_FROM * M)), 6, 24))
+                ev = max(0, wall - (M - top) // 6)
+                del p["rounds"]
             # (the cuff is folded up - worked twice as long, the lower half turned to the outside - unless
             # `fold: false`; rounds written by hand keep what they say)
             fold = bool(p.get("fold", True)) and cuff > 0 and "rounds" not in p

@@ -207,6 +207,7 @@ HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far
 HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
                                 # points INTO the skull, and the ear was laid out inside the head (a stub)
 BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the front/back centre lies on the slope
+BOW_FRONT_AZ = 52.0             # a lying bow written further round the head's side than this comes to this az
 BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side goes down to where the surface faces
 BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
 BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
@@ -217,7 +218,7 @@ WORN_HUG_MM = 9.0               # fully), by at most this much
 BAND_ROUNDS = 4                 # an `around` ring of at most this many rounds is a band:
 BAND_SLIDE_PASSES = 14          # ... it slides along its piece from under another one in this many passes
 BAND_SLIDE_STEP = 6.0           # ... of at most this many mm each
-SHELL_ROLL_MM = 3.4             # a draped skirt's shell edging rolls outward on itself: the roll's radius at a shell
+SHELL_ROLL_MM = 5.2             # a draped skirt's shell edging rolls outward on itself: the roll's radius at a shell
 SHELL_ROLL_TURN = 1.8           # ... turned this many half turns (a plump bobble at each shell)
 BOW_LIE_UP = 0.6                # ... or one seated where the surface faces up more than this (near the crown)
 BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose covers the face (flagged)
@@ -536,6 +537,21 @@ class Instance:
             del self._kd
 
 
+class _Palette(dict):
+    """The toy's colours by key; a colour written as its hex ("#c98495") instead of a key is that colour (it was
+    drawn as the missing-colour magenta: two neon buttons on a pinafore)."""
+
+    def get(self, key, default=None):
+        if key in self:
+            return self[key]
+        if isinstance(key, str) and len(key) == 7 and key.startswith("#"):
+            try:
+                return hex_rgb(key)
+            except ValueError:
+                pass
+        return default
+
+
 class Toy:
     def __init__(self, spec: dict):
         from .presets import expand as expand_presets
@@ -548,7 +564,7 @@ class Toy:
             self.nosew_kept = spec.pop("_nosew_kept", [])
         self.spec = copy.deepcopy(spec)
         self.yarn = {**DEFAULT_YARN, **spec.get("yarn", {})}
-        self.colours = {k: hex_rgb(v) for k, v in spec.get("colours", {}).items()}
+        self.colours = _Palette({k: hex_rgb(v) for k, v in spec.get("colours", {}).items()})
         self.colours.setdefault("black", hex_rgb("#151313"))
         self.colours.setdefault("white", hex_rgb("#f4f1ea"))
         self.flags = []
@@ -1031,6 +1047,14 @@ class Toy:
             # face turned up and to the front
             azs = ((az + 180.0) % 360.0) - 180.0
             at = e.get("at")
+            if BOW_FRONT_AZ < abs(azs) < 110.0 and isinstance(at, dict) and isinstance(at.get("round"), (int, float)):
+                # a bow is worn where it is seen: written on the side of the head (az 80) it stood edge-on to the
+                # viewer, a quarter of the head wide; it comes round to the temple
+                azs = float(np.sign(azs)) * BOW_FRONT_AZ
+                az = azs
+                at = e["at"] = dict(at, az=round(azs, 1))
+                P, nP = parent.point(float(at["round"]), az)
+                nP = _norm(nP)
             if abs(azs) > BOW_LIE_AZ and isinstance(at, dict) and isinstance(at.get("round"), (int, float))                     and abs(float(parent.R[:, 2] @ WORLD_Y)) > 0.7:
                 # ... and one written almost on the crown but to one side (round 3.5, az 55) is a bow on the
                 # temple: it goes down its own meridian to where the head starts to slope (the surface faces up no
@@ -2463,7 +2487,7 @@ class Toy:
                 if i0 >= 1:
                     tdir = _norm(P[i0] - P[i0 - 1])
                     n0 = nrm[i0]
-                    rho = SHELL_ROLL_MM * (0.4 + 0.6 * fsh)
+                    rho = SHELL_ROLL_MM * (0.3 + 0.7 * fsh)
                     for i in range(i0 + 1, len(tg)):
                         phi = min(tg[i] - (p.M - 1), 1.0) * SHELL_ROLL_TURN * np.pi
                         Q = P[i0] + tdir * (rho * (1 - np.cos(phi)))[:, None] + n0 * (rho * np.sin(phi))[:, None]
@@ -3043,6 +3067,8 @@ class Toy:
             if not (any(w in key for w in self.SKIRT_WORDS) or flare) or not legs:
                 continue
             hem = float(m["V"][:, 1].min())
+            if getattr(inst.p, "shell", None) is not None:
+                hem += SHELL_ROLL_MM            # (the rolled shell ruffle hangs under the fabric's own edge)
             ytop = max(float(np.asarray(q["V"])[:, 1].max()) for q in parts)
             for lg in legs:
                 top = float(lg["V"][:, 1].max())
@@ -3714,7 +3740,8 @@ class Toy:
         D = float(f.get("size_mm", 35.0))
         R = D / 2
         th = float(self.yarn.get("thickness_mm", 1.9))
-        cnt = int(f.get("count", max(160, int(2.6 * (D / th) ** 2))))
+        # (dense: with the ends far apart over a small core the ball read as a lumpy burr, not as fluff)
+        cnt = int(f.get("count", min(2400, max(160, int(4.2 * (D / th) ** 2)))))
         rng = np.random.default_rng(int(f.get("seed", 11)))
         C = P + n * (0.88 * R)
         k = np.arange(cnt) + 0.5
@@ -3734,12 +3761,12 @@ class Toy:
             side = _norm(np.cross(dv, WORLD_X if abs(dv[0]) < 0.9 else WORLD_Y))
             wob = rng.normal(0, 0.035, 3) * L
             path = C + ts[:, None] * dv + (ts[:, None] / L) ** 2 * wob
-            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.62, sides=6)
+            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.7, sides=6)
             Vs.append(tube["V"]); Fs.append(tube["F"] + off); off += len(tube["V"])
             Hs.append(0.7 + 0.3 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2))
         # the packed strands under the cut ends: a dense ball, no daylight between the strands
         core = sphere(28, 16)
-        cv = C + core["V"] * (0.86 * R)
+        cv = C + core["V"] * (0.93 * R)
         dn = core["V"] @ n
         cv = cv - n * (np.clip(-dn - 0.2, 0.0, None) * 0.15 * R)[:, None]
         Vs.append(cv); Fs.append(core["F"] + off); off += len(cv)
