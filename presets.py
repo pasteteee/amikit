@@ -232,11 +232,11 @@ def soft_ear_rounds(M, length=None, tip=0.7):
     return ["mr 6"] + [str(n) for n in cnt[1:]] + [f"even {max(1, L - k)}"]
 
 
-SOFT_FORMS = ("head", "muzzle", "ear")
+SOFT_FORMS = ("head", "muzzle", "ear", "horn")
 
 
 def reshape(part, factor=1.0):
-    """Part key `soft` ("head" | "muzzle" | "ear", or {"form": ..., "w": N}): the piece keeps its v6 soft form
+    """Part key `soft` ("head" | "muzzle" | "ear" | "horn", or {"form": ..., "w": N}): the piece keeps its v6 soft form
     through edits. A resize (custom.op_shape: scale_part resamples the counts, change_length adds straight rounds)
     leaves rounds of the new size but of a plain or mangled profile; this writes the soft form again for the SAME
     number of rounds and the same width (head / ear: the widest round; muzzle: its nominal width `w`, kept in the
@@ -264,6 +264,9 @@ def reshape(part, factor=1.0):
                 w = int(round(max(c) / 1.17 / 2.0)) * 2 if c[-1] > c[-2] else max(c)
             new = snout_rounds(w, len(c), ch)
             part["soft"] = {"form": "muzzle", "w": w}
+        elif kind == "horn":
+            # (a longer horn stays one steady cone: resampled, it was a short cone on a tube)
+            new = horn_rounds(max(c), len(c), any(str(q).startswith("blo") for q in part["rounds"]))
         else:
             new = soft_ear_rounds(max(c), len(c))
         if len(counts(new)) != len(c) or new == list(part["rounds"]):
@@ -1214,7 +1217,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             # a conical horn: mr 4 widening slowly to its base, optionally ribbed (back-loop rounds), a soft bend
             hm = _head_max(out)
             M = int(p.get("max") or max(8, round(HORN_MAX_REL * hm / 2.0) * 2))
-            p.setdefault("rounds", horn_rounds(M, p.get("length"), bool(p.get("ribbed"))))
+            if "rounds" not in p:
+                p["rounds"] = horn_rounds(M, p.get("length"), bool(p.get("ribbed")))
+                p.setdefault("soft", "horn")
             p.setdefault("end", "open")
             p.setdefault("stuff", "firm")
             from .rounds import expand as _exp
