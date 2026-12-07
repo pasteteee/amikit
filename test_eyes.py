@@ -66,7 +66,7 @@ class LivingEyes(unittest.TestCase):
             ring = np.abs(col - np.asarray(hex_rgb("#151313"))[None]).sum(1) > 0.02
             self.assertTrue(ring.any())
             lum = col[ring] @ [0.3, 0.59, 0.11]
-            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 0.95,
+            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 1.001,
                             "the ring never glows brighter than its yarn-card colour")
         self.assertGreaterEqual(toy_mod.EYE_PUPIL, 0.75)
 
@@ -120,8 +120,12 @@ class EyeWhiteAndGlints(unittest.TestCase):
             self.assertGreater(abs(W.mean(0)[0]), abs(c[0]) + 0.3)
             self.assertLess(W.mean(0)[1], c[1])
 
-    def test_no_white_when_not_bigger_than_the_bead(self):
-        self.assertFalse([p for p in self._parts(self._spec(white_mm=12.0)) if p["name"].startswith("felt@")])
+    def test_white_is_not_tagged_as_the_eye(self):
+        parts = self._parts(self._spec(white_mm=13.0, white_at=[1.2, 0.0]))
+        w = [p for p in parts if p["name"].startswith("felt@")]
+        self.assertEqual(len(w), 2, "a disc smaller than the bead still shows where it is shifted to")
+        self.assertEqual(w[0]["face_item"]["type"], "felt")
+        self.assertEqual(w[0]["face_item"]["role"], "white")
 
     def test_second_catchlight(self):
         one, two = _eyes(self._spec())[0], _eyes(self._spec(glints=2))[0]

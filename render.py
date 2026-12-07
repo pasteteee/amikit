@@ -216,7 +216,7 @@ void main(){
     // v_uv = the gaze plane (0 at the pupil's centre, 1 at the nearest rim), v_amp = the pupil's share.
     float er = length(v_uv);
     float pw = max(fwidth(er), 0.004);
-    vec3 iris_c = pow(to_lin(v_nb), vec3(0.80)) * 1.25;        // (glass over it: richer and lighter than the bare colour)
+    vec3 iris_c = to_lin(v_nb);                                // (the ring shows its card colour: EYE_RING)
     float has_iris = step(v_amp, 0.995);
     float rho = v_col.r;
     float ring = smoothstep(v_amp - pw, v_amp + pw + 0.015, er) * (1.0 - smoothstep(0.955, 0.975, rho)) * has_iris;
@@ -227,9 +227,9 @@ void main(){
     float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
     // dark glass (toy.EYE_RING): the ring stays a shade under its colour and only lifts a little at the bottom,
     // so the eye is one deep bead; a bright glowing ring round the pupil reads as a startled, vacant stare
-    float glow = 0.60 + 0.30 * pow(low, 1.5);
+    float glow = 1.00 + 0.25 * pow(low, 1.5);
     // (glass deepens a colour as it darkens it: the ring keeps its chroma, EYE_RING_SAT, or it turns to grey mud)
-    vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.70), vec3(0.0));
+    vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.10), vec3(0.0));
     vec3 ring_c = iris_s * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
     // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
     float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);

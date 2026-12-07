@@ -218,13 +218,13 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
-EYE_RING = (0.60, 0.30)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
-EYE_RING_SAT = 1.70            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
+EYE_RING = (0.80, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING_SAT = 1.10            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 EYE_GLINT_2 = (-0.30, -0.34, 0.075)  # the second, small catchlight of an eye with `glints: 2` (opposite the first)
 EYE_WHITE = "#fbf8f1"          # the felt of an eye white (`white_mm`): a disc under the bead that shows round its edge
-EYE_WHITE_LIFT = 0.20          # ... the felt lies this far (of the eye's radius) above the bead's rim, on the yarn round the socket,
-EYE_WHITE_CUP = 0.14           # ... and its edge this much higher still (the socket is a shallow cup)
+EYE_WHITE_LIFT = 0.06          # ... the felt lies this far (of the eye's radius) above the bead's rim, so the whole bead shows on it,
+EYE_WHITE_CUP = 0.10           # ... and its edge this much higher still (the socket is a shallow cup)
 BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
 BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
 MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
@@ -3885,6 +3885,9 @@ class Toy:
                 # which face item a mesh belongs to (a satin nose is many strands): visible.py groups by it
                 m["face_item"] = {"index": k_item, "type": kind, "role": f.get("role"), "id": f.get("id"),
                                   "on": inst.name, "at": f.get("at")}
+                if kind in ("safety_eye", "eye") and m["name"].startswith("felt@"):
+                    # (the felt of an eye white is not the bead: told apart by what measures or groups eyes)
+                    m["face_item"] = dict(m["face_item"], type="felt", role="white", id=None)
 
     def _face_item(self, parts, inst, host, f, kind):
         if kind in ("safety_eye", "eye"):
@@ -4035,7 +4038,7 @@ class Toy:
                 C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
         white = None
         white_mm = float(f.get("white_mm", 0.0) or 0.0)
-        if white_mm > size:
+        if white_mm > 0.0:
             # an eye white: a felt disc put on the eye's post under the bead, so it shows as a white edge round it
             # (all round, or a crescent on the side it is shifted to: white_at = [out, up] mm, out = away from the
             # toy's middle line). It lies on the yarn round the socket, a shallow cup; a felt part of its own.
