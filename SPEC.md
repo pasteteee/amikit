@@ -50,6 +50,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
  "flatten": 0, "squash": 0, "bend": {"deg": 60, "at": 5, "over": 2}}
 ```
 - `name_ru` / `name_en`: the piece's name in the written pattern (otherwise taken from the id: head, ear, ...).
+- `layer`: `"character"` | `"clothing"` | `"accessory"` - what the site's 3D viewer shows the piece with (its
+  layer switcher: All / Character / Clothing & accessories / By parts). Optional; see "Viewer layers" below for
+  what a part without it is taken for. A face item may carry `layer` too.
+- `group`: the id of the thing the piece is a piece of (a pinafore's bodice -> `"dress"`), one line in the
+  viewer's "By parts" list. Optional: `bandana_bib` already groups with `bandana` by its id.
 - `rounds`: steps, expanded to stitch counts (checked: max +100% / -50% per round):
   `mr N` magic ring (any N; more than doubling in one round is allowed only as "3 sc in one stitch") ·
   `ch N` chain-oval start: round 1 has **2N** stitches (sc along both sides of the chain,
@@ -413,6 +418,34 @@ of grouped copies) stay in HTML comments next to the text (`<!-- Точно: ...
 rebuilds the identical toy. Five or more consecutive copies of one piece on one parent (bobbles, spots, spikes) are
 one written step ("K pieces, rounds a-b, pin them against the picture"). Safety eyes go in after the round that
 holds them. The engine's check and flags are a comment at the end (a real arithmetic error is still shown).
+
+### Viewer layers (`pattern.json`: `layer`, `group`, `groups`)
+
+`pattern_text.py` writes for the site's viewer (amigurumi `lib/models/contract.ts`, which holds the same word
+lists for packages made before these keys - change both together):
+
+- every `parts[]` entry: `layer`, `group`, `name_en`, `name_ru`, `instances` (GLB node names);
+- every `face[]` entry: `layer`, `group`, `instances` - the node of a face item is `<kind>@<host instance>`
+  (`eye@head`, `strap@body`, `satin@body`, `thread@head`, `fringe@scarf_tail`, `pompom@hat`; a blush paints the
+  host and has no node); the GLB repeats the name as `name#2`, `name#3` for the next mesh, so a reader strips
+  `#k` before matching;
+- `groups[]`: `{id, layer, name_en, name_ru, parts, instances}` - every GLB node of the toy in exactly one group
+  (cords and flat pieces included). A group of several pieces is named by its id (`bandana`, `dress`).
+
+The layer of a part (`part_layers`), first rule that applies: its own `layer`; the root piece and a piece that
+carries safety eyes or a nose are the character (a mug with a face is the toy); the `layer` of the part its id
+extends (`wing` says accessory -> `wing_tip` too); the id's words - clothing (dress, skirt, pinafore, bodice,
+sweater, shirt, coat, hood, hat, beanie, scarf, bandana, collar, pants, shorts, cape, apron, sock, shoe, boot ...)
+before accessory (bow, bag, flower, prop, mug, cup, heart, star, crown, glasses, ribbon, tie, button, strap,
+pocket ...) before character (head, body, ear, arm, leg, paw, tail, muzzle, snout, beak, horn, fin, flipper,
+wing, shell, mane ...); a piece put on with `wear` / `around` is clothing; anything else is the character.
+`wing` reads as the character (birds, bees, dragons: 216 parts in the catalogue); fairy or costume wings need
+`"layer": "accessory"`.
+
+The layer of a face item (`face_layer`): its own `layer`; on a garment or accessory it goes with it (a hat's
+pompom); on the character an item whose id names a garment or its strap / button / pocket (`dress_strap`,
+`dress_button`) is clothing and groups with the part its id extends, an accessory's detail is an accessory, and
+eyes, nose, mouth, brows, blush, spots stay with the character.
 
 ## face
 

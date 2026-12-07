@@ -857,6 +857,186 @@ def _fine(inst, e, attach, applique=False):
     return f
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# viewer layers: which pieces are the character itself, which are clothing, which are accessories
+#
+# A spec part may say "layer": "character" | "clothing" | "accessory" (and "group": the id of the thing it is a
+# piece of, e.g. a pinafore's bodice -> "dress"). Without it (every toy made before the key) the layer is read
+# from the part's id and how it is put on; the site's viewer has the same reading for packages it cannot rebuild
+# (amigurumi lib/models/contract.ts) - keep the two word lists in step.
+
+LAYERS = ("character", "clothing", "accessory")
+CLOTHING_WORDS = frozenset(
+    "dress skirt pinafore bodice sweater jumper shirt tshirt coat jacket cardigan vest hood hoodie hat beanie beret "
+    "bonnet scarf snood bandana kerchief neckband collar pants trousers shorts overalls jumpsuit romper cape cloak "
+    "poncho apron tutu sock shoe boot slipper mitten glove sleeve cuff bib diaper pyjama pajama kimono".split())
+ACCESSORY_WORDS = frozenset(
+    "bow bowtie bag backpack purse basket flower daisy prop mug cup heart star crown tiara glasses goggle goggles "
+    "ribbon tie button strap pocket necklace pendant medal badge bell balloon book umbrella wand lollipop candy "
+    "headband hairclip clip buckle leash lantern flag".split())
+CHARACTER_WORDS = frozenset(
+    "head body ear arm leg paw hand foot tail muzzle snout beak bill horn antler fin flipper wing cheek belly tummy "
+    "nose eye eyelid brow mouth chin neck haunch hoof claw toe thumb trunk tusk mane hair fur tuft crest comb "
+    "wattle shell spike spine spines plate scale gill tentacle antenna stinger whisker beard mustache".split())
+# face items that are part of a garment even when sewn on the body ("dress_strap", "dress_button")
+GARMENT_ITEM_WORDS = frozenset("strap button pocket buckle zipper lace hem ruffle".split())
+FACE_FEATURE_TYPES = ("safety_eye", "eye", "safety_nose")
+# the GLB node of a face item is "<kind>@<host instance>" (toy.py), "#2", "#3" ... for the next ones (export.py)
+FACE_MESH = {"safety_eye": "eye", "eye": "eye", "safety_nose": "nose", "stitch": "thread", "embroidery": "thread",
+             "line": "thread", "strap": "strap", "satin": "satin", "fringe": "fringe", "felt": "felt",
+             "pompom": "pompom"}
+
+
+def _id_words(pid):
+    words = []
+    for w in re.split(r"[^a-z]+", str(pid or "").lower()):
+        if w:
+            words += [w, w[:-1]] if len(w) > 3 and w.endswith("s") else [w]
+    return words
+
+
+def layer_by_id(pid, garment_items=False):
+    """The layer an id reads as ('dress_bodice' -> clothing, 'bow' -> accessory, 'ear' -> character), None when
+    no word of it is known. Clothing wins over accessory wins over character: 'hat_flower' goes with the hat."""
+    words = set(_id_words(pid))
+    if words & CLOTHING_WORDS or (garment_items and words & GARMENT_ITEM_WORDS):
+        return "clothing"
+    if words & ACCESSORY_WORDS:
+        return "accessory"
+    if words & CHARACTER_WORDS:
+        return "character"
+    return None
+
+
+def part_layers(spec, entries=None):
+    """{part id: layer} for every part of a spec. In order: the part's own "layer"; the root piece and a piece
+    that carries the eyes or the nose are the character (a mug with a face is the toy, not a prop); the layer of
+    the part it is a piece of ("bandana" says accessory -> "bandana_bib" too); the id's words; a piece that is
+    worn or goes around its parent (`wear`, `around`) is clothing; anything else is the character."""
+    parts = [p for p in spec.get("parts", []) if isinstance(p, dict) and "id" in p]
+    entries = list(spec.get("assembly", []) if entries is None else entries)
+    own = {p["id"]: p["layer"] for p in parts if p.get("layer") in LAYERS}
+    roots = {e.get("part") for e in entries if not e.get("on")}
+    for f in spec.get("face", []):
+        if f.get("type") in FACE_FEATURE_TYPES and f.get("layer") not in ("clothing", "accessory"):
+            roots.add(f.get("on"))
+    put_on = {e.get("part") for e in entries if e.get("wear") or e.get("around")}
+    out = {}
+    for p in parts:
+        pid = p["id"]
+        owner = max((g for g in own if pid.startswith(g + "_")), key=len, default=None)
+        if pid in own:
+            out[pid] = own[pid]
+        elif pid in roots or re.sub(r"_[LR]$", "", pid) in roots:
+            out[pid] = "character"
+        elif owner:
+            out[pid] = own[owner]
+        else:
+            out[pid] = layer_by_id(pid) or ("clothing" if pid in put_on else "character")
+    return out
+
+
+def face_layer(f, host_layer):
+    """The layer of a face item: its own "layer"; an item on a garment or an accessory goes with it (a hat's
+    pompom); on the character a garment's strap or button ("dress_strap", "dress_button") is clothing, an
+    accessory's detail an accessory, and eyes, nose, mouth, brows, blush, spots are the character."""
+    if f.get("layer") in LAYERS:
+        return f["layer"]
+    if host_layer != "character":
+        return host_layer
+    by_id = layer_by_id(f.get("id"), garment_items=True)
+    return by_id if by_id in ("clothing", "accessory") else "character"
+
+
+def _group_of(pid, layers, explicit):
+    """The thing a part is a piece of: its "group", else the shortest id of the same layer it extends
+    ('bandana_bib' -> 'bandana'), else itself."""
+    if explicit.get(pid):
+        return explicit[pid]
+    lay = layers.get(pid)
+    roots = [g for g in layers if g != pid and pid.startswith(g + "_") and layers[g] == lay]
+    return min(roots, key=len) if roots else pid
+
+
+# Russian names of whole garments and accessories (a group of pieces is called by its id: "bandana")
+GROUP_RU = {"dress": "платье", "pinafore": "сарафан", "skirt": "юбочка", "bandana": "бандана", "scarf": "шарфик",
+            "hat": "шапочка", "beanie": "шапочка", "sweater": "свитер", "jumper": "свитер", "shirt": "рубашка",
+            "coat": "пальто", "jacket": "курточка", "hood": "капюшон", "collar": "воротничок", "pants": "штанишки",
+            "shorts": "шортики", "overalls": "комбинезон", "jumpsuit": "комбинезон", "cape": "плащ",
+            "apron": "фартук", "bow": "бантик", "bag": "сумочка", "backpack": "рюкзачок", "crown": "корона",
+            "glasses": "очки", "flower": "цветок", "tutu": "пачка", "vest": "жилетка", "kerchief": "косынка"}
+
+
+def _spec_name(spec_parts, pid, lang):
+    nm = (spec_parts.get(pid) or {}).get(f"name_{lang}")
+    if nm:
+        return nm
+    if lang == "ru" and pid not in PART_RU and not _derive_ru(pid) and pid in GROUP_RU:
+        return GROUP_RU[pid]
+    return part_name(pid, lang)
+
+
+def _group_name(spec_parts, g, lang):
+    """One piece: its own name. Several (neckband + triangle + tie): the name of the whole thing, from its id."""
+    if len(g["parts"]) <= 1:
+        return _spec_name(spec_parts, g["parts"][0] if g["parts"] else g["id"], lang)
+    if lang == "en":
+        return g["id"].replace("_", " ")
+    return GROUP_RU.get(g["id"]) or (PART_RU[g["id"]][0] if g["id"] in PART_RU else None) or _derive_ru(g["id"])         or _spec_name(spec_parts, g["id"], lang)
+
+
+def _viewer_layers(toy, parts, face_steps, face):
+    """Fills "layer", "group", "name_en", "name_ru" on every written part and "layer", "group", "instances" on
+    every face step, and returns the groups the viewer switches: [{"id", "layer", "name_en", "name_ru", "parts",
+    "instances"}] - `instances` are GLB node names (a face item's node repeats as "name#2", "name#3")."""
+    spec = toy.spec
+    spec_parts = {p["id"]: p for p in spec.get("parts", []) if isinstance(p, dict) and "id" in p}
+    layers = part_layers(spec, toy.entries)
+    explicit = {pid: p.get("group") for pid, p in spec_parts.items()}
+    group = {pid: _group_of(pid, layers, explicit) for pid in layers}
+    nodes = {}                                  # part id -> GLB nodes (placed pieces, cords, flat pieces)
+    for name, inst in toy.inst.items():
+        nodes.setdefault(inst.p.id, []).append(name)
+    for e in toy.entries:
+        if e["part"] in getattr(toy, "cords", {}) or e["part"] in getattr(toy, "flats", {}):
+            nodes.setdefault(e["part"], []).append(e.get("name", e["part"]))
+    groups = {}
+
+    def into(gid, layer, pid=None, names=()):
+        g = groups.setdefault(gid, {"id": gid, "layer": layer, "name_en": "", "name_ru": "", "parts": [],
+                                    "instances": []})
+        if pid and pid not in g["parts"]:
+            g["parts"].append(pid)
+        g["instances"] += [n for n in names if n not in g["instances"]]
+
+    for part in parts:
+        pid = part["id"]
+        part.update({"layer": layers.get(pid, "character"), "group": group.get(pid, pid),
+                     "name_en": _spec_name(spec_parts, pid, "en"), "name_ru": _spec_name(spec_parts, pid, "ru")})
+    for pid in spec_parts:                      # spec order = the order the toy is described in
+        if nodes.get(pid):
+            into(group[pid], layers[pid], pid, sorted(set(nodes[pid])))
+    for (f, hosts, _), step in zip(face, face_steps):
+        host_pid = hosts[0].p.id
+        layer = face_layer(f, layers.get(host_pid, "character"))
+        kind = FACE_MESH.get(f.get("type"))
+        names = sorted({f"{kind}@{h.name}" for h in hosts}) if kind else []
+        if f.get("group"):
+            gid = f["group"]
+        elif layer == layers.get(host_pid, "character"):
+            gid = group.get(host_pid, host_pid)          # eyes with the head, a pompom with its hat
+        else:
+            # a garment's item sewn on the character: with the garment its id extends ('dress_strap' -> 'dress')
+            fid = str(f.get("id") or f.get("type"))
+            owner = [g for g in layers if fid.startswith(g + "_") and layers[g] == layer]
+            gid = group[max(owner, key=len)] if owner else fid
+        step.update({"layer": layer, "group": gid, "instances": names})
+        into(gid, layer, None, names)
+    for g in groups.values():
+        g["name_en"], g["name_ru"] = _group_name(spec_parts, g, "en"), _group_name(spec_parts, g, "ru")
+    return [g for g in groups.values() if g["instances"]]
+
+
 def pattern_model(toy):
     spec = toy.spec
     yarn = toy.yarn
@@ -1379,6 +1559,7 @@ def pattern_model(toy):
         "title_ru": spec.get("title_ru"),
         "size": _toy_size(toy), "yarn": dict(yarn), "colours": colours, "hardware": hardware,
         "yarn_per_stitch_m": round(per_st, 4), "parts": parts, "assembly": steps, "face": face_steps,
+        "groups": _viewer_layers(toy, parts, face_steps, face),
         "hex": hexes,
         "flags": list(toy.flags),
     }

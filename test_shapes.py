@@ -16,7 +16,8 @@ from .motif import MotifDef, KINDS, row_text, parse_row_text, infer, check_rows,
 from .piece import PieceDef
 from .rounds import expand, check
 from .toy import Toy
-from .pattern_text import write_patterns, ru_decline
+from .pattern_text import (write_patterns, ru_decline, pattern_model, part_layers, layer_by_id,
+                           face_layer)
 from .reverse import to_spec
 from .roundtrip import compare
 
@@ -463,6 +464,139 @@ class SculptAndGarmentTests(unittest.TestCase):
         self.assertIn("rounds", bow)
         bow_e = next(e for e in new_spec["assembly"] if e["part"] == "bow")
         self.assertTrue(bow_e.get("across"), bow_e)
+
+
+def _layers_spec():
+    """A dressed toy written the old way (no "layer" keys): pinafore, bow and bandana presets, a full face."""
+    return {
+        "name": "viewer_layers_test",
+        "yarn": {"stitch_mm": 3.8, "round_mm": 3.4, "thickness_mm": 1.8},
+        "colours": {"main": "#f6e8d4", "pink": "#e3a3b3", "blue": "#5d86c9", "dark": "#4a2e22"},
+        "parts": [
+            {"id": "head", "preset": "cute_head", "max": 48, "colour": "main"},
+            {"id": "body", "rounds": ["mr 6", "inc 6 to 36", "even 12", "dec 6 to 24"], "end": "open",
+             "colour": "main"},
+            {"id": "arm", "rounds": ["mr 6", "12", "even 6"], "end": "open", "colour": "main"},
+            {"id": "leg", "rounds": ["mr 6", "12", "even 5"], "end": "open", "colour": "main"},
+            {"id": "ear", "preset": "ear", "kind": "round", "colour": "main"},
+            {"id": "bow", "preset": "bow", "colour": "pink"},
+            {"id": "dress", "preset": "pinafore", "colour": "pink", "straps": True, "buttons": True},
+            {"id": "bandana", "preset": "bandana", "colour": "blue"},
+        ],
+        "assembly": [
+            {"part": "body", "axis": [0, 1, 0]},
+            {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 4},
+            {"part": "arm", "on": "body", "at": {"round": 14, "az": 80}, "dir": [0.3, -1, 0.15], "mirror": True},
+            {"part": "leg", "on": "body", "at": {"round": 3, "az": 62}, "dir": [0.08, -1, 0.03], "mirror": True},
+            {"part": "ear", "on": "head", "at": {"round": 5, "az": 60}, "mirror": True},
+            {"part": "bow", "on": "head", "at": {"round": 3, "az": 0}},
+            {"part": "dress", "on": "body"},
+            {"part": "bandana", "on": "head", "at": {"round": "end"}},
+        ],
+        "face": [
+            {"id": "eye", "type": "safety_eye", "on": "head", "at": {"round": 11, "az": 30}, "size_mm": 8,
+             "mirror": True},
+            {"id": "nose", "type": "satin", "on": "head", "at": {"round": 12.5, "az": 0}, "width_mm": 7,
+             "height_mm": 4, "colour": "dark"},
+            {"id": "mouth", "type": "stitch", "on": "head", "points": [[13.5, -6], [14.2, 0], [13.5, 6]],
+             "colour": "dark"},
+            {"id": "blush", "type": "blush", "on": "head", "at": {"round": 13, "az": 55}, "size_mm": 7,
+             "colour": "pink", "mirror": True},
+        ],
+    }
+
+
+class ViewerLayerTests(unittest.TestCase):
+    """pattern.json tells the site's viewer what is the character, what is clothing, what is an accessory."""
+
+    def test_ids_read_as_layers(self):
+        for pid, want in (("dress_bodice", "clothing"), ("skirt", "clothing"), ("hat", "clothing"),
+                          ("bandana_bib", "clothing"), ("socks", "clothing"), ("hat_flower", "clothing"),
+                          ("bow", "accessory"), ("bag", "accessory"), ("heart", "accessory"),
+                          ("glasses", "accessory"), ("ear_L", "character"), ("front_paw", "character"),
+                          ("wing", "character"), ("muzzle", "character"), ("elbow", None), ("starfish", None)):
+            self.assertEqual(layer_by_id(pid), want, pid)
+        self.assertEqual(layer_by_id("strap"), "accessory")
+        self.assertEqual(layer_by_id("strap", garment_items=True), "clothing")
+
+    def test_old_spec_falls_back_to_ids_and_how_a_piece_is_put_on(self):
+        spec = {"parts": [{"id": "mug"}, {"id": "handle"}, {"id": "wrap"}, {"id": "lid"}, {"id": "shell"},
+                          {"id": "blob"}],
+                "assembly": [{"part": "mug"}, {"part": "handle", "on": "mug"},
+                             {"part": "wrap", "on": "mug", "around": True}, {"part": "lid", "on": "mug", "wear": True},
+                             {"part": "shell", "on": "mug", "wear": True}, {"part": "blob", "on": "mug"}],
+                "face": [{"type": "safety_eye", "on": "blob"}]}
+        got = part_layers(spec)
+        # the root piece is the toy itself whatever its id says; a worn turtle shell is the turtle
+        self.assertEqual(got, {"mug": "character", "handle": "character", "wrap": "clothing", "lid": "clothing",
+                               "shell": "character", "blob": "character"})
+
+    def test_layer_key_wins_and_its_pieces_follow(self):
+        spec = {"parts": [{"id": "body"}, {"id": "wing", "layer": "accessory"}, {"id": "wing_tip"},
+                          {"id": "tail", "layer": "clothing"}, {"id": "hat", "layer": "nonsense"}],
+                "assembly": [{"part": "body"}]}
+        self.assertEqual(part_layers(spec), {"body": "character", "wing": "accessory", "wing_tip": "accessory",
+                                             "tail": "clothing", "hat": "clothing"})
+        self.assertEqual(face_layer({"id": "eye", "type": "safety_eye"}, "character"), "character")
+        self.assertEqual(face_layer({"id": "dress_button", "type": "satin"}, "character"), "clothing")
+        self.assertEqual(face_layer({"id": "dress_strap", "type": "strap"}, "character"), "clothing")
+        self.assertEqual(face_layer({"type": "strap"}, "character"), "character")
+        self.assertEqual(face_layer({"id": "pompom", "type": "pompom"}, "clothing"), "clothing")
+        self.assertEqual(face_layer({"id": "spot", "type": "satin", "layer": "accessory"}, "character"), "accessory")
+
+    def test_pattern_json_layers_groups_and_glb_nodes(self):
+        toy = Toy(_layers_spec())
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(toy, d)
+            model = json.loads((Path(d) / "pattern.json").read_text(encoding="utf8"))
+        parts = {p["id"]: p for p in model["parts"]}
+        for pid in ("head", "body", "arm", "leg", "ear"):
+            self.assertEqual(parts[pid]["layer"], "character", pid)
+        for pid in ("dress", "dress_bodice", "bandana", "bandana_bib"):
+            self.assertEqual(parts[pid]["layer"], "clothing", pid)
+        self.assertEqual(parts["bow"]["layer"], "accessory")
+        self.assertEqual(parts["dress_bodice"]["group"], "dress")
+        self.assertEqual(parts["bandana_bib"]["group"], "bandana")
+        self.assertEqual(parts["arm"]["instances"], ["arm_L", "arm_R"])
+        self.assertEqual((parts["head"]["name_en"], parts["head"]["name_ru"]), ("head", "голова"))
+        face = {f["instances"][0]: f for f in model["face"] if f["instances"]}
+        self.assertEqual(face["eye@head"]["layer"], "character")
+        self.assertEqual(face["thread@head"]["layer"], "character")
+        self.assertEqual((face["strap@body"]["layer"], face["strap@body"]["group"]), ("clothing", "dress"))
+        self.assertEqual((face["satin@body"]["layer"], face["satin@body"]["group"]), ("clothing", "dress"))
+        groups = {g["id"]: g for g in model["groups"]}
+        self.assertEqual(groups["dress"]["layer"], "clothing")
+        self.assertEqual((groups["dress"]["name_en"], groups["dress"]["name_ru"]), ("dress", "платье"))
+        self.assertEqual((groups["bandana"]["name_en"], groups["bandana"]["name_ru"]), ("bandana", "бандана"))
+        self.assertTrue({"dress", "dress_bodice", "strap@body", "satin@body"} <= set(groups["dress"]["instances"]))
+        self.assertTrue({"head", "eye@head", "satin@head", "thread@head"} <= set(groups["head"]["instances"]))
+        # every mesh of the built toy (= a GLB node, "#k" aside) is in exactly one group
+        owner = {}
+        for g in model["groups"]:
+            for n in g["instances"]:
+                self.assertNotIn(n, owner, n)
+                owner[n] = g["id"]
+        built = {m["name"] for m in toy.build(ku=2, kv=2)}
+        self.assertEqual(built - set(owner), set())
+        # no eye, nose or mouth leaves with the clothes, no strap or button stays on the naked toy
+        character = {n for g in model["groups"] if g["layer"] == "character" for n in g["instances"]}
+        self.assertTrue({"eye@head", "satin@head", "thread@head"} <= character)
+        self.assertFalse({"strap@body", "satin@body", "bow", "bandana_tie"} & character)
+
+    def test_spec_layer_and_group_reach_pattern_json(self):
+        spec = _layers_spec()
+        by_id = {p["id"]: p for p in spec["parts"]}
+        by_id["bow"]["layer"] = "clothing"
+        by_id["bow"]["group"] = "outfit"
+        by_id["dress"]["group"] = "outfit"
+        by_id["ear"]["layer"] = "accessory"
+        model = pattern_model(Toy(spec))
+        parts = {p["id"]: p for p in model["parts"]}
+        self.assertEqual((parts["bow"]["layer"], parts["bow"]["group"]), ("clothing", "outfit"))
+        self.assertEqual(parts["ear"]["layer"], "accessory")
+        groups = {g["id"]: g for g in model["groups"]}
+        self.assertTrue({"bow", "dress"} <= set(groups["outfit"]["instances"]))
+        self.assertEqual(groups["outfit"]["layer"], "clothing")
 
 
 if __name__ == "__main__":
