@@ -53,7 +53,10 @@ def fit(renderer=None):
 
 
 CHECK = {"grey": (128, 128, 128), "cream": (245, 230, 199), "orange": (217, 130, 47), "blue": (127, 174, 221),
-         "mint": (159, 211, 191), "pink": (227, 168, 181), "yellow": (247, 208, 44), "red": (216, 35, 42)}
+         "mint": (159, 211, 191), "pink": (227, 168, 181), "yellow": (247, 208, 44), "red": (216, 35, 42),
+         "light pink": (244, 200, 205), "light blue": (190, 215, 235), "beige": (225, 205, 175),
+         "off-white": (246, 240, 228), "peach": (240, 180, 150), "butter": (250, 225, 120), "teal": (60, 140, 140),
+         "brown": (138, 90, 53), "navy": (40, 60, 110)}
 
 
 if __name__ == "__main__":
@@ -74,4 +77,4 @@ if __name__ == "__main__":
     for g in LEVELS:
         print(f"{g:.3f} -> raw {np.round(measure((g, g, g), r, raw=True), 3)}  calibrated {np.round(measure((g, g, g), r), 3)}")
     for name, rgb in CHECK.items():
-        print(f"{name:7s} {rgb} -> {np.round(measure(np.array(rgb) / 255.0, r) * 255).astype(int).tolist()}")
+        print(f"{name:10s} {rgb} -> {np.round(measure(np.array(rgb) / 255.0, r) * 255).astype(int).tolist()}")

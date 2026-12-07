@@ -17,7 +17,11 @@ CAL_OUT = np.array([0.0, 0.055, 0.176, 0.298, 0.427, 0.557, 0.690, 0.827, 0.925,
 
 
 # the share of a colour's saturation the albedo keeps (measured by calibrate.py on the CHECK yarns)
-CAL_SAT = 0.96
+CAL_SAT = 0.98
+# and how much richer a pale bright yarn renders than its albedo (yarn lights yarn the more the paler it is): the
+# exponent 1 + CAL_K * m^CAL_N * q on a channel's ratio q to the strongest channel m. Fitted on calibrate.CHECK
+# (17 yarns, every one within 6/255 on llvmpipe and on an Intel Iris Xe).
+CAL_K, CAL_N = 0.36, 6.0
 
 
 def backend_key(gl_renderer: str) -> str:
@@ -53,6 +57,8 @@ def calibrated(C, cal_out=None):
     m = np.maximum(C.max(axis=-1, keepdims=True), 1e-4)
     # (yarn lit by yarn in the stitch grooves renders a colour a touch richer than its albedo: taken out here)
     C = m - (m - C) * CAL_SAT
+    q = np.maximum(C, 1e-6) / m
+    C = m * q ** (1.0 / (1.0 + CAL_K * m ** CAL_N * q))
     return np.clip(C * (np.interp(m, CAL_OUT if cal_out is None else cal_out, CAL_IN) / m), 0.0, 1.0)
 
 
