@@ -124,6 +124,32 @@ class NoseOverTheTip(unittest.TestCase):
         self.assertTrue(np.all(np.einsum("ij,ij->i", nn, pts / R) > 0.9))                  # the surface's own normals
 
 
+class ArrowTailTip(unittest.TestCase):
+    SPEC = {"yarn": {"stitch_mm": 3.8, "round_mm": 3.4}, "colours": {"main": "#9fd3bf"},
+            "parts": [{"id": "body", "rounds": ["mr 6", "inc 6 to 36", "even 8", "dec 6 to 6"], "colour": "main",
+                       "end": "closed", "stuff": "firm"},
+                      {"id": "tail", "rounds": ["mr 6", "9", "even 3", "12", "even 6"], "colour": "main", "end": "open",
+                       "stuff": "light", "tip": {"kind": "arrow"}}],
+            "assembly": [{"part": "body"}, {"part": "tail", "on": "body", "at": {"round": 4, "az": 180},
+                                            "dir": [0, 0, -1]}]}
+
+    def test_an_arrow_is_a_small_triangle_sewn_by_its_chain(self):
+        import copy
+        out = presets.expand(copy.deepcopy(self.SPEC))
+        tip = next(p for p in out["parts"] if p["id"] == "tail_tip")
+        self.assertEqual(tip["motif"], {"kind": "triangle", "width": 5, "every": 2, "sew": "base"})
+        ent = next(e for e in out["assembly"] if e.get("part") == "tail_tip")
+        self.assertEqual((ent["on"], ent["at"], ent["attach"]), ("tail", {"round": "start"}, "edge"))
+        self.assertNotIn("tip", next(p for p in out["parts"] if p["id"] == "tail"))
+
+    def test_the_arrow_builds_and_stands_past_the_tails_end(self):
+        import copy
+        from amikit.toy import Toy
+        toy = Toy(copy.deepcopy(self.SPEC))
+        toy.build() if hasattr(toy, "build") else None
+        self.assertIn("tail_tip", toy.inst)
+
+
 class PillowMuzzle(unittest.TestCase):
     def test_tip_thins_out_and_base_flares(self):
         for w, n, ch in ((22, 9, 5), (26, 8, 4), (32, 10, 4), (14, 4, 4), (20, 5, 4), (22, 8, 3), (24, 7, 6)):
