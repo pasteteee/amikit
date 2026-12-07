@@ -142,6 +142,50 @@ def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
     return steps
 
 
+def traced_head_rounds(M, rounds, chain=0, profile=None):
+    """A closed head whose FORM is traced off the concept's outline: `profile` = [[u, rho], ...] - at a share `u`
+    of the way from the first round (the crown) to the last (the closing under the chin) the head's girth is a
+    share `rho` of its widest (the form alone, whatever the size; scene_graph measures it on the concept's front
+    and profile views: how high the crown is, where the widest row lies, how full the cheeks stay down to the
+    neck). `M` stitches at the widest, `rounds` rounds in all, `chain`: a foundation chain worked round (an oval,
+    wider than deep), 0 = a magic ring of 6.
+
+    Real crochet: the first round is the ring / the chain's own round, no round grows or narrows by more than 6
+    stitches (a flat disc is +6 a round), the widest count is reached, the last round is small enough to gather.
+    The chain's straight sides (2 x (chain - 1) stitches of every round) do not follow the form, only the rest."""
+    n0 = 2 * int(chain) if chain else 6
+    flat = 2 * (int(chain) - 1) if chain else 0
+    L = max(8, int(rounds))
+    M = max(n0 + 12, int(M))
+    us = [float(q[0]) for q in profile]
+    rs = [float(q[1]) for q in profile]
+    # (round i ends one round height further down the surface than it starts: its count is the girth THERE)
+    want = [flat + (M - flat) * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
+    end = max(6, n0)                                     # (the closing round: gathered)
+    cnt = [n0]
+    for i in range(1, L):
+        left = L - 1 - i
+        n = int(np.clip(2 * int(round(want[i] / 2.0)), cnt[-1] - 6, cnt[-1] + 6))
+        n = min(n, M, end + 6 * left)                     # (never more than can still be closed)
+        cnt.append(max(n, min(end, cnt[-1])))
+    k = int(np.argmax(want))
+    if max(cnt) < M and 0 < k < L - 1:                    # (a short head: the widest round is still reached)
+        cnt[k] = min(M, cnt[k - 1] + 6, end + 6 * (L - 1 - k))
+    first = f"ch {int(chain)}" if chain else "mr 6"
+    steps, i = [first], 1
+    while i < len(cnt):
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1]:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
+    return steps
+
+
 def snout_profile(curve):
     """A snout's measured outline as the form of a crocheted piece. `curve`: [[s, half], ...] - at depth `s` (mm
     behind the tip) the snout is 2 x `half` mm tall (read off the concept's profile view). A piece worked in rounds
@@ -313,7 +357,9 @@ def reshape(part, factor=1.0):
         c = counts(part["rounds"])
         first = _exp(part["rounds"])[0]
         ch = int(first.chain) if first.start == "ch" else 0
-        if kind == "head":
+        if kind == "head" and isinstance(soft, dict) and soft.get("profile"):
+            new = traced_head_rounds(max(c), len(c), ch, soft["profile"])    # (the form traced off the concept)
+        elif kind == "head":
             new = plush_head_rounds(max(c), chain=ch, rounds=len(c), cheeks=float(part.get("cheeks", 0.6)))
         elif kind == "muzzle":
             if not ch:
