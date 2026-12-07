@@ -50,7 +50,7 @@ BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
 BOW_MAX_REL = 0.34        # ... by default this share of the head's widest round: the bow about 0.4 of the head wide
 BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
 PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
-PINAFORE_CHEST_FRAC = 0.76  # ... its bodice reaches this share of the body's rounds (the armpits)
+PINAFORE_CHEST_FRAC = 0.80  # ... its bodice reaches this share of the body's rounds (the armpits)
 BOW_SPAN_REL = 0.5        # a bow at most this share of the head's width from loop end to loop end
 BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
 LOP_REACH = 0.95          # a lop ear has at least this share of the head's rounds: sewn high on the side of
@@ -277,7 +277,7 @@ def _beanie_fit(spec, entry, M, cuff):
     return M, 0, min(1, int(cuff))
 
 
-def skirt_rounds(waist=36, hem=72, ruffle=True, min_rel=1.45, even=1):
+def skirt_rounds(waist=36, hem=72, ruffle=True, min_rel=1.45, even=1, bell=False):
     """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every other round
     (at a DK gauge the fabric then stands ~33 degrees off the body: an A-line bell that falls; +6 every round lies
     almost flat - a tutu disc - and +12 a round only ruffles), a straight round, then the hem: a round of shells (5 dc in one stitch, skip, sc)
@@ -288,6 +288,14 @@ def skirt_rounds(waist=36, hem=72, ruffle=True, min_rel=1.45, even=1):
     else:
         h = max(_mult(int(round(min_rel * w)), 6, w + 12), _mult(hem, 6, w + 12))
     steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 2"]
+    k = (h - w) // 6
+    if bell and k >= 2:
+        # a soft bell: the first half of the flare in consecutive rounds (the skirt stands out from the waist),
+        # the rest every other round, then it falls straight - all the flare spread evenly is a stiff cone
+        k1 = (k + 1) // 2
+        steps = [f"ring {w}", "even 1", f"inc 6 to {w + 6 * k1}"]
+        if k > k1:
+            steps.append(f"inc 6 to {h} every 2")
     steps.append(f"even {max(1, int(even))}")
     if ruffle:
         steps.append("shells 5 every 4")
@@ -510,6 +518,8 @@ def scarf(p, entry, spec):
     return band, band_cols, out, face
 
 
+PINAFORE_BIB_AZ = 32         # a pinafore's straps and buttons stand this far (degrees) either side of the front: the bib
+                             # between them is as wide as the chest between the arms
 PINAFORE_LEGS_SHOWN = 0.55   # a pinafore's hem stays at least this share of the standing legs' length above the floor
 PINAFORE_HEM_FLOOR = 0.25    # ... and at least this share of the whole toy's height (legs show below the ruffle)
 PINAFORE_HEM_REL = 1.2       # ... and flares to at most this x its waist (an A-line, not a lampshade)
@@ -626,11 +636,11 @@ def pinafore(p, entry, spec):
     if p.get("straps", True):
         sh = min(N - 1.5, top + max(3.0, (N - top) * 0.75))
         face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
-                     "points": [[top, 24], [0.5 * (top + sh), 40], [sh, 68], [sh, 112], [0.5 * (top + sh), 140],
-                                [top, 156]],
+                     "points": [[top, PINAFORE_BIB_AZ], [0.5 * (top + sh), PINAFORE_BIB_AZ + 14], [sh, 68],
+                                [sh, 112], [0.5 * (top + sh), 166 - PINAFORE_BIB_AZ], [top, 180 - PINAFORE_BIB_AZ]],
                      "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 6.5})
     if p.get("buttons", True):
-        face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": 24},
+        face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": PINAFORE_BIB_AZ},
                      "mirror": True, "width_mm": 6.0, "height_mm": 6.0, "shape": "oval",
                      "colour": p.get("button_colour", "white" if col != "white" else "pink")})
     # the skirt ends above the knees: as many rounds as fit before it hides 2/3 of the standing legs (the hem asked
@@ -646,10 +656,12 @@ def pinafore(p, entry, spec):
         hs = float(spec.get("yarn", {}).get("round_mm", 3.6))
         st, inc = SKIRT_DROP[0] * hs, SKIRT_DROP[1] * hs
         # ring + 1 straight + the shells round, then the flare's 2k increase rounds, then straight rounds
-        while k > 2 and 3 * st + 2 * k * inc + st > drop:
+        # (a bell: the first half of the flare in consecutive rounds, the rest every other round)
+        fl = lambda n: (2 * n - (n + 1) // 2) * inc              # noqa: E731
+        while k > 2 and 3 * st + fl(k) + st > drop:
             k -= 1
         hem = w + 6 * k
-        even = max(1, int((drop - 3 * st - 2 * k * inc) / st))     # straight rounds down to above the knees
+        even = max(1, int((drop - 3 * st - fl(k)) / st))           # straight rounds down to above the knees
     return w, hem, 1.0, even, bodice, b_entry, face
 
 
@@ -816,7 +828,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if entry is None:
                 raise ValueError(f"part {p['id']}: preset pinafore has no assembly entry")
             w, h, min_rel, even, bodice, b_entry, face = pinafore(p, entry, out)
-            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True)), min_rel, even))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True)), min_rel, even, bell=True))
             p.setdefault("end", "open")
             p.setdefault("stuff", "none")
             around_parts.add(p["id"])
