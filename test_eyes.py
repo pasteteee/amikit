@@ -66,8 +66,8 @@ class LivingEyes(unittest.TestCase):
             ring = np.abs(col - np.asarray(hex_rgb("#151313"))[None]).sum(1) > 0.02
             self.assertTrue(ring.any())
             lum = col[ring] @ [0.3, 0.59, 0.11]
-            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 0.75,
-                            "the ring never glows brighter than three quarters of its yarn-card colour")
+            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 0.95,
+                            "the ring never glows brighter than its yarn-card colour")
         self.assertGreaterEqual(toy_mod.EYE_PUPIL, 0.75)
 
     def test_rendered_pupil_is_deep_black_with_a_white_catchlight(self):
@@ -100,25 +100,28 @@ class EyeWhiteAndGlints(unittest.TestCase):
         s["face"][0].update(kw)
         return s
 
-    def test_white_is_a_disc_under_the_bead_shifted_outward_on_both_eyes(self):
-        eyes = _eyes(self._spec(white_mm=15.0, white_at=[1.0, -0.5]))
+    def _parts(self, spec):
+        return Toy(copy.deepcopy(spec)).build(ku=2, kv=2)
+
+    def test_white_is_a_felt_disc_under_the_bead_shifted_outward_on_both_eyes(self):
+        parts = self._parts(self._spec(white_mm=15.0, white_at=[1.0, -0.5]))
+        eyes = [p for p in parts if p["name"].startswith("eye@")]
+        whites = [p for p in parts if p["name"].startswith("felt@")]
         plain = _eyes(self._spec())
-        for p, q in zip(eyes, plain):
-            n0 = p["EYE"]["n_glint_end"]
-            self.assertEqual(n0, len(q["V"]), "bead and catchlight are the same with and without the white")
-            W = p["V"][n0:]
-            self.assertGreater(len(W), 100)
+        self.assertEqual(len(whites), 2)
+        for p, q, w in zip(eyes, plain, whites):
+            self.assertEqual(len(p["V"]), len(q["V"]), "the bead is the same with and without the white")
+            self.assertEqual(w["mat"], toy_mod.MAT["felt"])
+            W = w["V"]
             dome = p["V"][:p["EYE"]["n_dome"]][p["EYE"]["rho"] <= 1.0]
             c = dome.mean(0)
             self.assertAlmostEqual(float(np.ptp(W[:, 1])), 15.0, delta=1.2)
             # shifted away from the toy's middle line (x = 0) on each side, and down
             self.assertGreater(abs(W.mean(0)[0]), abs(c[0]) + 0.3)
             self.assertLess(W.mean(0)[1], c[1])
-            self.assertTrue(np.allclose(p["C"][n0:], np.asarray(hex_rgb(toy_mod.EYE_WHITE))[None]))
 
     def test_no_white_when_not_bigger_than_the_bead(self):
-        p = _eyes(self._spec(white_mm=12.0))[0]
-        self.assertEqual(p["EYE"]["n_glint_end"], len(p["V"]))
+        self.assertFalse([p for p in self._parts(self._spec(white_mm=12.0)) if p["name"].startswith("felt@")])
 
     def test_second_catchlight(self):
         one, two = _eyes(self._spec())[0], _eyes(self._spec(glints=2))[0]

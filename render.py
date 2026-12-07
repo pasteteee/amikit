@@ -206,10 +206,6 @@ void main(){
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
     col += yalb * keyc * 0.028 * pow(max(dot(N,H),0.0), 7.5) * crown * sh * ao_key;
-  } else if(v_mat < 1.5 && v_amp > 2.5){
-    // the felt of an eye white (toy._eye, white_mm): matte, lit softly, a faint shade where the bead sits on it
-    float dkw = max(dot(N,key_dir),0.0);
-    col = alb * (keyc * (0.62 + 0.36 * dkw) * mix(0.85, 1.0, sh) + amb * 1.15) * mix(0.88, 1.0, ao);
   } else if(v_mat < 1.5 && v_amp > 1.5){
     // a catchlight on a safety eye: the soft box itself, pure white whatever the light does (never grey)
     frag = vec4(1.0, 1.0, 1.0, 1.0);
@@ -231,7 +227,7 @@ void main(){
     float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
     // dark glass (toy.EYE_RING): the ring stays a shade under its colour and only lifts a little at the bottom,
     // so the eye is one deep bead; a bright glowing ring round the pupil reads as a startled, vacant stare
-    float glow = 0.33 + 0.20 * pow(low, 1.5);
+    float glow = 0.60 + 0.30 * pow(low, 1.5);
     // (glass deepens a colour as it darkens it: the ring keeps its chroma, EYE_RING_SAT, or it turns to grey mud)
     vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.70), vec3(0.0));
     vec3 ring_c = iris_s * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
@@ -512,7 +508,6 @@ class Renderer:
                 NB.append(np.tile(iris, (n_v, 1)))
                 UV.append(p["UV"])
                 amp = np.full(n_v, 2.0); amp[:n_d] = float(eye.get("pupil", 1.0)) if eye.get("iris") is not None else 1.0
-                amp[int(eye.get("n_glint_end", n_v)):] = 3.0        # (the felt of an eye white, under the bead)
                 AMP.append(amp)
                 H[-1] = np.full(n_v, 1.0 if eye.get("glints") else 0.0)
                 # (in_col.r of the dome = its own radial coordinate, 0 at the dome's centre .. 1 at its rim)

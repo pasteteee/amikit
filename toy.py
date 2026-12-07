@@ -218,7 +218,7 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
-EYE_RING = (0.33, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING = (0.60, 0.30)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
 EYE_RING_SAT = 1.70            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 EYE_GLINT_2 = (-0.30, -0.34, 0.075)  # the second, small catchlight of an eye with `glints: 2` (opposite the first)
@@ -3888,7 +3888,8 @@ class Toy:
 
     def _face_item(self, parts, inst, host, f, kind):
         if kind in ("safety_eye", "eye"):
-            parts.append(self._eye(inst, host, f))
+            made = self._eye(inst, host, f)
+            parts.extend(made if isinstance(made, list) else [made])
         elif kind == "safety_nose":
             parts.append(self._nose(inst, host, f))
         elif kind in ("stitch", "embroidery", "line"):
@@ -4032,12 +4033,12 @@ class Toy:
                 F = np.vstack([F, H_["F"] + len(V)])
                 V = np.vstack([V, HV @ Mh.T + p0 + nn * (0.03 + 0.06 * r * rad)])
                 C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
-        n_glint_end = len(V)
+        white = None
         white_mm = float(f.get("white_mm", 0.0) or 0.0)
         if white_mm > size:
             # an eye white: a felt disc put on the eye's post under the bead, so it shows as a white edge round it
             # (all round, or a crescent on the side it is shifted to: white_at = [out, up] mm, out = away from the
-            # toy's middle line). It lies in the bead's own plane, just under its rim, a little domed by the washer.
+            # toy's middle line). It lies on the yarn round the socket, a shallow cup; a felt part of its own.
             off = f.get("white_at") or [0.0, 0.0]
             out_sgn = 1.0 if float(side @ WORLD_X) * float(n @ WORLD_X) >= 0 else -1.0     # (an eye on a cheek faces out)
             wr = white_mm / 2.0
@@ -4053,9 +4054,9 @@ class Toy:
                     a0 = i_ * na_ + j_; a1 = i_ * na_ + (j_ + 1) % na_
                     b0 = (i_ + 1) * na_ + j_; b1 = (i_ + 1) * na_ + (j_ + 1) % na_
                     WF += [[a0, b0, b1], [a0, b1, a1]]
-            F = np.vstack([F, np.array(WF) + len(V)])
-            V = np.vstack([V, WV])
-            C = np.vstack([C, np.tile(hex_rgb(EYE_WHITE), (len(WV), 1))])
+            white = {"name": f"felt@{inst.name}", "V": WV, "F": np.array(WF),
+                     "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)), "UV": np.zeros((len(WV), 2)),
+                     "H": np.ones(len(WV)), "mat": MAT["felt"]}
         if sculpt_mm > 0:
             self.dimples.append((inst.name, c, n, r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r)), True))
         else:
@@ -4064,10 +4065,11 @@ class Toy:
         # renderer's lens; the glints carry none (0, 0) and are told by EYE's count of dome vertices
         UVa = np.zeros((len(V), 2))
         UVa[:n_dome_v] = UV
-        return {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
+        eye = {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
                 "UV": UVa, "H": np.ones(len(V)), "mat": MAT["plastic"],
-                "EYE": {"iris": iris_rgb, "pupil": pupil, "n_dome": n_dome_v, "glints": bool(hl), "n_glint_end": n_glint_end,
+                "EYE": {"iris": iris_rgb, "pupil": pupil, "n_dome": n_dome_v, "glints": bool(hl),
                         "rho": np.where(SV[:, 2] >= 0, rho, 2.0)}}
+        return [eye, white] if white is not None else eye
 
     def _nose(self, inst, host, f):
         size = f.get("size_mm", [10, 7])
