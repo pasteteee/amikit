@@ -116,11 +116,14 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "skirt"|"dress", "waist": 42, "hem": 72}` — a chain ring at the waist, then +6 every other round
   (an A-line bell standing ~33° off the body; +6 every round lies flat like a tutu) to a hem >= 1.45 x the waist,
   a straight round and a shell ruffle (`"ruffle": false` without);
-  `{"preset": "pinafore", "colour": "pink", "hem": 90, "bodice": 4, "straps": true, "buttons": true}` with its
-  assembly entry `{"part": "dress", "on": "body", "at": {"round": WAIST}}` — a whole pinafore: the skirt (as above)
-  worked down from the chain ring, a bodice `<id>_bodice` worked up from it whose rounds follow the body's counts +
-  `ease` (4), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice top in front over
-  the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice.
+  `{"preset": "pinafore", "colour": "pink", "straps": true, "buttons": true}` with its assembly entry
+  `{"part": "dress", "on": "body"}` (leave `at.round` out: the waist goes half way up the body) — a whole pinafore:
+  the skirt worked down from the chain ring, a bodice `<id>_bodice` worked up from it whose rounds follow the body's
+  counts + `ease` (4) up to the chest (0.78 of the body's rounds; a smaller `bodice` is raised to that, also with
+  an explicit waist round), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice
+  top in front over the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice. The
+  skirt flares to at most 1.3 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
+  above the knees: straight rounds down to where ~55% of the legs below the body still show.
   `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `tie`, `bib_on`) with ONE assembly entry on
   the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
   withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
@@ -132,17 +135,29 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
   `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
   whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
-  rounds each), pressed flat front to back; the entry defaults `across: true`, `dir [1, 0, 0]`, `face [0, 0, 1]`,
-  `sink` 1.2 (loops lying across the head, facing forward, sewn in by the knot with no air gap)
+  rounds each), pressed a little flat front to back, ~0.3 of the head wide; the entry defaults `across: true`,
+  `sink` 1.2 and (without its own `dir` / `face`) lies ON the head: on the crown (round 3, az 0) across it, its face
+  turned up and forward; off the centre (az 55) diagonally along the slope - never a crest standing up (sewn in
+  by the knot with no air gap)
   (`"flat": true` = the old flat bow of turned rows pinched in the middle);
-  `{"preset": "beanie", "max": 60, "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at":
-  {"round": 1}}` — a domed hat worked from the crown (`max` default head max + 6) with a ribbed cuff of `cuff`
-  rounds; `wear: true` puts it ON the crown (it rests on the head, it is not sunk into it);
+  `{"preset": "beanie", "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at": {"round": 1}}` — a
+  domed hat worked from the crown with a ribbed cuff of `cuff` rounds; `wear: true` puts it ON the crown (it rests
+  on the head, it is not sunk into it). With the head's eyes in the spec it fits the head: its widest round goes
+  snugly round the head just above the eyes (`max`, default head max + 6, is the most it has) and straight /
+  cuff rounds are left out until its edge clears the eyes;
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
-  `{"preset": "dragon_wing", "rows": 11, "colour": "purple"}` with `{"part": "wing", "on": "body", "at": {"round":
-  0.7 x N, "az": 70}, "mirror": true}` — a half-circle motif of `rows` rows with pointed edging every 4 stitches
-  along the curve, sewn by its straight edge (`attach: "edge"`, spread out and back, facing forward).
+  `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "at": {"round": 0.7 x N},
+  "mirror": true}` — a half-circle motif reaching 0.62 of the body's radius (`rows` is the most it has) with a
+  scalloped (shell) edging along the curve, sewn by its straight edge on the back behind the shoulder (az 125; an
+  az nearer the front than 100 is moved there unless the entry sets its own `dir` / `face`), spread out, back and
+  up (`attach: "edge"`);
+  `{"preset": "scarf", "colour": "mustard", "stripe": "cream"}` (optional `ring`, `rows` 4, `tail` rounds, `width`,
+  `fringe` strands, `fringe_mm`, `side`) with ONE entry `{"part": "scarf", "on": "body", "at": {"round": "end"}}`
+  — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other
+  one in `stripe`, `around`), `<id>_tail` its hanging end (a chain ring of `width` stitches worked `tail` rounds
+  with stripes, flattened, not stuffed, sewn under the band at the front side and hanging down the chest) and a
+  yarn fringe knotted into its free edge.
   A skirt / dress entry may leave out `at.round`: the waist then goes at `waist_frac` (0.52) of the body's height,
   raised when the skirt would reach below the body. A waist set too low hangs a lampshade over the legs and the toy
   is flagged `skirt covers/swallows legs`.

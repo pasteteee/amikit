@@ -162,13 +162,14 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 
 | Item | Part | Assembly entry |
 | --- | --- | --- |
-| Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink", "hem": 90, "bodice": 4}` | `{"part": "dress", "on": "body", "at": {"round": <0.5-0.55 x N>}}` |
+| Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink"}` | `{"part": "dress", "on": "body"}` - no `at.round`: waist half way up, bodice to the chest, skirt above the knees |
 | Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "red"}` (writes `bandana_bib`, `bandana_tie`) | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
-| Bow (puffy 3D loops + knot, faces forward) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` (defaults `across`, `dir [1,0,0]`, `face [0,0,1]`, `sink` 1.2) |
-| Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "max": <head max + 6>, "cuff": 2, "colour": "red"}` | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
+| Bow (puffy 3D loops + knot, lies on the head) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 55}}` (on the side of the crown, diagonal on the slope; round 3 az 0 lies across the crown; no `dir` / `face`) |
+| Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "cuff": 2, "colour": "red"}` (leave `max` out: it fits the head above the eyes) | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
 | Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body"}` - no `at.round`: waist at 0.52 of the body's height (auto `around`) |
 | Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
-| Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "rows": 11, "colour": "purple"}` | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>, "az": 70}, "mirror": true}` |
+| Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "colour": "purple"}` (size from the body) | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>}, "mirror": true}` (on the back, az 125) |
+| Striped scarf with a hanging fringed end | `{"id": "scarf", "preset": "scarf", "colour": "mustard", "stripe": "cream"}` (writes `scarf_tail` + fringe) | `{"part": "scarf", "on": "body", "at": {"round": "end"}}` |
 
 - A skirt's waist is on the body, about half way up (leave `at.round` out): a waist at the bottom hangs a lampshade
   over the legs (flag `skirt covers/swallows legs`).

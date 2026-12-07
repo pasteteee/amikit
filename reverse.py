@@ -1442,6 +1442,8 @@ def parse_face_exact(rest):
                 out[mm.group(1)] = mm.group(2).strip().replace(" ", "_")
             elif bit in ("doubled", "single strands"):
                 out["doubled"] = bit == "doubled"
+            elif bit == "on the free edge":
+                out["edge"] = True
     return out
 
 
@@ -1948,7 +1950,7 @@ def _our_face(spec, doc, by_name, log):
             f["points"] = [pt_of(p) for p in pts]
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
-                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled"):
+                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":
