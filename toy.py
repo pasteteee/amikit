@@ -218,9 +218,13 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
-EYE_RING = (0.33, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
-EYE_RING_SAT = 1.70            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
+EYE_RING = (0.80, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING_SAT = 1.10            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
+EYE_GLINT_2 = (-0.30, -0.34, 0.075)  # the second, small catchlight of an eye with `glints: 2` (opposite the first)
+EYE_WHITE = "#fbf8f1"          # the felt of an eye white (`white_mm`): a disc under the bead that shows round its edge
+EYE_WHITE_LIFT = 0.06          # ... the felt lies this far (of the eye's radius) above the bead's rim, so the whole bead shows on it,
+EYE_WHITE_CUP = 0.10           # ... and its edge this much higher still (the socket is a shallow cup)
 BLUSH_COLOUR = "#f59d93"       # a blush without a colour of its own: warm peach pink
 BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the radius, nothing left past that one
 MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
@@ -701,6 +705,7 @@ class Toy:
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
                   "across", "below", "beside", "hug", "lie", "neck", "hang"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
+                 "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
@@ -3880,10 +3885,14 @@ class Toy:
                 # which face item a mesh belongs to (a satin nose is many strands): visible.py groups by it
                 m["face_item"] = {"index": k_item, "type": kind, "role": f.get("role"), "id": f.get("id"),
                                   "on": inst.name, "at": f.get("at")}
+                if kind in ("safety_eye", "eye") and m["name"].startswith("felt@"):
+                    # (the felt of an eye white is not the bead: told apart by what measures or groups eyes)
+                    m["face_item"] = dict(m["face_item"], type="felt", role="white", id=None)
 
     def _face_item(self, parts, inst, host, f, kind):
         if kind in ("safety_eye", "eye"):
-            parts.append(self._eye(inst, host, f))
+            made = self._eye(inst, host, f)
+            parts.extend(made if isinstance(made, list) else [made])
         elif kind == "safety_nose":
             parts.append(self._nose(inst, host, f))
         elif kind in ("stitch", "embroidery", "line"):
@@ -4010,7 +4019,11 @@ class Toy:
             # crisp, round pure white dot high on the pupil, a touch to the viewer's right (EYE_GLINT). A second
             # spark or a big oval reads as a glassy stare; the wide dim sheen of the soft box is the renderer's.
             k = 1.0 if hl is True else float(hl)
-            for (u_s, u_u, rad, asp, tilt) in ((EYE_GLINT[0], EYE_GLINT[1], EYE_GLINT[2] * k, 1.0, 0.0),):
+            spots = [(EYE_GLINT[0], EYE_GLINT[1], EYE_GLINT[2] * k, 1.0, 0.0)]
+            if int(f.get("glints", 1) or 1) >= 2:
+                # the eye the picture shows with two catchlights: a small second dot opposite the first
+                spots.append((EYE_GLINT_2[0], EYE_GLINT_2[1], EYE_GLINT_2[2] * k, 1.0, 0.0))
+            for (u_s, u_u, rad, asp, tilt) in spots:
                 p0 = on_dome(centre + (side_l * u_s + up_l * u_u * aspect) * r * k_l)
                 nn = dome_normal(p0)
                 e2 = _norm(up_l - (up_l @ nn) * nn); e1 = np.cross(e2, nn)
@@ -4023,6 +4036,30 @@ class Toy:
                 F = np.vstack([F, H_["F"] + len(V)])
                 V = np.vstack([V, HV @ Mh.T + p0 + nn * (0.03 + 0.06 * r * rad)])
                 C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
+        white = None
+        white_mm = float(f.get("white_mm", 0.0) or 0.0)
+        if white_mm > 0.0:
+            # an eye white: a felt disc put on the eye's post under the bead, so it shows as a white edge round it
+            # (all round, or a crescent on the side it is shifted to: white_at = [out, up] mm, out = away from the
+            # toy's middle line). It lies on the yarn round the socket, a shallow cup; a felt part of its own.
+            off = f.get("white_at") or [0.0, 0.0]
+            out_sgn = 1.0 if float(side @ WORLD_X) * float(n @ WORLD_X) >= 0 else -1.0     # (an eye on a cheek faces out)
+            wr = white_mm / 2.0
+            nr_, na_ = 6, 56
+            rr_ = np.linspace(0.0, 1.0, nr_); aa_ = np.linspace(0, 2 * np.pi, na_, endpoint=False)
+            R_, A_ = np.meshgrid(rr_, aa_, indexing="ij")
+            wc = c + side * (float(off[0]) * out_sgn) + up * float(off[1]) + n_dome * (EYE_WHITE_LIFT * r)
+            WV = (wc + (R_ * np.cos(A_) * wr)[..., None] * side + (R_ * np.sin(A_) * wr * aspect)[..., None] * up
+                  + (R_ ** 2 * EYE_WHITE_CUP * r)[..., None] * n_dome).reshape(-1, 3)
+            WF = []
+            for i_ in range(nr_ - 1):
+                for j_ in range(na_):
+                    a0 = i_ * na_ + j_; a1 = i_ * na_ + (j_ + 1) % na_
+                    b0 = (i_ + 1) * na_ + j_; b1 = (i_ + 1) * na_ + (j_ + 1) % na_
+                    WF += [[a0, b0, b1], [a0, b1, a1]]
+            white = {"name": f"felt@{inst.name}", "V": WV, "F": np.array(WF),
+                     "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)), "UV": np.zeros((len(WV), 2)),
+                     "H": np.ones(len(WV)), "mat": MAT["felt"]}
         if sculpt_mm > 0:
             self.dimples.append((inst.name, c, n, r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r)), True))
         else:
@@ -4031,10 +4068,11 @@ class Toy:
         # renderer's lens; the glints carry none (0, 0) and are told by EYE's count of dome vertices
         UVa = np.zeros((len(V), 2))
         UVa[:n_dome_v] = UV
-        return {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
+        eye = {"name": f"eye@{inst.name}", "V": V, "F": F, "C": C,
                 "UV": UVa, "H": np.ones(len(V)), "mat": MAT["plastic"],
                 "EYE": {"iris": iris_rgb, "pupil": pupil, "n_dome": n_dome_v, "glints": bool(hl),
                         "rho": np.where(SV[:, 2] >= 0, rho, 2.0)}}
+        return [eye, white] if white is not None else eye
 
     def _nose(self, inst, host, f):
         size = f.get("size_mm", [10, 7])

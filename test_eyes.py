@@ -66,8 +66,8 @@ class LivingEyes(unittest.TestCase):
             ring = np.abs(col - np.asarray(hex_rgb("#151313"))[None]).sum(1) > 0.02
             self.assertTrue(ring.any())
             lum = col[ring] @ [0.3, 0.59, 0.11]
-            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 0.75,
-                            "the ring never glows brighter than three quarters of its yarn-card colour")
+            self.assertLess(float(lum.max()), float(iris @ [0.3, 0.59, 0.11]) * 1.001,
+                            "the ring never glows brighter than its yarn-card colour")
         self.assertGreaterEqual(toy_mod.EYE_PUPIL, 0.75)
 
     def test_rendered_pupil_is_deep_black_with_a_white_catchlight(self):
@@ -88,6 +88,86 @@ class LivingEyes(unittest.TestCase):
         mid = lum[118:138, 118:138]
         self.assertLess(float(np.median(mid)), 30.0, "the pupil's middle is deep black (no grey veil over the lens)")
         self.assertGreater(float(lum[60:128].max()), 245.0, "a pure white catchlight in the upper half")
+
+
+
+class EyeWhiteAndGlints(unittest.TestCase):
+    """The eye the concept shows: a white felt disc under the bead and a second catchlight, as parts of the eye."""
+
+    def _spec(self, **kw):
+        s = copy.deepcopy(SPEC)
+        s["face"][0].pop("iris")
+        s["face"][0].update(kw)
+        return s
+
+    def _parts(self, spec):
+        return Toy(copy.deepcopy(spec)).build(ku=2, kv=2)
+
+    def test_white_is_a_felt_disc_under_the_bead_shifted_outward_on_both_eyes(self):
+        parts = self._parts(self._spec(white_mm=15.0, white_at=[1.0, -0.5]))
+        eyes = [p for p in parts if p["name"].startswith("eye@")]
+        whites = [p for p in parts if p["name"].startswith("felt@")]
+        plain = _eyes(self._spec())
+        self.assertEqual(len(whites), 2)
+        for p, q, w in zip(eyes, plain, whites):
+            self.assertEqual(len(p["V"]), len(q["V"]), "the bead is the same with and without the white")
+            self.assertEqual(w["mat"], toy_mod.MAT["felt"])
+            W = w["V"]
+            dome = p["V"][:p["EYE"]["n_dome"]][p["EYE"]["rho"] <= 1.0]
+            c = dome.mean(0)
+            self.assertAlmostEqual(float(np.ptp(W[:, 1])), 15.0, delta=1.2)
+            # shifted away from the toy's middle line (x = 0) on each side, and down
+            self.assertGreater(abs(W.mean(0)[0]), abs(c[0]) + 0.3)
+            self.assertLess(W.mean(0)[1], c[1])
+
+    def test_white_is_not_tagged_as_the_eye(self):
+        parts = self._parts(self._spec(white_mm=13.0, white_at=[1.2, 0.0]))
+        w = [p for p in parts if p["name"].startswith("felt@")]
+        self.assertEqual(len(w), 2, "a disc smaller than the bead still shows where it is shifted to")
+        self.assertEqual(w[0]["face_item"]["type"], "felt")
+        self.assertEqual(w[0]["face_item"]["role"], "white")
+
+    def test_second_catchlight(self):
+        one, two = _eyes(self._spec())[0], _eyes(self._spec(glints=2))[0]
+        n = len(toy_mod.sphere(20, 12)["V"])
+        self.assertEqual(len(two["V"]) - len(one["V"]), n)
+
+    def test_pattern_names_the_white_and_reads_it_back(self):
+        import tempfile
+        from pathlib import Path
+        from .pattern_text import write_patterns
+        from .reverse import to_spec
+        spec = self._spec(white_mm=15.0, white_at=[1.0, -0.5], glints=2)
+        t = Toy(copy.deepcopy(spec))
+        self.assertFalse([f for f in t.flags if "unknown key" in f], t.flags)
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(t, Path(d))
+            en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+            ru = (Path(d) / "PATTERN_RU.md").read_text(encoding="utf8")
+        self.assertIn("white felt disc 15 mm under the eye", en)
+        self.assertIn("White felt for the eye whites: 2", en)
+        self.assertIn("кружок белого фетра 15 мм под глазком", ru)
+        self.assertIn("Белый фетр для белков: 2 кружка", ru)
+        back, _ = to_spec(en, name="eyes")
+        eye = next(f for f in back["face"] if f["type"] == "safety_eye")
+        self.assertEqual(eye["white_mm"], 15.0)
+        self.assertEqual(eye["white_at"], [1.0, -0.5])
+        self.assertEqual(eye["glints"], 2)
+
+    def test_white_renders_white_beside_the_bead(self):
+        try:
+            from .render import Renderer
+            r = Renderer(size=256, ssaa=2)
+        except Exception as ex:  # noqa: BLE001 - no GL context on this machine
+            self.skipTest(f"no OpenGL context: {ex}")
+        parts = Toy(self._spec(white_mm=16.0, white_at=[0.0, 0.0])).build(ku=2, kv=2)
+        r.set_scene(parts, ao_dirs=8)
+        eye = next(p for p in parts if p["name"].startswith("eye@"))
+        c = eye["V"][:eye["EYE"]["n_dome"]].mean(0)
+        im = np.asarray(r.render(0.0, target=c, radius=12.0).convert("RGB")).astype(float)
+        r.release()
+        white = (im.min(axis=2) > 200) & (np.ptp(im, axis=2) < 25)
+        self.assertGreater(white.mean(), 0.01, "a white edge shows round the bead")
 
 
 if __name__ == "__main__":

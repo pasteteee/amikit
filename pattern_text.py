@@ -1507,6 +1507,7 @@ def pattern_model(toy):
         for k in ("size_mm", "shape", "width_st", "height_rounds", "width_mm", "height_mm", "thickness_mm", "rotate",
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
+                  "white_mm", "white_at", "glints",
                   "edge"):
             if k in f:
                 it[k] = f[k]
@@ -1565,7 +1566,8 @@ def pattern_model(toy):
                          "satin"):
             hardware.append({"type": f["type"], "count": len(hosts), "size_mm": f.get("size_mm"),
                              "shape": f.get("shape"), "colour": f.get("colour", "black"),
-                             "highlight": bool(f.get("highlight"))})
+                             "highlight": bool(f.get("highlight")),
+                             "white_mm": f.get("white_mm") if f["type"] in ("safety_eye", "eye") else None})
     for cd in getattr(toy, "cords", {}).values():
         if cd["cord"].get("metal"):
             hardware.append({"type": "key_ring", "count": 1, "size_mm": round(float(cd["cord"].get("length_mm", 60))
@@ -3567,6 +3569,18 @@ def _face_extra(it, lang, hexes=None):
                      f"iris {it['iris']}{_hx(it['iris'], hexes)}")
         if "pupil" in it:
             b.append(f"зрачок {int(round(100 * it['pupil']))} %" if ru else f"pupil {int(round(100 * it['pupil']))} %")
+        if float(it.get("white_mm", 0) or 0) > 0:
+            # an eye white is a part the maker cuts: a felt disc on the eye's post, under the bead
+            o = it.get("white_at") or [0, 0]
+            ox, oy = float(o[0]), float(o[1])
+            b.append(f"белок: кружок белого фетра {_num(it['white_mm'], lang)} мм под глазком, надет на ножку, "
+                     f"сдвиг {_num(abs(ox), lang)} мм {'наружу' if ox >= 0 else 'к середине'} и "
+                     f"{_num(abs(oy), lang)} мм {'вверх' if oy >= 0 else 'вниз'}" if ru else
+                     f"eye white: a white felt disc {_num(it['white_mm'], lang)} mm under the eye, on its post, "
+                     f"shifted {_num(abs(ox), lang)} mm {'out' if ox >= 0 else 'in'} and "
+                     f"{_num(abs(oy), lang)} mm {'up' if oy >= 0 else 'down'}")
+        if int(it.get("glints", 1) or 1) >= 2:
+            b.append("бликов 2" if ru else "glints 2")
         if it.get("colour", "black") != "black":
             b.append(f"цвет {colour_word(it['colour'], lang)}{_hx(it['colour'], hexes)}" if ru else
                      f"colour {it['colour']}{_hx(it['colour'], hexes)}")
@@ -3602,7 +3616,8 @@ def _face_extra(it, lang, hexes=None):
     if not b:
         return ""
     # colours are for the person too; everything else (sink %, mm, strands) only for the exact rebuild
-    shown = [x for x in b if x.startswith(("цвет", "радужка", "утяжка", "colour", "iris", "eye-socket"))]
+    shown = [x for x in b if x.startswith(("цвет", "радужка", "утяжка", "белок", "бликов", "colour", "iris", "eye-socket",
+                                           "eye white", "glints"))]
     vis = (" " + "; ".join(shown).capitalize() + ".") if shown else ""
     return vis + _exact(b, lang, "Exact")
 
@@ -3965,6 +3980,12 @@ def render_markdown(model, lang):
                  f"- Safety eyes {_eye_size_text(h['size_mm'], lang)} mm"
                  f"{' with a white glint (cartoon eyes)' if hl else ''} "
                  f"({colour_word(h['colour'], lang)}{_hx(h['colour'], model.get('hex'))}) — {h['count']}")
+        if float(h.get("white_mm", 0) or 0) > 0:
+            L.append(f"- Белый фетр для белков: {h['count']} "
+                     f"{_plural_ru(h['count'], 'кружок', 'кружка', 'кружков')} {_num(h['white_mm'], lang)} мм "
+                     f"с отверстием под ножку глазка" if ru else
+                     f"- White felt for the eye whites: {h['count']} × {_num(h['white_mm'], lang)} mm disc "
+                     f"with a hole for the eye's post")
     for h in (h for h in model["hardware"] if h["type"] == "key_ring"):
         L.append(f"- Кольцо для ключей (брелок) Ø ≈ {h['size_mm']} мм — {h['count']} шт." if ru else
                  f"- Split key ring (keychain hardware), about {h['size_mm']} mm across — {h['count']}")
