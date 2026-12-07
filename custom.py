@@ -896,7 +896,11 @@ def op_tail(spec, op):
 
 
 def op_shape(spec, op):
+    from .presets import resize_preset
     for pid in _parts(spec, op["target"]):
+        k = op.get("size") or op.get("width") or op.get("length")
+        if k and resize_preset(spec, pid, float(k)):
+            continue                 # a toy-sized preset (beanie, bow, dragon_wing): its `size` key
         if op.get("size"):
             change_size(spec, pid, float(op["size"]))
         if op.get("length"):

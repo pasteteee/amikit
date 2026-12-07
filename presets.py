@@ -30,7 +30,7 @@ import numpy as np
 PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width",
                "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
-               "pompom_colour")
+               "pompom_colour", "size")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.36}
@@ -182,20 +182,44 @@ def _head_max(spec):
     return 48
 
 
-def beanie_rounds(M, cuff=2, even=None):
-    """A cozy rounded-dome knit beanie hat (`wear: true`): never a flat pancake plate! Starts mr 6 -> gradual dome
-    increases -> 4 straight wall rounds -> ribbed cuff."""
+def beanie_rounds(M, cuff=2, even=None, fold=False):
+    """A cozy rounded-dome knit beanie hat (`wear: true`): never a flat pancake plate! Starts mr 6 -> increases every
+    round to ~0.6 of its girth, then every other round (the crown rounds over into the walls: a dome, not a flat
+    lid on a cylinder) -> straight wall rounds -> ribbed cuff. fold: the cuff is worked twice as long and its
+    lower half turned up to the outside (a thick folded brim standing proud of the crown; part key `fold`)."""
     M = _mult(M, 6, 36)
-    top = max(24, M - 12)
+    top = max(24, _mult(int(round(BEANIE_DOME_FROM * M)), 6, 24))
     even = (4 if M >= 48 else 3) if even is None else int(even)
-    steps = ["mr 6", f"inc 6 to {top}", f"inc 6 to {M} every 2"] + ([f"even {even}"] if even > 0 else [])
+    steps = ["mr 6", f"inc 6 to {top}"] + ([f"inc 6 to {M} every 2"] if M > top else []) +         ([f"even {even}"] if even > 0 else [])
     if int(cuff or 0) > 0:
-        steps.append(f"rib {M} x{int(cuff)}")
+        steps.append(f"rib {M} x{int(cuff) * (2 if fold else 1)}")
     return steps
 
 
+BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
+BEANIE_POMPOM_REL = 0.6   # a beanie's pompom: this share of the hat's width (pompom: true) ...
+BEANIE_POMPOM_MIN = 0.5   # ... and a size given in mm is at least this share (a marble on a hat reads as a button)
+SIZE_KEY_RANGE = (0.75, 1.35)   # a toy-sized preset's `size` key (what a resize op changes) stays in this range
 BEANIE_EYE_GAP = 1.0    # a beanie's cuff ends this many round heights above the eyes' tops
 BEANIE_BROW_GAP = 0.7   # ... and above the brows' highest stitch
+
+
+def _size_key(p):
+    """A toy-sized preset's `size` factor (a resize op on it changes this key: its rounds are made at the build)."""
+    try:
+        return float(np.clip(float(p.get("size", 1.0)), *SIZE_KEY_RANGE))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def resize_preset(spec, pid, factor):
+    """A resize op on a toy-sized preset still kept as a preset (no rounds yet): its `size` key takes the factor
+    (within SIZE_KEY_RANGE) and the build makes its rounds for the toy as it is then. False: not such a part."""
+    for p in spec.get("parts", []):
+        if p.get("id") == pid and p.get("preset") in TOY_SIZED_PRESETS and "rounds" not in p:
+            p["size"] = round(float(np.clip(_size_key(p) * float(factor), *SIZE_KEY_RANGE)), 3)
+            return True
+    return False
 
 
 def _beanie_fit(spec, entry, M, cuff):
@@ -430,7 +454,7 @@ BANDANA_TIE_AZ = 80       # a quadruped's bandana knot: on the body behind the b
 BANDANA_KNOT_AZ = 80      # an upright toy's: at the side of the neck (az on the piece the band goes round)
 FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
 WING_FINGERS = 3          # a dragon wing's fingers (points of its edge, a rib to each)
-WING_POINT_CH = 5         # ... each a chain this long worked back
+WING_POINT_CH = 3         # ... each a chain this long worked back
 WING_REL = 1.0           # a dragon wing's half circle reaches this share of the body's radius
 WING_AZ = 125             # ... sewn on the back, behind the side (when the entry gives no az)
 WING_AZ_MIN = 100         # ... an entry az nearer the front than this is moved there
@@ -746,13 +770,24 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             ev = None
             if fit is not None:
                 M, ev, cuff = fit
-            p.setdefault("rounds", beanie_rounds(M, cuff=cuff, even=ev))
+            M = _mult(int(round(M * _size_key(p))), 6, 36)
+            # (the cuff is folded up - worked twice as long, the lower half turned to the outside - unless
+            # `fold: false`; rounds written by hand keep what they say)
+            fold = bool(p.get("fold", True)) and cuff > 0 and "rounds" not in p
+            p.setdefault("rounds", beanie_rounds(M, cuff=cuff, even=ev, fold=fold))
+            if fold:
+                p["fold"] = cuff
+                p.setdefault("notes", f"Turn the last {cuff} rounds of the ribbing up to the outside: a folded cuff.")
+            else:
+                p.pop("fold", None)
             pom = p.get("pompom")
             if pom:
                 # a yarn pompom tied on the crown (face item: wound, tied, cut and trimmed - a fluffy ball, not a
-                # crocheted bobble disc), ~0.55 of the hat's width unless a size in mm is given
+                # crocheted bobble disc), BEANIE_POMPOM_REL of the hat's width unless a size in mm is given
+                from .rounds import counts as _cnt
                 y = out.get("yarn", {})
-                D = float(pom) if not isinstance(pom, bool) else round(0.55 * M * float(y.get("stitch_mm", 4.0)) / np.pi)
+                wide = max(_cnt(p["rounds"])) * float(y.get("stitch_mm", 4.0)) / np.pi
+                D = round(BEANIE_POMPOM_REL * wide) if isinstance(pom, bool) else max(float(pom), round(BEANIE_POMPOM_MIN * wide))
                 existing = {f.get("id") for f in out.get("face", [])}
                 if f"{p['id']}_pompom" not in existing:
                     out.setdefault("face", []).append({"id": f"{p['id']}_pompom", "type": "pompom", "on": p["id"],
@@ -802,10 +837,10 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 # flat front to back, sewn on by its knot with its loops lying across the head (entry `across`)
                 # (at least BOW_MIN_MAX stitches round: a thinner tube reads as a sausage, not as two loops)
                 hm = _head_max(out)
-                M = max(BOW_MIN_MAX, _mult(float(p.get("max") or BOW_MAX_REL * hm), 6, BOW_MIN_MAX))
+                M = max(BOW_MIN_MAX, _mult(float(p.get("max") or BOW_MAX_REL * hm) * _size_key(p), 6, BOW_MIN_MAX))
                 # the whole bow spans at most BOW_SPAN_REL of the head's width: longer straight loops are cut back
                 y = out.get("yarn", {})
-                span = BOW_SPAN_REL * hm * float(y.get("stitch_mm", 4.0)) / np.pi
+                span = BOW_SPAN_REL * _size_key(p) * hm * float(y.get("stitch_mm", 4.0)) / np.pi
                 loop = max(0, int(p.get("loop", 1)))
                 knot = int(p.get("knot", max(6, M // 3)))
                 while loop > 0 and len(bow_rounds(M, loop, knot)) * float(y.get("round_mm", 3.6)) > span:
@@ -886,7 +921,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 from .rounds import counts as _cnt
                 y = out.get("yarn", {})
                 rb = max(_cnt(par["rounds"])) * float(y.get("stitch_mm", 4.0)) / (2 * np.pi)
-                rows_n = max(5, min(rows_n, int(round(WING_REL * rb / float(y.get("round_mm", 3.6))))))
+                rows_n = max(5, min(rows_n, int(round(WING_REL * _size_key(p) * rb / float(y.get("round_mm", 3.6))))))
             # (a bat wing: the membrane in the wing's colour, its curved edge in WING_FINGERS chain points - the
             # finger tips - and ribs of the body's colour from the root to each point and along the leading edge)
             rib_col = p.get("rib_colour") or (par or {}).get("colour", "main")

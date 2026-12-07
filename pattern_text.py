@@ -1218,6 +1218,7 @@ def pattern_model(toy):
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
+            **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
             **({"opening": {"from": op["from"], "stitches": op["stitches"], "left": op["left"],
                             "right": op["right"]}} if op is not None else {}),
             "flatten": pdef.flatten, "squash": pdef.squash, "bend": pdef.bend, "applique": first.app is not None,
@@ -2105,6 +2106,11 @@ def _label(lang, a, b=None):
     return f"{p}{a}" if b is None or b == a else f"{p}{a}–{b}"
 
 
+def _fold_of(toy, pid):
+    """Rounds of a part's folded cuff (part key `fold`), 0 without one."""
+    return int(next((q.get("fold", 0) for q in toy.spec.get("parts", []) if q.get("id") == pid), 0) or 0)
+
+
 def _round_lines(part, lang, breaks=()):
     """Round lines with identical consecutive rounds merged (never across a round in `breaks`)."""
     key = "text_" + lang
@@ -2204,6 +2210,11 @@ def _round_lines(part, lang, breaks=()):
         if r.get("joins"):
             lines += _join_lines(r, part, lang)
         k = j + 1
+    if int(part.get("fold", 0) or 0) > 0:
+        # (preset beanie: its ribbing is worked twice as long and the lower half turned up)
+        n_f = int(part["fold"])
+        lines.append(f"Отворот: отверните последние {n_f} ряда(ов) резинки наружу и вверх." if lang == "ru" else
+                     f"Folded cuff: turn the last {n_f} rounds of the ribbing up to the outside.")
     return lines
 
 

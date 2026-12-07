@@ -726,6 +726,10 @@ def piece_part(p, colours_known, log, main=None):
         part["split"] = True
     if opening:
         part["opening"] = opening
+    for nt in p.get("notes", []):
+        mf_ = re.search(r"Folded cuff: turn the last (\d+) rounds|Отворот: отверните последние (\d+) ряд", nt)
+        if mf_:
+            part["fold"] = int(mf_.group(1) or mf_.group(2))
     cnt = {}
     for e in expanded:
         if e["runs"]:

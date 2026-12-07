@@ -205,6 +205,11 @@ def apply(spec, ops, validate=True):
                     del obj[key]
             elif kind == "scale_part":
                 from .rounds import counts
+                from .presets import resize_preset
+                if resize_preset(new, op["part"], float(op["factor"])):
+                    # (a toy-sized preset - beanie, bow, dragon_wing: its `size` key, its rounds come at the build)
+                    log.append(f"scale_part {op['part']}: preset size x{float(op['factor']):.2f}")
+                    continue
                 obj, key = _resolve(new, f"parts.{op['part']}.rounds")
                 n_old = len(counts(obj[key]))
                 obj[key] = scale_steps(obj[key], float(op["factor"]))

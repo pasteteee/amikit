@@ -139,6 +139,21 @@ class TestBowAndFlat(unittest.TestCase):
         new, _ = edit.apply(_m("bunny_bow_skirt"), [{"op": "set", "path": "assembly.head.sink", "value": 3}])
         self.assertEqual(next(p for p in new["parts"] if p["id"] == "bow").get("preset"), "bow")
 
+    def test_a_resized_beanie_stays_a_preset_and_has_a_folded_cuff(self):
+        """A resize of a toy-sized preset is kept as its `size`, not as rounds that stop following the head; the
+        beanie's ribbing is worked double and its last rounds are turned up (a cuff standing proud of the crown)."""
+        from . import edit
+        spec = _m("a2_penguin_beanie")
+        built = next(p for p in presets.expand(spec, keep=())["parts"] if p["id"] == "hat")
+        self.assertGreater(built.get("fold", 0), 0)
+        self.assertIn(f"x{2 * built['fold']}", built["rounds"][-1])
+        new, _ = edit.apply(spec, [{"op": "scale_part", "part": "hat", "factor": 1.2}])
+        hat = next(p for p in new["parts"] if p["id"] == "hat")
+        self.assertEqual(hat.get("preset"), "beanie")
+        self.assertAlmostEqual(hat["size"], 1.2, places=2)
+        big = next(p for p in presets.expand(new, keep=())["parts"] if p["id"] == "hat")
+        self.assertGreater(max(counts(big["rounds"])), max(counts(built["rounds"])))
+
     def test_bow_is_3d_faces_front_and_sits_on_the_head(self):
         t = self.toy
         bow, head = t.inst["bow"], t.inst["head"]
