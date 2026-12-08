@@ -87,6 +87,11 @@ their `spec.json` too.
  roundtrip.py  spec -> PATTERN_EN.md -> reverse -> 3D vs the original, per piece (point-to-surface mm): a difference
                is something the written pattern does not say
  llm_edit.py / cute_llm.py / pet_llm.py   Claude API helpers: text edits, choosing cute suggestions, pet photo -> ops
+ starter.py  ready toys for every model x style (style classes + skill/breeds.json breed presets: corgi, husky,
+             siamese, scottish fold, ...); ops a style has no piece for are skipped, a missing model starts from the
+             nearest anatomy; `python -m amikit.starter bank OUT --breeds` writes and checks them all
+ traits_llm.py  the visitor's own pet: model + style + their words and / or photo -> breed preset + customisation
+             ops on the starter (one model call, any transport; `--offline` reads breed / coat from words alone)
 ```
 
 Design choices (and why):

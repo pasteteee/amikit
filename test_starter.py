@@ -1,0 +1,155 @@
+"""Tests of the model x style starters (starter.py), the breed presets (skill/breeds.json) and the traits step
+(traits_llm.py) with a scripted model.
+
+    python -m unittest amikit.test_starter      (from the folder that holds amikit/)
+"""
+import json
+import unittest
+
+from . import custom, starter, traits_llm
+from .toy import Toy
+
+
+class Species(unittest.TestCase):
+    def test_words_name_the_species(self):
+        self.assertEqual(starter.resolve_species("котёнок", "chibi"), ("cat", False))
+        self.assertEqual(starter.resolve_species("my puppy", "loaf"), ("dog", False))
+        self.assertEqual(starter.resolve_species("dog", "realistic"), ("dog", False))
+
+    def test_a_missing_model_takes_the_nearest_anatomy(self):
+        self.assertEqual(starter.resolve_species("dragon", "chibi"), ("dino", True))
+        self.assertEqual(starter.resolve_species("fox", "loaf"), ("cat", True))
+        self.assertEqual(starter.resolve_species("хомяк", "chibi"), ("mouse", True))
+        sp, sub = starter.resolve_species("axolotl", "mochi")
+        self.assertTrue(sub)
+        self.assertIn(sp, starter.matrix()["mochi"])
+
+    def test_no_animal_no_species(self):
+        self.assertEqual(starter.resolve_species("a sunny ball", "chibi"), (None, False))
+        self.assertEqual(starter.resolve_species("cat", "no_such_style"), (None, False))
+
+
+class Breeds(unittest.TestCase):
+    def test_every_breed_is_well_formed(self):
+        for bid, b in starter.breeds().items():
+            self.assertIn(b["species"], starter.SPECIES_WORDS, bid)
+            self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
+            for op in b["ops"]:
+                self.assertIn(op["op"], ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose"), bid)
+
+    def test_aliases_find_the_breed(self):
+        self.assertEqual(starter.find_breed("наш корги Бублик"), "corgi")
+        self.assertEqual(starter.find_breed("British Shorthair, grey"), "british_shorthair")
+        self.assertEqual(starter.find_breed("шотландская вислоухая"), "scottish_fold")
+        self.assertIsNone(starter.find_breed("golden fur", species="cat"))
+        self.assertIsNone(starter.find_breed("просто кот"))
+
+    def test_breed_applies_on_every_style_of_its_species(self):
+        # the breed's ops that a style has a piece for are applied; the rest skipped, never fatal
+        for bid in ("corgi", "siamese", "tuxedo"):
+            sp = starter.breeds()[bid]["species"]
+            for sid in ("chibi", "mochi", "loaf", "mini"):
+                if sp not in starter.matrix()[sid]:
+                    continue
+                r = starter.make(sp, sid, breed=bid)
+                self.assertGreater(len(r["applied"]), 0, f"{bid}/{sid}")
+                Toy(r["spec"])
+
+    def test_corgi_is_ginger_with_short_legs(self):
+        plain = starter.make("dog", "chibi")["spec"]
+        r = starter.make("dog", "chibi", breed="corgi")
+        self.assertEqual(r["breed"], "corgi")
+        self.assertEqual(r["skipped"], [])
+        self.assertIn("ginger", r["spec"]["colours"])
+        legs = lambda s: [len(p.get("rounds", [])) for p in s["parts"] if custom.role_of(p["id"]) == "hind_leg"]
+        self.assertNotEqual(legs(plain), legs(r["spec"]))
+
+    def test_a_breed_of_another_species_is_ignored(self):
+        r = starter.make("cat", "chibi", breed="corgi")
+        self.assertIsNone(r["breed"])
+        self.assertEqual(r["applied"], [])
+
+
+class Starters(unittest.TestCase):
+    def test_every_style_species_builds(self):
+        for sid, have in starter.matrix().items():
+            for sp in have[:2]:
+                Toy(starter.make(sp, sid)["spec"])
+
+    def test_ops_a_style_cannot_take_are_skipped(self):
+        r = starter.make("cat", "mochi", ops=[{"op": "marking", "kind": "socks", "colour": "white"},
+                                               {"op": "colour", "target": "all", "colour": "ginger"}])
+        self.assertEqual(len(r["skipped"]), 1)
+        self.assertIn("socks", json.dumps(r["skipped"][0]["op"]))
+        self.assertEqual(r["applied"], [{"op": "colour", "target": "all", "colour": "ginger"}])
+        Toy(r["spec"])
+
+    def test_height_changes_the_yarn(self):
+        small = starter.make("bear", "chibi", cm=6)["spec"]
+        big = starter.make("bear", "chibi", cm=35)["spec"]
+        self.assertNotEqual(small["yarn"].get("weight"), big["yarn"].get("weight"))
+
+    def test_capabilities(self):
+        mochi = starter.make("cat", "mochi")["spec"]
+        self.assertFalse(starter.capabilities(mochi)["has_legs"])
+        self.assertIn("no legs", starter.capability_text(mochi))
+        self.assertTrue(starter.capabilities(starter.make("cat", "chibi")["spec"])["has_legs"])
+
+
+class Traits(unittest.TestCase):
+    def test_breed_and_own_ops(self):
+        answers = [{"seen": "corgi, black spot over the left eye", "subject_fits": True, "breed": "corgi",
+                    "explanation": "Корги с пятнышком.",
+                    "ops_json": json.dumps([{"op": "spot", "colour": "black", "near": "eye_L", "place": "over",
+                                             "size_mm": 8, "method": "satin"}])}]
+        seen = []
+
+        def ask(system, text, history):
+            seen.append((system, text, history))
+            return answers.pop(0)
+        res = traits_llm.translate(ask, "dog", "chibi", "корги, пятно над левым глазом")
+        self.assertEqual(res["breed"], "corgi")
+        self.assertEqual(res["attempts"], 1)
+        self.assertEqual(len(res["applied"]), len(starter.breed_ops("corgi")) + 1)
+        self.assertIn("<breeds>", seen[0][1])
+        self.assertIn("corgi", seen[0][1])
+        self.assertIn("<owner_words>", seen[0][1])
+        Toy(res["spec"])
+
+    def test_skipped_ops_go_back_once(self):
+        bad = {"seen": "", "subject_fits": True, "breed": "", "explanation": "",
+               "ops_json": json.dumps([{"op": "marking", "kind": "socks", "colour": "white"}])}
+        good = {**bad, "ops_json": json.dumps([{"op": "colour", "target": "all", "colour": "white"}])}
+        answers = [bad, good]
+        hist = []
+
+        def ask(system, text, history):
+            hist.append(len(history))
+            return answers.pop(0)
+        res = traits_llm.translate(ask, "cat", "mochi", "белая кошка в носочках")
+        self.assertEqual(hist, [0, 1])
+        self.assertEqual(res["attempts"], 2)
+        self.assertEqual(res["skipped"], [])
+        self.assertIn("white", json.dumps(res["applied"]))
+
+    def test_stand_in_is_told(self):
+        texts = []
+
+        def ask(system, text, history):
+            texts.append(text)
+            return {"seen": "", "subject_fits": True, "breed": "", "explanation": "", "ops_json": "[]"}
+        res = traits_llm.translate(ask, "dragon", "chibi", "зелёный дракончик")
+        self.assertTrue(res["substitute"])
+        self.assertIn("<stand_in>", texts[0])
+
+    def test_offline_reads_breed_and_colour(self):
+        self.assertEqual(traits_llm.offline("dog", "chibi", "это наш хаски")["breed"], "husky")
+        self.assertEqual(traits_llm.offline("cat", "loaf", "рыжий кот")["breed"], "ginger_cat")
+        r = traits_llm.offline("cat", "loaf", "кремовая кошечка с голубыми глазами")
+        self.assertIsNone(r["breed"])
+        self.assertIn("cream", r["spec"]["colours"])
+        self.assertEqual(len(r["applied"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
