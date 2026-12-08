@@ -335,6 +335,36 @@ class SoftFormSurvivesResize(unittest.TestCase):
         self.assertEqual(p["rounds"], ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"])
 
 
+class TracedBody(unittest.TestCase):
+    PROFILE = [[0.0, 0.0], [0.15, 0.28], [0.3, 0.55], [0.45, 0.79], [0.6, 0.94], [0.72, 1.0], [0.85, 0.95],
+               [0.93, 0.84], [1.0, 0.78]]
+
+    def test_rounds_are_real_crochet(self):
+        steps = presets.traced_body_rounds(72, 20, self.PROFILE)
+        c = counts(steps)
+        self.assertEqual(len(c), 20)
+        self.assertEqual(c[0], 6)
+        self.assertEqual(max(c), 72)
+        self.assertTrue(all(abs(b - a) <= 6 for a, b in zip(c, c[1:])), c)
+        self.assertTrue(all(n % 2 == 0 for n in c), c)
+
+    def test_open_edge_is_a_wide_neck(self):
+        c = counts(presets.traced_body_rounds(72, 20, self.PROFILE))
+        self.assertAlmostEqual(c[-1] / 72.0, 0.78, delta=0.06)                # as wide as the join, not pinched
+        pd = PieceDef("body", {"rounds": presets.traced_body_rounds(72, 20, self.PROFILE), "end": "open",
+                               "stuff": "firm"}, YARN)
+        rb, zb = np.asarray(pd.rb), np.asarray(pd.zb)
+        k = int(np.argmax(rb))
+        self.assertGreater(zb[k] - zb[0], 0.35 * (zb[-1] - zb[0]))            # the widest row is up the side: a pear
+
+    def test_resize_keeps_the_traced_form(self):
+        p = {"id": "body", "rounds": ["mr 6", "inc 6 to 60", "even 6", "dec 6 to 36"], "end": "open",
+             "soft": {"form": "body", "profile": self.PROFILE}}                # (what a resize leaves)
+        n = len(counts(p["rounds"]))
+        self.assertTrue(presets.reshape(p))
+        self.assertEqual(p["rounds"], presets.traced_body_rounds(60, n, self.PROFILE))
+
+
 class TracedHead(unittest.TestCase):
     PROFILE = [[0.0, 0.0], [0.15, 0.6], [0.3, 0.92], [0.45, 1.0], [0.62, 0.97], [0.78, 0.84], [0.9, 0.45], [1.0, 0.0]]
 

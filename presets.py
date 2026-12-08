@@ -186,6 +186,50 @@ def traced_head_rounds(M, rounds, chain=0, profile=None):
     return steps
 
 
+def traced_body_rounds(M, rounds, profile=None, flat=False):
+    """An open body whose FORM is traced off the concept's outline, worked from the bottom up: `profile` =
+    [[u, rho], ...] - at a share `u` of the way from the first round (the magic ring under the toy) to the last
+    (the open edge the head is sewn into) the body's girth is a share `rho` of its widest; rho at u = 1 is the
+    opening's own share (a wide soft neck, not a pinched one). `M` stitches at the widest, `rounds` rounds in all.
+
+    `flat`: the toy sits on its bottom - the round after the base's last full increase round is worked in back
+    loops only (a crisp edge the wall turns up at: a flat base, not a bowl).
+
+    Real crochet: a magic ring of 6, no round grows or narrows by more than 6 stitches (a flat bottom is +6 a
+    round), the widest count is reached, the last round is the opening."""
+    L = max(6, int(rounds))
+    M = max(18, int(M))
+    us = [float(q[0]) for q in profile]
+    rs = [float(q[1]) for q in profile]
+    want = [M * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
+    cnt = [6]
+    for i in range(1, L):
+        n = int(np.clip(2 * int(round(want[i] / 2.0)), cnt[-1] - 6, cnt[-1] + 6))
+        cnt.append(max(6, min(n, M)))
+    k = int(np.argmax(want))
+    if max(cnt) < M and 0 < k:                            # (a short body: the widest round is still reached)
+        cnt[k] = min(M, cnt[k - 1] + 6)
+        for j in range(k + 1, L):
+            cnt[j] = int(np.clip(cnt[j], cnt[j - 1] - 6, cnt[j - 1] + 6))
+    turn = next((i for i in range(2, L) if cnt[i] - cnt[i - 1] < 6), None) if flat else None
+    steps, i = ["mr 6"], 1
+    while i < len(cnt):
+        if i == turn:
+            steps.append(f"blo {cnt[i]}")
+            i += 1
+            continue
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1] and j != turn:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
+    return steps
+
+
 def snout_profile(curve):
     """A snout's measured outline as the form of a crocheted piece. `curve`: [[s, half], ...] - at depth `s` (mm
     behind the tip) the snout is 2 x `half` mm tall (read off the concept's profile view). A piece worked in rounds
@@ -338,7 +382,7 @@ def soft_ear_rounds(M, length=None, tip=0.7):
     return ["mr 6"] + [str(n) for n in cnt[1:]] + [f"even {max(1, L - k)}"]
 
 
-SOFT_FORMS = ("head", "muzzle", "ear", "horn")
+SOFT_FORMS = ("head", "muzzle", "ear", "horn", "body")
 
 
 def reshape(part, factor=1.0):
@@ -359,6 +403,10 @@ def reshape(part, factor=1.0):
         ch = int(first.chain) if first.start == "ch" else 0
         if kind == "head" and isinstance(soft, dict) and soft.get("profile"):
             new = traced_head_rounds(max(c), len(c), ch, soft["profile"])    # (the form traced off the concept)
+        elif kind == "body":
+            if not (isinstance(soft, dict) and soft.get("profile")) or ch:
+                return False
+            new = traced_body_rounds(max(c), len(c), soft["profile"], bool(soft.get("flat")))   # (traced off the concept)
         elif kind == "head":
             new = plush_head_rounds(max(c), chain=ch, rounds=len(c), cheeks=float(part.get("cheeks", 0.6)))
         elif kind == "muzzle":
