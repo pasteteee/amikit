@@ -96,6 +96,21 @@ class Starters(unittest.TestCase):
         self.assertTrue(starter.capabilities(starter.make("cat", "chibi")["spec"])["has_legs"])
 
 
+class Posture(unittest.TestCase):
+    def test_legs_carry_the_body(self):
+        from . import posture
+        for sid, sp in (("chibi", "dog"), ("classic", "bear"), ("mini", "cat")):
+            sit = starter.make(sp, sid, pose="sit")["spec"]
+            stand = starter.make(sp, sid)["spec"]
+            self.assertLess(posture.clearance(sit), 3.0, sid)
+            self.assertGreater(posture.clearance(stand), 5.0, sid)
+
+    def test_dangly_and_lying_toys_keep_their_pose(self):
+        from . import posture
+        for sid, sp in (("longleg", "cat"), ("loaf", "cat"), ("mochi", "cat"), ("realistic", "dog")):
+            self.assertEqual(posture.candidates(starter.make(sp, sid, pose="sit")["spec"]), [], sid)
+
+
 class Traits(unittest.TestCase):
     def test_breed_and_own_ops(self):
         answers = [{"seen": "corgi, black spot over the left eye", "subject_fits": True, "breed": "corgi",

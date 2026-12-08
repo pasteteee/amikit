@@ -279,9 +279,10 @@ def capability_text(spec: dict) -> str:
 
 # ------------------------------------------------------------------------------------------------ starters
 def make(model: str, style: str, *, breed: str | None = None, cm: float | None = None, options: dict | None = None,
-         ops: list[dict] | None = None) -> dict:
+         ops: list[dict] | None = None, pose: str = "stand") -> dict:
     """The starter toy for a model in a style, with a breed preset and extra ops on top.
 
+    pose: "stand" (default: legs carry the body, posture.py) or "sit" (the style's designer pose).
     Returns {"spec", "species", "style", "breed", "substitute", "applied", "skipped", "ms"}. Raises KeyError for a
     style without classes and ValueError when the model names no animal."""
     t0 = time.perf_counter()
@@ -306,6 +307,11 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
         spec = _build_class(sid, sp, {})
     if cm:
         spec = set_height(spec, cm)
+    if pose == "stand":
+        # a toy with legs stands on them (posture.stand: legs under the body carry it; dangly legs, lying and
+        # one-piece toys are left as their style makes them)
+        from . import posture
+        spec, _ = posture.stand(spec)
     asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
     if breed and breeds()[breed]["species"] not in (sp, asked):
         breed = None    # a cat breed asked on a dog: ignored
