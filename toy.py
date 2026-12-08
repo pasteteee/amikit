@@ -230,6 +230,9 @@ BLUSH_CORE, BLUSH_EDGE = 0.45, 1.12   # its full strength to this share of the r
 MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
 POMPOM_LIFT = 1.22              # a pompom's strands are drawn this much lighter (they shade each other)
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
+WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
+                                # far off its seat's normal turns about the parent's middle (from the first:
+                                # partly; from the second: fully)
 WORN_HUG_MM = 9.0               # fully), by at most this much
 BAND_ROUNDS = 4                 # an `around` ring of at most this many rounds is a band:
 BAND_SLIDE_PASSES = 14          # ... it slides along its piece from under another one in this many passes
@@ -1451,7 +1454,27 @@ class Toy:
         T, TH = np.meshgrid(tg, ths, indexing="ij")
         keep = ~p.in_opening(T, TH).reshape(-1)
         L = float(p.zb.max() - p.zb.min()) + p.max_radius() + 2 * clear + 5.0
-        inst.origin = P - inst.R @ p.anchor(0.0, **inst.lp) - d * L
+        aim = np.asarray(P, float)
+        lean = float(np.degrees(np.arccos(np.clip(d @ _norm(-np.asarray(nP, float)), -1.0, 1.0)))) if "dir" in e else 0.0
+        if lean > WORN_LEAN_DEG[0] and (e.get("at") or {}).get("round") == "start":
+            # a hat worn at a lean (back on the head, to one side): its axis goes through the head's MIDDLE, so
+            # it turns about the head as on a ball. (Through `at`, the crown's pole, a leaning hat stood up on
+            # its front edge with the crown in the air.) A slight lean stays over its seat; between the two the
+            # axis moves over smoothly.
+            try:
+                # (its middle: the round where it is widest AS BUILT - of several rounds of its largest count the
+                # first sits well above that)
+                tw = np.arange(0, int(parent.p.N) + 1)
+                kw = int(tw[int(np.argmax([float(parent.p.r_t(float(q))) for q in tw]))])
+                C = np.mean([parent.point(kw, a_)[0] for a_ in range(0, 360, 30)], axis=0)
+                u = float(np.clip((lean - WORN_LEAN_DEG[0]) / (WORN_LEAN_DEG[1] - WORN_LEAN_DEG[0]), 0.0, 1.0))
+                u = u * u * (3.0 - 2.0 * u)
+                # (the point of the axis through the middle that is nearest the seat: only the axis moves)
+                Cp = C + d * float((np.asarray(P, float) - C) @ d)
+                aim = (1.0 - u) * np.asarray(P, float) + u * Cp
+            except Exception:  # noqa: BLE001 - a parent without rounds: over `at` as before
+                aim = np.asarray(P, float)
+        inst.origin = aim - inst.R @ p.anchor(0.0, **inst.lp) - d * L
         inst.invalidate()
         X0 = inst.base(T, TH).reshape(-1, 3)[keep]
 

@@ -1410,6 +1410,27 @@ def pattern_model(toy):
             top = inst.base(np.array([0.0]), np.array([0.0]))
             st["top_gap_mm"] = max(0, int(round(float(parent.signed_distance(top)[0][0]))))
             st["opening"] = (pdef.opening or {}).get("stitches")
+            # a hat worn at a lean (pushed back, to one side): how far its axis leans off straight down onto its
+            # seat, and which way its top goes
+            try:
+                d_ = np.asarray(e.get("dir"), float) if e.get("dir") is not None else None
+                n_ = e.get("_nP")
+                if n_ is None:                                    # (the parent's normal at the seat)
+                    at_ = e.get("at") or {}
+                    r_ = at_.get("round", 1)
+                    r_ = 1.0 if r_ == "start" else float(parent.p.N) if r_ == "end" else float(r_)
+                    n_ = parent.point(r_, float(at_.get("az", 0.0)))[1]
+                n_ = np.asarray(n_, float)
+                if d_ is not None and n_ is not None:
+                    d_, n_ = d_ / np.linalg.norm(d_), -n_ / np.linalg.norm(n_)
+                    lean = float(np.degrees(np.arccos(np.clip(d_ @ n_, -1.0, 1.0))))
+                    hz = -(d_ - (d_ @ n_) * n_)                   # (where the hat's top goes)
+                    if lean >= 5.0:
+                        way = ("back" if hz[2] < 0 else "front") if abs(hz[2]) >= abs(hz[0]) else \
+                            ("left" if hz[0] > 0 else "right")
+                        st["lean"] = (int(round(lean)), way)
+            except Exception:  # noqa: BLE001 - no lean said
+                pass
             st["pad"] = pad
             ew = dict(e, attach="start")
             st["at"] = position(parent, at.get("round", "end"), at.get("az", 0.0))
@@ -3384,8 +3405,14 @@ def _assembly(model, lang):
             rows_en = f"along round {a_}" if a_ == b_ else f"along rounds {a_}-{b_}"
             gap = st.get("edge_gap_mm", 0)
             if ru:
+                lean_ru = ""
+                if st.get("lean"):
+                    way_ru = {"back": "на затылок", "front": "на лоб", "left": "к левому боку игрушки",
+                              "right": "к правому боку игрушки"}[st["lean"][1]]
+                    lean_ru = (f"; деталь сдвинута {way_ru} примерно на {st['lean'][0]}°: с этой стороны её край "
+                               "ниже, с противоположной — выше")
                 s += (f"Наденьте {pn(part, 'acc')} на {pn(parent, 'acc')}, как шапочку: кольцо амигуруми — над этой "
-                      f"точкой" + (", вырез (непровязанные петли) — спереди" if st.get("opening") else "")
+                      f"точкой" + lean_ru + (", вырез (непровязанные петли) — спереди" if st.get("opening") else "")
                       + f". Подложите под деталь набивку — {_pad_words(st, lang)}: деталь шире основы и сама держит "
                       f"форму. Пришейте её {rows_ru} {pn(part, 'gen')} — там, где она лежит на основе; место: "
                       f"{_foot_text(fp, lang, of_ru)}.")
@@ -3393,7 +3420,13 @@ def _assembly(model, lang):
                     s += (f" Нижний край не притягивайте: изнутри прихватите его к основе в 4–6 местах свободными "
                           f"стежками длиной ≈ {gap} мм, чтобы сохранилась форма.")
             else:
-                s += (f"Put the {pn(part)} on the {par_nom} like a hat: its magic ring over this point"
+                lean_en = ""
+                if st.get("lean"):
+                    way_en = {"back": "back toward the nape", "front": "forward onto the forehead",
+                              "left": "toward the toy's left", "right": "toward the toy's right"}[st["lean"][1]]
+                    lean_en = (f"; it is pushed {way_en} by about {st['lean'][0]}°: its edge comes down lower on "
+                               "that side and sits higher on the opposite one")
+                s += (f"Put the {pn(part)} on the {par_nom} like a hat: its magic ring over this point" + lean_en
                       + (", the opening (the unworked stitches) at the front" if st.get("opening") else "")
                       + f". Put stuffing under it - {_pad_words(st, lang)}: it is "
                       f"wider than the {par_nom} and keeps its own shape. Sew it on {rows_en} of the {pn(part)}, "

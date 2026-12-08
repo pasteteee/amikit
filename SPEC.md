@@ -192,7 +192,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   on the head, it is not sunk into it). With the head's eyes in the spec it fits the head: its widest round goes
   snugly round the head just above the eyes (`max`, default head max + 6, is the most it has) and straight /
   cuff rounds are left out until its edge ends a round above the eyes and above the brows (`stitch` items whose
-  id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie);
+  id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie).
+  **Worn as measured:** `"depth": mm` (its top straight down to its edge at the forehead) and optionally
+  `"depth_back": mm` (the same at the nape) make the hat for the head instead: the narrowest rounds whose dome
+  lies on the skull with no air under it, as tall as asked, its ribbed edge round the head where it ends (`max`
+  is honoured up to 6 stitches over what that edge needs). With `depth_back` different from `depth` the hat is
+  worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
+  pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
   `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "mirror": true}` — a real
