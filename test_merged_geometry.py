@@ -168,6 +168,46 @@ class TestBowAndFlat(unittest.TestCase):
         self.assertGreater(deep[45], deep[25] + 12)
         self.assertLess(abs(deep[45] - 45), 6)
 
+    def test_beanie_worn_back_comes_down_at_the_nape_and_rests_on_the_crown(self):
+        spec = _m("a2_penguin_beanie")
+        hat = next(p for p in spec["parts"] if p["id"] == "hat")
+        hat.pop("rounds", None)
+        hat.pop("pompom", None)
+        hat.update(depth=22, depth_back=38)
+        t = Toy(spec)
+        ms = {m["name"]: m["V"] for m in t.build(ku=2, kv=2)}
+        hv, head = ms["hat"], ms["head"]
+        cx, cz = float(head[:, 0].mean()), float(head[:, 2].mean())
+        ang = np.degrees(np.arctan2(hv[:, 0] - cx, hv[:, 2] - cz))
+        top = float(hv[:, 1].max())
+        front = top - float(hv[np.abs(ang) < 15][:, 1].min())
+        back = top - float(hv[np.abs(ang) > 165][:, 1].min())
+        self.assertLess(abs(front - 22), 6, "as deep on the forehead as asked")
+        self.assertLess(abs(back - 38), 6, "... and on the nape")
+        self.assertGreater(back - front, 10, "worn back: lower at the nape")
+        # (a leaning dome's highest point is its forward shoulder, a few mm over its pole: flush is about 5)
+        self.assertLess(top - float(head[:, 1].max()), 6.0, "its dome rests on the crown (no hover)")
+        built = next(p for p in t.spec["parts"] if p["id"] == "hat")
+        head_p = next(p for p in t.spec["parts"] if p["id"] == "head")
+        self.assertGreaterEqual(max(counts(built["rounds"])), max(counts(head_p["rounds"])) - 6,
+                                "as wide as the head under its edge")
+        e = next(x for x in t.spec["assembly"] if x["part"] == "hat")
+        self.assertGreater(e["dir"][2], 0.1, "its axis leans: opening down and forward")
+        self.assertFalse([f for f in t.flags if "hat" in f], t.flags)
+
+    def test_beanie_level_with_depth_does_not_hover(self):
+        for d in (30, 45):
+            spec = _m("a2_penguin_beanie")
+            hat = next(p for p in spec["parts"] if p["id"] == "hat")
+            hat.pop("rounds", None)
+            hat.pop("pompom", None)
+            hat["depth"] = d
+            t = Toy(spec)
+            ms = {m["name"]: m["V"] for m in t.build(ku=2, kv=2)}
+            top = float(ms["hat"][:, 1].max())
+            self.assertLess(top - float(ms["head"][:, 1].max()), 5.5, f"depth {d}: the dome rests on the crown")
+            self.assertLess(abs(top - float(ms["hat"][:, 1].min()) - d), 7, f"depth {d}: as deep as asked")
+
     def test_bow_is_3d_faces_front_and_sits_on_the_head(self):
         t = self.toy
         bow, head = t.inst["bow"], t.inst["head"]
