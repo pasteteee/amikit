@@ -788,8 +788,18 @@ def op_ears(spec, op):
     rs = roles(spec)
     if not rs.get("ear"):
         raise ValueError("this toy has no ears")
-    head = _parts(spec, "head")[0]
-    hN = len(counts(_part(spec, head)["rounds"])) if "rounds" in _part(spec, head) else 20
+    # the piece the ears are sewn on: the head, or the body of a one-piece toy (mochi, food, loaf); on a one-piece
+    # toy a new ear kind keeps its seam's place (the head's crown shares do not apply to a body worked bottom up)
+    heads = rs.get("head") or []
+    if heads:
+        head, one_piece = heads[0], False
+    else:
+        hosts = [e.get("on") for e in _entries(spec, rs["ear"][0]) if e.get("on")]
+        named = {e.get("name", e["part"]): e["part"] for e in spec.get("assembly", [])}
+        head = named.get(hosts[0], hosts[0]) if hosts else _parts(spec, "body")[0]
+        one_piece = True
+    hp = _part(spec, head)
+    hN = len(counts(hp["rounds"])) if "rounds" in hp else 20
     for pid in rs["ear"]:
         p = _part(spec, pid)
         kind = op.get("kind")
@@ -800,13 +810,18 @@ def op_ears(spec, op):
             if kk not in EAR_PRESS:
                 raise ValueError(f"ear kind: pointed, round, floppy, long, folded (got {kind!r})")
             size = float(op.get("size", 1.0)) * (1.2 if kind == "folded" else 1.0)
-            M = size * EAR_MAX_REL[kk] * _head_max(spec)
-            length = op.get("length", 7 if kind == "floppy" else None)
+            old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
+            if one_piece and old_max:
+                # an ear on a one-piece toy keeps the style's ear size (a body is far wider than a head would be)
+                M = size * float(old_max) * (1.0 if kk != "round" else 0.9)
+            else:
+                M = size * EAR_MAX_REL[kk] * _head_max(spec)
+            length = op.get("length", (4 if one_piece else 7) if kind == "floppy" else None)
             p["rounds"] = ear_rounds(kk, M, length)
             if kind == "folded":
                 p["rounds"] = p["rounds"][:-1] + ["even 3"]          # a longer flap to fold
-            for key in ("flatten", "spoon", "dish", "bend", "squash", "preset", "kind", "max", "length"):
-                p.pop(key, None)
+            for key in ("flatten", "spoon", "dish", "bend", "squash", "preset", "kind", "max", "length", "hang"):
+                p.pop(key, None)   # (a preset's `hang` would re-drape the new ear at the build)
             key, amount = EAR_PRESS[kk]
             p[key] = amount
             p["end"] = "open"; p["stuff"] = "none"
@@ -838,7 +853,8 @@ def op_ears(spec, op):
                 for key in ("seam", "seam_line", "front", "attach", "face", "sink", "roll", "bend_toward",
                             "pinch", "pinch_rounds", "cup"):
                     e.pop(key, None)
-                e["at"] = {"round": round(fr * hN * 2) / 2, "az": az}
+                if not one_piece or not isinstance(e.get("at"), dict):
+                    e["at"] = {"round": round(fr * hN * 2) / 2, "az": az}
                 e["dir"] = list(dr)
                 e.update(copy.deepcopy(extra))
                 if kk == "round":
