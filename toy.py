@@ -698,7 +698,7 @@ class Toy:
         "toy": {"name", "title", "title_ru", "yarn", "colours", "colour_names_ru", "parts", "assembly", "face", "notes", "version",
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
-                 "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "sculpt",
+                 "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "curl", "sculpt",
                  "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",

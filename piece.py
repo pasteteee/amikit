@@ -18,6 +18,7 @@ from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
+SPOON_CURL_DEG = 110.0  # a `curl: 1` ear's side edges turn this far forward: past square, rolled in (its section a U)
 SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
 
 
@@ -114,6 +115,11 @@ class PieceDef:
         # cup 0..1 (with spoon > 0): base corners pinched/curved forward so the ear forms a deep 3D cup with a
         # thick rolled outer rim (amigurumi "cup technique")
         self.cup = float(d.get("cup", 0.0)) if (not self.closed and self.spoon > 0) else 0.0
+        # curl 0..1 (with spoon > 0): the ear's side edges roll forward along its whole length - its section is a
+        # U, not a flat spoon: the front edges stand up as thick rolled rims round a deep hollow (a corgi's, a fox's
+        # ear). The fabric keeps its width (the section bends, nothing stretches): 1 = the edges turned
+        # SPOON_CURL_DEG forward
+        self.curl = float(np.clip(float(d.get("curl", 0.0)), 0.0, 1.0)) if (not self.closed and self.spoon > 0) else 0.0
         # sculpt: localized amigurumi shaping domes/indents in (round, az), e.g. puffy cheeks, snout, foot instep
         self.sculpt = list(d.get("sculpt") or [])
         # dish 0..1: an unstuffed cup pressed along its axis: the magic ring is the centre of a concave front face,
@@ -450,7 +456,26 @@ class PieceDef:
             # bounded extra concavity so the back wall never balloons out sideways in front view
             D_tot = D + 0.20 * self.cup * W * env
             # gently pinch the lower/base lateral corners inward like a base-folded crocheted ear
-            y = y * (1.0 - 0.16 * self.cup * (frac ** 1.25) * (0.35 + 0.65 * u * u))
+            if self.curl <= 0:                              # (a rolled ear's edges are its rim: not pinched in)
+                y = y * (1.0 - 0.16 * self.cup * (frac ** 1.25) * (0.35 + 0.65 * u * u))
+        if self.curl > 0:
+            # the section's middle line bent into an arc of its own length (centre in front): each side turns
+            # forward by up to `Phi` at its edge; the two layers keep their distance across it
+            tt = np.zeros_like(r) if t is None else np.asarray(t, float)
+            frac = np.clip(tt / max(float(self.N), 1.0), 0.0, 1.0)
+            # (from the tip's first rounds - a round tube there - to the full roll by a third of the ear)
+            Phi = np.radians(SPOON_CURL_DEG) * self.curl * _smoothstep(frac / 0.33)
+            ys = np.clip(y, -W, W)
+            phi = Phi * ys / np.maximum(W, 1e-6)
+            Rr = np.where(Phi > 1e-6, W / np.maximum(Phi, 1e-6), 1e9)
+            xm = np.where(Phi > 1e-6, Rr * (1.0 - np.cos(phi)), 0.0)
+            ym = np.where(Phi > 1e-6, Rr * np.sin(phi), ys)
+            xo = x                                         # the layer's offset off the middle line (the roll is its sag)
+            x = xm + xo * np.cos(phi)
+            y = ym - xo * np.sin(phi) + (y - ys)
+            # (centred on the axis: the mean of the rim and the middle)
+            x = x - np.where(Phi > 1e-6, Rr * (1.0 - np.sin(Phi) / np.maximum(Phi, 1e-6)), 0.0)
+            return x, y
         x = x - D_tot * (1 - u * u) + D_tot / 3.0           # bowed back in the middle, centred on the axis
         return x, y
 

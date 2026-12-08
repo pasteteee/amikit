@@ -12,6 +12,7 @@ Conventions written into the pattern:
 - left / right are the TOY's left / right (the toy's left is on your right when it faces you).
 """
 from __future__ import annotations
+
 import json
 import math
 import re
@@ -20,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .piece import LEAN
+from .piece import LEAN, SPOON_CURL_DEG
 from .rounds import compress, check
 from .toy import default_seat
 
@@ -602,7 +603,15 @@ def _press_dims(pdef):
     if getattr(pdef, "spoon", 0) > 0:
         W, g, D = pdef.spoon_dims_from_r(pdef.rb)
         i = int(np.argmax(W))
-        return {"depth": round(float(D[i]), 1), "layers": round(float(g[i]), 1), "width": round(float(2 * W[i]), 0)}
+        out = {"depth": round(float(D[i]), 1), "layers": round(float(g[i]), 1), "width": round(float(2 * W[i]), 0)}
+        cu = float(getattr(pdef, "curl", 0.0) or 0.0)
+        if cu > 0:
+            # a curled ear: its hollow is the U's depth (the arc of the section's own width), its width across the U
+            ph = math.radians(SPOON_CURL_DEG) * cu
+            Rr = float(W[i]) / ph
+            out["curl_depth"] = round(Rr * (1.0 - math.cos(ph)), 1)
+            out["width"] = round(2 * Rr * math.sin(ph), 0)
+        return out
     return None
 
 
@@ -1220,6 +1229,7 @@ def pattern_model(toy):
             "main_colour": pdef.colour, "uses": uses, "edge": edge_n > 0 and not pdef.dish > 0,
             "spoon": pdef.spoon, "dish": pdef.dish, "press_dims": _press_dims(pdef),
             **({"cup": getattr(pdef, "cup", 0.0)} if getattr(pdef, "cup", 0.0) > 0 else {}),
+            **({"curl": getattr(pdef, "curl", 0.0)} if getattr(pdef, "curl", 0.0) > 0 else {}),
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
@@ -2889,6 +2899,20 @@ def _press_text(part, lang):
               f"чтобы края ушка были толстыми и объёмными.<!-- (cup {cup_pct} %) -->") if cup_pct > 0 else ""
     cup_en = (f" Pinch and curve the lower corners of the base slightly forward into a 3D cup so the "
               f"outer rim stays plump and curled.<!-- (cup {cup_pct} %) -->") if cup_pct > 0 else ""
+    curl_pct = int(round(100 * float(part.get("curl") or 0)))
+    if curl_pct > 0:
+        deg = int(round(SPOON_CURL_DEG * curl_pct / 100.0 / 5.0)) * 5
+        cr = _mm(d.get("curl_depth", 0), lang)
+        cup_ru += (f" Затем сверните оба боковых края ушка вперёд по всей длине (от основания почти до кончика): "
+                   f"сечение ушка — буква U, а не плоская ложечка; каждый край повёрнут вперёд примерно на {deg}°, "
+                   f"глубина ямки ≈ {cr}, край — толстый скруглённый валик. Основание пришивайте подковой (U), "
+                   f"а не прямой линией, и прихватите каждый свёрнутый край изнутри 2–3 потайными стежками, чтобы "
+                   f"он держался.<!-- (curl {curl_pct} %) -->")
+        cup_en += (f" Then roll both side edges of the ear forward along its whole length (from the base almost to "
+                   f"the tip): its section is a U, not a flat spoon; each edge turns forward about {deg}°, the hollow "
+                   f"about {cr} deep, the edge a thick rounded roll. Sew the base on in a U (a horseshoe), not a "
+                   f"straight line, and catch each rolled edge from the inside with 2-3 hidden stitches so it stays."
+                   f"<!-- (curl {curl_pct} %) -->")
     if part.get("stuff", "none") != "none":
         # a plump spoon: a thin layer of stuffing between the walls, the front still pressed into a hollow
         draped = bool((part.get("bend") or {}).get("drape"))

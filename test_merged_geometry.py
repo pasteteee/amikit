@@ -871,3 +871,50 @@ class TestAudit2(unittest.TestCase):
         self.assertGreater(brow_top, eye_top, "the brows are the threads over the eyes")
         # (the cuff hugs the head like elastic: its ribs' relief may touch the brow thread's top, never cover it)
         self.assertGreater(float(hat[:, 1].min()), brow_top - 1.0, "the cuff ends above the brows")
+
+
+class TestCurledEar(unittest.TestCase):
+    """An ear whose side edges roll forward (`curl`): a U section of the same fabric, written in the pattern."""
+
+    def _piece(self, curl):
+        from .piece import PieceDef
+        d = {"rounds": ["mr 6", "9", "12", "15", "17", "20", "22", "24", "even 4"], "end": "open", "stuff": "light",
+             "spoon": 0.42, "cup": 0.9, **({"curl": curl} if curl else {})}
+        return PieceDef("ear", d, {"stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9})
+
+    def test_curl_rolls_the_edges_forward_without_stretching(self):
+        th = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+        flat, cur = self._piece(0), self._piece(0.8)
+        t = np.full_like(th, 0.7 * flat.N)
+        P0, P1 = flat.local_points(t, th), cur.local_points(t, th)
+        # (the fabric's length round the section is the same: the roll bends it, it does not stretch it)
+        per0 = float(np.sum(np.linalg.norm(np.diff(np.vstack([P0, P0[:1]]), axis=0), axis=1)))
+        per1 = float(np.sum(np.linalg.norm(np.diff(np.vstack([P1, P1[:1]]), axis=0), axis=1)))
+        fabric = 2 * np.pi * float(cur.r_t(0.7 * cur.N))
+        self.assertLess(abs(per1 - fabric) / fabric, 0.03)
+        # narrower across, deeper front to back (a U), its edges ahead of its middle
+        self.assertLess(np.ptp(P1[:, 1]), np.ptp(P0[:, 1]))
+        self.assertGreater(np.ptp(P1[:, 0]), np.ptp(P0[:, 0]))
+        def lead(P):                               # how far its edges stand ahead of its back's middle
+            return float(P[np.argmax(np.abs(P[:, 1])), 0] - P[np.abs(P[:, 1]) < 2.0, 0].min())
+        self.assertGreater(lead(P1), lead(P0) + 2.0)
+
+    def test_curl_is_in_the_pattern_and_read_back(self):
+        from .pattern_text import write_patterns
+        from .reverse import to_spec
+        spec = _m("a2_penguin_beanie")
+        spec["parts"].append({"id": "ear", "rounds": ["mr 6", "9", "12", "15", "17", "20", "22", "24", "even 4"],
+                              "colour": "main", "end": "open", "stuff": "light", "spoon": 0.42, "cup": 0.9,
+                              "curl": 0.8})
+        spec["assembly"].append({"part": "ear", "on": "head", "at": {"round": 6.5, "az": 80}, "dir": [0.48, 1, -0.2],
+                                 "seat": "curve", "mirror": True, "sink": 2.5})
+        toy = Toy(spec)
+        toy.build(ku=1, kv=1)
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(toy, Path(d))
+            en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+            self.assertIn("roll both side edges of the ear forward", en)
+            self.assertIn("in a U (a horseshoe)", en)
+            back, _ = to_spec(en, name=spec.get("name"))
+        ear = next(p for p in back["parts"] if p.get("curl"))
+        self.assertAlmostEqual(ear["curl"], 0.8, places=2)
