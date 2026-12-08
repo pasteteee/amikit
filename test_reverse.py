@@ -93,6 +93,22 @@ class ReverseTests(unittest.TestCase):
         s["parts"] += list(parts); s["assembly"] += list(assembly); s["face"] += list(face)
         return s
 
+    def test_a_shallow_bandana_bib_is_written_and_read_back(self):
+        """`bib_depth`: a bib shallower than half its width decreases two stitches an end (sc3tog): the text says
+        so row by row and the reader makes the same triangle."""
+        spec = json.loads(json.dumps(self.BASE))
+        spec["colours"]["scarf"] = "#84b1d2"
+        spec["parts"].append({"id": "bandana", "preset": "bandana", "colour": "scarf", "bib_width": 18,
+                              "bib_depth": 6, "tie": False})
+        spec["assembly"].append({"part": "bandana", "on": "body", "at": {"round": "end"}})
+        en, _ru, back = self._texts(spec)
+        mine = next(p for p in Toy(spec).spec["parts"] if p["id"] == "bandana_bib")
+        theirs = next(p for p in back["parts"] if p.get("motif", {}).get("kind") == "triangle")
+        self.assertEqual(mine["motif"]["rows"], 6)
+        from .motif import gen_rows
+        self.assertEqual([r["n"] for r in gen_rows(theirs["motif"])], [r["n"] for r in gen_rows(mine["motif"])])
+        self.assertLessEqual(len(gen_rows(mine["motif"])), 7)
+
     def test_piece_around_each_of_a_pair_is_made_twice(self):
         """A sleeve put around each arm: the step says 2 in both languages and the reader rebuilds both."""
         spec = self._spec(

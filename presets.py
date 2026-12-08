@@ -28,7 +28,7 @@ import copy
 import numpy as np
 
 PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
-               "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width",
+               "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width", "bib_depth",
                "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
                "pompom_colour", "depth", "depth_back", "size", "ribbed", "splay", "fingers", "rib_colour", "tie_pos")
 
@@ -1195,6 +1195,9 @@ def bandana(p, entry, spec):
     width = int(p.get("bib_width", max(12, int(round(ring * 0.60)))))
     bib = {"id": f"{pid}_bib", "name_en": "Bandana triangle", "name_ru": "Треугольник банданы",
            "motif": {"kind": "triangle", "width": width, "every": 1, "stitch": "sc"}, "colour": col}
+    if p.get("bib_depth") is not None:
+        # (`bib_depth`: the triangle's rows - a bib shallower or deeper than half its width, decreases spread evenly)
+        bib["motif"]["rows"] = int(np.clip(int(p["bib_depth"]), 2, 4 * width))
     # (hung from the band: its foundation edge is sewn stitch to stitch along the band's lower front edge and the
     # rest lies on the chest - toy.py _hang_grid; laid as a loose applique its top corners were pulled across the
     # neck into threads)

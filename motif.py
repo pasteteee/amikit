@@ -458,6 +458,27 @@ def gen_rows(m):
         tc = TURN_CH[st]
         rows.append(row("row", [st] * W, pre=[("chain", (W + tc,)), ("hook", (tc + 1,))]))
         n = W; k = 1
+        depth = int(m["rows"]) if m.get("rows") is not None and ends == "both" else None
+        if depth is not None:
+            # `rows`: the triangle is this many rows deep, its foundation row and its last stitches worked together
+            # included. The decreases are spread evenly over the rows between: a row takes 0, 1 or 2 stitches off
+            # each end (a straight row, or sc2tog / sc3tog at both ends) - a shallow bib decreases faster than one
+            # stitch a row, a deep one has straight rows between
+            if depth < 2:
+                raise MotifError("triangle: rows >= 2")
+            D = max(0, math.ceil((W - 3) / 2))                  # stitches off each end before the last row
+            L = max(1, depth - 2, math.ceil(D / 2))
+            for q in range(L):
+                d = (q + 1) * D // L - q * D // L
+                if n <= 3:
+                    break
+                d = min(d, (n - 2) // 2)
+                ops = [st] * n if d == 0 else [f"tog:{st}:{d + 1}"] + [st] * (n - 2 * (d + 1)) + [f"tog:{st}:{d + 1}"]
+                rows.append(row("row", ops, pre=[("turn", (tc,))]))
+                n = rows[-1]["n"]
+            if n > 1:
+                rows.append(row("row", [f"tog:{st}:{n}"], pre=[("turn", (tc,))]))
+            return rows
         while n > 1:
             k += 1
             turn = [("turn", (tc,))]
@@ -1419,6 +1440,7 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
         for ends in ("both", "one"):
             for every in (1, 2, 3):
                 cands.append({"kind": kind, "width": W, "stitch": st, "ends": ends, "every": every})
+        cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
     elif kind == "leaf":
         for tall in ("hdc", "dc", "tr", "sc"):
             for tip in ("picot", "none"):

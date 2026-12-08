@@ -24,7 +24,8 @@ from .roundtrip import compare
 HERE = Path(__file__).parent
 TEST_TOY = HERE / "toys" / "_shapes_lab" / "shapes_test.json"
 YARN = {"stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
-CASES = [{"kind": "triangle", "width": 9}, {"kind": "triangle", "width": 8, "ends": "one", "sew": "side"},
+CASES = [{"kind": "triangle", "width": 9}, {"kind": "triangle", "width": 16, "rows": 6},
+         {"kind": "triangle", "width": 13, "rows": 11}, {"kind": "triangle", "width": 8, "ends": "one", "sew": "side"},
          {"kind": "triangle", "width": 6, "stitch": "hdc", "every": 2}, {"kind": "leaf", "chain": 9},
          {"kind": "leaf", "chain": 10, "tall": "tr", "tip": "none"}, {"kind": "hexagon", "rounds": 3},
          {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}},
