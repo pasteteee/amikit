@@ -2422,6 +2422,7 @@ class Toy:
                     at1 = dict(at0, round=r1)
                     _, n1 = parent.point(r1, at0.get("az", 0.0))
                     trials += [(at1, d1, tw) for d1, tw in variants(_norm(d0 + 1.5 * n1), n1)[::3]]
+            keys0 = list(self.inst)                # (the pieces' order is the pattern's: the trials must keep it)
             for at1, d1, tw in trials:
                 e1 = dict(e); e1["dir"] = [round(float(v), 3) for v in d1]
                 e1["at"] = at1
@@ -2458,6 +2459,9 @@ class Toy:
                             se["bend_toward"] = list(e1["bend_toward"])
                 self.flags.append(f"{e['name']}: its curl went {frac * 100:.0f}% into the body; turned out about the "
                                   f"seam (at {e1['at']}, dir {e1['dir']}, bend_toward {e1.get('bend_toward')}), now {best[0] * 100:.0f}% inside")
+            for k_ in keys0:                       # (a trial takes the piece out and puts it back LAST)
+                if k_ in self.inst:
+                    self.inst[k_] = self.inst.pop(k_)
             # (a curl resting on the back always touches it: a third inside is where it starts to disappear)
             if best[0] > 0.35:
                 self.flags.append(f"{e['name']}: tail buried inside body ({best[0] * 100:.0f}% of the curl, "
