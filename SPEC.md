@@ -108,7 +108,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
 - `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
 - `soft`: `"head"` | `{"form": "head", "profile": [[u, rho], ...]}` (a head traced off a concept's outline:
   `presets.traced_head_rounds` - at a share `u` of its rounds the girth is a share `rho` of the widest) | `"ear"` |
-  `"horn"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
+  `{"form": "body", "profile": [[u, rho], ...]}` (an open body traced the same way, bottom up:
+  `presets.traced_body_rounds`, rho at u = 1 is the open edge's share) | `"horn"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
   resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` / `horn_rounds` (one steady cone) /
   `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
   `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
