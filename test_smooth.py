@@ -335,6 +335,21 @@ class SoftFormSurvivesResize(unittest.TestCase):
         self.assertEqual(p["rounds"], ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"])
 
 
+class SmoothCounts(unittest.TestCase):
+    def test_a_curve_is_built_by_more_rounds_not_a_crease(self):
+        # a flat +6 disc that wants to stop dead at 72 (a saucer's sharp rim): the increases thin out instead
+        want = [6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 72, 72, 72, 72, 72, 70, 66, 60]
+        c = presets.smooth_counts(6, want, 72, peak=True)
+        d = np.diff(c)
+        self.assertEqual(max(c), 72)
+        self.assertTrue(all(abs(x) <= 6 for x in d), c)
+        self.assertTrue(all(abs(int(y) - int(x)) <= presets.smooth_kink(72) for x, y in zip(d, d[1:])), c)
+
+    def test_small_pieces_may_turn_faster(self):
+        self.assertGreater(presets.smooth_kink(24), presets.smooth_kink(72))
+        self.assertLessEqual(presets.smooth_kink(6), 6)
+
+
 class TracedBody(unittest.TestCase):
     PROFILE = [[0.0, 0.0], [0.15, 0.28], [0.3, 0.55], [0.45, 0.79], [0.6, 0.94], [0.72, 1.0], [0.85, 0.95],
                [0.93, 0.84], [1.0, 0.78]]
@@ -346,12 +361,14 @@ class TracedBody(unittest.TestCase):
         self.assertEqual(c[0], 6)
         self.assertEqual(max(c), 72)
         self.assertTrue(all(abs(b - a) <= 6 for a, b in zip(c, c[1:])), c)
-        self.assertTrue(all(n % 2 == 0 for n in c), c)
+        d = np.diff(c)
+        self.assertTrue(all(abs(int(y) - int(x)) <= presets.smooth_kink(72) for x, y in zip(d, d[1:])), c)   # no crease
 
     def test_open_edge_is_a_wide_neck(self):
-        c = counts(presets.traced_body_rounds(72, 20, self.PROFILE))
+        # (24 rounds: a smooth shoulder needs room - 20 rounds to 72 stitches cannot both round off and narrow)
+        c = counts(presets.traced_body_rounds(72, 24, self.PROFILE))
         self.assertAlmostEqual(c[-1] / 72.0, 0.78, delta=0.06)                # as wide as the join, not pinched
-        pd = PieceDef("body", {"rounds": presets.traced_body_rounds(72, 20, self.PROFILE), "end": "open",
+        pd = PieceDef("body", {"rounds": presets.traced_body_rounds(72, 24, self.PROFILE), "end": "open",
                                "stuff": "firm"}, YARN)
         rb, zb = np.asarray(pd.rb), np.asarray(pd.zb)
         k = int(np.argmax(rb))
