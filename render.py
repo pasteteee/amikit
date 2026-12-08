@@ -141,9 +141,9 @@ void main(){
     vec2 fw = fwidth(v_uv);
     // far away (a stitch under ~3 px) the relief fades to its average, so distant views neither shimmer nor
     // change brightness
-    detail = 1.0 - smoothstep(0.22, 0.50, max(fw.x, fw.y));
+    detail = 1.0 - smoothstep(0.30, 0.62, max(fw.x, fw.y));
     // the plies and fibres show only where a stitch is large enough on screen (over ~14 px)
-    float pd = 1.0 - smoothstep(0.05, 0.14, max(fw.x, fw.y));
+    float pd = 1.0 - smoothstep(STITCH_PDLO, STITCH_PDHI, max(fw.x, fw.y));
     vec4 sy = stitch_yarn(v_uv, pd);
     hpx = mix(0.62, sy.x, detail);
     yarn_var = mix(1.0, sy.y * (0.95 + 0.05 * sy.w) * STITCH_GAIN, detail);
@@ -182,11 +182,11 @@ void main(){
   if(v_mat < 0.5 || v_mat > 2.5){
     // soft milk-cotton amigurumi yarn: plump rounded bead stitches with warm self-scattered crevices (richer yarn
     // colour inside stitch grooves, never dark grey/black pits) and generous subsurface-like diffuse wrap.
-    float cav_lo = (v_amp > 0.0) ? 0.66 : 0.85;
+    float cav_lo = (v_amp > 0.0) ? STITCH_CAV : 0.85;
     float cav = (v_mat < 0.5) ? mix(cav_lo, 1.0, smoothstep(0.16, 0.78, hpx)) : 1.0;
     float mx = max(max(alb.r, alb.g), max(alb.b, 1e-3));
     vec3 sat_w = 1.0 - alb / mx;
-    vec3 cavc = pow(vec3(cav), vec3(1.0) + 0.34 * sat_w);
+    vec3 cavc = pow(vec3(cav), vec3(1.0) + STITCH_RICH * sat_w);
     // subtle warm interreflection in shaded folds (keeps creases clean yarn chroma rather than muddy grey)
     vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, pow(ao, 0.92))), 0.45 * sat_w);
     float wrap = 0.58;
@@ -207,7 +207,7 @@ void main(){
     col += fuzz_col * rim * rimc * 0.44 * ao;
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
-    col += yalb * keyc * 0.050 * pow(max(dot(N,H),0.0), 7.5) * crown * sh * ao_key;
+    col += yalb * keyc * STITCH_SHEEN * pow(max(dot(N,H),0.0), 5.0) * crown * sh * ao_key;
   } else if(v_mat < 1.5 && v_amp > 1.5){
     // a catchlight on a safety eye: the soft box itself, pure white whatever the light does (never grey)
     frag = vec4(1.0, 1.0, 1.0, 1.0);
@@ -340,7 +340,8 @@ void main(){
 # loose cotton fibres' relief, BACK: the level of the yarn showing between legs, GAIN: the crown's tone (calibrate
 # keeps the lit crown at the yarn's card colour).
 STITCH = {"FOOT": 0.075, "TOP": 0.300, "BOT": 0.06, "END": 0.95, "W": 0.225, "PLIES": 3.0, "PITCH": 0.40,
-          "PLY": 0.16, "FUZZ": 0.05, "BACK": 0.32, "BLEND": 0.08, "GAIN": 1.10, "RELIEF": 2.2}
+          "PLY": 0.16, "FUZZ": 0.05, "BACK": 0.32, "BLEND": 0.08, "GAIN": 1.32, "RELIEF": 3.0,
+          "CAV": 0.42, "RICH": 0.80, "SHEEN": 0.28, "PDLO": 0.10, "PDHI": 0.24}
 
 STITCH_GLSL = """
 // Deterministic hash for per-stitch hand-made variation & fine cotton fibre grain
