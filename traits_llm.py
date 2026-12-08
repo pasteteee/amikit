@@ -68,12 +68,16 @@ Your controls:
   3. big markings: muzzle, blaze, mask, chest, belly, saddle, socks, tail tip, ear tips, half face;
   4. small asymmetric details the owner will look for ("spot" near an eye, on the head top, on a side). A spot
      by an eye uses "near" + "place" and no size (it is made the eye's size, tucked against it); a mole, freckle
-     or tiny dot is its own op with "size": "dot" (never merged into a bigger spot); other small marks under
+     or tiny dot is its own op with "size": "dot" (never merged into a bigger spot); a mark "above the lip" /
+     on the muzzle is "near": "nose", "place": "outer" with its side; odd eyes (one blue, one green) are two
+     "eyes" ops, each with its "side"; other small marks under
      ~14 mm use "method": "satin";
   5. eye colour if not dark, nose colour if not black.
 Keep it a toy, not a portrait: at most ~10 ops, at most 6 colours. Add nothing the owner did not say or show
 (no white chest, bib or socks on a plain-coated pet; the style's own accessories such as a bow stay as they are).
-Pick a breed only when its markings are what the owner describes: a plain grey cat is "grey_cat", not a tabby. Keep the style: never change the toy's
+Every trait you list in "seen" must have its op (check them one by one before answering). Big patches
+(calico, piebald) are big: "spot" ops on head, back, sides and rump with no size, or markings. Socks in the coat's
+own colour show nothing: colour the legs first when the coat there differs. Pick a breed only when its markings are what the owner describes: a plain grey cat is "grey_cat", not a tabby. Keep the style: never change the toy's
 proportions or construction unless it is the pet's defining trait.
 
 Rules:

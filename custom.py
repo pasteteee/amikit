@@ -11,6 +11,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
             a clean coat); `coat` = every piece and zone in the head's colour (the main colour).
   {"op": "spot",    "colour": C, "near": "eye_L" | "eye_R" | "eyes", "place": around|under|over|outer|inner,
                     "size_mm": [w, h] | d, "offset_mm": [out, up], "wobble": 0.25, "rotate": 0}
+  {"op": "spot",    "colour": C, "near": "nose", "place": outer|under|over, "side": "L"|"R", "size": "dot"}
+        a mark by the nose: outer = on the upper lip beside the nose (a beauty mark "above the lip").
   {"op": "spot",    "colour": C, "on": <role or part id>, "where": W, ...}
         `method`: yarn (default: stitch-exact colour change in the pieces' rounds) | satin (embroidered over the
         crochet: smooth oval, best under ~14 mm) | felt | auto (satin when small).
@@ -28,7 +30,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
   {"op": "ears",    "kind": pointed|round|floppy|long|folded, "size": 1.0, "colour": C, "inner": C}
   {"op": "tail",    "kind": curled|straight|up|stub|long, "length": 1.0, "colour": C}
   {"op": "shape",   "target": T, "size": f, "length": f, "width": f}       f = factor (1.2 = 20 % more)
-  {"op": "eyes",    "size": f | "size_mm": mm, "colour": C, "highlight": true}
+  {"op": "eyes",    "size": f | "size_mm": mm, "colour": C, "side": "L" | "R", "highlight": true}
+        `side`: only that eye's colour (odd eyes: one op per eye).
   {"op": "nose",    "colour": C, "size": f}
 
 Sides: L / R are the TOY's (and the dog's own) left / right - the toy's left eye is on the viewer's RIGHT in a
@@ -301,6 +304,8 @@ def _spot(spec, op):
     d = _eye_d(spec)
     pz = {}
     near = op.get("near")
+    if near in ("nose", "mouth", "lip"):
+        return _spot_by_nose(spec, op, d)
     if near:
         m = re.fullmatch(r"eye_?([LRlr])?|eyes", near)
         if not m:
@@ -401,6 +406,51 @@ def _sewn_spot(spec, pz, op, w, h, method):
         made.append(item["id"])
         _clear_whiskers(spec, name, at, w, h, bool(pz.get("mirror")))
     return made[0]
+
+
+def _nose(spec):
+    for f in spec.get("face", []):
+        if "at" in f and (f.get("type") == "safety_nose" or f.get("id") == "nose" or f.get("role") == "nose"):
+            return f
+    raise ValueError("this toy has no nose to place the mark by")
+
+
+def _spot_by_nose(spec, op, d):
+    """A mark by the nose: place outer (on the upper lip / whisker pad beside the nose: a beauty mark "above the
+    lip"), under (between the nose and the mouth's corners, lower), over (the bridge above the nose). Embroidered."""
+    nose = _nose(spec)
+    toy = _toy(spec)
+    name = next((n for n, i in toy.inst.items() if n == nose["on"] or i.p.id == nose["on"]), None)
+    if name is None:
+        raise ValueError("the nose's piece is not placed")
+    inst = toy.inst[name]
+    r0, a0 = float(nose["at"]["round"]), float(nose["at"].get("az", 0))
+    cnt = inst.p.counts[max(0, min(len(inst.p.counts) - 1, int(round(r0)) - 1))]
+    deg_mm = 360.0 / (cnt * float(inst.p.w))
+    rnd_mm = 1.0 / float(inst.p.h)
+    sz = nose.get("size_mm") or [nose.get("width_mm", 7), nose.get("height_mm", 5)]
+    nw, nh = (sz, sz) if np.isscalar(sz) else sz
+    size = _size_word(op, d) or op.get("size_mm") or [max(3.0, 0.3 * d)] * 2
+    w, h = (size, size) if np.isscalar(size) else size
+    w, h = min(float(w), 1.0 * d), min(float(h), 1.0 * d)
+    sg = -1.0 if str(op.get("side", "L")).upper()[:1] == "R" else 1.0
+    place = op.get("place", "outer")
+    if place == "outer":
+        at = {"round": r0 + 0.6, "az": a0 + sg * (nw / 2 + 2.5 + w / 2) * deg_mm}
+    elif place == "under":
+        at = {"round": r0 + (nh / 2 + 3.0 + h / 2) * rnd_mm, "az": a0 + sg * (w / 2 + 2.0) * deg_mm}
+    elif place == "over":
+        at = {"round": r0 - (nh / 2 + 2.0 + h / 2) * rnd_mm, "az": a0}
+    else:
+        raise ValueError(f"place by the nose: outer, under, over (got {place!r})")
+    at = {"round": round(at["round"], 2), "az": round(at["az"], 1)}
+    at = _keep_apart(spec, name, at, w, h)
+    n = sum(1 for f in spec.get("face", []) if str(f.get("id", "")).startswith("spot"))
+    item = {"type": "satin", "on": name, "at": at, "colour": colour_name(spec, op["colour"]), "id": f"spot{n + 1}",
+            "width_mm": round(w, 1), "height_mm": round(h, 1), "shape": "oval", "thickness_mm": 1.4}
+    spec.setdefault("face", []).append(item)
+    _clear_whiskers(spec, name, at, w, h)
+    return item["id"]
 
 
 FACE_WHERE = ("cheek_L", "cheek_R", "chin", "front", "forehead")
@@ -1090,7 +1140,31 @@ def op_eyes(spec, op):
         if "highlight" in op:
             f["highlight"] = bool(op["highlight"])
     if op.get("colour"):
-        op_colour(spec, {"target": "eyes", "colour": op["colour"]})
+        side = str(op.get("side", "")).upper()[:1]
+        if side in ("L", "R"):
+            # odd eyes (one blue, one green): the mirrored pair becomes two eyes, the toy's left one at +az
+            c = colour_name(spec, op["colour"])
+            face = spec.setdefault("face", [])
+            for f in list(eyes):
+                if f.get("mirror") and "at" in f:
+                    f.pop("mirror")
+                    twin = copy.deepcopy(f)
+                    a = abs(float(f["at"].get("az", 0)))
+                    f["at"]["az"], twin["at"]["az"] = a, -a
+                    if f.get("id"):
+                        f["id"], twin["id"] = f"{f['id']}_L", f"{f['id']}_R"
+                    face.insert(face.index(f) + 1, twin)
+            for f in _eyes(spec):
+                if f.get("type") not in ("safety_eye", "eye") or "at" not in f:
+                    continue
+                if (float(f["at"].get("az", 0)) >= 0) == (side == "L"):
+                    if f.get("type") == "safety_eye":
+                        f["iris"] = c
+                        f.setdefault("pupil", 0.55)
+                    else:
+                        f["colour"] = c
+        else:
+            op_colour(spec, {"target": "eyes", "colour": op["colour"]})
 
 
 def op_nose(spec, op):

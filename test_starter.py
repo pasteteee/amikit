@@ -136,6 +136,19 @@ class FaceMarks(unittest.TestCase):
                     P = custom._world(self.spec, name, {"round": rd, "az": s * az})
                     self.assertFalse(custom._inside(P, C, spot["width_mm"], spot["height_mm"]), f["id"])
 
+    def test_odd_eyes_and_a_mark_above_the_lip(self):
+        from . import custom
+        ops = [{"op": "eyes", "colour": "eye_blue", "side": "R"}, {"op": "eyes", "colour": "green", "side": "L"},
+               {"op": "spot", "colour": "black", "near": "nose", "place": "outer", "side": "R", "size": "dot"}]
+        spec = starter.make("cat", "chibi", breed="calico", ops=ops)["spec"]
+        eyes = {("L" if f["at"]["az"] >= 0 else "R"): f for f in custom._eyes(spec)}
+        self.assertEqual(set(eyes), {"L", "R"})
+        self.assertNotEqual(eyes["L"]["iris"], eyes["R"]["iris"])
+        nose = custom._nose(spec)
+        mark = spec["face"][-1]
+        self.assertLess(mark["at"]["az"], 0)                                   # the toy's right
+        self.assertLess(abs(mark["at"]["round"] - nose["at"]["round"]), 2.0)  # by the nose, not up at the eyes
+
     def test_plain_coat_gets_no_extra_markings(self):
         for bid in ("grey_cat", "tabby"):
             kinds = [o.get("kind") or o.get("target") for o in starter.breed_ops(bid)]
