@@ -142,6 +142,103 @@ def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
     return steps
 
 
+SMOOTH_TIGHT = 3.0   # a traced piece's tightest curve: this many times a ball's own curvature (a third of its radius)
+
+
+def smooth_kink(top):
+    """How much a piece's increase (or decrease) per round may change from one round to the next so its tightest
+    curve is SMOOTH_TIGHT x a ball's of its widest round: a meridian bends by ~(2 pi)^2 (h / w)^2 / top per round of
+    a ball worked to `top` stitches (h / w ~ 0.9: a round is a little shorter than a stitch is wide). A big body
+    turns gently (1 a round), a small muzzle may turn faster; never more than a flat disc's 6."""
+    return int(np.clip(round(SMOOTH_TIGHT * (2.0 * np.pi) ** 2 * 0.8 / max(float(top), 6.0)), 1, 6))
+
+
+def smooth_counts(start, want, top, weight=None, kink=None, free=(), lo=6, peak=None):
+    """Stitch counts that follow `want` (one per round, want[0] is the start round itself = `start`) as a SMOOTH
+    curve, the way a designer rounds a shape off: the increases thin out one stitch a round (6, 6, 5, 4, 3, 2, 1, 0)
+    instead of stopping dead, so a widest round, a shoulder or a cushion end is built by more rounds of gradually
+    fewer increases - never a crease where a run of +6 rounds meets a straight one, and never a stitch stretched to
+    fake a curve the rounds do not make. No round grows or narrows by more than 6 (a flat disc is +6); none is
+    wider than `top` or narrower than `lo`. `weight`: how much each round's match counts (the open edge, the widest
+    round); `kink`: the most the change may change from one round to the next (default smooth_kink(top));
+    `free`: round indices where the change may jump (a flat base's back-loop turn: a crisp edge on purpose);
+    `peak`: truthy = some round is exactly `top` stitches (the widest round is reached, where the smooth curve can
+    reach it; without any such path, the closest curve).
+
+    A least-squares path over (reached top, count, change) states, exact (dynamic programming)."""
+    key = (int(start), tuple(round(float(x), 3) for x in want), int(top),
+           None if weight is None else tuple(float(x) for x in weight), kink, tuple(free), int(lo), bool(peak))
+    hit = _SMOOTH_CACHE.get(key)
+    if hit is None:
+        hit = _SMOOTH_CACHE[key] = _smooth_path(*key)
+    return list(hit)
+
+
+_SMOOTH_CACHE: dict = {}
+
+
+def _smooth_path(start, want, top, weight, kink, free, lo, peak):
+    L = len(want)
+    w = np.ones(L) if weight is None else np.asarray(weight, float)
+    D = np.arange(-6, 7)
+    nd = len(D)
+    C = top + 1
+    INF = 1e18
+    cost = np.full((2, C, nd), INF)
+    cost[int(start == top), start, :] = 0.0
+    back = []
+    cs = np.arange(C, dtype=float)
+    for i in range(1, L):
+        k = 12 if i in free else int(kink if kink is not None else smooth_kink(top))
+        # the best previous change within k of each new change (a sliding minimum along the change axis)
+        win = np.full_like(cost, INF)
+        arg = np.zeros(cost.shape, int)
+        for sh in range(-k, k + 1):
+            lo_, hi_ = max(0, -sh), min(nd, nd - sh)
+            cand = np.full_like(cost, INF)
+            cand[:, :, lo_:hi_] = cost[:, :, lo_ + sh:hi_ + sh]
+            better = cand < win
+            win[better] = cand[better]
+            idx = np.broadcast_to(np.arange(nd) + sh, cost.shape)
+            arg[better] = idx[better]
+        new = np.full((2, C, nd), INF)
+        bj = np.zeros((2, C, nd), int)
+        bf = np.zeros((2, C, nd), int)
+        fit = w[i] * (cs - float(want[i])) ** 2
+        for jd, d in enumerate(D):
+            d = int(d)
+            if i == 1 and d < 0:
+                continue
+            a, b = max(0, lo - d), min(C, C - d)              # previous counts whose next one is in [lo, top]
+            if a >= b:
+                continue
+            for f in (0, 1):
+                val = win[f, a:b, jd] + fit[a + d:b + d]
+                dst = np.arange(a + d, b + d)
+                f2 = np.where(dst == top, 1, f)
+                for ff in (0, 1):
+                    m = (f2 == ff) & (val < new[ff, dst, jd])
+                    new[ff, dst[m], jd] = val[m]
+                    bj[ff, dst[m], jd] = arg[f, a:b, jd][m]
+                    bf[ff, dst[m], jd] = f
+        cost = new
+        back.append((bj, bf))
+    if peak and float(cost[1].min()) < INF:
+        fin = 1
+    else:
+        fin = int(np.argmin([cost[0].min(), cost[1].min()]))
+    c, jd = np.unravel_index(int(np.argmin(cost[fin])), cost[fin].shape)
+    f = fin
+    out = [int(c)]
+    for i in range(L - 1, 0, -1):
+        bj, bf = back[i - 1]
+        jp, fp = int(bj[f, c, jd]), int(bf[f, c, jd])
+        c = int(c - D[jd])
+        jd, f = jp, fp
+        out.append(c)
+    return tuple(out[::-1])
+
+
 def traced_head_rounds(M, rounds, chain=0, profile=None):
     """A closed head whose FORM is traced off the concept's outline: `profile` = [[u, rho], ...] - at a share `u`
     of the way from the first round (the crown) to the last (the closing under the chin) the head's girth is a
@@ -162,15 +259,11 @@ def traced_head_rounds(M, rounds, chain=0, profile=None):
     # (round i ends one round height further down the surface than it starts: its count is the girth THERE)
     want = [flat + (M - flat) * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
     end = max(6, n0)                                     # (the closing round: gathered)
-    cnt = [n0]
-    for i in range(1, L):
-        left = L - 1 - i
-        n = int(np.clip(2 * int(round(want[i] / 2.0)), cnt[-1] - 6, cnt[-1] + 6))
-        n = min(n, M, end + 6 * left)                     # (never more than can still be closed)
-        cnt.append(max(n, min(end, cnt[-1])))
+    want[0], want[-1] = n0, end
+    wt = np.ones(L)
+    wt[-1] = 500.0                                        # (it closes)
     k = int(np.argmax(want))
-    if max(cnt) < M and 0 < k < L - 1:                    # (a short head: the widest round is still reached)
-        cnt[k] = min(M, cnt[k - 1] + 6, end + 6 * (L - 1 - k))
+    cnt = smooth_counts(n0, want, M, wt, lo=min(6, n0), peak=True)   # (the widest is reached)
     first = f"ch {int(chain)}" if chain else "mr 6"
     steps, i = [first], 1
     while i < len(cnt):
@@ -202,16 +295,18 @@ def traced_body_rounds(M, rounds, profile=None, flat=False):
     us = [float(q[0]) for q in profile]
     rs = [float(q[1]) for q in profile]
     want = [M * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
-    cnt = [6]
-    for i in range(1, L):
-        n = int(np.clip(2 * int(round(want[i] / 2.0)), cnt[-1] - 6, cnt[-1] + 6))
-        cnt.append(max(6, min(n, M)))
-    k = int(np.argmax(want))
-    if max(cnt) < M and 0 < k:                            # (a short body: the widest round is still reached)
-        cnt[k] = min(M, cnt[k - 1] + 6)
-        for j in range(k + 1, L):
-            cnt[j] = int(np.clip(cnt[j], cnt[j - 1] - 6, cnt[j - 1] + 6))
-    turn = next((i for i in range(2, L) if cnt[i] - cnt[i - 1] < 6), None) if flat else None
+    want[0] = 6
+    wt = np.ones(L)
+    wt[-1] = 6.0                                          # (the open edge the head goes into)
+    if flat:
+        # a flat base: +6 a round as far as the outline's base reaches, then one back-loop round where the wall
+        # turns up (the one place a crisp edge is wanted)
+        base = next((i for i in range(1, L) if want[i] < 6 * (i + 1) - 3), L - 1)
+        cnt = smooth_counts(6, want, M, wt, free=(base,), peak=True)
+        turn = next((i for i in range(2, L) if cnt[i] - cnt[i - 1] < 6), None)
+    else:
+        cnt = smooth_counts(6, want, M, wt, peak=True)
+        turn = None
     steps, i = ["mr 6"], 1
     while i < len(cnt):
         if i == turn:
@@ -271,13 +366,12 @@ def _profile_counts(w, L, chain, profile, span=None):
     span = float(np.clip(span or L, 2.0, L))
     us = [float(p[0]) for p in profile]
     rs = list(np.maximum.accumulate([float(p[1]) for p in profile]))
-    cnt = [n0]
-    for i in range(1, L):
-        u = min(1.0, (i + 0.5) / span) if i < L - 1 else 1.0
-        n = flat + (w - flat) * float(np.interp(u, us, rs))
-        cnt.append(int(np.clip(round(n), cnt[-1], cnt[-1] + 6)))
-    cnt[-1] = max(cnt[-1], min(int(w), cnt[-2] + 6)) if L > 1 else cnt[-1]
-    return cnt
+    want = [float(n0)] + [flat + (w - flat) * float(np.interp(min(1.0, (i + 0.5) / span) if i < L - 1 else 1.0, us, rs))
+                          for i in range(1, L)]
+    wt = np.ones(L)
+    wt[-1] = 20.0                                         # (the seam is the width it is sewn at)
+    cnt = smooth_counts(n0, want, max(int(w), n0), wt, lo=n0)
+    return list(np.maximum.accumulate(cnt))
 
 
 def snout_rounds(w, length=None, chain=4, flare=True, profile=None, span=None):
