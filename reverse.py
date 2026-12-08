@@ -967,6 +967,9 @@ def finish_part(part, p, log):
     mcup = re.search(r"<!-- \(cup ([\d.,]+)\s*%\) -->", t)
     if mcup:
         part["cup"] = round(float(mcup.group(1).replace(",", ".")) / 100, 3)
+    mcurl = re.search(r"<!-- \(curl ([\d.,]+)\s*%\) -->", t)
+    if mcurl:
+        part["curl"] = round(float(mcurl.group(1).replace(",", ".")) / 100, 3)
     msc = re.search(r"<!-- sculpt (\[.+?\]) -->", t)
     if msc:
         try:
