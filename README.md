@@ -90,7 +90,8 @@ their `spec.json` too.
  starter.py  ready toys for every model x style (style classes + skill/breeds.json breed presets: corgi, husky,
              siamese, scottish fold, ...); ops a style has no piece for are skipped, a missing model starts from the
              nearest anatomy; `python -m amikit.starter bank OUT --breeds` writes and checks them all
- posture.py  a toy with legs stands on them: a biped's sitting legs re-sewn under the body (lengthened to carry it);
+ posture.py  on request (starter pose="stand"; the default is the style's own sitting pose, as on its card) a toy
+             stands on its legs: a biped's sitting legs re-sewn under the body (lengthened to carry it);
              dangly, lying, quadruped and object-rooted toys keep their pose; `clearance` measures it
  traits_llm.py  the visitor's own pet: model + style + their words and / or photo -> breed preset + customisation
              ops on the starter (one model call, any transport; `--offline` reads breed / coat from words alone)
