@@ -166,7 +166,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   skirt flares to at most 1.2 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
   above the knees: its hem stays at least 25% of the toy's height (and 55% of the legs below the body) off the
   floor, so the legs show below the ruffle; a skirt whose hem hangs lower than 18% of the toy's height is flagged.
-  `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `tie`, `bib_on`) with ONE assembly entry on
+  `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `bib_depth` (the triangle's rows: a bib shallower or deeper than half its width), `tie`, `bib_on`) with ONE assembly entry on
   the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
   withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
   is the neckband (`ring` of the neck's count + `ease` 2, at least `neck` x the piece's widest count, `rows`
@@ -408,7 +408,7 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "wing", "motif": {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"}, "ribs": {"colour": "mint", "edge": true, "arm": true}}  // bat wing
 {"id": "ear", "motif": {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1, "fold": 0.78, "cup": 0.5, "layers": 2}}  // folded leaf ear
 ```
-Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller); leaf `tall` (hdc/dc/tr);
+Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller), `rows` (the depth in rows, ends "both": 0, 1 or 2 stitches off each end a row, spread evenly; a shallow bib uses sc3tog); leaf `tall` (hdc/dc/tr);
 heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the notch stays); star `points` (3..8),
 `length` (chain per point, >= 3; the stitches back along it are graded sc, hdc, dc... up to `tall`, default dc);
 lobed `lobes` (3..6), `tall` (hdc/dc/tr; the posts are ch 2/3/4), `stitches` (tall stitches per lobe, 3..9),
