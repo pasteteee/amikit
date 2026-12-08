@@ -34,7 +34,9 @@ class Classic(Style):
     species = ("bear", "bunny", "cat", "dog", "pig")
 
     def look(self, species: str) -> Look:
-        L = Look(yarn=self.yarn(), head_even=4, body_even=5, ear_rel=0.85, eye_mm=10.5, eye_frac=0.50, eye_az=26)
+        # soft cheek blush: every Classic card has it (the cat's whiskers then start outside it)
+        L = Look(yarn=self.yarn(), head_even=4, body_even=5, ear_rel=0.85, eye_mm=10.5, eye_frac=0.50, eye_az=26,
+                 blush=True)
         if species == "bunny":
             L = replace(L, muzzle_rel=0.0, head=54, body=42, body_even=5, body_top=36, sink=12,
                         arm=["mr 6", "12", "15", "even 2", "12", "even 4", "10"], arm_round=-2.0,

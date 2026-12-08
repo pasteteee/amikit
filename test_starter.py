@@ -96,12 +96,73 @@ class Starters(unittest.TestCase):
         self.assertTrue(starter.capabilities(starter.make("cat", "chibi")["spec"])["has_legs"])
 
 
+class FaceMarks(unittest.TestCase):
+    """A grey cat 'with a dark spot under its left eye and a small mole above the lip' (a real visitor's words)."""
+
+    OPS = [{"op": "spot", "colour": "#3a3a3a", "near": "eye_L", "place": "under", "size_mm": 25, "method": "satin"},
+           {"op": "spot", "colour": "black", "on": "head", "where": "chin", "size": "dot"}]
+
+    def setUp(self):
+        self.res = starter.make("cat", "classic", breed="grey_cat", ops=self.OPS)
+        self.spec = self.res["spec"]
+        self.face = {f["id"]: f for f in self.spec["face"]}
+
+    def test_spot_by_the_eye_stays_eye_sized(self):
+        from . import custom
+        d = custom._eye_d(self.spec)
+        spot = self.face["spot1"]
+        self.assertLessEqual(spot["width_mm"], 1.2 * d + 0.1)
+        eye = next(f for f in self.spec["face"] if f["type"] == "safety_eye")
+        self.assertLess(abs(spot["at"]["round"] - eye["at"]["round"]), 3.0)     # tucked under the eye
+
+    def test_mole_is_its_own_dot(self):
+        from . import custom
+        mole = self.face["spot2"]
+        self.assertEqual(mole["type"], "satin")
+        self.assertLessEqual(mole["width_mm"], 4.0)
+        name = mole["on"]
+        P = custom._world(self.spec, name, mole["at"])
+        C = custom._world(self.spec, name, self.face["spot1"]["at"])
+        self.assertFalse(custom._inside(P, C, self.face["spot1"]["width_mm"], self.face["spot1"]["height_mm"]))
+
+    def test_whiskers_do_not_cross_the_spot(self):
+        from . import custom
+        spot = self.face["spot1"]
+        name = spot["on"]
+        C = custom._world(self.spec, name, spot["at"])
+        for f in custom._whiskers(self.spec, name):
+            for s in (1, -1):
+                for rd, az in f["points"]:
+                    P = custom._world(self.spec, name, {"round": rd, "az": s * az})
+                    self.assertFalse(custom._inside(P, C, spot["width_mm"], spot["height_mm"]), f["id"])
+
+    def test_odd_eyes_and_a_mark_above_the_lip(self):
+        from . import custom
+        ops = [{"op": "eyes", "colour": "eye_blue", "side": "R"}, {"op": "eyes", "colour": "green", "side": "L"},
+               {"op": "spot", "colour": "black", "near": "nose", "place": "outer", "side": "R", "size": "dot"}]
+        spec = starter.make("cat", "chibi", breed="calico", ops=ops)["spec"]
+        eyes = {("L" if f["at"]["az"] >= 0 else "R"): f for f in custom._eyes(spec)}
+        self.assertEqual(set(eyes), {"L", "R"})
+        self.assertNotEqual(eyes["L"]["iris"], eyes["R"]["iris"])
+        nose = custom._nose(spec)
+        mark = spec["face"][-1]
+        self.assertLess(mark["at"]["az"], 0)                                   # the toy's right
+        self.assertLess(abs(mark["at"]["round"] - nose["at"]["round"]), 2.0)  # by the nose, not up at the eyes
+
+    def test_plain_coat_gets_no_extra_markings(self):
+        for bid in ("grey_cat", "tabby"):
+            kinds = [o.get("kind") or o.get("target") for o in starter.breed_ops(bid)]
+            self.assertNotIn("chest", kinds, bid)
+            self.assertNotIn("muzzle", kinds, bid)
+        self.assertEqual(starter.find_breed("серый кот", "cat"), "grey_cat")
+
+
 class Posture(unittest.TestCase):
     def test_legs_carry_the_body(self):
         from . import posture
         for sid, sp in (("chibi", "dog"), ("classic", "bear"), ("mini", "cat")):
-            sit = starter.make(sp, sid, pose="sit")["spec"]
-            stand = starter.make(sp, sid)["spec"]
+            sit = starter.make(sp, sid)["spec"]             # default: the style's own (sitting) pose
+            stand = starter.make(sp, sid, pose="stand")["spec"]
             self.assertLess(posture.clearance(sit), 3.0, sid)
             self.assertGreater(posture.clearance(stand), 5.0, sid)
 
