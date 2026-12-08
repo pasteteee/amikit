@@ -631,7 +631,7 @@ def _bend_info(inst):
         coil = 4.0 if isinstance(coil, bool) else float(coil)
     drape = None
     if b.get("drape"):
-        drape = {k: b[k] for k in ("relax_mm", "min_radius_mm", "clear_mm") if k in b}
+        drape = {k: b[k] for k in ("relax_mm", "min_radius_mm", "clear_mm", "lean_deg") if k in b and (k != "lean_deg" or b[k])}
         if b.get("snug"):
             drape["snug"] = 1.0                    # (a lop ear / scarf end hugs what it hangs over)
         tw = inst.lp.get("drape_twist")
@@ -2774,7 +2774,7 @@ def _bend_text(part, lang):
     if bi.get("drape") is not None:
         dr = bi["drape"]
         hid = "<!-- drape" + "".join(f" {k} {_num(dr[k], 'en', 2)}" for k in ("relax_mm", "min_radius_mm", "clear_mm",
-                                                                             "twist", "snug") if k in dr) + " -->"
+                                                                             "twist", "snug", "lean_deg") if k in dr) + " -->"
         tw = dr.get("_twist")
         turned = tw is not None and tw < 0.75
         # the ear keeps facing where it was sewn (its inside shows: a pinched seam) or lies flat on the head
@@ -2784,6 +2784,12 @@ def _bend_text(part, lang):
         end_en = ("Let it hang still turned the way it is sewn on (pinch it a little at the seam): its inside stays "
                   "visible, it does not lie against the head." if turned else
                   "If it sticks out, smooth it down along the piece under it by hand.")
+        if dr.get("lean_deg"):
+            # a lightly stuffed ear keeps a lean: said in words, the number in the hidden note above
+            end_ru += (f" Ушко не висит отвесно: расправьте его так, чтобы свободный конец отходил от игрушки в "
+                       f"сторону примерно на {_num(dr['lean_deg'], lang, 0)}° от вертикали.")
+            end_en += (f" It does not hang plumb: set it so that its free end stands about "
+                       f"{_num(dr['lean_deg'], lang, 0)}° out from straight down, away from the toy.")
         if ru:
             return (f"Изгиб ≈ {_num(deg, lang, 0)}° около {_num(bi['at'], lang)}-го ряда"
                     f"<!-- изгиб занимает {_num(bi['over'], lang)} р. -->{hid}. Деталь мягкая, без набивки: "

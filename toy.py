@@ -2210,6 +2210,17 @@ class Toy:
         fixed = float(b.get("seam_mm", 0.7 * float(p.z_t(p.M) - p.z_t(p.M - 1))))
         g = -WORLD_Y
         phi_g = float(np.arctan2(g @ bdir, g @ dd))
+        lean = np.radians(float(b.get("lean_deg", 0.0)))
+        if lean:
+            # a lightly stuffed ear does not hang plumb: it comes to rest leaning out from the toy by `lean_deg`
+            # (out = away from the toy's middle line where it is sewn on; the part of that lean that lies in the
+            # drape's own plane - a piece sewn on the side of the head hangs in the plane that holds it)
+            out_h = np.array([P[0], 0.0, P[2]])
+            if np.linalg.norm(out_h) < 1e-6:
+                out_h = np.array([d[0], 0.0, d[2]])
+            if np.linalg.norm(out_h) > 1e-6:
+                g = _norm(np.cos(lean) * g + np.sin(lean) * _norm(out_h))
+                phi_g = float(np.arctan2(g @ bdir, g @ dd))
         # (a bow sewn on the head is not something an ear falls around: it lies over it)
         others = [o for o in self.inst.values() if o is not inst and o.placed and o.app is None
                   and o.p.stuff != "none" and not is_soft(o.p) and getattr(o, "knot_round", None) is None]
