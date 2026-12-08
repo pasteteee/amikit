@@ -3743,12 +3743,16 @@ def _face(model, lang):
                          f"≈ {it.get('wraps', 80)} витков на помпонницу (или два картонных кольца) диаметром "
                          f"{_num(D_ / 10, lang)} см, крепко завяжите посередине, разрежьте петли и подстригите в "
                          f"шар ≈ {_num(D_ / 10, lang)} см. Пришейте его за завязку: {pos_text(it['at'], lang)}."
+                         + (f" Притяните завязку туго через макушку, чтобы помпон утонул в ней на ≈ "
+                            f"{_num(float(it['sink']), lang)} мм." if float(it.get("sink") or 0) >= 1 else "")
                          + _exact(ex, lang, "Exact"))
             else:
                 L.append(f"- **Pompom** ({host}){pair}: with {colour_word(it['colour'], 'en')}, wind about "
                          f"{it.get('wraps', 80)} turns round a {_num(D_ / 10, lang)} cm pompom maker (or two card "
                          f"rings), tie tightly in the middle, cut the loops and trim to a ball about "
                          f"{_num(D_, lang)} mm across. Sew it on by the tie: {pos_text(it['at'], lang)}."
+                         + (f" Pull the tie tight through the crown so the pompom sinks about "
+                            f"{_num(float(it['sink']), lang)} mm into it." if float(it.get("sink") or 0) >= 1 else "")
                          + _exact(ex, lang, "Exact"))
             continue
         if t == "strap":

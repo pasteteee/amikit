@@ -4402,7 +4402,9 @@ class Toy:
         # (dense: with the ends far apart over a small core the ball read as a lumpy burr, not as fluff)
         cnt = int(f.get("count", min(2400, max(160, int(4.2 * (D / th) ** 2)))))
         rng = np.random.default_rng(int(f.get("seed", 11)))
-        C = P + n * (0.88 * R)
+        # `sink` (mm): tied down hard on an unstuffed crown, the ball sits that much deeper in the hat's soft top
+        # (a slouchy beanie's crown gathers round the tie; at most half its radius)
+        C = P + n * (0.88 * R - float(np.clip(float(f.get("sink", 0.0)), 0.0, 0.5 * R)))
         k = np.arange(cnt) + 0.5
         phi = np.arccos(1 - 2 * k / cnt)
         tht = np.pi * (1 + 5 ** 0.5) * k
