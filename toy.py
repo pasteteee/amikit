@@ -4581,6 +4581,9 @@ def satin_half(shape, s):
     if shape == "heart":
         return float(np.sqrt(min(1.0, s / 0.18)) * min(1.0, 1.18 * (1.0 - 0.86 * s))
                      * (0.85 + 0.15 * np.sin(np.pi * s)))
+    if shape == "half_moon":
+        # an open smiling mouth: a straight top edge, widest along it, rounding down to its bottom (a "D" on its back)
+        return float(np.sqrt(max(1.0 - s ** 2, 0.0)) * (1.0 - (1.0 - min(1.0, s / 0.12)) ** 2) ** 0.5)
     if shape == "soft_oval":
         # a bean / cushion: a superellipse (fuller than an ellipse at its ends) a little wider above its middle
         e = (1.0 - abs(2.0 * s - 1.0) ** 2.5) ** (1 / 2.5)

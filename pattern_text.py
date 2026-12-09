@@ -3869,7 +3869,7 @@ def _face(model, lang):
                 ttl_ru, ttl_en = "Вышивка гладью", "Satin stitch"
             if ru:
                 shp_ru = {"triangle": "треугольник", "oval": "овал", "heart": "сердечко",
-                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал"}.get(shp, "овал")
+                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал", "half_moon": "полукруг прямым краем вверх"}.get(shp, "овал")
                 where = (f"центр — {pos_text(it['at'], lang)}" + (f", затем сместите {otxt}" if otxt else ""))
                 over = (" поверх уже вышитого глазка" if role == "glint" else
                         " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else
@@ -3881,7 +3881,7 @@ def _face(model, lang):
                 over = (" over the embroidered eye" if role == "glint" else
                         " in several layers so it stands out" if it.get("lift_mm") else
                         " over 2-3 padding stitches (the nose is a plump cushion with round corners)" if is_nose else "")
-                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval"}.get(shp, shp)
+                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval", "half_moon": "half circle, straight edge up"}.get(shp, shp)
                 L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, a {shp_en} {wtxt} and {htxt}, "
                          f"horizontal stitches{rtxt}; {where}.")
         elif t == "blush":

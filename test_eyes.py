@@ -203,3 +203,10 @@ class EyeWhiteAndGlints(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_half_moon_satin_is_widest_at_its_top():
+    satin_half = toy_mod.satin_half
+    top, mid, low = satin_half("half_moon", 0.15), satin_half("half_moon", 0.5), satin_half("half_moon", 0.95)
+    assert top > mid > low > 0.0
+    assert top > 0.95
