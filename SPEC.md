@@ -381,7 +381,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   side-to-side for pieces pointing up/forward; precisely: along the parent's surface, across the direction the piece
   leans); `pinch` 0..1 (default 0.8) how flat; `pinch_rounds` over how many rounds (default 2.4 for a stuffed
   piece — stuffed to just below the seam, a soft shoulder instead of a flared box — and 1.3 for an unstuffed one:
-  a long pinch turns wings into flat patches).
+  a long pinch turns wings into flat patches). When the press runs along the parent's surface normal (an arm on
+  the side of a body), a stuffed piece is pressed onto the wall that lies on the parent, as when it is sewn: that
+  wall stays put and the outer wall rounds over onto it like a shoulder, so the arm keeps its full volume up to the
+  seam instead of being pinched into a wedge on its axis. `seam_side` 0..1 (default 1 for stuffed pieces, 0 for
+  unstuffed flaps) sets how one-sided; 0 = the old centred slit.
 - `name`: instance name (default the part id) for entries using the same part twice; a mirrored entry with a name
   makes `<name>` and `<name>_R` (`name_r` overrides the right one). Children use the entry name (or the part id) in
   `on`; a mirrored child of a mirrored parent goes on the matching side.

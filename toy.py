@@ -603,6 +603,30 @@ class _Palette(dict):
         return default
 
 
+def seam_press_side(p, e, press):
+    """Which wall a stuffed piece's flat seam is pressed onto (piece.local_points `squash_side`), 0 = both.
+
+    An arm hanging at the side of a body is sewn by pressing its opening flat against the body: the wall that lies
+    on the body stays where it is and only the outer wall rounds over onto it, so the arm keeps its full round
+    volume right up to the seam and meets the body flush. Pressed symmetrically instead, both walls fold in to a
+    slit on the arm's axis, half an arm's width off the body: the top of the arm reads as squeezed into a wedge
+    and the rounds next to the seam crowd together where the rim is then pulled onto the body. One-sided when the
+    press runs along the parent's normal (the seam lies on the parent's side, not across a top); an ear or a leg
+    whose seam runs across the surface keeps the centred slit. `seam_side` on the entry: 0..1 how one-sided
+    (default 1 for stuffed pieces, 0 for unstuffed flaps)."""
+    nP = e.get("_nP")
+    if nP is None:
+        return 0.0
+    k = float(np.dot(np.asarray(nP, float), press))
+    strength = float(e.get("seam_side", 1.0 if getattr(p, "stuff", "none") != "none" else 0.0))
+    w = float(np.clip((abs(k) - 0.35) / 0.35, 0.0, 1.0))
+    w = w * w * (3 - 2 * w)
+    if strength <= 0 or w <= 0:
+        return 0.0
+    # press points along +x of the press frame; the wall toward the parent (against nP) is the one kept
+    return float(-np.sign(k) * strength * w)
+
+
 def default_seat(pdef):
     """How an open rim is seated on its parent when the entry has no `seat`: 'curve' for a rim that flares (a skirt
     of widening rounds after straight ones, or two last rounds that widen faster than the ones before: a soft
@@ -731,7 +755,7 @@ class Toy:
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
-                  "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
+                  "pinch", "pinch_rounds", "seam_side", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
                   "across", "below", "beside", "hug", "lie", "neck", "hang"},
@@ -1843,6 +1867,9 @@ class Toy:
             inst.lp["squash"] = float(e.get("pinch", 0.8))
             inst.lp["squash_phi"] = float(np.arctan2(v[1], v[0]))
             inst.lp["squash_rounds"] = seam_pinch_rounds(inst.p, e)
+            side = seam_press_side(inst.p, e, press)
+            if side:
+                inst.lp["squash_side"] = side
 
     def _place_edge(self, inst, parent, P, nP, d, e):
         """A flat piece (two circles joined, a folded disc) sewn by a short arc of its edge, standing out along d.
