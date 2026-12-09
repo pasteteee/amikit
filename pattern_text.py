@@ -1334,7 +1334,7 @@ def pattern_model(toy):
             st["spoon"] = True
         if "on" not in e:
             st["kind"] = "root"
-            st["fine"] = {k: e[k] for k in ("axis", "pos") if k in e}
+            st["fine"] = {k: e[k] for k in ("axis", "pos", "front") if k in e}
             st["start_at"] = _dominant(-inst.R[:, 2])
             steps.append(st); continue
         parent = _inst_on(toy, e["on"])
@@ -2069,6 +2069,9 @@ def fine_text(st, lang):
         if "axis" in f and [float(x) for x in f["axis"]] != [0.0, 1.0, 0.0]:
             bits.append(("ось (от кольца амигуруми к последнему ряду) " if ru else
                          "axis (from the magic ring to the last round) ") + ang_text(f["axis"], lang))
+        if "front" in f:
+            # (which way the piece's az 0 faces: a sitting pet's body set up with az 0 on its back, by the pose)
+            bits.append(("линия начала ряда смотрит " if ru else "round-start line faces ") + ang_text(f["front"], lang))
         if "pos" in f:
             bits.append(("смещение " if ru else "offset ") + ", ".join(_num(round(float(x), 1), lang) for x in f["pos"])
                         + (" мм" if ru else " mm"))
@@ -2227,13 +2230,17 @@ def _round_lines(part, lang, breaks=()):
         op = part.get("opening")
         if op and r.get("turned") and a == op["from"] + 1:
             g, lft, rgt = op["stitches"], op["left"], op["right"]
+            # (what the window is for: a garment worn round the body - `layer` clothing - opens down the front)
+            worn_ = part.get("layer") == "clothing"
+            for_ru, for_en = ("(распашной перёд: полочки расходятся)", "(the open front: the two fronts stand apart)") \
+                if worn_ else ("(для мордочки)", "(for the face)")
             lines.append(
                 f"Вырез спереди: дальше, с {a}-го ряда, вяжите поворотными рядами. {g} п. по центру спереди "
                 f"(по {lft} и {rgt} п. по обе стороны от маркера начала ряда) не провязывайте — это вырез "
-                f"(для мордочки). Провяжите сс по {lft} п. до края выреза (в счёт не входят) и вяжите первый ряд; "
+                f"{for_ru}. Провяжите сс по {lft} п. до края выреза (в счёт не входят) и вяжите первый ряд; "
                 f"в конце каждого ряда — 1 цеп. п. подъёма (в счёт не входит), поверните работу." if lang == "ru" else
                 f"Opening: from round {a} on, work in turned rows: leave the {g} st at the centre front ({lft} and "
-                f"{rgt} st on either side of the round-start marker) unworked - the opening (for the face). Sl st "
+                f"{rgt} st on either side of the round-start marker) unworked - the opening {for_en}. Sl st "
                 f"across {lft} st to the edge of the opening (not counted) and work the first row; at the end of "
                 f"every row ch 1 (not counted) and turn.")
         lab = _label(lang, a, b)

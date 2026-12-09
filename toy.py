@@ -185,6 +185,34 @@ def _inner_mask(inst, i, n, az, th, z):
     return front & (np.abs(y - c) <= float(z.get("width", 0.62)) * w)
 
 
+def stripe_mask(st, i, az, N):
+    """Stitches of round i in a `stripes` zone ({"every": E, "width": W, "rounds": [r0, r1], "az": [a0, a1],
+    "phase": 0}): rounds r0 + phase + k*E ... + W - 1 inside [r0, r1] (tabby back stripes, leg bands, a striped
+    sweater), all round or only between a0 and a1 (a dorsal stripe that stops at the flanks)."""
+    az = np.asarray(az, float)
+    r0, r1 = st.get("rounds", [1, N])
+    every = max(1, int(st.get("every", 2)))
+    width = int(np.clip(int(st.get("width", 1)), 1, every))
+    k = i - int(r0) - int(st.get("phase", 0))
+    if not (float(r0) <= i <= float(r1)) or k < 0 or k % every >= width:
+        return np.zeros(len(az), bool)
+    if "az" in st:
+        return _az_in(az, st["az"])
+    return np.ones(len(az), bool)
+
+
+def spot_mask(spots, i, az):
+    """Stitches of round i in a `spots` zone: a list of [round, az, r_round, r_az] ellipses (hip / leg / back
+    spots of a coat), as many as are listed, each the same as an `ellipse` zone."""
+    az = np.asarray(az, float)
+    m = np.zeros(len(az), bool)
+    for s in spots or []:
+        rc, ac, rr, ar = (float(v) for v in s[:4])
+        da = (az - ac + 180) % 360 - 180
+        m |= ((i - rc) / max(rr, 1e-3)) ** 2 + (da / max(ar, 1e-3)) ** 2 <= 1.0
+    return m
+
+
 def _copy_parts(parts):
     """Meshes that can be edited without touching the originals (arrays copied; pieces and k-d trees shared)."""
     out = []
@@ -3011,6 +3039,10 @@ class Toy:
                     (rc, ac), (rr, ar) = el["center"], el["radii"]
                     da = (az - ac + 180) % 360 - 180
                     m &= ((i - rc) / rr) ** 2 + (da / ar) ** 2 <= 1.0
+                if "stripes" in z:
+                    m &= stripe_mask(z["stripes"], i, az, p.N)
+                if "spots" in z:
+                    m &= spot_mask(z["spots"], i, az)
                 if "colour" in z:
                     col[m] = z["colour"]
             # a written multi-colour round: colour runs in working order from the round-start marker (what a
@@ -3399,12 +3431,20 @@ class Toy:
                                       f"the floor, {max(vis, 0) * 100:.0f}% of {lg['name']} shows below it; put its "
                                       f"ring higher on the body (waist ~50-55% of the body's height) or shorten it")
                     break
+        worn_ = {q.get("id") for q in self.spec.get("parts", []) if q.get("layer") in ("clothing", "accessory")}
         for e in self.entries:
             inst = self.inst.get(e.get("name"))
             if inst is None or not inst.p.bend or not inst.p.bend.get("drape") or e.get("attach", "end") != "end":
                 continue
+            if e.get("part") in worn_:
+                continue                    # (a lowered hood or a scarf end lies along the back: not an ear)
             ths = np.linspace(0, 2 * np.pi, 16, endpoint=False)
-            seam = inst.base(np.full_like(ths, float(inst.p.M)), ths).mean(0)
+            t_seam = float(inst.p.M)
+            if float(inst.p.bend.get("deg", 0)) >= 110:
+                # (folded over at a crease right by the seam - a puppy's flop ear: the flap below the crease is
+                # what hangs, the few rounds standing off the temple above it are meant to)
+                t_seam = max(0.0, t_seam - float(inst.p.bend.get("over", 2)) - 1.0)
+            seam = inst.base(np.full_like(ths, t_seam), ths).mean(0)
             tip = inst.base(np.full_like(ths, 0.0), ths).mean(0)
             v = tip - seam
             if np.linalg.norm(v) < 1e-6:

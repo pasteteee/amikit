@@ -223,6 +223,13 @@ def apply(spec, ops, validate=True):
                     if "ellipse" in z:
                         (rc, ac), (rr, ar) = z["ellipse"]["center"], z["ellipse"]["radii"]
                         z["ellipse"] = {"center": [rc * k, ac], "radii": [rr * k, ar]}
+                    if isinstance(z.get("stripes"), dict):
+                        st = z["stripes"]
+                        if "rounds" in st:
+                            st["rounds"] = [max(1, int(round(r * k))) for r in st["rounds"]]
+                        st["every"] = max(1, int(round(int(st.get("every", 2)) * k)))
+                    if "spots" in z:
+                        z["spots"] = [[round(s[0] * k, 2), s[1], round(s[2] * k, 2), s[3]] for s in z["spots"]]
                 if isinstance(part.get("bend"), dict) and "at" in part["bend"]:
                     part["bend"]["at"] = round(part["bend"]["at"] * k, 1)
                 # things sewn to this piece keep their relative place (rounds renumbered)

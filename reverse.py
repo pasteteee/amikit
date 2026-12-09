@@ -1762,6 +1762,8 @@ def _our_assembly(spec, doc, by_name, log):
             e["axis"] = ex.get("root_axis", ax)
             if "pos" in ex:
                 e["pos"] = ex["pos"]
+            if "front" in ex:
+                e["front"] = ex["front"]
             entries.append(e)
             toy = None
             continue

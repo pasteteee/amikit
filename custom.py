@@ -615,6 +615,12 @@ def remap_rounds(spec, pid, fmap):
             k = fmap(rc + 0.5) - fmap(rc)
             z["ellipse"]["center"][0] = round(fmap(rc), 2)
             z["ellipse"]["radii"][0] = round(z["ellipse"]["radii"][0] * 2 * k, 2)
+        if isinstance(z.get("stripes"), dict) and "rounds" in z["stripes"]:
+            a, b = z["stripes"]["rounds"]
+            z["stripes"]["rounds"] = [max(1, int(round(fmap(a)))), max(1, int(round(fmap(b))))]
+        if "spots" in z:
+            z["spots"] = [[round(fmap(s[0]), 2), s[1], round(s[2] * 2 * (fmap(s[0] + 0.5) - fmap(s[0])), 2), s[3]]
+                          for s in z["spots"]]
     if isinstance(p.get("bend"), dict) and "at" in p["bend"]:
         p["bend"]["at"] = round(fmap(p["bend"]["at"]), 1)
     names = {e.get("name", e["part"]) for e in spec.get("assembly", []) if e["part"] == pid} | {pid}

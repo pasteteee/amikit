@@ -511,7 +511,7 @@ class TestLopEars(unittest.TestCase):
     def test_lop_preset_is_plump_and_half_turned(self):
         out = presets.expand(_m("bunny_bow_skirt"))
         ear = next(p for p in out["parts"] if p["id"] == "ear")
-        self.assertLessEqual(ear["spoon"], 0.22)
+        self.assertLessEqual(ear["spoon"], presets.INNER_SPOON["lop"])   # (Thread 2: a slimmer paddle, 0.24)
         self.assertEqual(ear["stuff"], "light")
         self.assertEqual(ear["bend"]["twist"], presets.LOP_INNER_TWIST)
 
@@ -525,9 +525,10 @@ class TestLopEars(unittest.TestCase):
         ear = next(p for p in out["parts"] if p["id"] == "ear")
         head = next(p for p in out["parts"] if p["id"] == "head")
         c, hc = _c(ear["rounds"]), _c(head["rounds"])
-        self.assertGreaterEqual(max(c), 0.34 * max(hc) - 1)
-        self.assertLessEqual(max(c), 0.38 * max(hc) + 1)
-        self.assertLessEqual(ear["spoon"], 0.16)
+        # (a slim soft paddle by the cheek, not a balloon over the eyes: 0.31 of the head, spoon 0.22)
+        self.assertGreaterEqual(max(c), 0.29 * max(hc) - 1)
+        self.assertLessEqual(max(c), 0.33 * max(hc) + 1)
+        self.assertLessEqual(ear["spoon"], 0.22)
         self.assertEqual(ear["stuff"], "light")
         self.assertGreaterEqual(len(c), 0.9 * len(hc))
         self.assertLessEqual(len(c), 1.1 * len(hc))
