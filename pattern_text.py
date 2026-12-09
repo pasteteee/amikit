@@ -1334,7 +1334,7 @@ def pattern_model(toy):
             st["spoon"] = True
         if "on" not in e:
             st["kind"] = "root"
-            st["fine"] = {k: e[k] for k in ("axis", "pos") if k in e}
+            st["fine"] = {k: e[k] for k in ("axis", "pos", "front") if k in e}
             st["start_at"] = _dominant(-inst.R[:, 2])
             steps.append(st); continue
         parent = _inst_on(toy, e["on"])
@@ -2069,6 +2069,9 @@ def fine_text(st, lang):
         if "axis" in f and [float(x) for x in f["axis"]] != [0.0, 1.0, 0.0]:
             bits.append(("ось (от кольца амигуруми к последнему ряду) " if ru else
                          "axis (from the magic ring to the last round) ") + ang_text(f["axis"], lang))
+        if "front" in f:
+            # (which way the piece's az 0 faces: a sitting pet's body set up with az 0 on its back, by the pose)
+            bits.append(("линия начала ряда смотрит " if ru else "round-start line faces ") + ang_text(f["front"], lang))
         if "pos" in f:
             bits.append(("смещение " if ru else "offset ") + ", ".join(_num(round(float(x), 1), lang) for x in f["pos"])
                         + (" мм" if ru else " mm"))

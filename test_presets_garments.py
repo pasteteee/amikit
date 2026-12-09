@@ -201,6 +201,33 @@ class GarmentTests(_RoundTrip, unittest.TestCase):
         self.assertEqual(next(e for e in ex["assembly"] if e["part"] == "collar")["on"], "head")
         self.roundtrip(spec)
 
+    def test_garments_follow_a_root_turned_with_front(self):
+        # a sitting pet whose root entry turns az 0 to the back: the hood still lies behind the head,
+        # the vest bell and the straps still sit on the chest, in the same place as without `front`
+        for name, part, key in (("up_hoodie", {"id": "hoodie", "preset": "hoodie", "colour": "yellow", "hood": True},
+                                 "hoodie_hood"),
+                                ("up_vest", {"id": "vest", "preset": "vest", "colour": "navy", "straps": True,
+                                             "charm": {"kind": "bell", "colour": "gold"}}, "vest_charm")):
+            where = []
+            for fr in (None, [0, 0, -1]):
+                spec = _with(UPRIGHT, [part], [{"part": part["id"], "on": "body"}], name=name)
+                if fr:
+                    spec["assembly"][0]["front"] = fr
+                toy = Toy(spec)
+                toy.build(ku=2, kv=2)
+                where.append(np.asarray(toy.inst[key].origin, float))
+            self.assertLess(float(np.linalg.norm(where[0] - where[1])), 1.0, name)
+            if key == "hoodie_hood":
+                self.assertLess(float(where[1][2]), 0.0)
+            else:
+                self.assertGreater(float(where[1][2]), 0.0)
+        spec = _with(UPRIGHT, [{"id": "hoodie", "preset": "hoodie", "colour": "yellow", "hood": True}],
+                     [{"part": "hoodie", "on": "body"}], name="up_hoodie_front")
+        spec["assembly"][0]["front"] = [0, 0, -1]
+        ex = presets.expand(spec, keep=())
+        self.assertEqual(next(e for e in ex["assembly"] if e["part"] == "hoodie_hood")["at"]["az"], 0.0)
+        self.roundtrip(spec)
+
     def test_garment_presets_survive_an_edit_as_one_preset(self):
         for kind in ("sweater", "hoodie", "vest"):
             self.assertIn(kind, presets.COMPOSITE_PRESETS)
@@ -310,6 +337,20 @@ class MarkingTests(_RoundTrip, unittest.TestCase):
             self.assertGreater(sum(x == "brown" for r in c for x in r), 3)
         # a mirrored pair: the spot at az 120 is on the outer side of each copy
         self.assertEqual(sum(x == "brown" for r in legs[0] for x in r), sum(x == "brown" for r in legs[1] for x in r))
+
+    def test_root_front_survives_the_written_pattern(self):
+        # az 0 turned to the back of a sitting pet; dorsal stripes keep their side through the text
+        spec = _with(UPRIGHT, name="front_stripes")
+        spec["assembly"][0]["front"] = [0, 0, -1]
+        body = next(p for p in spec["parts"] if p["id"] == "body")
+        body["colours"] = [{"stripes": {"every": 3, "width": 1, "rounds": [8, 22], "az": [-105, 105]},
+                            "colour": "brown"}]
+        toy, en, ru = self.roundtrip(spec)
+        self.assertIn("round-start line faces", en)
+        self.assertIn("линия начала ряда смотрит", ru)
+        spec2, _ = to_spec(en)
+        root = next(e for e in spec2["assembly"] if "on" not in e)
+        self.assertEqual([round(float(x)) for x in root["front"]], [0, 0, -1])
 
     def test_stripe_and_spot_masks(self):
         from .toy import stripe_mask, spot_mask

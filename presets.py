@@ -1629,6 +1629,24 @@ def _garment_frame(spec, entry):
     return parent, counts(parent["rounds"]), root, horizontal, ax, head_e
 
 
+def _front_az(spec, entry):
+    """Degrees to add to an az meant from the toy's front on the piece `entry` is sewn on: 180 when that piece is
+    the root and its entry turns az 0 to the back (`front` [0, 0, -1]: how a pose sets up a sitting pet's body),
+    else 0."""
+    asm = spec.get("assembly", [])
+    root = next((e for e in asm if "on" not in e), {})
+    fr = root.get("front")
+    if entry.get("on") == root.get("part") and isinstance(fr, (list, tuple)) and len(fr) == 3:
+        n = float(np.linalg.norm(fr)) or 1.0
+        if float(fr[2]) / n < -0.5:
+            return 180.0
+    return 0.0
+
+
+def _az(a):
+    return float((float(a) + 180.0) % 360.0 - 180.0) if abs(float(a)) > 180.0 else float(a)
+
+
 def _limb_entries(spec, parent_id, cb, horizontal):
     """Entries of the limbs a garment's sleeves go on: an upright toy's arms (sewn on the upper half of the body),
     a horizontal body's front legs (pointing down, sewn on its front half)."""
@@ -1738,6 +1756,7 @@ def garment(p, entry, spec, kind):
     sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
     parent, cb, root, horizontal, ax, head_e = _garment_frame(spec, entry)
     N, mx = len(cb), max(cb)
+    a0 = _front_az(spec, entry)          # (az on the body, measured from the toy's front)
     ease = int(p.get("ease", GARMENT_EASE))
     top = max(i + 1 for i, c in enumerate(cb) if c >= GARMENT_TOP_REL * mx)
     if horizontal and head_e is not None and isinstance((head_e.get("at") or {}).get("round"), (int, float)):
@@ -1840,10 +1859,10 @@ def garment(p, entry, spec, kind):
         if horizontal:
             hr = float(head_e["at"]["round"]) if head_e is not None and isinstance(
                 (head_e.get("at") or {}).get("round"), (int, float)) else top
-            h_at = {"round": round(min(top, hr) - 0.5, 1), "az": 0}
+            h_at = {"round": round(min(top, hr) - 0.5, 1), "az": _az(0 + a0)}
             h_dir = [0.0, 0.45, -float(np.sign(ax[2]) or 1.0)]
         else:
-            h_at = {"round": round(top - 0.5, 1), "az": 180}
+            h_at = {"round": round(top - 0.5, 1), "az": _az(180 + a0)}
             h_dir = [0.0, 0.35, -1.0]
         he = {"part": hd["id"], "on": entry["on"], "at": h_at, "dir": h_dir, "front": [0, 1, 0], "sink": 1.0}
         if hd["id"] not in have:
@@ -1871,7 +1890,7 @@ def garment(p, entry, spec, kind):
             pts = [[tt - 0.5, PINAFORE_BIB_AZ], [0.5 * (tt + sh), PINAFORE_BIB_AZ + 14], [sh, 68], [sh, 112],
                    [0.5 * (tt + sh), 166 - PINAFORE_BIB_AZ], [tt - 0.5, 180 - PINAFORE_BIB_AZ]]
         face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
-                     "points": [[round(float(a), 2), float(b)] for a, b in pts], "layer": "clothing",
+                     "points": [[round(float(a), 2), _az(float(b) + a0)] for a, b in pts], "layer": "clothing",
                      "colour": trim or col, "thickness_mm": 2.4, "width_mm": 7.0})
     if p.get("charm") and kind in ("vest", "hoodie", "sweater"):
         # (a flat heart / tag is sewn on the garment's front as a badge - an applique that follows the garment's
@@ -1883,7 +1902,7 @@ def garment(p, entry, spec, kind):
             ce = {"part": cq["id"], "on": pid, "at": {"round": round(n_g - max(2.0, 0.3 * n_g), 1), "az": az_c},
                   "applique": True, "lift": 0.8}
         else:
-            ce = charm_entry(cq, entry["on"], min(N - 0.5, bottom + n_g - 0.5), az_c)
+            ce = charm_entry(cq, entry["on"], min(N - 0.5, bottom + n_g - 0.5), _az(az_c + a0))
         if cq["id"] not in have:
             extra.append((cq, ce))
     return steps, zones, extra, face, keys
