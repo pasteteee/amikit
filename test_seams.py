@@ -65,3 +65,51 @@ class SeamTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _arm_spec(stuff="light"):
+    return {"name": "a", "title": "arm", "yarn": dict(DEFAULT_YARN), "colours": {"main": "#a08060"},
+            "parts": [
+                {"id": "body", "rounds": ["mr 6", "inc 6 to 36", "even 8", "dec 6 to 24", "even 2"],
+                 "colour": "main", "end": "open"},
+                {"id": "arm", "rounds": ["mr 6", "12", "even 4", "10", "even 4"], "colour": "main", "end": "open",
+                 "stuff": stuff}],
+            "assembly": [{"part": "body", "axis": [0, 1, 0]},
+                         {"part": "arm", "on": "body", "at": {"round": 13, "az": 80}, "dir": [0.25, -1, 0.3],
+                          "mirror": True, "seam": "flat"}],
+            "face": []}
+
+
+class FlatArmSeamTests(unittest.TestCase):
+    def test_arm_is_pressed_onto_the_body_not_into_a_wedge(self):
+        """An arm sewn flat at the side of a body: its opening is pressed onto the wall that lies on the body, so the
+        rounds just under the seam keep the arm's full round (no wedge pinched to the arm's axis) and the wall
+        against the body stays straight."""
+        toy = Toy(_arm_spec())
+        toy.build(ku=2, kv=2)
+        for nm in ("arm_L", "arm_R"):
+            inst = toy.inst[nm]
+            self.assertIn("squash_side", inst.lp, f"{nm}: flat seam on the side of the body is pressed both ways")
+            lp = dict(inst.lp)
+            p = inst.p
+            th = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+            ph = lp["squash_phi"]
+
+            def ext(t, **kw):
+                L = p.local_points(np.full_like(th, t), th, **dict(lp, **kw))
+                x = L[:, 0] * np.cos(ph) + L[:, 1] * np.sin(ph)      # across the seam (the press direction)
+                return x.min(), x.max()
+            r = float(p.r_t(p.N - 1.0))
+            lo0, hi0 = ext(p.N - 1.0, squash=0.0)
+            lo1, hi1 = ext(p.N - 1.0)
+            lo_c, hi_c = ext(p.N - 1.0, squash_side=0.0)
+            kept_lo = lp["squash_side"] < 0
+            # the wall on the body does not move; a round below the seam the arm is still most of its width
+            self.assertAlmostEqual(lo1 if kept_lo else hi1, lo0 if kept_lo else hi0, delta=0.03 * r)
+            self.assertGreater(hi1 - lo1, 0.7 * (hi0 - lo0))
+            self.assertGreater(hi1 - lo1, (hi_c - lo_c) + 0.1 * r, "no fuller than the centred slit")
+
+    def test_unstuffed_flap_keeps_the_centred_slit(self):
+        toy = Toy(_arm_spec(stuff="none"))
+        toy.build(ku=2, kv=2)
+        self.assertNotIn("squash_side", toy.inst["arm_L"].lp)

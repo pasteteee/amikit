@@ -266,14 +266,19 @@ class PieceDef:
 
     # ---- local surface ------------------------------------------------------------------------------------
     def local_points(self, t, th, bend_phi=0.0, bend_free_start=False, squash=None, squash_phi=0.0,
-                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False, sculpt_sign=1.0):
+                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False, sculpt_sign=1.0,
+                     squash_side=0.0):
         """Base surface (before relief) in the local frame; t, th arrays of the same shape.
 
         bend_phi: direction of the bend in the local xy plane (0 = toward local +x).
         bend_free_start: the piece is sewn by its end, so the part before `at` (the free part) bends and the
         sewn part keeps its direction.
         squash / squash_phi: the opening pressed flat as it is sewn (a flat seam), along the local direction
-        squash_phi (0 = local x), ramped over the last `squash_rounds` rounds; overrides the part's own squash."""
+        squash_phi (0 = local x), ramped over the last `squash_rounds` rounds; overrides the part's own squash.
+        squash_side -1..1: the opening is pressed onto one wall instead of both walls meeting in the middle (an arm
+        sewn flat to the side of a body: the wall against the body stays put, the outer wall rounds over onto it),
+        -1 = the wall on the -squash_phi side stays, +1 = the other one, 0 = both walls move (a slit centred on
+        the axis)."""
         t = np.asarray(t, float); th = np.asarray(th, float)
         if self.dish > 0:
             rho, z = self.dish_rz(t)
@@ -293,10 +298,23 @@ class PieceDef:
             x, y = self._press(x, y, self.flatten)
         sq = self.squash if squash is None else squash
         if sq > 0:
-            ramp = _smoothstep((t - (self.N - squash_rounds)) / squash_rounds) * sq
+            u = np.clip((t - (self.N - squash_rounds)) / squash_rounds, 0.0, 1.0)
+            if squash_side:
+                # pressed onto one wall, the stuffed outer wall keeps its full round until near the seam and then
+                # rounds over onto it like a shoulder (a quarter ellipse, softened so the fold is not a crease)
+                ramp = (0.7 * (1 - np.sqrt(np.maximum(1 - u * u, 0.0))) + 0.3 * _smoothstep(u)) * sq
+            else:
+                ramp = _smoothstep(u) * sq
             c, s_ = np.cos(squash_phi), np.sin(squash_phi)
             xr, yr = c * x + s_ * y, -s_ * x + c * y
             xr, yr = self._press(xr, yr, ramp)
+            if squash_side:
+                # shift each round across so the kept wall stays where it was (the round's own section, rigidly:
+                # nothing shears across the piece); its half-width along the press before pressing is `ext`
+                ext = r * (max(1.0 - self.flatten, 0.0) if self.flatten > 0 and self.spoon <= 0 else 1.0)
+                ext = np.maximum(ext, 1e-6)
+                sx_wall = np.maximum(1 - ramp, np.minimum(1.0, 1.1 * self.thick / ext))
+                xr = xr + float(squash_side) * ext * (1 - sx_wall)
             x, y = c * xr - s_ * yr, s_ * xr + c * yr
         if self.bend:
             c, s_ = np.cos(bend_phi), np.sin(bend_phi)
