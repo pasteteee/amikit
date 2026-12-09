@@ -1540,7 +1540,7 @@ def pattern_model(toy):
         for k in ("size_mm", "shape", "width_st", "height_rounds", "width_mm", "height_mm", "thickness_mm", "rotate",
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
-                  "white_mm", "white_at", "glints",
+                  "white_mm", "white_at", "glints", "glint_at", "glint_mirror",
                   "edge"):
             if k in f:
                 it[k] = f[k]

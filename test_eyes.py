@@ -48,6 +48,37 @@ class LivingEyes(unittest.TestCase):
         self.assertGreater(offs[1][1], 0.2)
         self.assertLess(float(np.abs(offs[0] - offs[1]).max()), 0.12, f"catchlights differ: {offs}")
 
+    def test_measured_catchlights_where_the_concept_shows_them(self):
+        """`glint_at` (the concept's catchlights, eye radii, for the viewer-left eye) replaces the default dot:
+        two spots, the big one up and toward the face's middle; `glint_mirror` puts the right eye's toward the
+        middle too."""
+        spec = copy.deepcopy(SPEC)
+        spec["face"][0].update({"glint_at": [[0.3, 0.35, 0.22], [-0.35, -0.3, 0.08]], "glint_mirror": True})
+        eyes = _eyes(spec)
+        self.assertEqual(len(eyes), 2)
+        xs = []
+        for p in eyes:
+            n_d = p["EYE"]["n_dome"]
+            dome = p["V"][:n_d][p["EYE"]["rho"] <= 1.0]
+            c, r = dome.mean(0), np.ptp(dome[:, 1]) / 2
+            glints = p["V"][n_d:]
+            self.assertEqual(len(glints) % 2, 0)                         # two spots of the same mesh
+            half = len(glints) // 2
+            big, small = glints[:half], glints[half:]
+            self.assertGreater(np.ptp(big[:, 0]), 1.8 * np.ptp(small[:, 0]))
+            gb = (big.mean(0) - c)[:2] / r
+            self.assertGreater(gb[1], 0.2)
+            xs.append((float(c[0]), float(gb[0])))
+        (cl, gl_), (cr, gr) = sorted(xs)
+        self.assertGreater(gl_, 0.1)                 # the viewer-left eye: toward the middle (+x)
+        self.assertLess(gr, -0.1)                    # the viewer-right eye: mirrored, toward the middle (-x)
+
+    def test_glint_spots_stay_on_the_lens(self):
+        self.assertAlmostEqual(toy_mod.glint_spots([[2.0, 0.0, 0.3]], True, False)[0][0], 0.65)
+        self.assertEqual(toy_mod.glint_spots(None, True, True), [])
+        self.assertEqual(toy_mod.glint_spots([[0.2, 0.3, 0.2]], True, True)[0][0], -0.2)
+        self.assertEqual(toy_mod.glint_spots([[0.2, 0.3, 0.2]], False, True)[0][0], 0.2)
+
     def test_pupil_is_centred_not_pulled_to_the_nose(self):
         for p in self.eyes:
             n_d = p["EYE"]["n_dome"]
