@@ -42,6 +42,11 @@ spec syntax.
 2. **Measure the concept before writing numbers.** Use `scripts/measure.py` (grid, proportions, width profile,
    colours) and write notes: head w/h, head height / total height, eye height from the crown, eye size and gap as
    a share of the face width, muzzle width, ear length, which parts are pieces and which are colour changes.
+   **Colours are measured, not named:** list EVERY colour the palette finds (shadows and highlights are not
+   colours; white / cream / grey / black are four different yarns) and give each one a home: a piece's yarn, a
+   colour zone (spots, stripes, socks, tip, inner ear, belly, mask), an applique, embroidery, or a face colour
+   (iris, nose, blush). A colour the concept shows and the spec does not is a defect, as a missing ear is: an
+   orange patch on a white cat dropped into the white made the toy beige. Use the measured hex, never a guess.
 3. **Look at every build.** Look at the 4-view sheet next to the concept, and at the face close-up. Builders whose
    toys were recognised looked 15-35 times per toy. Builders who looked 4-5 times overrated their own toys.
 4. **Change one thing per build and name it** ("r6: head taller", "r7: eyes 1 round lower + cheeks with them").
