@@ -589,11 +589,12 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 {"type": "safety_nose", "on": "muzzle", "at": {"round": 1.6, "az": 0}, "size_mm": [9, 6.5], "shape": "oval"|"triangle"}
 {"type": "stitch", "on": "muzzle", "points": [[0.9, 180], [2.8, 180]], "colour": "black", "thickness_mm": 1.2}
 {"type": "satin", "on": "muzzle", "at": {"round": 1.5, "az": 0}, "width_mm": 8, "height_mm": 5,
- "shape": "triangle"|"oval"|"heart"|"rounded_triangle"|"soft_oval", "thickness_mm": 1.4, "rotate": 0}
+ "shape": "triangle"|"oval"|"heart"|"rounded_triangle"|"soft_oval"|"half_moon", "thickness_mm": 1.4, "rotate": 0}
                       // horizontal strands, toy's up = up. A nose (`"id": "nose"` or `"role": "nose"`) is a padded
                       // cushion (`pad_mm`, default ~0.24 x its smaller side) in its soft form: "oval" builds as
                       // soft_oval (a bean a little wider above its middle), "triangle" as rounded_triangle (every
-                      // corner round, a blunt chin); the pattern says "over 2-3 padding stitches"
+                      // corner round, a blunt chin); the pattern says "over 2-3 padding stitches".
+                      // "half_moon": a straight top edge rounding down (an open smiling mouth)
 {"type": "strap", "on": "body", "points": [[16, 105], [12, 78], [3, 52]], "colour": "green", "thickness_mm": 3.4,
  "mirror": true}      // a crocheted chain sewn along the surface: backpack straps, headbands, collars, belts
                       // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat
@@ -607,7 +608,7 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
-`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
+`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); `glint_at` `[[x, y, r], ...]` places the catchlights as the concept shows them (eye radii from the eye's centre for the eye on the viewer's LEFT: x to the viewer's right, y up, r the spot's radius; at most 3) and `glint_mirror` (default true) mirrors them for the other eye, false keeps them at the same picture spot; the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
 A `safety_nose` with `shape: "triangle"` is a flat-topped rounded triangle pointing down.
 
 ## The designers' library (use it for every part)

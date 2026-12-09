@@ -2017,7 +2017,7 @@ def _our_face(spec, doc, by_name, log):
             pts = [p for p in it["points"] if p]
             f["points"] = [pt_of(p) for p in pts]
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
-                  "white_mm", "white_at", "glints",
+                  "white_mm", "white_at", "glints", "glint_at", "glint_mirror",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
             if k in it and it[k] is not None:

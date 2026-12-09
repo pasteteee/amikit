@@ -7,6 +7,7 @@ See SPEC.md for the full format.
 """
 from __future__ import annotations
 import copy
+import math
 import hashlib
 import json
 import threading
@@ -246,7 +247,7 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
 EYE_PUPIL = 0.78               # the black pupil's share of a coloured eye's diameter (a thin warm ring round it)
-EYE_RING = (0.80, 0.20)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
+EYE_RING = (0.92, 0.08)         # the iris ring's brightness under the dark lens: at its top, and added at its bottom
 EYE_RING_SAT = 1.10            # ... and its chroma against the card colour's (glass deepens a colour as it darkens it)
 EYE_GLINT = (0.13, 0.40, 0.17)  # the catchlight: right, up (of the picture's radius) and its radius (of the eye's)
 EYE_GLINT_2 = (-0.30, -0.34, 0.075)  # the second, small catchlight of an eye with `glints: 2` (opposite the first)
@@ -285,6 +286,31 @@ NECK_LOW_FRAC = 0.55            # ... its ring from this share of the piece's ro
 NECK_BRIDGE = 0.8               # a neckband's rounds stand this far out to the widest one (it bridges the crease)
 NECK_BRIDGE_OWN = 0.3           # ... a band lying on the piece's own shoulders under the head
 NECK_FIT_ST = 2                 # a neckband's ring is refitted when it is off the neck's own round by more stitches
+
+
+def glint_spots(glint_at, mirror: bool, on_right: bool) -> list[tuple[float, float, float]]:
+    """Measured catchlights of a safety eye (`glint_at`: [[x, y, r], ...] for the eye on the viewer's LEFT, in eye
+    radii from its centre, x to the viewer's right, y up, r = the spot's radius). The eye on the viewer's right gets
+    them mirrored (`glint_mirror`, the usual kawaii look: both glints toward the middle or both outward) or at the
+    same picture spot (one light from one side). Spots are kept inside the lens; at most 3."""
+    out = []
+    for g in (glint_at or [])[:3]:
+        try:
+            x, y, r = (float(v) for v in g[:3])
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(r)) or r <= 0:
+            continue
+        r = min(max(r, 0.04), 0.45)
+        d = math.hypot(x, y)
+        if d + r > 0.95:                       # (a spot never hangs over the lens's rim)
+            k = max(0.0, 0.95 - r) / max(d, 1e-6)
+            x, y = x * k, y * k
+        if on_right and mirror:
+            x = -x
+        out.append((x, y, r))
+    return out
+
 
 
 class Instance:
@@ -736,7 +762,7 @@ class Toy:
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
                   "across", "below", "beside", "hug", "lie", "neck", "hang"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
-                 "white_mm", "white_at", "glints",
+                 "white_mm", "white_at", "glints", "glint_at", "glint_mirror",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
@@ -4101,6 +4127,11 @@ class Toy:
             if int(f.get("glints", 1) or 1) >= 2:
                 # the eye the picture shows with two catchlights: a small second dot opposite the first
                 spots.append((EYE_GLINT_2[0], EYE_GLINT_2[1], EYE_GLINT_2[2] * k, 1.0, 0.0))
+            measured = glint_spots(f.get("glint_at"), bool(f.get("glint_mirror", True)),
+                                   float(n @ WORLD_X) * float(side_l @ WORLD_X) >= 0.0)
+            if measured:
+                # the catchlights the concept picture shows, where it shows them and as big (eye radii)
+                spots = [(u_, v_, rad_ * k, 1.0, 0.0) for (u_, v_, rad_) in measured]
             for (u_s, u_u, rad, asp, tilt) in spots:
                 p0 = on_dome(centre + (side_l * u_s + up_l * u_u * aspect) * r * k_l)
                 nn = dome_normal(p0)
@@ -4550,6 +4581,9 @@ def satin_half(shape, s):
     if shape == "heart":
         return float(np.sqrt(min(1.0, s / 0.18)) * min(1.0, 1.18 * (1.0 - 0.86 * s))
                      * (0.85 + 0.15 * np.sin(np.pi * s)))
+    if shape == "half_moon":
+        # an open smiling mouth: a straight top edge, widest along it, rounding down to its bottom (a "D" on its back)
+        return float(np.sqrt(max(1.0 - s ** 2, 0.0)) * (1.0 - (1.0 - min(1.0, s / 0.12)) ** 2) ** 0.5)
     if shape == "soft_oval":
         # a bean / cushion: a superellipse (fuller than an ellipse at its ends) a little wider above its middle
         e = (1.0 - abs(2.0 * s - 1.0) ** 2.5) ** (1 / 2.5)

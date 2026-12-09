@@ -1540,7 +1540,7 @@ def pattern_model(toy):
         for k in ("size_mm", "shape", "width_st", "height_rounds", "width_mm", "height_mm", "thickness_mm", "rotate",
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
-                  "white_mm", "white_at", "glints",
+                  "white_mm", "white_at", "glints", "glint_at", "glint_mirror",
                   "edge"):
             if k in f:
                 it[k] = f[k]
@@ -3869,7 +3869,7 @@ def _face(model, lang):
                 ttl_ru, ttl_en = "Вышивка гладью", "Satin stitch"
             if ru:
                 shp_ru = {"triangle": "треугольник", "oval": "овал", "heart": "сердечко",
-                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал"}.get(shp, "овал")
+                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал", "half_moon": "полукруг прямым краем вверх"}.get(shp, "овал")
                 where = (f"центр — {pos_text(it['at'], lang)}" + (f", затем сместите {otxt}" if otxt else ""))
                 over = (" поверх уже вышитого глазка" if role == "glint" else
                         " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else
@@ -3881,7 +3881,7 @@ def _face(model, lang):
                 over = (" over the embroidered eye" if role == "glint" else
                         " in several layers so it stands out" if it.get("lift_mm") else
                         " over 2-3 padding stitches (the nose is a plump cushion with round corners)" if is_nose else "")
-                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval"}.get(shp, shp)
+                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval", "half_moon": "half circle, straight edge up"}.get(shp, shp)
                 L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, a {shp_en} {wtxt} and {htxt}, "
                          f"horizontal stitches{rtxt}; {where}.")
         elif t == "blush":

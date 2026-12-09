@@ -249,15 +249,18 @@ void main(){
     float inner = 0.45 + 0.55 * smoothstep(v_amp, v_amp + 0.16, er);            // the pupil's soft shadow on the ring
     // dark glass (toy.EYE_RING): the ring stays a shade under its colour and only lifts a little at the bottom,
     // so the eye is one deep bead; a bright glowing ring round the pupil reads as a startled, vacant stare
-    float glow = 1.00 + 0.25 * pow(low, 1.5);
+    float glow = 0.90 + 0.20 * pow(low, 1.5);
     // (glass deepens a colour as it darkens it: the ring keeps its chroma, EYE_RING_SAT, or it turns to grey mud)
     vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.10), vec3(0.0));
     vec3 ring_c = iris_s * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
     // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
     float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
-    vec3 base = mix(vec3(0.0070, 0.0048, 0.0034), ring_c, ring) + vec3(0.050, 0.026, 0.012) * bead;
+    vec3 base = vec3(0.0070, 0.0048, 0.0034) + vec3(0.050, 0.026, 0.012) * bead;
     float dk = max(dot(N,key_dir),0.0);
     col = base * (keyc * (0.36 + 0.30 * dk) * mix(0.8, 1.0, sh) + amb * 0.9) * mix(0.75, 1.0, ao);
+    // the iris ring shows the colour the concept picture shows (that colour was photographed under light already):
+    // drawn at its own value, only shaded a little by the key light and the socket, never darkened to a black bead
+    col = mix(col, ring_c * (0.86 + 0.14 * dk) * mix(0.85, 1.0, ao), ring);
     vec3 R = reflect(-V, N);
     float fr = pow(1.0-max(dot(N,V),0.0),5.0);
     // with drawn catchlights the lens mirrors the room only softly (a third glint beside the two reads as noise);
