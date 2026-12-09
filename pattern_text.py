@@ -2227,13 +2227,17 @@ def _round_lines(part, lang, breaks=()):
         op = part.get("opening")
         if op and r.get("turned") and a == op["from"] + 1:
             g, lft, rgt = op["stitches"], op["left"], op["right"]
+            # (what the window is for: a garment worn round the body - `layer` clothing - opens down the front)
+            worn_ = part.get("layer") == "clothing"
+            for_ru, for_en = ("(распашной перёд: полочки расходятся)", "(the open front: the two fronts stand apart)") \
+                if worn_ else ("(для мордочки)", "(for the face)")
             lines.append(
                 f"Вырез спереди: дальше, с {a}-го ряда, вяжите поворотными рядами. {g} п. по центру спереди "
                 f"(по {lft} и {rgt} п. по обе стороны от маркера начала ряда) не провязывайте — это вырез "
-                f"(для мордочки). Провяжите сс по {lft} п. до края выреза (в счёт не входят) и вяжите первый ряд; "
+                f"{for_ru}. Провяжите сс по {lft} п. до края выреза (в счёт не входят) и вяжите первый ряд; "
                 f"в конце каждого ряда — 1 цеп. п. подъёма (в счёт не входит), поверните работу." if lang == "ru" else
                 f"Opening: from round {a} on, work in turned rows: leave the {g} st at the centre front ({lft} and "
-                f"{rgt} st on either side of the round-start marker) unworked - the opening (for the face). Sl st "
+                f"{rgt} st on either side of the round-start marker) unworked - the opening {for_en}. Sl st "
                 f"across {lft} st to the edge of the opening (not counted) and work the first row; at the end of "
                 f"every row ch 1 (not counted) and turn.")
         lab = _label(lang, a, b)

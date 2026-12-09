@@ -75,11 +75,19 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"shape": [[round, az], ...], "colour": c}` any polygon in (round, az) (V-shaped bibs, heart faces, blazes);
   vertices are literal (straight lines in round/az), so a shape across the back is written with az past 180;
   `{"ellipse": {"center": [round, az], "radii": [rounds, degrees]}, "colour": c}` (patches, eye masks).
+  `{"stripes": {"every": E, "width": W, "rounds": [r0, r1], "az": [a0, a1], "phase": 0}, "colour": c}` periodic
+  stripes on any piece: rounds r0 + phase + k*E ... + W-1 inside [r0, r1] (`every` default 2, `width` 1, `rounds`
+  default the whole piece), all round or only between a0 and a1 (`az` optional: a tabby's dorsal stripes stop at
+  the flanks with `[120, 240]`, leg bands go all round). On a body, a limb, a tail alike;
+  `{"spots": [[round, az, r_round, r_az], ...], "colour": c}` any number of ellipses in (round, az) (hip, leg and
+  back spots of a coat), each like an `ellipse` zone. Both are stitch-exact colour charts: the written pattern lists
+  the colour runs of every round and `reverse` reads them back.
   `{"inner": true, "colour": c}` the inside of an ear, shaped like the ear: a spoon ear's whole hollow (the front
   wall between the side folds, `margin_st` 1 stitch of rim left, `width` 0..1 default 1), a dish ear's face rounds
   minus `margin_rounds` (1), a flattened ear's middle `width` (0.62) per round; `from` (3) keeps the tip in the
   ear colour. Use it instead of an oval applique on pointed / long ears (a coloured inside wants `spoon` >= 0.55
-  to read as a hollow; the ear preset's `inner` key does both);
+  to read as a hollow; the ear preset's `inner` key does both). Part key `"inner": "pink"` works on an ear written
+  round by round too (custom `rounds`, `soft: "ear"`, a traced ear): it becomes this zone, the same crocheted inside;
   `{"patch": {...}, "colour": c}` a patch placed in millimetres on the surface: `at` {round, az} on this piece
   or on `on` (another piece), or `eye`: "L"/"R" (follows the eye when it moves); `size_mm` [w, h] or d;
   `offset_mm` [out, up] (out = away from the toy's middle line, up = the toy's up along the surface); `rotate`;
@@ -148,6 +156,14 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   widens a little every round up to `max` - 2 (a taper: no tube, no ball on a neck), a skirt of two rounds that
   widen faster (to ~1.17 x `max`) sewn `seat: "curve"` so the base runs out into the cheeks (`"flare": false` =
   a cushion tip and straight rounds, no skirt).
+  `{"preset": "muzzle", "kind": "short_jowl" | "cat_cheeks" | "snout", "width": mm, "depth": mm,
+  "split_cheeks": true}` — a sculpted short muzzle: `width` across the face (default short_jowl 0.50, cat_cheeks
+  0.46, snout 0.40 of the head's width), `depth` out of the face (short_jowl 0.30, cat_cheeks 0.24 of its width);
+  short_jowl / cat_cheeks start from a longer chain (an oval wider than tall) and with `split_cheeks` (default on)
+  carry two stuffed lobes either side of the mouth line (`sculpt` kind `jowl` / `cheek`, mirror) and a shallow
+  groove between them (an indent at az 180); a short jowl also a slight puff over the nose bridge (az 0). Pug,
+  bulldog, persian and cat cheek pads get real 3D volume instead of a painted patch. `max` / `length` / `chain`
+  (stitches, rounds) win over `width` / `depth`. `snout` is the soft cone above (`width` / `depth` optional);
   `{"preset": "ear", "kind": "upright", "max": 27, "length": 14}` — a standing ear with a soft round tip
   (`presets.soft_ear_rounds`: stitches ~ rounds^0.7, a rounded leaf — not a spike, not a square paddle), spoon 0.36,
   cup 0.78, sewn `seat: "curve"`.
@@ -201,7 +217,40 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
   pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
-  "body", "at": {"round": "end"}}` (on a loaf: on the head) — a chain ring and `rows` ribbed rounds, `around: true`;
+  "body", "at": {"round": "end"}}` — a chain ring and `rows` ribbed rounds, `around: true`; an entry on a lying
+  body (a loaf) is moved round the head's base, as a bandana's band. Optional `"charm": {"kind": "bell" | "heart" |
+  "tag", "colour": c, "accent": c}`: part `<id>_charm` hung at the front (az 0) from the collar's lower edge,
+  outside the neck - a bell is a small stuffed ball (`mr 6, 12, 12, 9, 6`, `accent` round its waist), a heart a
+  heart motif (`accent` = a border round), a tag a round 2-round circle motif (`accent` = a third round);
+  `{"preset": "sweater", "colour": c, "stripes": [{"colour": c2, "every": 4, "width": 1}], "collar": "rib" |
+  "turtle" | "none", "sleeves": true, "hem_rib": true}` with ONE entry `{"part": "sweater", "on": "body"}` — a
+  sweater as one garment, all crocheted: this part is a tube from a chain ring at the hem (`ring`, then `rib` when
+  `hem_rib`) worked along the body toward its neck end (up an upright body, forward along a lying one: the entry's
+  `dir` is the body's axis) whose rounds are the body's own counts + `ease` (4), so it lies on the body; it ends
+  while the body is still >= 0.62 of its widest (an opening at the neck, never a cap closed over the chest) and,
+  on a loaf, short of the head's seam. Its hem sits at 0.30 of the body's rounds (a loaf 0.24; `cover`: [from, to]
+  shares to choose). `collar`: part `<id>_neck` - a ring + 1 (rib) or 3 (turtle) ribbed rounds round the neck
+  (an upright toy's body end; a loaf's head base, as a bandana's band); `sleeves`: part `<id>_sleeve` sewn round
+  the top of every arm (upright: on the upper half of the body) / front leg (a loaf: pointing down, front half) of
+  at least 8 rounds - a chain ring, 3-5 rounds and a ribbed cuff, mirrored with its limb (a stubby leg goes out
+  through a leg hole); `stripes` become `stripes` colour zones on the tube and the sleeves.
+  Every garment piece is `around: true` and re-laid after all limbs (`_wrap_around_solids`), `layer` clothing;
+  `{"preset": "hoodie", "colour": c, "hood": true, "open_front": true, "sleeves": true, "buttons": 3,
+  "button_colour": c, "trim_colour": c}` — the same tube (hem at 0.28) with sleeves; `open_front`: part key
+  `opening` {"from": 1, "stitches": ~14 % of the round} - after the hem round the body is worked in turned rows
+  that leave the centre front unworked, the two fronts stand apart (on a loaf the entry gets `roll` 180: it opens
+  under the belly); `buttons`: N satin buttons down the left front, 1.6 st from the opening; `hood`: part
+  `<id>_hood`, a cup (`mr 6`, +6 to 0.55 of the head's widest round, a few straight rounds) pressed flat, sewn by
+  its rim along the back of the neckline (az 180; a loaf: on the back behind the head) and lying down the back
+  (`bend` drape) - a lowered hood, clear of the head; `trim_colour` on the hem, the top round, the cuffs and the
+  hood's rim;
+  `{"preset": "vest", "colour": c, "trim_colour": c, "straps": true, "charm": {"kind": "heart", "colour": c,
+  "accent": c}}` — a shorter tube (hem at 0.46 of the body, a loaf 0.32; it ends at the armpits) with no sleeves,
+  the hem and top rounds in `trim_colour`; `straps`: two strap face items over the shoulders to the back (a loaf:
+  forward round the chest under the head, a harness); `charm`: a heart / tag sewn as a badge on the vest's front
+  (an applique that follows its fabric), a bell hung from the body just above the vest's front edge.
+  `presets.CAPS` lists what this engine builds (garments, charm kinds, ear kinds, muzzle kinds, stripes / spots)
+  for the service's `engine_caps()`;
   `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "mirror": true}` — a real
   bat wing, motif `bat_wing`: a fan of turned rows from a magic ring (the joint / elbow), its last row making
   `fingers` (3; 2..5) pointed tips (chain points worked back) with deep hollow arches between them (sl st, sc,
@@ -213,6 +262,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   front than 100 is moved there unless the entry sets `dir` / `face`), swept back `sweep` 48 deg and rising `rise`
   34 deg (entry keys): along the back in the side view, spread with the elbow and the lower points showing from
   the front and the back (`attach: "edge"`);
+  `{"preset": "ear", "kind": "flop_triangle", "inner": "pink"}` — a small triangular ear folded down against the
+  upper cheek (pug, puppy, terrier): `mr 4`, +2 every round to `max` (0.30 of the head's widest round; `length`
+  rounds in all), a straight round, pressed flat (`spoon` 0.55), not stuffed; sewn high on the temple (default at
+  0.30 of the head's rounds, az 70) standing out, a little up and forward (`dir` [0.74, 0.40, 0.36]), it folds
+  over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
+  toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
+  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
   `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
   leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
   layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
