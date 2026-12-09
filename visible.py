@@ -100,6 +100,11 @@ def features(toy, parts):
     for i, m in enumerate(parts):
         fi = m.get("face_item")
         if fi and fi["type"] in ("stitch", "embroidery", "line") and fi["on"] in hosts:
+            # (brows and lashes are not the mouth: under a hat's brim they read "mouth 4% visible" on a penguin
+            # that has a beak and no mouth at all)
+            tag = (str(fi.get("id") or "") + " " + str(fi.get("role") or "")).lower()
+            if any(w in tag for w in ("brow", "lash", "whisker", "freckle")):
+                continue
             add("mouth", "mouth", i, fi["on"])
     return groups
 

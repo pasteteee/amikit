@@ -37,7 +37,8 @@ title), optional `"subject": "bear"` (the animal for the library audit; default 
 ## colours
 
 `"colours": {"brown": "#9c5428", "tan": "#dcb488"}`: names used everywhere else. Use the colour as it looks in a
-photo (the renderer is calibrated so a lit front surface shows that colour). `black` and `white` exist by default.
+photo (the renderer is calibrated so a lit front surface shows that colour, in its own hue up to the white point;
+`python -m amikit.calibrate` prints how true it is on this GL backend, `--write` measures the backend's own curve). `black` and `white` exist by default.
 Common English names (brown, tan, pink, sage, ...) are translated in the Russian pattern; for others add
 `"colour_names_ru": {"tabby": "серо-коричневый"}`.
 
@@ -50,6 +51,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
  "flatten": 0, "squash": 0, "bend": {"deg": 60, "at": 5, "over": 2}}
 ```
 - `name_ru` / `name_en`: the piece's name in the written pattern (otherwise taken from the id: head, ear, ...).
+- `layer`: `"character"` | `"clothing"` | `"accessory"` - what the site's 3D viewer shows the piece with (its
+  layer switcher: All / Character / Clothing & accessories / By parts). Optional; see "Viewer layers" below for
+  what a part without it is taken for. A face item may carry `layer` too.
+- `group`: the id of the thing the piece is a piece of (a pinafore's bodice -> `"dress"`), one line in the
+  viewer's "By parts" list. Optional: `bandana_bib` already groups with `bandana` by its id.
 - `rounds`: steps, expanded to stitch counts (checked: max +100% / -50% per round):
   `mr N` magic ring (any N; more than doubling in one round is allowed only as "3 sc in one stitch") ·
   `ch N` chain-oval start: round 1 has **2N** stitches (sc along both sides of the chain,
@@ -65,15 +71,23 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a
   firm head bulges, an unstuffed open cup keeps its crochet shape.
 - `colour` + `colours` zones (stitch-exact colour changes; later zones paint over earlier ones):
-  `{"rounds": [first, last], "az": [from, to], "colour": c}` a band/rectangle;
+  `{"rounds": [first, last], "az": [from, to], "colour": c}` a band/rectangle; optional `"zigzag": {"teeth": 7, "amp": 1.3, "edge": "end"|"start"|"both", "phase": 0}` creates a furry/flame zigzag transition across 2-3 rounds (fox tail tips, fur borders);
   `{"shape": [[round, az], ...], "colour": c}` any polygon in (round, az) (V-shaped bibs, heart faces, blazes);
   vertices are literal (straight lines in round/az), so a shape across the back is written with az past 180;
   `{"ellipse": {"center": [round, az], "radii": [rounds, degrees]}, "colour": c}` (patches, eye masks).
+  `{"stripes": {"every": E, "width": W, "rounds": [r0, r1], "az": [a0, a1], "phase": 0}, "colour": c}` periodic
+  stripes on any piece: rounds r0 + phase + k*E ... + W-1 inside [r0, r1] (`every` default 2, `width` 1, `rounds`
+  default the whole piece), all round or only between a0 and a1 (`az` optional: a tabby's dorsal stripes stop at
+  the flanks with `[120, 240]`, leg bands go all round). On a body, a limb, a tail alike;
+  `{"spots": [[round, az, r_round, r_az], ...], "colour": c}` any number of ellipses in (round, az) (hip, leg and
+  back spots of a coat), each like an `ellipse` zone. Both are stitch-exact colour charts: the written pattern lists
+  the colour runs of every round and `reverse` reads them back.
   `{"inner": true, "colour": c}` the inside of an ear, shaped like the ear: a spoon ear's whole hollow (the front
   wall between the side folds, `margin_st` 1 stitch of rim left, `width` 0..1 default 1), a dish ear's face rounds
   minus `margin_rounds` (1), a flattened ear's middle `width` (0.62) per round; `from` (3) keeps the tip in the
   ear colour. Use it instead of an oval applique on pointed / long ears (a coloured inside wants `spoon` >= 0.55
-  to read as a hollow; the ear preset's `inner` key does both);
+  to read as a hollow; the ear preset's `inner` key does both). Part key `"inner": "pink"` works on an ear written
+  round by round too (custom `rounds`, `soft: "ear"`, a traced ear): it becomes this zone, the same crocheted inside;
   `{"patch": {...}, "colour": c}` a patch placed in millimetres on the surface: `at` {round, az} on this piece
   or on `on` (another piece), or `eye`: "L"/"R" (follows the eye when it moves); `size_mm` [w, h] or d;
   `offset_mm` [out, up] (out = away from the toy's middle line, up = the toy's up along the surface); `rotate`;
@@ -97,6 +111,27 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`medium` 2.6x); the pattern says «Набейте слегка — тонким слоем… Затем сформируйте ложечку». Concept-style soft ears
   (puppy drops, lop bunny cups, big fox cones, kitten cups) look right this way; a bare two-layer spoon reads as a thin
   cup. A lightly stuffed pressed ear is still a soft piece: it lies on what it meets and does not hold other pieces off.
+- A satin nose (`id` / `role` nose) is laid ALONG the surface: its `width_mm` x `height_mm` are walked over the piece from `at` (a nose as wide as a muzzle's tip wraps the tip like a button; projected flat it lost its lower half and lay on top like a lid).
+- `cup` 0..1 (on a `spoon` ear): pinches/curves the lower ear corners forward into a deep 3D cup with thick rolled side rims (`cup: 0.65-0.85` for fox/cat ears).
+- `curl` 0..1 (on a `spoon` ear): both side edges roll forward along the whole ear, its section a U instead of a flat spoon (1 = the edges turned 110° forward, rolled in): a deep hollow with thick rolled rims, the same fabric bent, not stretched. The pattern says to roll the edges, sew the base on in a U and catch each rolled edge with 2-3 hidden stitches («(curl N %)»). The service reads it from the front picture: a crown ear's middle darker than its lit edges.
+- `sculpt` (opt-in list on stuffed pieces): localized amigurumi shaping domes/indents in `(round, az)`, e.g. `[{"at": {"round": 13.5, "az": 72}, "radii": [4.5, 42], "mm": 6.5, "mirror": true, "kind": "cheek"}, {"at": {"round": 13.0, "az": 0}, "radii": [3.5, 28], "mm": 4.5, "kind": "snout"}]` for sculpted puffy cheeks, gentle snout volume, or foot insteps (positive `mm` bulges out, negative indents).
+- `soft`: `"head"` | `{"form": "head", "profile": [[u, rho], ...]}` (a head traced off a concept's outline:
+  `presets.traced_head_rounds` - at a share `u` of its rounds the girth is a share `rho` of the widest) | `"ear"` |
+  `{"form": "body", "profile": [[u, rho], ...]}` (an open body traced the same way, bottom up:
+  `presets.traced_body_rounds`, rho at u = 1 is the open edge's share) | `"horn"` | `{"form": "muzzle", "w": 22}` — the piece keeps its v6 soft form through edits: after a
+  resize (`custom` op `shape`) the rounds are written again as `presets.plush_head_rounds` / `soft_ear_rounds` / `horn_rounds` (one steady cone) /
+  `snout_rounds` for the same number of rounds and the same width (`presets.reshape`). Set by the presets
+  `cute_head` with `cheeks`, `muzzle`, `ear` kind `upright`; the rounds stay plain, real rounds.
+  A muzzle's key may carry a measured form: `{"form": "muzzle", "w": 20, "profile": [[u, rho], ...], "span": 6}`
+  (`presets.snout_profile` turns a snout's outline - depth behind the tip -> half height, mm - into `profile`: the
+  half height as a share `rho` of the root's at a share `u` of the walk along the surface). `snout_rounds(w,
+  length, chain, profile=, span=)` then counts the rounds off THAT form (the chain's own round first, never
+  narrower, at most +6 a round); rounds past `span` are straight, so a lengthened snout keeps its form.
+- An open stuffed piece whose last round(s) widen after straight rounds, or whose last two rounds widen faster
+  than the ones before (a skirt: a soft muzzle's base), is seated following the parent's curve (as
+  `seat: "curve"`) without being told, and its rim (or that of any entry with `seat: "curve"`) is eased onto the parent over as many rounds as the far side
+  of the rim has to reach (up to 45 % of the piece, instead of `conform_span` 1.6: no lip folded under a muzzle
+  sewn low on a round head): the rounds say it, so the written pattern alone gives the same model.
 - `dish` 0..1 (unstuffed cups, open or closed): the cup is pressed along its axis — the magic ring becomes the centre
   of a concave front face (rounds up to the first widest round lie as a disc), the rounds after it roll back into a
   thick rounded rim (at least two layers + the fold; more rounds at full width = a fatter rim) and lie behind as a
@@ -111,9 +146,179 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "cute_head", "max": 54, "oval": false}` — a head wider than tall with full low cheeks: +6 every round
   to max-12, the last two increases every other round, max/18 straight rounds, decreases every other round to
   max-12, then +6 decreases to close (`oval: true` starts from a chain: wider still).
+  With `"cheeks": 0.6` (0..1; also `"chain": N` for an oval start, `"rows": N` for the rounds in all, `"oblate": 0..1`
+  for fewer straight rounds) it is a baby-cheeked head (`presets.plush_head_rounds`): a domed forehead (the last
+  two crown increases every other round), an upper band 6 (cheeks >= 0.75: 12) stitches narrower than the widest
+  round, the cheek increases below it, the cheek band, then -6 every round — the widest round sits ~0.6 of the way
+  down, not in the middle. Every change is a real increase / decrease round of the pattern.
+  `{"preset": "muzzle", "max": 22, "length": 9, "chain": 5}` — a soft cone muzzle (`presets.snout_rounds`): a
+  chain-oval tip whose increases thin out (a cushion end, not a flat lid) up to ~3/4 of the width, a body that
+  widens a little every round up to `max` - 2 (a taper: no tube, no ball on a neck), a skirt of two rounds that
+  widen faster (to ~1.17 x `max`) sewn `seat: "curve"` so the base runs out into the cheeks (`"flare": false` =
+  a cushion tip and straight rounds, no skirt).
+  `{"preset": "muzzle", "kind": "short_jowl" | "cat_cheeks" | "snout", "width": mm, "depth": mm,
+  "split_cheeks": true}` — a sculpted short muzzle: `width` across the face (default short_jowl 0.50, cat_cheeks
+  0.46, snout 0.40 of the head's width), `depth` out of the face (short_jowl 0.30, cat_cheeks 0.24 of its width);
+  short_jowl / cat_cheeks start from a longer chain (an oval wider than tall) and with `split_cheeks` (default on)
+  carry two stuffed lobes either side of the mouth line (`sculpt` kind `jowl` / `cheek`, mirror) and a shallow
+  groove between them (an indent at az 180); a short jowl also a slight puff over the nose bridge (az 0). Pug,
+  bulldog, persian and cat cheek pads get real 3D volume instead of a painted patch. `max` / `length` / `chain`
+  (stitches, rounds) win over `width` / `depth`. `snout` is the soft cone above (`width` / `depth` optional);
+  `{"preset": "ear", "kind": "upright", "max": 27, "length": 14}` — a standing ear with a soft round tip
+  (`presets.soft_ear_rounds`: stitches ~ rounds^0.7, a rounded leaf — not a spike, not a square paddle), spoon 0.36,
+  cup 0.78, sewn `seat: "curve"`.
+  `{"preset": "horn", "max": 10, "length": 9}` — a smooth cone with a round tip: a ring of 5, one stitch more at a
+  time spread evenly to `max` (no +2 steps: they bulged like stacked barrels); `"ribbed": true` works every other
+  round in back loops.
+  `{"preset": "skirt"|"dress", "waist": 42, "hem": 72}` — a chain ring at the waist, then +6 every other round
+  (an A-line bell standing ~33° off the body; +6 every round lies flat like a tutu) to a hem >= 1.45 x the waist,
+  a straight round and a shell ruffle (`"ruffle": false` without);
+  `{"preset": "pinafore", "colour": "pink", "straps": true, "buttons": true}` with its assembly entry
+  `{"part": "dress", "on": "body"}` (leave `at.round` out: the waist goes half way up the body) — a whole pinafore:
+  the skirt worked down from the chain ring, a bodice `<id>_bodice` worked up from it whose rounds follow the body's
+  counts + `ease` (4) up to the chest (0.78 of the body's rounds; a smaller `bodice` is raised to that, also with
+  an explicit waist round), two flat shoulder straps (face `strap` with `width_mm`: ch + sc rows) from the bodice
+  top in front over the shoulders to the back, and two buttons (`button_colour`) where they meet the bodice. The
+  skirt flares to at most 1.2 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
+  above the knees: its hem stays at least 25% of the toy's height (and 55% of the legs below the body) off the
+  floor, so the legs show below the ruffle; a skirt whose hem hangs lower than 18% of the toy's height is flagged.
+  `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `bib_depth` (the triangle's rows: a bib shallower or deeper than half its width), `tie`, `bib_on`) with ONE assembly entry on
+  the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
+  withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
+  is the neckband (`ring` of the neck's count + `ease` 2, at least `neck` x the piece's widest count, `rows`
+  straight rounds, around the neck), `<id>_bib` a
+  triangle motif (`bib_width` stitches, worked down to the point) sewn stitch to stitch along the band's lower
+  front edge (entry key `hang`: the band's entry - the top edge follows the band's front arc, every column of
+  stitches falls from it over the chest, 1.7 mm off it: one cloth with the band, no stretched corners, on an
+  upright toy, a sitting quadruped and a loaf alike; `bib_on` to choose the piece it is stated on), a small ball
+  `<id>_knot` and two equal leaf ends (part `<id>_tie`, sewn twice: `<id>_tie`, `<id>_tie2`) in a V of 32 deg
+  lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (the knot at the side of the
+  neck with two short tips standing out from it, a kerchief's corners; `tie_len` = an end's chain, 7 at the back,
+  5 at the side; `"tie": false` without).
+  A band stated on the body's last round goes round the same neck, lying on the shoulders under the head. Do not build band, bib and tie by hand;
+  `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
+  `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
+  whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
+  rounds each), pressed a little flat front to back, ~0.3 of the head wide; the entry defaults `across: true`,
+  `sink` 1.2 and (without its own `dir` / `face`) lies ON the head: on the crown (round 3, az 0) across it, its face
+  turned up and forward; off the centre (az 55) diagonally along the slope - never a crest standing up (sewn in
+  by the knot with no air gap)
+  (`"flat": true` = the old flat bow of turned rows pinched in the middle);
+  `{"preset": "beanie", "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at": {"round": 1}}` — a
+  domed hat worked from the crown with a ribbed cuff of `cuff` rounds; `wear: true` puts it ON the crown (it rests
+  on the head, it is not sunk into it). With the head's eyes in the spec it fits the head: its widest round goes
+  snugly round the head just above the eyes (`max`, default head max + 6, is the most it has) and straight /
+  cuff rounds are left out until its edge ends a round above the eyes and above the brows (`stitch` items whose
+  id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie).
+  **Worn as measured:** `"depth": mm` (its top straight down to its edge at the forehead) and optionally
+  `"depth_back": mm` (the same at the nape) make the hat for the head instead: the narrowest rounds whose dome
+  lies on the skull with no air under it, as tall as asked, its ribbed edge round the head where it ends (`max`
+  is honoured up to 6 stitches over what that edge needs). With `depth_back` different from `depth` the hat is
+  worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
+  pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
+  `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
+  "body", "at": {"round": "end"}}` — a chain ring and `rows` ribbed rounds, `around: true`; an entry on a lying
+  body (a loaf) is moved round the head's base, as a bandana's band. Optional `"charm": {"kind": "bell" | "heart" |
+  "tag", "colour": c, "accent": c}`: part `<id>_charm` hung at the front (az 0) from the collar's lower edge,
+  outside the neck - a bell is a small stuffed ball (`mr 6, 12, 12, 9, 6`, `accent` round its waist), a heart a
+  heart motif (`accent` = a border round), a tag a round 2-round circle motif (`accent` = a third round);
+  `{"preset": "sweater", "colour": c, "stripes": [{"colour": c2, "every": 4, "width": 1}], "collar": "rib" |
+  "turtle" | "none", "sleeves": true, "hem_rib": true}` with ONE entry `{"part": "sweater", "on": "body"}` — a
+  sweater as one garment, all crocheted: this part is a tube from a chain ring at the hem (`ring`, then `rib` when
+  `hem_rib`) worked along the body toward its neck end (up an upright body, forward along a lying one: the entry's
+  `dir` is the body's axis) whose rounds are the body's own counts + `ease` (4), so it lies on the body; it ends
+  while the body is still >= 0.62 of its widest (an opening at the neck, never a cap closed over the chest) and,
+  on a loaf, short of the head's seam. Its hem sits at 0.30 of the body's rounds (a loaf 0.24; `cover`: [from, to]
+  shares to choose). `collar`: part `<id>_neck` - a ring + 1 (rib) or 3 (turtle) ribbed rounds round the neck
+  (an upright toy's body end; a loaf's head base, as a bandana's band); `sleeves`: part `<id>_sleeve` sewn round
+  the top of every arm (upright: on the upper half of the body) / front leg (a loaf: pointing down, front half) of
+  at least 8 rounds - a chain ring, 3-5 rounds and a ribbed cuff, mirrored with its limb (a stubby leg goes out
+  through a leg hole); `stripes` become `stripes` colour zones on the tube and the sleeves.
+  Every garment piece is `around: true` and re-laid after all limbs (`_wrap_around_solids`), `layer` clothing;
+  `{"preset": "hoodie", "colour": c, "hood": true, "open_front": true, "sleeves": true, "buttons": 3,
+  "button_colour": c, "trim_colour": c}` — the same tube (hem at 0.28) with sleeves; `open_front`: part key
+  `opening` {"from": 1, "stitches": ~14 % of the round} - after the hem round the body is worked in turned rows
+  that leave the centre front unworked, the two fronts stand apart (on a loaf the entry gets `roll` 180: it opens
+  under the belly); `buttons`: N satin buttons down the left front, 1.6 st from the opening; `hood`: part
+  `<id>_hood`, a cup (`mr 6`, +6 to 0.55 of the head's widest round, a few straight rounds) pressed flat, sewn by
+  its rim along the back of the neckline (az 180; a loaf: on the back behind the head) and lying down the back
+  (`bend` drape) - a lowered hood, clear of the head; `trim_colour` on the hem, the top round, the cuffs and the
+  hood's rim;
+  `{"preset": "vest", "colour": c, "trim_colour": c, "straps": true, "charm": {"kind": "heart", "colour": c,
+  "accent": c}}` — a shorter tube (hem at 0.46 of the body, a loaf 0.32; it ends at the armpits) with no sleeves,
+  the hem and top rounds in `trim_colour`; `straps`: two strap face items over the shoulders to the back (a loaf:
+  forward round the chest under the head, a harness); `charm`: a heart / tag sewn as a badge on the vest's front
+  (an applique that follows its fabric), a bell hung from the body just above the vest's front edge.
+  `presets.CAPS` lists what this engine builds (garments, charm kinds, ear kinds, muzzle kinds, stripes / spots)
+  for the service's `engine_caps()`;
+  `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "mirror": true}` — a real
+  bat wing, motif `bat_wing`: a fan of turned rows from a magic ring (the joint / elbow), its last row making
+  `fingers` (3; 2..5) pointed tips (chain points worked back) with deep hollow arches between them (sl st, sc,
+  hdc, dc, tr graded down and up again) and slip stitches along the sewn wedge; `rows` is the most it has,
+  `rib_colour` (default: the body's colour) the colour of the arch row and of the ribs (part key `ribs`:
+  {"colour", "edge": true, "arm": true} - raised surface-slip-stitch cords from the joint to every finger tip
+  and along both straight edges, seen on both sides; the pattern tells the maker to work them). Sewn by its inner
+  straight edge on the shoulder blade (az 135, round 0.74 x N unless the entry gives its own; an az nearer the
+  front than 100 is moved there unless the entry sets `dir` / `face`), swept back `sweep` 48 deg and rising `rise`
+  34 deg (entry keys): along the back in the side view, spread with the elbow and the lower points showing from
+  the front and the back (`attach: "edge"`);
+  `{"preset": "ear", "kind": "flop_triangle", "inner": "pink"}` — a small triangular ear folded down against the
+  upper cheek (pug, puppy, terrier): `mr 4`, +2 every round to `max` (0.30 of the head's widest round; `length`
+  rounds in all), a straight round, pressed flat (`spoon` 0.55), not stuffed; sewn high on the temple (default at
+  0.30 of the head's rounds, az 70) standing out, a little up and forward (`dir` [0.74, 0.40, 0.36]), it folds
+  over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
+  toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
+  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
+  `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
+  leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
+  layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
+  and the lower side edges folded inward toward each other (`fold` 0.4..0.95, default 0.78; `cup` 0.5: how deep
+  the hollow) into a cone open to the front and side, pinched at the base and sewn by it on the side of the head
+  (`attach: "edge"`, default at 0.36 x the head's rounds, az 80). The pattern (RU / EN) tells the maker to make
+  the second layer, join, fold, pinch and sew; `fold` / `cup` / `layers` ride in a comment for reverse.py;
+  `{"preset": "horn", "colour": "yellow"}` (optional `max`, `length`, `ribbed`: true = every other round BLO, the
+  rings show; `bend` deg, default 18, back and out; `splay` deg, default 28; entry defaults at 0.2 x the head's
+  rounds, az 42, `seat: "curve"`) — `mr 4` widening by 2 every other round to its base, open, stuffed firmly;
+  `{"preset": "spine_spikes", "colour": "mint", "max": 8}` — small cones `mr 4 -> 6 -> 8`. Each assembly entry of
+  the part is a RUN: `{"part": "spike", "on": "tail", "at": {"az": 0}, "rounds": [16, 5], "count": 5, "taper":
+  true}` puts `count` spikes evenly between those rounds, each `seat: "curve"` along the piece's own normal (on a
+  bent tail too); `taper` makes the far ones the smaller cones `<id>_m` (4 -> 6) and `<id>_s`;
+  part key `toes`: `{"count": 3, "colour": "yellow", "kind": "bead"|"bobble"|"stitch"}` on a paw / leg / foot —
+  bead: closed `mr 5` beads, bobble: open `mr 6` cups (parts `<id>_toe`, sewn on the front edge of every copy),
+  stitch: three embroidered lines (face items); optional `round`, `az`, `spread`;
+  part key `tip`: `"spade"|"heart"|"tuft"` on a tapering tail — a small heart motif `<id>_tip` sewn on the tail's
+  start by its notch (spade: point outward) or by its point (heart), or a pompom tuft; `{"kind": "arrow"}`
+  (`width` 5, `every` 2): an arrowhead - a small flat `triangle` motif sewn by the middle of its chain, point
+  outward, its corners standing out either side of the tail as barbs;
+  `{"preset": "scarf", "colour": "mustard", "stripe": "cream"}` (optional `ring`, `rows` 4, `tail` rounds, `width`,
+  `fringe` strands, `fringe_mm`, `side`) with ONE entry `{"part": "scarf", "on": "body", "at": {"round": "end"}}`
+  — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other
+  one in `stripe`, `around`), `<id>_tail` its hanging end (a chain ring of `width` stitches worked `tail` rounds
+  with stripes, flattened, not stuffed, sewn under the band at the front side and hanging down the chest) and a
+  yarn fringe knotted into its free edge (`edge: true` on that fringe: it hangs off the edge);
+  `{"preset": "foot", "colour": "orange"}` (optional `max`, `length` 3) — a plump paddle foot (penguin, duck,
+  chick): mr 6, increases to 0.28 of the body's widest round, `length` straight rounds, one round of decreases,
+  lightly stuffed, pressed half flat (an unstuffed cup pressed flat is a thin sliver and is flagged);
+  preset beanie `"pompom": true` (or a diameter in mm, `pompom_colour`) ties a yarn pompom (face `pompom`) on its
+  crown - a pompom crocheted as a closed piece reads as a studded disc and is flagged.
+  A skirt / dress entry may leave out `at.round`: the waist then goes at `waist_frac` (0.52) of the body's height,
+  raised when the skirt would reach below the body. A waist set too low hangs a lampshade over the legs and the toy
+  is flagged `skirt covers/swallows legs`.
 - `squash` 0..1: only the opening is pinched into a slit as it is sewn (a duck bill, a bear ear sewn by a pinched
   edge), ramped over the last 3 rounds.
-- `bend` + `"drape": true` (unstuffed open pieces sewn by their end: lop / floppy ears): the piece hangs from its seam under its own weight — its centre line leaves along the entry's `dir`, turns toward gravity (`relax_mm` 14: how soon it gives in, `min_radius_mm` 7: the tightest curve) and lies over the stuffed pieces it meets (`clear_mm`), its length kept; `deg`/`at` only describe it in the pattern («складку не подшивайте, ушко само свисает»). Sew it pointing out from the head's upper side (`dir` ~[1, 0.2, -0.1]); preset `ear` kind `lop` (or `long`/`floppy` + `"hang": true`) writes it all, with a tapered oval-leaf ear. The centre line starts on the head and lifts off it over the fold at the seam (no arch above the head). A pressed ear (spoon, or flatten >= 0.3) folds only across its width, so below the seam it twists until its width lies across the fold: `twist` 0..1 = how far (1: flat against the head - a dog's ear; 0: it keeps facing where the entry's `front` says, its inside showing - a lop bunny's pink inside). Default: 0 when the ear has an `inner` colour zone, else 1; the pattern states it in the drape comment and, for 0, tells the maker to let the inside show.
+- `bend` + `"drape": true` (unstuffed open pieces sewn by their end: lop / floppy ears): the piece hangs from its seam under its own weight — its centre line leaves along the entry's `dir`, turns toward gravity (`relax_mm` 14: how soon it gives in, `min_radius_mm` 7: the tightest curve) and lies over the stuffed pieces it meets (`clear_mm`), its length kept; `lean_deg` (0): a lightly stuffed ear does not hang plumb - it comes to rest leaning that many degrees out from the toy's middle line (the pattern says so and `reverse` reads it back); `deg`/`at` only describe it in the pattern («складку не подшивайте, ушко само свисает»). Sew it pointing out from the head's upper side (`dir` ~[1, 0.2, -0.1]); preset `ear` kind `lop` (or `long`/`floppy` + `"hang": true`) writes it all, with a tapered oval-leaf ear. The centre line starts on the head and lifts off it over the fold at the seam (no arch above the head). A pressed ear (spoon, or flatten >= 0.3) folds only across its width, so below the seam it twists until its width lies across the fold: `twist` 0..1 = how far (1: flat against the head - a dog's ear; 0: it keeps facing where the entry's `front` says, its inside showing - a lop bunny's pink inside). Default: 0 when the ear has an `inner` colour zone, else 1; the pattern states it in the drape comment and, for 0, tells the maker to let the inside show.
+  The drape is laid out again after every piece is placed (arms placed later included), keeping its clearance from
+  all stuffed pieces; out of the seam it lifts off no faster than a step can (no jitter or crumpling), and it never
+  turns more than 25° a step (60° when blocked). An entry `dir` that points up or straight out on a hanging ear is
+  replaced by the hanging default (it would stand off like a wing), and `edit` drops the old `dir`/`front` when a part
+  becomes a hanging ear (unless the same edit sets them).
+- A stuffed piece with `bend` (a curled tail) whose curl ends up more than 10% inside the body is turned out about
+  its seam (its `dir` / `bend_toward` tipped outward) or, if no turn frees it, sewn a few rounds further up; the
+  entry states what was used (flags say so), and «tail buried inside body» is flagged when a third stays inside.
+- Flat tie ends (motif or rows) sewn by their edge (`attach: "edge"`) on a stuffed piece, whose id/name says
+  tie/bandana/scarf/ribbon/sash/kerchief, lie on the body (`lay`, default for those; `"lay": false` keeps them
+  standing out): face against the surface, hanging down it along the chord to where the far end meets it. The
+  pattern states `"lay": false` ("stands free, not laid on the body") and the reverse reader takes it back.
 - `bend` + `"coil": q` (q > 1, `true` = 4): a spiral instead of one arc - from round `at` to the free tip the
   curvature grows q-fold, so the piece winds inward and may turn past 360° (a seahorse / chameleon tail, `deg`
   360-540); `pitch_mm` (default ~2 yarn thicknesses) moves each turn sideways. The pattern says to roll it up from
@@ -184,7 +389,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   normal), `cup` (mm, edge discs: the rim comes forward), `front` (see `bend`).
 - The front reference of a piece is the toy's front, turning smoothly into "up" as the piece points forward or
   back; az 0 is that reference. On the right copy of a pair every az is the mirror image of the left copy's.
-- `conform` (default true for open pieces) / `conform_span` (rounds blended onto the parent, 1.6) /
+- `conform` (default true for open pieces) / `conform_span` (rounds blended onto the parent, 1.6; a flared rim: as many as its reach needs) /
   `conform_parent` (an open parent rim follows a child pressed onto it, e.g. a body's neck onto the head).
 
 ### No-sew: pieces crocheted into the parent's rounds — toy key `construction`, entry key `join`
@@ -255,9 +460,11 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
 {"id": "pad", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2}}         // + sc rounds around the lobes: a bigger lobed disc
 {"id": "petal", "motif": {"kind": "petal", "chain": 6, "tall": "dc"}}                     // graded up one side, 6 dc fan at the tip, back down
-{"id": "wing", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // bat wing
+{"id": "fin", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // a fan with points
+{"id": "wing", "motif": {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"}, "ribs": {"colour": "mint", "edge": true, "arm": true}}  // bat wing
+{"id": "ear", "motif": {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1, "fold": 0.78, "cup": 0.5, "layers": 2}}  // folded leaf ear
 ```
-Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller); leaf `tall` (hdc/dc/tr);
+Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller), `rows` (the depth in rows, ends "both": 0, 1 or 2 stitches off each end a row, spread evenly; a shallow bib uses sc3tog); leaf `tall` (hdc/dc/tr);
 heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the notch stays); star `points` (3..8),
 `length` (chain per point, >= 3; the stitches back along it are graded sc, hdc, dc... up to `tall`, default dc);
 lobed `lobes` (3..6), `tall` (hdc/dc/tr; the posts are ch 2/3/4), `stitches` (tall stitches per lobe, 3..9),
@@ -276,7 +483,8 @@ petal `base` = the narrow start; half_circle `base` = the straight edge; others 
 Placement: `applique: true` (lies on the parent; flat x = the piece's up, `roll` turns it), `attach: "edge"` (stands
 out along `dir`, its face along `face`; rendered as one fabric layer with a rounded edge; the right copy of a pair is
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over
-the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down).
+the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down;
+add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge).
 
 ### Chain-ring pieces (collars, snoods) — round steps `ring`, `rib`, `shells`; entry key `around`
 
@@ -345,27 +553,61 @@ rebuilds the identical toy. Five or more consecutive copies of one piece on one 
 one written step ("K pieces, rounds a-b, pin them against the picture"). Safety eyes go in after the round that
 holds them. The engine's check and flags are a comment at the end (a real arithmetic error is still shown).
 
+### Viewer layers (`pattern.json`: `layer`, `group`, `groups`)
+
+`pattern_text.py` writes for the site's viewer (amigurumi `lib/models/contract.ts`, which holds the same word
+lists for packages made before these keys - change both together):
+
+- every `parts[]` entry: `layer`, `group`, `name_en`, `name_ru`, `instances` (GLB node names);
+- every `face[]` entry: `layer`, `group`, `instances` - the node of a face item is `<kind>@<host instance>`
+  (`eye@head`, `strap@body`, `satin@body`, `thread@head`, `fringe@scarf_tail`, `pompom@hat`; a blush paints the
+  host and has no node); the GLB repeats the name as `name#2`, `name#3` for the next mesh, so a reader strips
+  `#k` before matching;
+- `groups[]`: `{id, layer, name_en, name_ru, parts, instances}` - every GLB node of the toy in exactly one group
+  (cords and flat pieces included). A group of several pieces is named by its id (`bandana`, `dress`).
+
+The layer of a part (`part_layers`), first rule that applies: its own `layer`; the root piece and a piece that
+carries safety eyes or a nose are the character (a mug with a face is the toy); the `layer` of the part its id
+extends (`wing` says accessory -> `wing_tip` too); the id's words - clothing (dress, skirt, pinafore, bodice,
+sweater, shirt, coat, hood, hat, beanie, scarf, bandana, collar, pants, shorts, cape, apron, sock, shoe, boot ...)
+before accessory (bow, bag, flower, prop, mug, cup, heart, star, crown, glasses, ribbon, tie, button, strap,
+pocket ...) before character (head, body, ear, arm, leg, paw, tail, muzzle, snout, beak, horn, fin, flipper,
+wing, shell, mane ...); a piece put on with `wear` / `around` is clothing; anything else is the character.
+`wing` reads as the character (birds, bees, dragons: 216 parts in the catalogue); fairy or costume wings need
+`"layer": "accessory"`.
+
+The layer of a face item (`face_layer`): its own `layer`; on a garment or accessory it goes with it (a hat's
+pompom); on the character an item whose id names a garment or its strap / button / pocket (`dress_strap`,
+`dress_button`) is clothing and groups with the part its id extends, an accessory's detail is an accessory, and
+eyes, nose, mouth, brows, blush, spots stay with the character.
+
 ## face
 
 ```json
 {"type": "safety_eye", "on": "head", "at": {"round": 13.5, "az": 26}, "size_mm": 8, "mirror": true,
- "aspect": 1.0, "sink": 0.45, "iris": "green", "pupil": 0.55}      // iris/pupil optional (cat eyes)
+ "aspect": 1.0, "sink": 0.45, "sculpt_mm": 2.5, "iris": "green", "pupil": 0.55}      // iris/pupil optional; sculpt_mm = eye-socket needle sculpting (утяжка)
 {"type": "safety_nose", "on": "muzzle", "at": {"round": 1.6, "az": 0}, "size_mm": [9, 6.5], "shape": "oval"|"triangle"}
 {"type": "stitch", "on": "muzzle", "points": [[0.9, 180], [2.8, 180]], "colour": "black", "thickness_mm": 1.2}
 {"type": "satin", "on": "muzzle", "at": {"round": 1.5, "az": 0}, "width_mm": 8, "height_mm": 5,
- "shape": "triangle"|"oval"|"heart", "thickness_mm": 1.4, "rotate": 0}   // horizontal strands, toy's up = up
+ "shape": "triangle"|"oval"|"heart"|"rounded_triangle"|"soft_oval", "thickness_mm": 1.4, "rotate": 0}
+                      // horizontal strands, toy's up = up. A nose (`"id": "nose"` or `"role": "nose"`) is a padded
+                      // cushion (`pad_mm`, default ~0.24 x its smaller side) in its soft form: "oval" builds as
+                      // soft_oval (a bean a little wider above its middle), "triangle" as rounded_triangle (every
+                      // corner round, a blunt chin); the pattern says "over 2-3 padding stitches"
 {"type": "strap", "on": "body", "points": [[16, 105], [12, 78], [3, 52]], "colour": "green", "thickness_mm": 3.4,
  "mirror": true}      // a crocheted chain sewn along the surface: backpack straps, headbands, collars, belts
+                      // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat
 {"type": "blush", "on": "head", "at": {"round": 16, "az": 40}, "size_mm": 9, "colour": "pink", "mirror": true}
 {"type": "felt", "on": "head", "at": {"round": 13, "az": 25}, "size_mm": [12, 9], "rotate": -20, "colour": "black"}
 ```
+{"type": "pompom", "on": "hat", "at": {"round": 1, "az": 0}, "size_mm": 38, "colour": "mustard"}   // a yarn pompom: wound, tied, cut, trimmed to a ball; sewn by its tie (count = strands, seed)
 {"type": "fringe", "on": "head", "points": [[2, 0], [8, 0], [14, 0]], "count": 14, "length_mm": 22,
  "colours": ["pink", "yellow", "mint"], "droop": 0.7, "curl": 0, "spread": 0.25}
      // yarn strands knotted along a line (lark's head, both ends hang): manes, cow fringe, hair; curl > 0 curls them
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
-type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
+`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
 A `safety_nose` with `shape: "triangle"` is a flat-topped rounded triangle pointing down.
 
 ## The designers' library (use it for every part)

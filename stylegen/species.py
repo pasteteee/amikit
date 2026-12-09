@@ -133,14 +133,19 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
     if k == "pointed":
         em = _ear_max("pointed", M, sz)
         if em <= 15:
-            st.part("ear", **small_cone(em, c, inner_c))
+            p_ear = small_cone(em, c, inner_c)
+            p_ear.pop("flatten", None)
+            p_ear["spoon"] = 0.36
+            p_ear["cup"] = 0.55
+            st.part("ear", **p_ear)
         else:
-            st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c)
-        st.place("ear", on=host.id, at={"round": host.r(min(0.32 * N, ear_round(host, em, 0.12 * N + 0.6))), "az": 44 * spread},
-                 dir=[0.5, 1, 0.12], mirror=True, sink=(1.2 if em <= 15 else 2.2))
+            st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c, stuff="light",
+                    spoon=0.38, cup=0.55)
+        st.place("ear", on=host.id, at={"round": host.r(min(0.32 * N, ear_round(host, em, 0.12 * N + 0.6))), "az": 52 * spread},
+                 dir=[0.54, 0.96, 0.10], seat="curve", mirror=True, sink=(1.5 if em <= 15 else 2.5))
         if "ear_tips" in sp.marks:
             st.colour("dark", sp.colours["dark"])
-            st.parts[-1].setdefault("colours", []).append({"rounds": [1, 2], "colour": "dark"})
+            st.parts[-1].setdefault("colours", []).append({"rounds": [1, 3 if em > 15 else 2], "colour": "dark"})
     elif k == "koala":
         # Koala ears: large, plush, wide side-framing round ears (NOT small Mickey ears on top of the crown)
         rm = max(18, int(round(0.38 * M * sz))) if M >= 42 else 18
@@ -322,7 +327,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
                         colour=eye_col, thickness_mm=max(0.8, eye_mm * 0.14), mirror=True, id="eye")
     else:
         eye_kw = dict(type="safety_eye", on=host.id, at={"round": e_r, "az": eye_az}, size_mm=eye_mm, mirror=True,
-                      highlight=highlight, id="eye")
+                      highlight=highlight, sink=0.52, sculpt_mm=round(min(3.0, max(1.4, eye_mm * 0.22)), 2), id="eye")
         if sp.id == "blackcat":
             # white felt backing ring behind black eyes so they pop cleanly on dark charcoal yarn
             st.colour("eye_white", "#fbfaf6")
@@ -415,12 +420,29 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         st.place("eye_patch", on=host.id, applique=True, anchor="eye", mirror=True,
                  lift=0.8, roll=-30)
     if "fox_face" in sp.marks:
-        # white cheeks and chin: a triangle from beside the eyes down to the chin on the centre line
+        # sculpted fox cheeks + double-arch cream face mask rising gently above the eyes and dipping at the nose bridge
         host_part = next(p for p in st.parts if p["id"] == host.id)
-        top = host.down(e_r, -0.4)
+        if host.m >= 36:
+            host_part.setdefault("sculpt", []).append(
+                {"at": {"round": host.down(e_r, 1.0), "az": 70}, "radii": [max(3.0, 0.22 * host.n), 46],
+                 "mm": max(2.2, 0.065 * host.m), "mirror": True, "kind": "cheek"})
+        dip = host.down(e_r, 0.2)
+        arch = host.down(e_r, -max(1.8, 0.12 * host.n))
+        cheek = host.down(e_r, 0.6)
+        chin = host.down(e_r, max(4.0, 0.42 * host.n))
+        ea = eye_az
         host_part.setdefault("colours", []).append(
-            {"shape": [[top, -eye_az - 32], [top, eye_az + 32], [host.down(e_r, max(3.0, 0.3 * host.n)), 0]],
-             "colour": "light"})
+            {"shape": [
+                [dip, 0], [host.down(e_r, -0.8), ea * 0.5], [arch, ea], [arch, ea + 12],
+                [cheek, ea + 34], [host.down(cheek, 1.4), ea + 58], [chin, ea + 64],
+                [chin, -(ea + 64)], [host.down(cheek, 1.4), -(ea + 58)], [cheek, -(ea + 34)],
+                [arch, -(ea + 12)], [arch, -ea], [host.down(e_r, -0.8), -ea * 0.5],
+            ], "colour": "light"})
+        # expressive arched eyebrows right above the cream cheek arches
+        br_r = host.down(arch, -0.5)
+        st.add_face(type="stitch", on=host.id,
+                    points=[[host.down(br_r, 0.4), max(8, ea - 7)], [br_r, ea], [host.down(br_r, 0.4), ea + 7]],
+                    colour="dark", thickness_mm=max(1.1, eye_mm * 0.12), mirror=True, id="brow")
     if "penguin_face" in sp.marks:
         host_part = next(p for p in st.parts if p["id"] == host.id)
         mid = host.down(e_r, max(1.0, 0.14 * host.n))
@@ -455,9 +477,11 @@ def add_tail(st, sp: Species, host, at_round, size=1.0, colour="main"):
         st.colour("light", sp.colours["light"])
         L = max(3, int(round(8 * sz)))
         st.part("tail", rounds=["mr 6", "12", "18" if sz >= 0.8 else "15", f"even {L}", "15", "12"],
-                colour=colour, end="open", stuff="medium", colours=[{"rounds": [1, 3], "colour": "light"}],
-                bend={"deg": 60, "at": max(3, L // 2 + 2), "over": 3, "toward": [0.8, 0.6, 0]})
-        st.place("tail", on=host.id, at={"round": at_round, "az": 160}, dir=[0.5, 0, -1])
+                colour=colour, end="open", stuff="medium",
+                colours=[{"rounds": [1, 4 if L >= 4 else 3], "colour": "light",
+                          "zigzag": {"teeth": 6, "amp": 0.9, "edge": "end"}}],
+                bend={"deg": 65, "at": max(3, L // 2 + 2), "over": 3, "toward": [0.7, 0.8, 0.1]})
+        st.place("tail", on=host.id, at={"round": at_round, "az": 150}, dir=[0.65, 0.05, -0.8])
 
 
 def body_marks(st, sp: Species, body_part, n_body_rounds, crown_at_start=False):

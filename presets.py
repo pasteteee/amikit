@@ -10,6 +10,17 @@ make a toy cute by construction. Opt-in: a spec without "preset" keys is untouch
     {"id": "ear", "preset": "ear", "kind": "lop", "inner": "pink"}      # lop bunny: long soft ear over the head, hanging
     {"id": "ear", "preset": "ear", "kind": "floppy", "hang": true}      # soft dog ear that lies on the head and hangs
     {"id": "ear", "preset": "ear", "kind": "pointed", "inner": "pink"}  # + the inside in pink, shaped like the ear
+    {"id": "bow", "preset": "bow", "colour": "pink"}                    # puffy 3D bow: two stuffed loops + knot
+    {"id": "bandana", "preset": "bandana", "colour": "red"}             # neckband + triangle bib + tie, no gap
+    {"id": "skirt", "preset": "skirt", "waist": 42}                     # bell skirt; its waist round is chosen
+    {"id": "scarf", "preset": "scarf", "colour": "mustard", "stripe": "cream"}  # band + long hanging end + fringe
+    {"id": "sweater", "preset": "sweater", "colour": "red", "collar": "turtle", "stripes": [{"colour": "cream", "every": 4}]}
+    {"id": "hoodie", "preset": "hoodie", "colour": "yellow", "hood": true, "open_front": true, "buttons": 3}
+    {"id": "vest", "preset": "vest", "colour": "navy", "trim_colour": "white", "charm": {"kind": "heart"}}
+    {"id": "collar", "preset": "collar", "charm": {"kind": "bell", "colour": "gold"}}  # + a bell at the front
+    {"id": "ear", "preset": "ear", "kind": "flop_triangle"}            # pug/puppy: a triangle folded down to the cheek
+    {"id": "muzzle", "preset": "muzzle", "kind": "short_jowl"}          # pug/bulldog: wide, short, sculpted jowls
+    {"id": "ear", "rounds": [...], "inner": "pink"}                     # `inner` on an ear written round by round
 
 Expansion happens before anything else (Toy, pattern, library audit), so the written pattern lists the plain rounds
 and constructions (`spoon`, `dish`) and the reverse reader rebuilds the same toy without knowing about presets.
@@ -23,18 +34,46 @@ import copy
 
 import numpy as np
 
-PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang")
+PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
+               "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width", "bib_depth",
+               "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
+               "pompom_colour", "depth", "depth_back", "size", "ribbed", "splay", "fingers", "rib_colour", "tie_pos",
+               "stripes", "collar", "collar_colour", "sleeves", "hem_rib", "hood", "open_front", "trim_colour",
+               "charm", "cover", "split_cheeks")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
-EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "long": 0.33, "floppy": 0.35, "lop": 0.30}
+EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
+               "flop_triangle": 0.30}
 # how far each ear construction is pressed (spoon / dish amount)
-EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.35)}
+# a lop ear is pressed only lightly (0.2): lightly stuffed it stays a plump soft ear seen from the front AND the side,
+# not a thin stick in front view and a flat pancake in profile (blind look 2026-12-07, 0.35-0.42 did both)
+EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "upright": ("spoon", 0.36), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.22),
+             "flop_triangle": ("spoon", 0.55)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
-INNER_SPOON = {"pointed": 0.55, "long": 0.45, "floppy": 0.42, "lop": 0.38}
+INNER_SPOON = {"pointed": 0.55, "upright": 0.5, "long": 0.45, "floppy": 0.42, "lop": 0.24, "flop_triangle": 0.55}
+# a small triangular ear folded down against the upper cheek (pug, puppy, terrier: `kind: "flop_triangle"`): sewn
+# high on the temple standing out and a little up and forward, it folds over right at its seam (a crease, not an
+# arch) and its flap lies flat down toward the cheek - not a sideways elf/dragon leaf (`folded`), not a long lop
+FLOP_AT = (0.30, 70)            # sewn at this share of the head's rounds, this far round from the front
+FLOP_DIR = [0.74, 0.40, 0.36]   # ... pointing out, up and a little forward from the temple before it folds
+FLOP_BEND = {"drape": True, "deg": 120, "over": 2, "relax_mm": 1.5, "toward": [0.2, -1.0, 0.45], "twist": 1.0}
 # a soft ear that hangs (bend.drape, toy.py _drape): sewn pointing out from the head's upper side, it arches gently
 # off the head and drapes smoothly alongside the cheek without flaring like wings or pinching at the seam
-HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 8.5, "toward": [0.18, -1.0, 0.06]}
-HANG_DIR = [1.0, 0.22, -0.02]
+HANG_BEND = {"drape": True, "deg": 90, "over": 3, "relax_mm": 5.5, "toward": [0.12, -1.0, 0.04]}
+HANG_DIR = [0.72, -0.68, 0.02]
+LOP_DIR = [0.38, -0.92, 0.04]   # a lop ear is sewn pointing ~22 deg off straight down (it falls along the cheek)
+LOP_DIR_MIN_DOWN = -0.85        # a designer's lop dir less steep than this (~32 deg) is replaced by LOP_DIR
+BOW_MIN_MAX = 18          # stitches round a bow loop at its widest, at least
+BOW_MAX_REL = 0.34        # ... by default this share of the head's widest round: the bow about 0.4 of the head wide
+BIB_LOW_ROUND_FRAC = 0.55 # a quadruped's bandana round the head from this share of its rounds down: bib on the chest
+PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): half way up the body
+PINAFORE_CHEST_FRAC = 0.74  # ... its bodice reaches this share of the body's rounds (the armpits)
+BOW_SPAN_REL = 0.56       # a bow at most this share of the head's width from loop end to loop end
+BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
+LOP_REACH = 0.95          # a lop ear has at least this share of the head's rounds: sewn high on the side of
+                          # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
+LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
+LOP_INNER_TWIST = 0.5      # a lop ear with a coloured inside turns half way below the seam
 
 
 def _mult(x, k, lo):
@@ -62,6 +101,452 @@ def head_rounds(M, oval=False):
             "dec 6 to 6"]
 
 
+def plush_head_rounds(M, chain=0, rounds=None, cheeks=0.6, oblate=0.0):
+    """A baby-cheeked head, crown to neck, every shape change a real increase / decrease round (v6):
+
+    - a domed forehead: +6 a round near the start, the last two crown increases every other round (a gentle,
+      round brow - not a flat lid with a corner);
+    - an upper band `drop` stitches narrower than the widest round (`cheeks` < 0.75: 6 stitches, else 12);
+    - the cheek increases: +6 every other round down to the widest count M, which therefore sits LOW (about 0.6 of
+      the height from the crown instead of the middle), then the cheek band;
+    - a quick close under the cheeks (-6 every round): full low cheeks over a short chin.
+
+    `chain`: stitches of a foundation chain worked round (a side-to-side oval start: a head wider than deep);
+    0 = a magic ring of 6. `rounds`: the rounds in all (the straight rounds are fitted to it; default: a head about
+    as wide as tall, or wider). `oblate` 0..1 takes straight rounds out (a lower, wider head). `cheeks` 0 gives the
+    plain symmetric head of the same counts."""
+    n0 = 2 * int(chain) if chain else 6
+    M = n0 + 6 * max(3, int(round((int(M) - n0) / 6.0)))
+    c = float(np.clip(float(cheeks), 0.0, 1.0))
+    drop = 0 if c <= 0 else (12 if (c >= 0.75 and M - 12 >= n0 + 24) else 6)
+    if M - drop < n0 + 18:
+        drop = 0
+    U = M - drop
+    first = f"ch {int(chain)}" if chain else "mr 6"
+    crown = [first]
+    n_crown = 1
+    if drop:
+        # (the dome: the last two crown increases every other round)
+        if U - 12 > n0:
+            crown.append(f"inc 6 to {U - 12}")
+            n_crown += (U - 12 - n0) // 6
+        crown += [f"inc 6 to {U} every 2"]
+        n_crown += 3                                   # (increase, even, increase)
+        n_cheek = 2 * (drop // 6) - 1                  # (the cheek increase rounds, an even round between two)
+    else:
+        crown.append(f"inc 6 to {U}")
+        n_crown += (U - n0) // 6
+        n_cheek = 0
+    n_close = (M - n0) // 6
+    k_ob = float(np.clip(float(oblate), 0.0, 1.0))
+    if rounds:
+        even = int(rounds) - n_crown - n_cheek - n_close
+    else:
+        even = int(round((1.0 - 0.45 * k_ob) * M / 9.0)) - (1 if drop else 0)
+    even = max(3 if drop else 2, even)
+    if not drop:
+        return crown + [f"even {even}", f"dec 6 to {n0}"]
+    a = max(1, int(round(0.45 * even)))                # (straight rounds above the cheek increases ...)
+    b = max(2, even - a)                               # (... and the cheek band below them)
+    steps = crown + [f"even {a}"]
+    n = U
+    while n < M:
+        if n > U:
+            steps.append("even 1")
+        n += 6
+        steps.append(str(n))
+    steps += [f"even {b}", f"dec 6 to {n0}"]
+    return steps
+
+
+SMOOTH_TIGHT = 3.0   # a traced piece's tightest curve: this many times a ball's own curvature (a third of its radius)
+
+
+def smooth_kink(top):
+    """How much a piece's increase (or decrease) per round may change from one round to the next so its tightest
+    curve is SMOOTH_TIGHT x a ball's of its widest round: a meridian bends by ~(2 pi)^2 (h / w)^2 / top per round of
+    a ball worked to `top` stitches (h / w ~ 0.9: a round is a little shorter than a stitch is wide). A big body
+    turns gently (1 a round), a small muzzle may turn faster; never more than a flat disc's 6."""
+    return int(np.clip(round(SMOOTH_TIGHT * (2.0 * np.pi) ** 2 * 0.8 / max(float(top), 6.0)), 1, 6))
+
+
+def smooth_counts(start, want, top, weight=None, kink=None, free=(), lo=6, peak=None):
+    """Stitch counts that follow `want` (one per round, want[0] is the start round itself = `start`) as a SMOOTH
+    curve, the way a designer rounds a shape off: the increases thin out one stitch a round (6, 6, 5, 4, 3, 2, 1, 0)
+    instead of stopping dead, so a widest round, a shoulder or a cushion end is built by more rounds of gradually
+    fewer increases - never a crease where a run of +6 rounds meets a straight one, and never a stitch stretched to
+    fake a curve the rounds do not make. No round grows or narrows by more than 6 (a flat disc is +6); none is
+    wider than `top` or narrower than `lo`. `weight`: how much each round's match counts (the open edge, the widest
+    round); `kink`: the most the change may change from one round to the next (default smooth_kink(top));
+    `free`: round indices where the change may jump (a flat base's back-loop turn: a crisp edge on purpose);
+    `peak`: truthy = some round is exactly `top` stitches (the widest round is reached, where the smooth curve can
+    reach it; without any such path, the closest curve).
+
+    A least-squares path over (reached top, count, change) states, exact (dynamic programming)."""
+    key = (int(start), tuple(round(float(x), 3) for x in want), int(top),
+           None if weight is None else tuple(float(x) for x in weight), kink, tuple(free), int(lo), bool(peak))
+    hit = _SMOOTH_CACHE.get(key)
+    if hit is None:
+        hit = _SMOOTH_CACHE[key] = _smooth_path(*key)
+    return list(hit)
+
+
+_SMOOTH_CACHE: dict = {}
+
+
+def _smooth_path(start, want, top, weight, kink, free, lo, peak):
+    L = len(want)
+    w = np.ones(L) if weight is None else np.asarray(weight, float)
+    D = np.arange(-6, 7)
+    nd = len(D)
+    C = top + 1
+    INF = 1e18
+    cost = np.full((2, C, nd), INF)
+    cost[int(start == top), start, :] = 0.0
+    back = []
+    cs = np.arange(C, dtype=float)
+    for i in range(1, L):
+        k = 12 if i in free else int(kink if kink is not None else smooth_kink(top))
+        # the best previous change within k of each new change (a sliding minimum along the change axis)
+        win = np.full_like(cost, INF)
+        arg = np.zeros(cost.shape, int)
+        for sh in range(-k, k + 1):
+            lo_, hi_ = max(0, -sh), min(nd, nd - sh)
+            cand = np.full_like(cost, INF)
+            cand[:, :, lo_:hi_] = cost[:, :, lo_ + sh:hi_ + sh]
+            better = cand < win
+            win[better] = cand[better]
+            idx = np.broadcast_to(np.arange(nd) + sh, cost.shape)
+            arg[better] = idx[better]
+        new = np.full((2, C, nd), INF)
+        bj = np.zeros((2, C, nd), int)
+        bf = np.zeros((2, C, nd), int)
+        fit = w[i] * (cs - float(want[i])) ** 2
+        for jd, d in enumerate(D):
+            d = int(d)
+            if i == 1 and d < 0:
+                continue
+            a, b = max(0, lo - d), min(C, C - d)              # previous counts whose next one is in [lo, top]
+            if a >= b:
+                continue
+            for f in (0, 1):
+                val = win[f, a:b, jd] + fit[a + d:b + d]
+                dst = np.arange(a + d, b + d)
+                f2 = np.where(dst == top, 1, f)
+                for ff in (0, 1):
+                    m = (f2 == ff) & (val < new[ff, dst, jd])
+                    new[ff, dst[m], jd] = val[m]
+                    bj[ff, dst[m], jd] = arg[f, a:b, jd][m]
+                    bf[ff, dst[m], jd] = f
+        cost = new
+        back.append((bj, bf))
+    if peak and float(cost[1].min()) < INF:
+        fin = 1
+    else:
+        fin = int(np.argmin([cost[0].min(), cost[1].min()]))
+    c, jd = np.unravel_index(int(np.argmin(cost[fin])), cost[fin].shape)
+    f = fin
+    out = [int(c)]
+    for i in range(L - 1, 0, -1):
+        bj, bf = back[i - 1]
+        jp, fp = int(bj[f, c, jd]), int(bf[f, c, jd])
+        c = int(c - D[jd])
+        jd, f = jp, fp
+        out.append(c)
+    return tuple(out[::-1])
+
+
+def traced_head_rounds(M, rounds, chain=0, profile=None):
+    """A closed head whose FORM is traced off the concept's outline: `profile` = [[u, rho], ...] - at a share `u`
+    of the way from the first round (the crown) to the last (the closing under the chin) the head's girth is a
+    share `rho` of its widest (the form alone, whatever the size; scene_graph measures it on the concept's front
+    and profile views: how high the crown is, where the widest row lies, how full the cheeks stay down to the
+    neck). `M` stitches at the widest, `rounds` rounds in all, `chain`: a foundation chain worked round (an oval,
+    wider than deep), 0 = a magic ring of 6.
+
+    Real crochet: the first round is the ring / the chain's own round, no round grows or narrows by more than 6
+    stitches (a flat disc is +6 a round), the widest count is reached, the last round is small enough to gather.
+    The chain's straight sides (2 x (chain - 1) stitches of every round) do not follow the form, only the rest."""
+    n0 = 2 * int(chain) if chain else 6
+    flat = 2 * (int(chain) - 1) if chain else 0
+    L = max(8, int(rounds))
+    M = max(n0 + 12, int(M))
+    us = [float(q[0]) for q in profile]
+    rs = [float(q[1]) for q in profile]
+    # (round i ends one round height further down the surface than it starts: its count is the girth THERE)
+    want = [flat + (M - flat) * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
+    end = max(6, n0)                                     # (the closing round: gathered)
+    want[0], want[-1] = n0, end
+    wt = np.ones(L)
+    wt[-1] = 500.0                                        # (it closes)
+    k = int(np.argmax(want))
+    cnt = smooth_counts(n0, want, M, wt, lo=min(6, n0), peak=True)   # (the widest is reached)
+    first = f"ch {int(chain)}" if chain else "mr 6"
+    steps, i = [first], 1
+    while i < len(cnt):
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1]:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
+    return steps
+
+
+def traced_body_rounds(M, rounds, profile=None, flat=False):
+    """An open body whose FORM is traced off the concept's outline, worked from the bottom up: `profile` =
+    [[u, rho], ...] - at a share `u` of the way from the first round (the magic ring under the toy) to the last
+    (the open edge the head is sewn into) the body's girth is a share `rho` of its widest; rho at u = 1 is the
+    opening's own share (a wide soft neck, not a pinched one). `M` stitches at the widest, `rounds` rounds in all.
+
+    `flat`: the toy sits on its bottom - the round after the base's last full increase round is worked in back
+    loops only (a crisp edge the wall turns up at: a flat base, not a bowl).
+
+    Real crochet: a magic ring of 6, no round grows or narrows by more than 6 stitches (a flat bottom is +6 a
+    round), the widest count is reached, the last round is the opening."""
+    L = max(6, int(rounds))
+    M = max(18, int(M))
+    us = [float(q[0]) for q in profile]
+    rs = [float(q[1]) for q in profile]
+    want = [M * float(np.interp(min(1.0, (i + 1) / float(L)), us, rs)) for i in range(L)]
+    want[0] = 6
+    wt = np.ones(L)
+    wt[-1] = 6.0                                          # (the open edge the head goes into)
+    if flat:
+        # a flat base: +6 a round as far as the outline's base reaches, then one back-loop round where the wall
+        # turns up (the one place a crisp edge is wanted)
+        base = next((i for i in range(1, L) if want[i] < 6 * (i + 1) - 3), L - 1)
+        cnt = smooth_counts(6, want, M, wt, free=(base,), peak=True)
+        turn = next((i for i in range(2, L) if cnt[i] - cnt[i - 1] < 6), None)
+    else:
+        cnt = smooth_counts(6, want, M, wt, peak=True)
+        turn = None
+    steps, i = ["mr 6"], 1
+    while i < len(cnt):
+        if i == turn:
+            steps.append(f"blo {cnt[i]}")
+            i += 1
+            continue
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1] and j != turn:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
+    return steps
+
+
+def snout_profile(curve):
+    """A snout's measured outline as the form of a crocheted piece. `curve`: [[s, half], ...] - at depth `s` (mm
+    behind the tip) the snout is 2 x `half` mm tall (read off the concept's profile view). A piece worked in rounds
+    from the tip grows along its own SURFACE, one round per round height, so the outline is walked along its arc
+    (the tip's flat end first, then down the side):
+
+      arc_mm    the walk from the middle of the tip to the root: the piece's length (rounds x round height)
+      half_mm   the half height at the root: the last round's size
+      profile   [[u, rho], ...]  the half height (a share `rho` of the root's) at a share `u` of the walk - the
+                form alone, whatever the size: a cone is a straight line, a cushion rises fast and levels off,
+                a skirt into the cheeks rises again at the end. This is what `snout_rounds(profile=...)` and the
+                part key `soft` carry, so a resize keeps the form.
+
+    None for an outline too short to walk."""
+    pts = [(float(a), float(b)) for a, b in (curve or [])]
+    if len(pts) < 3 or pts[-1][0] <= pts[0][0]:
+        return None
+    half = np.maximum.accumulate(np.array([b for _, b in pts]))
+    s = np.array([a for a, _ in pts])
+    arc = half[0] + np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(s), np.diff(half)))])
+    if half[-1] <= 0.0 or arc[-1] <= 0.0:
+        return None
+    n = int(np.clip(len(pts), 6, 12))
+    us = np.linspace(0.0, 1.0, n)
+    rho = np.interp(us * arc[-1], np.concatenate([[0.0], arc]), np.concatenate([[0.0], half])) / half[-1]
+    return {"arc_mm": round(float(arc[-1]), 2), "half_mm": round(float(half[-1]), 2),
+            "profile": [[round(float(u), 3), round(float(r), 3)] for u, r in zip(us, rho)]}
+
+
+def _profile_counts(w, L, chain, profile, span=None):
+    """The stitch counts of `L` rounds from a chain-`chain` tip to a seam of `w` stitches that follow `profile`
+    ([[u, rho], ...], see snout_profile). The chain makes the piece an oval: 2 x (chain - 1) of every round's
+    stitches lie along its straight sides and the rest go round its ends, so only the rest follows the form.
+    Real crochet: the tip is the chain's own round, no round is narrower than the one before, none grows by more
+    than 6 (a flat disc is +6 a round: more would ruffle). `span`: the rounds the form takes (default: all `L`);
+    a piece made longer than that keeps its form and goes on straight at `w` (a lengthened snout is the same
+    snout standing further out, not a thinner one)."""
+    n0, flat = 2 * int(chain), 2 * (int(chain) - 1)
+    span = float(np.clip(span or L, 2.0, L))
+    us = [float(p[0]) for p in profile]
+    rs = list(np.maximum.accumulate([float(p[1]) for p in profile]))
+    want = [float(n0)] + [flat + (w - flat) * float(np.interp(min(1.0, (i + 0.5) / span) if i < L - 1 else 1.0, us, rs))
+                          for i in range(1, L)]
+    wt = np.ones(L)
+    wt[-1] = 20.0                                         # (the seam is the width it is sewn at)
+    cnt = smooth_counts(n0, want, max(int(w), n0), wt, lo=n0)
+    return list(np.maximum.accumulate(cnt))
+
+
+def snout_rounds(w, length=None, chain=4, flare=True, profile=None, span=None):
+    """A sewn-on muzzle from its tip to its open seam (v6): a soft cone that grows out of the face, not a tube
+    (or a ball on a neck) stuck onto it.
+
+    - a chain-oval tip whose increases thin out (+6, then smaller steps: a round cushion end, not a flat lid),
+      up to ~3/4 of the body's width;
+    - a body that keeps widening a little every round up to `w` - 2 (`w`: the muzzle's nominal width): a taper, so the
+      tip is slimmer than the base and no run of equal rounds bulges into a barrel between two grooves;
+    - `flare`: the last two rounds widen faster, to ~1.17 x `w` (a skirt): sewn following the head's curve, the
+      base spreads into the cheeks and the muzzle's side runs into the face in one line instead of meeting it at
+      a right angle.
+
+    `length`: the rounds in all (default: the tip, three body rounds and the skirt). Without `flare`: the cushion
+    tip and straight rounds at `w` (a plain pad).
+
+    `profile` ([[u, rho], ...] from snout_profile: the form measured off the concept's profile view): the rounds
+    follow THAT form instead of the built-in one, from the chain's own round to `w` stitches at the seam, over
+    `span` rounds (default: all of them; the rounds past `span` are straight)."""
+    n0 = 2 * int(chain)
+    w = max(n0 + 4, int(w))
+    if profile:
+        L = max(3, int(length) if length else int(round((w - n0) / 4.0)) + 2)
+        return _steps(chain, _profile_counts(w, L, chain, profile, span))
+    if not flare:
+        steps, n, k = [f"ch {int(chain)}"], n0, 1
+        while n < w:
+            g = w - n
+            n += 6 if g >= 10 else max(2, min(g, 2 * int(round(0.3 * g))))
+            steps.append(str(n))
+            k += 1
+        steps.append(f"even {max(1, (int(length) if length else k + 2) - k)}")
+        return steps
+    if w - 2 >= n0 + 4:
+        w -= 2                    # (the skirt is shared: the body a touch slimmer, the seam wider than w)
+    # the tip: +6 while far from ~3/4 of the width, then one smaller step (a plump cushion, not a point)
+    top = max(n0 + 2, int(round(0.78 * w / 2.0)) * 2)
+    cnt = [n0]
+    while cnt[-1] < top:
+        g = top - cnt[-1]
+        cnt.append(cnt[-1] + (6 if g >= 8 else max(2, g // 2 * 2)))
+    k = len(cnt)
+    L = int(length) if length else k + 5
+    n_fl = 2 if L - k >= 3 else (1 if L - k >= 1 else 0)
+    body = max(0, L - k - n_fl)
+    while body == 0 and len(cnt) > 2 and L - (len(cnt) - 1) - n_fl >= 1:
+        cnt.pop()                     # (a short pad: the tip gives a round to the body)
+        body = L - len(cnt) - n_fl
+    k = len(cnt)
+    # the body: from the tip's last round up to w in equal steps (never narrower than the round before)
+    for i in range(1, body + 1):
+        n = cnt[k - 1] + (w - cnt[k - 1]) * i / float(body)
+        cnt.append(max(cnt[-1], int(round(n))))
+    if body:
+        cnt[-1] = max(cnt[-1], w)
+    base = max(w, cnt[-1])
+    f = max(5, int(round(0.27 * base)))
+    if body >= 2:
+        f = max(f, 2 * (cnt[-1] - cnt[-2] + 1))       # (the skirt always widens faster than the body before it)
+    f = max(4, min(f, int(1.2 * (base + 2) + 1) - base))   # (... and stays a skirt, not a brim)
+    if n_fl == 2:
+        cnt += [base + f // 2, base + f]
+    elif n_fl == 1:
+        cnt.append(base + max(3, f // 2))
+    return _steps(chain, cnt)
+
+
+def _steps(chain, cnt):
+    """Round counts from a chain start as round steps (equal rounds in a row as `even n`)."""
+    steps, i = [f"ch {int(chain)}"], 1
+    while i < len(cnt):
+        j = i
+        while j < len(cnt) and cnt[j] == cnt[i - 1]:
+            j += 1
+        if j > i:
+            steps.append(f"even {j - i}")
+            i = j
+        else:
+            steps.append(str(cnt[i]))
+            i += 1
+    return steps
+
+
+def soft_ear_rounds(M, length=None, tip=0.7):
+    """An upright ear (corgi, fox, kitten) with a soft round tip, tip to base: the counts follow a gentle curve
+    (stitches ~ rounds ** `tip`: 1.0 would be a straight-sided spike, 0.5 a blunt paddle), so the pressed ear's
+    outline is a rounded leaf - neither a needle point nor a square shovel end with corners - then straight rounds
+    to the base. `M`: the widest round; `length`: the rounds in all (default ~ M / 2)."""
+    M = max(12, int(M))
+    L = int(length) if length else max(6, int(round(M / 2.0)))
+    L = max(5, L)
+    k = int(np.clip(round(0.64 * L), 4, max(4, L - 2)))            # the rounds that widen
+    cnt = [6]
+    for i in range(2, k + 1):
+        n = int(round(M * (i / float(k)) ** float(tip)))
+        n = int(np.clip(n, cnt[-1] + 1, cnt[-1] + 6))             # (at most +6 a round: it stays a cone, not a disc)
+        cnt.append(min(n, M))
+    cnt[-1] = M
+    for i in range(len(cnt) - 2, 0, -1):                          # (never more than +6 into the last round either)
+        cnt[i] = max(cnt[i], cnt[i + 1] - 6)
+    return ["mr 6"] + [str(n) for n in cnt[1:]] + [f"even {max(1, L - k)}"]
+
+
+SOFT_FORMS = ("head", "muzzle", "ear", "horn", "body")
+
+
+def reshape(part, factor=1.0):
+    """Part key `soft` ("head" | "muzzle" | "ear" | "horn", or {"form": ..., "w": N}): the piece keeps its v6 soft form
+    through edits. A resize (custom.op_shape: scale_part resamples the counts, change_length adds straight rounds)
+    leaves rounds of the new size but of a plain or mangled profile; this writes the soft form again for the SAME
+    number of rounds and the same width (head / ear: the widest round; muzzle: its nominal width `w`, kept in the
+    key and scaled by the edit's `factor`), so face items placed by round stay where they are. True when the rounds were
+    rewritten."""
+    soft = part.get("soft")
+    kind = soft.get("form") if isinstance(soft, dict) else soft
+    if kind not in SOFT_FORMS or "rounds" not in part:
+        return False
+    from .rounds import counts, expand as _exp
+    try:
+        c = counts(part["rounds"])
+        first = _exp(part["rounds"])[0]
+        ch = int(first.chain) if first.start == "ch" else 0
+        if kind == "head" and isinstance(soft, dict) and soft.get("profile"):
+            new = traced_head_rounds(max(c), len(c), ch, soft["profile"])    # (the form traced off the concept)
+        elif kind == "body":
+            if not (isinstance(soft, dict) and soft.get("profile")) or ch:
+                return False
+            new = traced_body_rounds(max(c), len(c), soft["profile"], bool(soft.get("flat")))   # (traced off the concept)
+        elif kind == "head":
+            new = plush_head_rounds(max(c), chain=ch, rounds=len(c), cheeks=float(part.get("cheeks", 0.6)))
+        elif kind == "muzzle":
+            if not ch:
+                return False
+            prof = soft.get("profile") if isinstance(soft, dict) else None
+            if isinstance(soft, dict) and soft.get("w"):
+                # (`factor`: the size / width factor of the edit just made - the resampled counts of a short
+                # flared piece are no measure of it)
+                w = max(2 * ch + 4, int(round(float(soft["w"]) * float(factor) / 2.0)) * 2)
+            else:
+                w = int(round(max(c) / 1.17 / 2.0)) * 2 if c[-1] > c[-2] else max(c)
+            span = soft.get("span") if prof else None
+            new = snout_rounds(w, len(c), ch, profile=prof, span=span)
+            part["soft"] = {"form": "muzzle", "w": w, **({"profile": prof} if prof else {}),
+                            **({"span": span} if span else {})}
+        elif kind == "horn":
+            # (a longer horn stays one steady cone: resampled, it was a short cone on a tube)
+            new = horn_rounds(max(c), len(c), any(str(q).startswith("blo") for q in part["rounds"]))
+        else:
+            new = soft_ear_rounds(max(c), len(c))
+        if len(counts(new)) != len(c) or new == list(part["rounds"]):
+            return False
+        part["rounds"] = new
+        return True
+    except Exception:                                  # (an edit never fails over a nicer shape)
+        return False
+
+
 def round_crown_rounds(M, w=4.0, h=3.6):
     """A cute head with a round (domed, not flat-topped) crown, for big heads too: the counts follow a sphere of
     the widest round's size from the magic ring (+6 rounds only near the ring, then the increases thin out as the
@@ -87,13 +572,27 @@ def round_crown_rounds(M, w=4.0, h=3.6):
     return steps
 
 
-def ear_rounds(kind, M, length=None):
+def ear_rounds(kind, M, length=None, min_len=0):
     if kind == "round":
         M = _mult(M, 6, 18)
         return ["mr 6", f"inc 6 to {M}", "even 1", str(M * 7 // 8), str(M * 3 // 4)]
     if kind == "pointed":
-        M = 4 + 3 * max(3, int(round((M - 4) / 3)))
-        return ["mr 4", f"inc 3 to {M}", "even 1"]
+        # Soft rounded-tip almond/triangular ear (fox, cat): starts at mr 6 (never needle-sharp lynx spike),
+        # with alternating even rounds in the middle so height matches ~1.05-1.15x spoon-pressed base width.
+        M = max(12, 6 + 3 * int(round((M - 6) / 3)))
+        steps = ["mr 6"]
+        n = 6
+        while n + 3 <= M:
+            n += 3
+            steps.append(str(n))
+            if n < M and n in (12, 18, 24):
+                steps.append(str(n))
+        if n < M:
+            steps.append(str(M))
+        steps.append("even 1")
+        return steps
+    if kind == "upright":
+        return soft_ear_rounds(M, length)
     if kind == "long":
         M = _mult(M, 6, 12)
         L = int(length or 9)
@@ -103,7 +602,7 @@ def ear_rounds(kind, M, length=None):
         # a soft plush lop ear: rounded tip (+3/+4 per round), widest a third down, tapering gently to the seam
         # (default 18 rounds: drapes down to chin/shoulder cleanly without crashing into arms like 26-round wings)
         M = max(14, int(round(M)))
-        L = int(length or 18)
+        L = max(int(length or 18), int(min_len or 0))     # (a lop ear always reaches about the chin)
         up = [6]
         while up[-1] < M:
             up.append(min(M, up[-1] + (4 if up[-1] < 12 else 3 if up[-1] < M - 3 else 1 if M - up[-1] == 1 else 2)))
@@ -112,7 +611,7 @@ def ear_rounds(kind, M, length=None):
         flat = max(2, rest // 3)
         steps.append(f"even {flat}")
         n, left = M, rest - flat
-        lo = max(9, int(round(M * 0.62)))
+        lo = max(9, int(round(M * 0.55)))
         nsteps = max(1, (M - lo) // 2)
         gap = max(1, (left - nsteps) // nsteps)
         while n - 2 >= lo and left > 0:
@@ -120,6 +619,8 @@ def ear_rounds(kind, M, length=None):
             g = min(gap, left - (1 if n - 2 >= lo else 0))
             if g > 0:
                 steps.append(f"even {g}"); left -= g
+        if left > 0:
+            steps.append(f"even {left}")      # (the rounds still owed: the ear is as long as asked, to the chin)
         return steps
     if kind == "floppy":
         # a dog floppy ear: soft teardrop long enough to drape down past eye level (default 5 even rounds, not 3)
@@ -127,7 +628,253 @@ def ear_rounds(kind, M, length=None):
         L = int(length or 5)
         k = max(1, M // 6)
         return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), "even 1", str(M - 2 * k), "even 1"]
-    raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, long, floppy)")
+    if kind == "flop_triangle":
+        # a small triangle: a ring of 4, +2 every round (two increases: the cone stays a narrow wedge, pressed
+        # flat it is a triangle with a softly rounded tip), a straight round at the base
+        M = max(10, 4 + 2 * int(round((M - 4) / 2.0)))
+        steps = ["mr 4"] + [str(n) for n in range(6, M + 1, 2)]
+        if length:
+            steps.append(f"even {max(1, int(length) - len(steps))}")
+        else:
+            steps.append("even 1")
+        return steps
+    raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, upright, long, floppy, lop, "
+                     f"flop_triangle, folded)")
+
+
+MUZZLE_KINDS = ("snout", "short_jowl", "cat_cheeks")
+# (width as a share of the head's width, depth as a share of the muzzle's own width) by kind: a snout reaches out,
+# a short jowl (pug, bulldog, persian) is a wide low cushion, cat cheeks two round pads under the nose
+MUZZLE_FORM = {"snout": (0.40, 0.55), "short_jowl": (0.50, 0.30), "cat_cheeks": (0.46, 0.24)}
+
+
+def muzzle_shape(kind, head_max, yarn, p):
+    """(width M stitches, rounds L or None, foundation chain, sculpt list) of a muzzle preset. `width` / `depth`
+    (mm) are the muzzle's width across the face and how far it stands out of it; `max` / `length` / `chain` say
+    the same in stitches and rounds and win. A short jowl and cat cheeks start from a longer chain (an oval wider
+    than tall) and, with `split_cheeks` (default on for them), carry two stuffed lobes either side of the mouth
+    line and a shallow groove between them (sculpt, kinds `jowl` / `cheek` + an indent), a short jowl also a
+    slight puff over the nose bridge: real 3D crochet volume, stuffed and shaped, not a painted patch."""
+    sw, rh = float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
+    head_w = head_max * sw / np.pi
+    wf, df = MUZZLE_FORM[kind]
+    W = float(p.get("width") or wf * head_w)                 # mm across the face
+    if p.get("max"):
+        M = int(p["max"])
+    elif kind == "snout" and not p.get("width"):
+        M = max(14, int(round(0.4 * head_max / 2.0)) * 2)   # (the v6 default)
+    else:
+        # (the skirt flares to ~1.17 x the width: seen from the front the muzzle is about that wide)
+        M = max(14, int(round(np.pi * W / (1.17 * sw) / 2.0)) * 2)
+    if kind == "snout":
+        ch = int(p.get("chain", 4))
+        L = p.get("length")
+        if L is None and p.get("depth"):
+            L = max(4, int(round(float(p["depth"]) / rh)) + 2)
+        return M, L, ch, []
+    ch = int(p.get("chain") or max(4, int(round(M / (5.0 if kind == "short_jowl" else 4.4)))))
+    D = float(p.get("depth") or df * W)                      # mm out of the face
+    L = int(p.get("length") or max(4, int(round(D / rh)) + 2))
+    M = max(M, 2 * ch + 6)
+    sc = []
+    if p.get("split_cheeks", True):
+        lobe = "jowl" if kind == "short_jowl" else "cheek"
+        az = 118 if kind == "short_jowl" else 104
+        r0 = round(0.42 * L, 1)
+        sc.append({"at": {"round": r0, "az": az}, "radii": [round(0.32 * L, 1), 42], "mm": round(0.11 * W, 1),
+                   "mirror": True, "kind": lobe})
+        sc.append({"at": {"round": round(0.36 * L, 1), "az": 180}, "radii": [round(0.36 * L, 1), 14],
+                   "mm": -round(0.035 * W, 1), "kind": "indent"})
+    if kind == "short_jowl":
+        sc.append({"at": {"round": round(0.62 * L, 1), "az": 0}, "radii": [round(0.3 * L, 1), 36],
+                   "mm": round(0.05 * W, 1), "kind": "muzzle"})
+    return M, L, ch, sc
+
+
+def horn_rounds(M=10, length=None, ribbed=False):
+    """A conical horn with a soft round tip (v6): a magic ring of 5, then ONE stitch more at a time, the increase
+    rounds spread evenly down the horn to the base's M - a smooth taper. (+2 every other round, the old horn, made
+    a stack of bulging steps: each pair of rounds a little barrel.) `ribbed`: every other round is worked in back
+    loops only, so the free front loops stand out as fine rings round the horn (the taper under them stays
+    smooth). `length`: rounds in all; the last one or two are straight (the base that is sewn on)."""
+    M = max(6, int(round(M / 2.0)) * 2)
+    L = int(length) if length else (M - 5) + 3
+    L = max(4, L)
+    base = 1 if L < 7 else 2                              # straight rounds at the base
+    k = L - base                                          # rounds from the ring to the first full round
+    cnt = [5]
+    for i in range(1, k):
+        want = 5 + (M - 5) * (i / float(k - 1)) ** 0.9 if k > 1 else M
+        n = int(np.clip(int(round(want)), cnt[-1], cnt[-1] + 2))
+        cnt.append(min(n, M))
+    cnt[-1] = M
+    for i in range(len(cnt) - 2, 0, -1):                  # (a short horn: never more than +2 into a round)
+        cnt[i] = max(cnt[i], cnt[i + 1] - 2)
+    cnt += [M] * base
+    steps = ["mr 5"]
+    for i, n in enumerate(cnt[1:], start=1):
+        steps.append(f"blo {n}" if (ribbed and i % 2 == 0) else str(n))
+    return steps
+
+
+def _toes(p, spec, new_parts, new_entries, face):
+    """Part key `toes` ({"count": 3, "colour": c, "kind": "bead" | "bobble" | "stitch"}): toes / claws along the
+    front edge of a paw, on every copy of the part - small crocheted balls ("bead": mr 5 closed), half domes
+    sewn by their rim ("bobble": mr 6, open) or embroidered straight stitches ("stitch"). Optional `round` (default
+    the round after the piece's first widest one: the edge of the sole), `az` (the middle toe, default 0: the
+    piece's front) and `spread` (degrees between toes)."""
+    from .rounds import counts
+    tz = p.pop("toes")
+    if not tz:
+        return
+    if tz is True:
+        tz = {}
+    kind = tz.get("kind", "bead")
+    if kind not in TOE_KINDS:
+        raise ValueError(f"part {p.get('id')}: toes kind {kind!r} (one of {', '.join(TOE_KINDS)})")
+    if "rounds" not in p:
+        raise ValueError(f"part {p.get('id')}: toes need a piece worked in rounds")
+    pid = p["id"]
+    n = max(1, min(5, int(tz.get("count", 3))))
+    col = tz.get("colour", "black")
+    c = counts(p["rounds"])
+    y = spec.get("yarn", {})
+    w = float(y.get("stitch_mm", 4.0))
+    k = c.index(max(c))
+    rr = float(tz.get("round", min(k + 2, len(c))))
+    rad = c[min(int(rr), len(c)) - 1] * w / (2 * np.pi)
+    m_toe = 5 if kind == "bead" else 6
+    d_toe = m_toe * w / np.pi
+    step = float(tz.get("spread", np.degrees(min(1.02 * d_toe / max(rad, 1e-6), 2 * np.pi / max(n, 3)))))
+    a0 = float(tz.get("az", 0.0))
+    if kind != "stitch":
+        toe = {"id": f"{pid}_toe", "name_en": "Toe", "name_ru": "Пальчик", "colour": col,
+               "rounds": ["mr 5", "even 1"] if kind == "bead" else ["mr 6", "even 1"],
+               "end": "closed" if kind == "bead" else "open", "stuff": "light"}
+        new_parts.append(toe)
+    for e in [e for e in spec.get("assembly", []) if e.get("part") == pid]:
+        nm = e.get("name", pid)
+        for i in range(n):
+            az = round(a0 + (i - (n - 1) / 2.0) * step, 2)
+            if kind == "stitch":
+                face.append({"id": f"{nm}_toe{i + 1}", "type": "stitch", "on": nm,
+                             "points": [[round(max(1.0, rr - 1.3), 2), az], [round(min(len(c), rr + 0.9), 2), az]],
+                             "colour": col, "thickness_mm": 1.5, **({"mirror": True} if e.get("mirror") else {})})
+                continue
+            te = {"part": f"{pid}_toe", "name": f"{nm}_toe" + (str(i) if i else ""), "on": nm, "at": {"round": rr, "az": az},
+                  "sink": 1.0 if kind == "bead" else 0.6}
+            if e.get("mirror"):
+                te["mirror"] = True
+            new_entries.append((None, te))
+
+
+def _tail_tip(p, spec, new_parts, new_entries, face):
+    """Part key `tip` ("spade" | "heart" | "tuft" | "arrow", or {"kind", "colour", "rounds"}): what a tapering tail
+    ends in - a small flat heart motif sewn on its tip by the notch, point outward (a spade: a round leaf), or by
+    the point, lobes outward (a heart), a yarn tuft tied on (a small pompom), or an arrowhead (a small flat
+    triangle sewn by the middle of its chain, point outward: {"kind": "arrow", "width": 5, "every": 2})."""
+    from .rounds import counts
+    tp = p.pop("tip")
+    if not tp:
+        return
+    if isinstance(tp, str):
+        tp = {"kind": tp}
+    kind = tp.get("kind", "spade")
+    if kind not in TIP_KINDS:
+        raise ValueError(f"part {p.get('id')}: tip {kind!r} (one of {', '.join(TIP_KINDS)})")
+    if "rounds" not in p:
+        raise ValueError(f"part {p.get('id')}: a tip needs a piece worked in rounds")
+    pid = p["id"]
+    col = tp.get("colour", p.get("colour", "main"))
+    c = counts(p["rounds"])
+    y = spec.get("yarn", {})
+    for e in [e for e in spec.get("assembly", []) if e.get("part") == pid]:
+        nm = e.get("name", pid)
+        if kind == "tuft":
+            d = float(tp.get("size_mm", 2.2 * c[min(1, len(c) - 1)] * float(y.get("stitch_mm", 4.0)) / np.pi))
+            face.append({"id": f"{nm}_tuft", "type": "pompom", "on": nm, "at": {"round": 1, "az": 0},
+                         "size_mm": round(d, 1), "colour": col, **({"mirror": True} if e.get("mirror") else {})})
+            continue
+        tid = f"{pid}_tip"
+        if kind == "arrow" and not any(q.get("id") == tid for q in new_parts):
+            # an arrowhead: a small flat triangle (turned rows of sc from a chain, a decrease at both ends of every
+            # `every`-th row down to one stitch), sewn by the middle of its chain on the tail's tip, point outward;
+            # its corners stand out either side of the tail as the arrow's barbs
+            new_parts.append({"id": tid, "colour": col, "name_en": "Tail tip (arrow)",
+                              "name_ru": "Кончик хвоста (стрелка)",
+                              "motif": {"kind": "triangle", "width": int(np.clip(int(tp.get("width", 5)), 3, 9)),
+                                        "every": int(np.clip(int(tp.get("every", 2)), 1, 3)), "sew": "base"}})
+        if not any(q.get("id") == tid for q in new_parts):
+            new_parts.append({"id": tid, "colour": col,
+                              "name_en": "Tail tip (spade)" if kind == "spade" else "Tail tip (heart)",
+                              "name_ru": "Кончик хвоста (пика)" if kind == "spade" else "Кончик хвоста (сердечко)",
+                              "motif": {"kind": "heart", "rounds": int(tp.get("rounds", 1)),
+                                        "sew": "notch" if kind == "spade" else "base"}})
+        te = {"part": tid, "name": f"{nm}_tip", "on": nm, "at": {"round": "start"}, "attach": "edge",
+              "face": list(tp.get("face", [1, 0, 0])), "sink": 1.0}
+        if e.get("mirror"):
+            te["mirror"] = True
+        new_entries.append((None, te))
+
+
+def _spine_spikes(p, spec, new_parts):
+    """Preset `spine_spikes`: a crest of small cones (mr 4 -> 6 -> 8 ...) seated on the curve along the back and
+    the tail. Each assembly entry of the part is a RUN: {"part": "spike", "on": "body", "at": {"az": 180},
+    "rounds": [16, 4], "count": 4} puts `count` spikes evenly from round 16 to round 4 of that piece (`taper`:
+    the last ones of the run are the smaller cones `<id>_m`, `<id>_s`). The part itself is the biggest cone."""
+    pid = p["id"]
+    M = max(6, int(round(int(p.get("max", SPIKE_SIZES[1])) / 2.0)) * 2)
+
+    def cone(m):
+        return ["mr 4"] + [str(n) for n in range(6, m + 1, 2)]
+    p.setdefault("rounds", cone(M))
+    p.setdefault("end", "open")
+    p.setdefault("stuff", "light")
+    sizes = {pid: M}
+    asm = spec.get("assembly", [])
+    out = []
+    k = 0
+    for e in asm:
+        if e.get("part") != pid or not ("count" in e or "rounds" in e):
+            out.append(e)
+            continue
+        n = max(1, int(e.get("count", 3)))
+        at = dict(e.get("at") or {})
+        r0, r1 = (e.get("rounds") or [at.get("round", 2), at.get("round", 2)])[:2]
+        taper = e.get("taper")
+        for i in range(n):
+            f = i / (n - 1) if n > 1 else 0.0
+            part = pid
+            if taper and M > 6:
+                # the run shrinks toward its far end: the last third the small cone, the middle the middle one
+                m_i = M - 2 * int(round(f * min(2, (M - 6) // 2)))
+                if m_i != M:
+                    part = f"{pid}_{'m' if m_i == M - 2 else 's'}"
+                    if part not in sizes:
+                        sizes[part] = m_i
+                        new_parts.append({"id": part, "rounds": cone(m_i), "end": "open", "stuff": "light",
+                                          "colour": p.get("colour", "main"),
+                                          "name_en": ("Medium " if part.endswith("_m") else "Small ")
+                                          + str(p.get("name_en", "spike")).lower(),
+                                          "name_ru": str(p.get("name_ru", "Шип"))
+                                          + (" поменьше" if part.endswith("_m") else " самый маленький")})
+            k += 1
+            ne = {kk: vv for kk, vv in e.items() if kk not in ("count", "rounds", "taper", "at", "part", "name")}
+            # (copies are numbered from the plain name on: spike, spike1 = no. 2 ...)
+            ne.update({"part": part, "name": pid if k == 1 else f"{pid}{k - 1}",
+                       "at": dict(at, round=round(float(r0) + (float(r1) - float(r0)) * f, 2))})
+            ne.setdefault("seat", "curve")
+            ne.setdefault("dir_mode", "normal")
+            out.append(ne)
+    spec["assembly"][:] = out
+
+
+def _head_rounds(spec):
+    from .rounds import expand as _exp
+    for p in spec.get("parts", []):
+        if p.get("id") == "head" and "rounds" in p:
+            return len(_exp(p["rounds"]))
+    return 22
 
 
 def _head_max(spec):
@@ -138,43 +885,1214 @@ def _head_max(spec):
     return 48
 
 
-def expand(spec):
-    """A copy of the spec with every part preset turned into plain keys (rounds, end, stuff, spoon/dish) and the
-    dish placement defaults on the assembly entries of round ears. Returns the spec unchanged (same content) when
-    it uses no presets."""
-    if not any(isinstance(p, dict) and "preset" in p for p in spec.get("parts", [])):
+def beanie_rounds(M, cuff=2, even=None, fold=False):
+    """A cozy rounded-dome knit beanie hat (`wear: true`): never a flat pancake plate! Starts mr 6 -> increases every
+    round to ~0.6 of its girth, then every other round (the crown rounds over into the walls: a dome, not a flat
+    lid on a cylinder) -> straight wall rounds -> ribbed cuff. fold: the cuff is worked twice as long and its
+    lower half turned up to the outside (a thick folded brim standing proud of the crown; part key `fold`)."""
+    M = _mult(M, 6, 36)
+    top = max(24, _mult(int(round(BEANIE_DOME_FROM * M)), 6, 24))
+    even = (4 if M >= 48 else 3) if even is None else int(even)
+    steps = ["mr 6", f"inc 6 to {top}"] + ([f"inc 6 to {M} every 2"] if M > top else []) +         ([f"even {even}"] if even > 0 else [])
+    if int(cuff or 0) > 0:
+        steps.append(f"rib {M} x{int(cuff) * (2 if fold else 1)}")
+    return steps
+
+
+def _beanie_lid(rounds):
+    """(girth, wall rounds, cuff rounds) of beanie rounds written as a flat lid on a cylinder - exactly
+    mr 6 / inc 6 to M / [even W] / rib M xC - else None."""
+    import re
+    if not isinstance(rounds, list) or len(rounds) not in (3, 4) or str(rounds[0]).strip() != "mr 6":
+        return None
+    m1 = re.fullmatch(r"inc 6 to (\d+)", str(rounds[1]).strip())
+    m3 = re.fullmatch(r"rib (\d+) x(\d+)", str(rounds[-1]).strip())
+    m2 = re.fullmatch(r"even (\d+)", str(rounds[2]).strip()) if len(rounds) == 4 else None
+    if not m1 or not m3 or (len(rounds) == 4 and not m2) or m1.group(1) != m3.group(1) or int(m1.group(1)) < 36:
+        return None
+    return int(m1.group(1)), int(m2.group(1)) if m2 else 0, int(m3.group(2))
+
+
+BEANIE_DEPTH_MM = (12.0, 90.0)   # a beanie's `depth` key is kept within this (mm)
+BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
+BEANIE_POMPOM_REL = 0.6   # a beanie's pompom: this share of the hat's width (pompom: true) ...
+BEANIE_POMPOM_MIN = 0.5   # ... and a size given in mm is at least this share (a marble on a hat reads as a button)
+SIZE_KEY_RANGE = (0.75, 1.35)   # a toy-sized preset's `size` key (what a resize op changes) stays in this range
+BEANIE_EYE_GAP = 1.0    # a beanie's cuff ends this many round heights above the eyes' tops
+BEANIE_DIR = (0.0, -1.0, 0.08)   # a worn piece's default axis (start -> opening)
+BEANIE_BROW_GAP = 0.7   # ... and above the brows' highest stitch
+
+
+def _size_key(p):
+    """A toy-sized preset's `size` factor (a resize op on it changes this key: its rounds are made at the build)."""
+    try:
+        return float(np.clip(float(p.get("size", 1.0)), *SIZE_KEY_RANGE))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def resize_preset(spec, pid, factor):
+    """A resize op on a toy-sized preset still kept as a preset (no rounds yet): its `size` key takes the factor
+    (within SIZE_KEY_RANGE) and the build makes its rounds for the toy as it is then. False: not such a part."""
+    for p in spec.get("parts", []):
+        if p.get("id") == pid and p.get("preset") in TOY_SIZED_PRESETS and "rounds" not in p:
+            p["size"] = round(float(np.clip(_size_key(p) * float(factor), *SIZE_KEY_RANGE)), 3)
+            return True
+    return False
+
+
+def _beanie_fit(spec, entry, M, cuff):
+    """(M, even, cuff) for a beanie worn on the head so its cuff ends above the eyes: where the hat comes to rest
+    is modelled along the head's axis (it sinks until a crown round meets a head round as wide, as the build
+    pulls it down), and straight rounds, then cuff rounds, are taken off until its edge clears the top of the eyes
+    (a head max + 6 beanie with 4 straight rounds came down over the eyes). None: nothing to fit to."""
+    from .rounds import counts
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    on = (entry or {}).get("on", "head")
+    head = parts.get(on)
+    rr = ((entry or {}).get("at") or {}).get("round", 1)
+    if head is None or "rounds" not in head or rr not in (1, "start", 1.0):
+        return None
+    eyes = [f for f in spec.get("face", []) if f.get("on") == on and f.get("type") in ("safety_eye", "eye")
+            and isinstance((f.get("at") or {}).get("round"), (int, float))]
+    if not eyes:
+        return None
+    y = spec.get("yarn", {})
+    h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+    ch = counts(head["rounds"])
+    zh = body_profile(head["rounds"], h, w)
+    k = int(np.argmax(ch))
+    top_eye = min(float(np.interp(float(f["at"]["round"]) - 1, range(len(zh)), zh))
+                  - 0.5 * float(f.get("size_mm", 10)) for f in eyes)
+    lim = top_eye - BEANIE_EYE_GAP * h              # the cuff's edge this far above the eyes' tops
+    # ... and above the brows (stitched lines over the eyes): the cuff covered them
+    for f in spec.get("face", []):
+        if (f.get("on") == on and f.get("type") == "stitch" and "brow" in str(f.get("id", "")).lower()
+                and f.get("points")):
+            r0 = min(float(q[0]) for q in f["points"])
+            lim = min(lim, float(np.interp(r0 - 1, range(len(zh)), zh)) - BEANIE_BROW_GAP * h)
+    # its edge goes round the head there, snugly (a little ease): a wider hat (head max + 6) slid down the dome
+    # onto the eyes, or sat on it as a flat cap
+    c_lim = float(np.interp(lim, zh[:k + 1], ch[:k + 1]))
+    M = min(int(M), _mult(int(round(c_lim)) + 2, 6, 36))
+
+    def depth(steps):
+        ct = counts(steps)
+        zt = body_profile(steps, h, w)
+        crown = max(1, int(round(0.65 * len(ct))))
+        rest = []
+        for i in range(crown):
+            # the head's rounds from its top (round 1) to its widest: where it is as wide as this hat round
+            j = next((jj for jj in range(k + 1) if ch[jj] >= ct[i]), None)
+            if j is not None:
+                rest.append(zh[j] - zt[i])
+        off = min(rest) if rest else zh[k] - zt[min(crown, len(zt)) - 1]
+        return off + zt[-1]
+    even0 = 4 if _mult(M, 6, 36) >= 48 else 3
+    for c in range(int(cuff), 0, -1) if int(cuff) > 0 else [0]:
+        for ev in range(even0, -1, -1):
+            if depth(beanie_rounds(M, c, ev)) <= lim:
+                return M, ev, c
+    return M, 0, min(1, int(cuff))
+
+
+BEANIE_CLEAR_MM = 2.0   # a worn hat's fabric and the air under it: its inside stands this far off the skull
+BEANIE_LOOSE = 6        # a hat's `max` is honoured up to this many stitches over what its edge needs
+BEANIE_STRETCH = 1.35   # a ribbed cuff stretches round the head by at most this
+BEANIE_HOVER_MM = 0.5   # a fitted hat's crown may stay this far over the skull's (the fabric's own give)
+BEANIE_TILT_MIN = 2.0   # a hat's axis leans only when its front and nape edges ask for at least this many degrees
+
+
+def beanie_worn(spec, entry, front, back=None):
+    """How a beanie must be made and put on to come down `front` mm at the forehead and `back` mm at the nape
+    (both straight down from the hat's top; `back` None: a level hat): {"max": the stitches its edge needs to go
+    round the head THERE (a hat narrower than the head under its edge stops on the skull's shoulders and hovers
+    over the crown), "depth": from its top to its edge along its own axis, "dir": that axis (start -> opening;
+    None when level), "tilt": degrees}. The head is its rounds as built (a body of revolution about its own
+    axis); the hat's axis goes through the head's middle. None: no head to fit."""
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    head = parts.get((entry or {}).get("on", "head"))
+    if head is None or "rounds" not in head:
+        return None
+    y = spec.get("yarn", {})
+    h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+    try:
+        from .piece import PieceDef
+        pd = PieceDef("head", {k: v for k, v in head.items() if k in ("rounds", "end", "stuff")}, y)
+        tt = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
+        z = np.abs(np.asarray(pd.z_t(tt), float) - float(pd.z_t(0.0)))
+        r = np.asarray(pd.r_t(tt), float)
+    except Exception:  # noqa: BLE001 - the counts' own profile
+        from .rounds import counts
+        z = np.asarray(body_profile(head["rounds"], h, w), float)
+        r = np.asarray(counts(head["rounds"]), float) * w / (2 * np.pi)
+    k = int(np.argmax(r))
+    z, r = z[:k + 1], r[:k + 1]                      # (crown to the widest round: a hat ends on it or above)
+    if len(z) < 3 or z[-1] <= 0:
+        return None
+    yc, rmax = float(z[-1]), float(r[-1])
+
+    def rad(depth):
+        return float(np.interp(min(max(depth, 0.0), yc), z, r)) if depth <= yc else rmax
+    yf = max(float(front) - BEANIE_CLEAR_MM, 1.0)
+    yb = yf if back is None else max(float(back) - BEANIE_CLEAR_MM, 1.0)
+    rf, rb = rad(yf), rad(yb)
+    th = float(np.arctan2(yb - yf, rf + rb))         # (the nape's edge lower than the forehead's: leans back)
+    if abs(np.degrees(th)) < BEANIE_TILT_MIN:
+        th, yb = 0.0, yf
+    c_, s_ = float(np.cos(th)), float(np.sin(th))
+    # (toy frame: y up, z to the front; the axis d = [0, -cos, +sin] opens down and forward for a hat worn back)
+    t_plane = rf * s_ - (yc - yf) * c_               # the edge's plane along d from the head's middle
+    support = float(np.max((yc - z) * c_ + r * abs(s_)))   # the skull's top along the axis
+    depth = support + t_plane + BEANIE_CLEAR_MM
+    r_edge = rmax if t_plane >= 0 else rad(yc + t_plane)
+    need = int(np.ceil(2 * np.pi * (r_edge + BEANIE_CLEAR_MM) / w / 6.0 - 1e-6)) * 6
+    return {"max": max(36, need), "depth": float(depth), "tilt": round(float(np.degrees(th)), 1),
+            "dir": None if th == 0.0 else [0.0, round(-c_, 4), round(s_, 4)], "r": r, "z": z}
+
+
+def beanie_fit_rounds(worn, M, depth, yarn, cuff=2, fold=False):
+    """A beanie's rounds for the head it is worn on (`worn`: beanie_worn): the narrowest hat that lies on the
+    skull. Its rounds go straight on wherever that does not lift it; where a round of its crown would stop on the
+    head before its top has come down to the fabric's clearance over the skull's, the nearest straight round at or
+    above it grows by 6 (up to `M`). It is as many rounds tall as `depth` asks (mm, its top to its edge along its
+    own axis), and its ribbed edge (`cuff` rounds, twice that when folded) goes round the head where it ends."""
+    from .library import counts_to_steps
+    h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
+    M = _mult(M, 6, 36)
+    r, zs = (np.asarray(worn[k_], float) for k_ in ("r", "z"))
+
+    n_cuff = int(cuff or 0)
+
+    def shape(cc):
+        # the hat AS BUILT (it keeps the shape its rounds make): radius and depth below its top along its rounds,
+        # down to its (folded) edge
+        from .piece import PieceDef
+        st_ = counts_to_steps(cc) + ([f"rib {cc[-1]} x{n_cuff}"] if n_cuff else [])
+        pd = PieceDef("hat", {"rounds": st_, "end": "open", "stuff": "none"}, yarn)
+        tt = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
+        return np.asarray(pd.r_t(tt), float), np.abs(np.asarray(pd.z_t(tt), float) - float(pd.z_t(0.0)))
+
+    def tall(cc):                                  # its height, its top to its edge
+        return float(shape(cc)[1][-1])
+
+    th = float(np.radians(worn.get("tilt") or 0.0))
+    c_, s_ = float(np.cos(th)), float(np.sin(th))
+    yc = float(zs[-1])
+    support = float(np.max((yc - zs) * c_ + r * abs(s_)))      # the skull's top along the hat's axis
+
+    ROUND_AT = [(float(np.cos(q)), float(np.sin(q))) for q in np.radians(np.arange(0.0, 181.0, 30.0))]
+
+    def blocked(cc):
+        # the round of its crown (the upper 65 % of its rounds, which the build rests on the head) that keeps it
+        # from lying flush: pulled down its axis (through the head's middle, leaning `tilt`) until its top is the
+        # fabric's clearance over the skull's, the rounds with less room than that. Its rounds, all the way
+        # round, against the head's outline (a body of revolution). Empty: it lies on the crown.
+        rt, zt = shape(cc)
+        n_ = max(2, int(round(0.65 * len(rt))))
+        S = support + BEANIE_CLEAR_MM + BEANIE_HOVER_MM
+        out = []
+        for i in range(1, n_):
+            for cf, sf in ROUND_AT:                          # (round the hat: front, sides, nape)
+                u = float(np.hypot((zt[i] - S) * s_ + cf * rt[i] * c_, sf * rt[i]))   # off the head's axis
+                v = yc + (zt[i] - S) * c_ - cf * rt[i] * s_                           # below the crown
+                if (v >= 0 and u < float(np.interp(min(v, yc), zs, r))) or \
+                        float(np.sqrt(((u - r) ** 2 + (v - zs) ** 2).min())) < BEANIE_CLEAR_MM:
+                    k_ = int(np.ceil(i / 4.0 - 1e-9))
+                    if k_ not in out:
+                        out.append(k_)
+        return out
+
+    def fits(cc):
+        # its ribbed edge goes round the head where it ends, stretched by BEANIE_STRETCH at most (a smaller one
+        # rides up: a cap on the crown, shorter than its rounds)
+        z_edge = min(tall(cc), yc)
+        return cc[-1] * BEANIE_STRETCH >= 2 * np.pi * (float(np.interp(z_edge, zs, r)) + BEANIE_CLEAR_MM) / w
+
+    def widen(cc, k):
+        # one more round of increases at or above round k (1-based): the nearest straight round there grows by 6,
+        # and every round after it with it (never over M, never more than 6 a round). None: no room left.
+        for j in range(min(k, len(cc)) - 1, 0, -1):
+            if cc[j] == cc[j - 1] and cc[j] < M:
+                return cc[:j] + [min(M, q + 6) for q in cc[j:]]
+        return None
+    c = [6, 12, 18]
+    for _ in range(400):
+        # (the narrowest hat that lies on the crown: straight on wherever that does not lift it)
+        wide = next((q for q in (widen(c, k) for k in blocked(c)) if q is not None), None)
+        if wide is not None:
+            c = wide
+        elif tall(c) < depth - 0.5 * h and len(c) < 60:
+            c = c + [c[-1]]
+        elif c[-1] < M and not fits(c):
+            c = widen(c, len(c)) or c + [min(M, c[-1] + 6)]
+        else:
+            break
+    steps = counts_to_steps(c)
+    if n_cuff > 0:
+        steps = steps + [f"rib {c[-1]} x{n_cuff * (2 if fold else 1)}"]
+    return steps
+
+
+def skirt_rounds(waist=36, hem=72, ruffle=True, min_rel=1.45, even=1, bell=False):
+    """A full flaring bell/pinafore skirt (`around: true`): one snug round at the waist, then +6 every other round
+    (at a DK gauge the fabric then stands ~33 degrees off the body: an A-line bell that falls; +6 every round lies
+    almost flat - a tutu disc - and +12 a round only ruffles), a straight round, then the hem: a round of shells (5 dc in one stitch, skip, sc)
+    makes the thick ruffle. Hem at least 1.45 x the waist."""
+    w = _mult(waist, 6, 24)
+    if min_rel >= 1.45:
+        h = max(_mult(int(round(min_rel * w)), 6, w + 24), _mult(hem, 6, 54))
+    else:
+        h = max(_mult(int(round(min_rel * w)), 6, w + 12), _mult(hem, 6, w + 12))
+    steps = [f"ring {w}", "even 1", f"inc 6 to {h} every 2"]
+    k = (h - w) // 6
+    if bell and k >= 2:
+        # a soft bell: the first half of the flare in consecutive rounds (the skirt stands out from the waist),
+        # the rest every other round, then it falls straight - all the flare spread evenly is a stiff cone
+        k1 = (k + 1) // 2
+        steps = [f"ring {w}", "even 1", f"inc 6 to {w + 6 * k1}"]
+        if k > k1:
+            steps.append(f"inc 6 to {h} every 2")
+    steps.append(f"even {max(1, int(even))}")
+    if ruffle:
+        steps.append("shells 5 every 4")
+    return steps
+
+
+def bow_rounds(M=24, loop=1, knot=8):
+    """A puffy crocheted bow worked as ONE closed tube in rounds: a magic ring, increases to M (the rounded outer
+    end of the first loop), `loop` straight rounds, then decreases by 6 a round down to the `knot` count (the
+    loop tapers into the pinched middle), and the mirror image: increases back to M, `loop` straight rounds,
+    decreases and close. Stuffed lightly and pressed a little flat front to back, then yarn wrapped tightly round
+    the narrowest round: two plump loops, widest at their outer ends, either side of a small knot (a bow tie seen
+    from the front, a chubby bow - not a fin - from the side)."""
+    M = _mult(M, 6, 18)
+    knot = max(6, min(int(knot), M - 12))
+    up = list(range(6, M + 1, 6))
+    down = [c for c in reversed(up[:-1]) if c > knot] + [knot]
+    back = [c for c in up if c > knot]
+    seq = up + [M] * max(0, int(loop)) + down + back + [M] * max(0, int(loop)) + list(reversed(up[:-1]))
+    return ["mr 6"] + [str(n) for n in seq[1:]]
+
+
+def body_profile(rounds, round_mm=3.6, stitch_mm=4.0):
+    """Heights (mm, from the magic ring) of the ends of each round of a piece worked in rounds, from its counts:
+    each round climbs round_mm along the fabric, the radius changing by the count change."""
+    from .rounds import counts
+    c = counts(rounds)
+    r = [n * stitch_mm / (2 * np.pi) for n in c]
+    z = [0.0]
+    for i in range(1, len(c)):
+        dr = r[i] - r[i - 1]
+        z.append(z[-1] + float(np.sqrt(max(round_mm ** 2 - dr * dr, 0.15 * round_mm ** 2))))
+    return z
+
+
+def skirt_waist_round(parent_rounds, skirt_steps, yarn, frac=0.52):
+    """The body round a bell skirt's chain ring goes round when the spec does not say: about half way up the body
+    (`waist_frac`, default 0.52 of its height), raised if the skirt (its rounds fall ~0.84 round_mm each at its
+    33 degree flare) would otherwise reach below the body's bottom and swallow standing legs; never above 0.7."""
+    from .rounds import counts
+    h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
+    z = body_profile(parent_rounds, h, w)
+    H = z[-1] or 1.0
+    drop = 0.84 * h * (len(counts(skirt_steps)) if skirt_steps else 0)
+    want = max(float(frac) * H, min(drop + 0.5 * h, 0.7 * H))
+    k = int(np.argmin([abs(v - want) for v in z]))
+    return max(2, k + 1)
+
+
+def _neck_band(p, entry, spec):
+    """Where a band round the neck goes (a bandana's, a sweater's neckband, a collar): on an upright toy the
+    body's last round (or the head's neck, the rounds above where the head is sunk into the body); on a quadruped
+    loaf (a horizontal body) the head's lower rounds - never the chest end of the lying body (a ring there hangs
+    round the chest like a hoop). Updates the entry's `on` / `at` and returns a dict with asm, root, horizontal,
+    on, parts, parent, cp (the parent's counts), rr (the round) and ring (the neck's stitches, without ease)."""
+    from .rounds import counts
+    pid = p["id"]
+    asm = spec.get("assembly", [])
+    root = next((e for e in asm if "on" not in e), {})
+    horizontal = abs(float((root.get("axis") or [0, 1, 0])[1])) < 0.6
+    if horizontal and entry.get("on") == root.get("part"):
+        # a quadruped's neck is the head's lower rounds, not the end of its lying body (a ring there hangs round
+        # the chest like a hoop): the band goes round the head sewn on that body
+        head = next((e.get("part") for e in asm if e.get("on") == root.get("part") and "head" in str(e.get("part"))),
+                    None)
+        if head is not None:
+            entry["on"], entry["at"] = head, {"round": "end"}
+    on = entry.get("on")
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    parent = parts.get(on)
+    if parent is None or "rounds" not in parent:
+        raise ValueError(f"part {pid}: preset {p.get('preset', 'bandana')} needs its assembly entry on a crocheted piece (the neck)")
+    at = entry.get("at") or {"round": "end"}
+    cp = counts(parent["rounds"])
+    rr = at.get("round", "end")
+    ring = cp[-1] if rr == "end" else cp[min(max(int(round(float(rr))), 1), len(cp)) - 1]
+    if rr == "end" and parent.get("end", "closed") == "closed":
+        # round a closed head's last rounds: the band goes round the neck where the head sits on the body, not
+        # round the few stitches that close the head - on the last round still `neck` of the widest one, so the
+        # ring fits that round snugly (a ring that size round the closing rounds hung off them like a hoop)
+        need = float(p.get("neck", 0.5)) * max(cp)
+        k = max(i for i, c in enumerate(cp) if c >= need)
+        ring = cp[k]
+        pe0 = next((e for e in asm if e.get("part") == on), None)
+        if "neck" not in p and pe0 is not None and pe0.get("on") and pe0.get("attach", "end") == "end":
+            # ... and where that is: a head sewn on by its closed end sits `sink` mm into the body, so its neck is
+            # the round that far above its last one (the toy then fits the ring to the joint it builds: _neck_fit)
+            y = spec.get("yarn", {})
+            zh = body_profile(parent["rounds"], float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0)))
+            up = [i for i in range(len(cp)) if zh[-1] - zh[i] >= float(pe0.get("sink", 3.0))]
+            if up:
+                k = max(max(up), int(np.argmax(cp)))
+        rr = k + 1
+        entry["at"] = dict(at, round=rr)
+    return {"asm": asm, "root": root, "horizontal": horizontal, "on": on, "parts": parts, "parent": parent,
+            "cp": cp, "rr": rr, "ring": ring}
+
+
+def bandana(p, entry, spec):
+    """A bandana, all as crocheted, in three pieces that are one garment: the neckband (a chain ring round the neck,
+    a couple of rounds: this part itself), the triangle bib (a triangle motif worked down from a foundation chain
+    to its point) sewn edge to edge under the band's front, and the knot tail (a small leaf) laid at the back. The
+    bib carries `below`: the toy moves it so its top edge tucks under the band's lower front edge - 0 mm gap on an
+    upright toy (band on the body's neck) and on a quadruped (band round the head's neck, bib on the chest) alike.
+    Returns (band rounds, [(part, entry)])."""
+    from .rounds import counts
+    pid = p["id"]
+    col = p.get("colour", "red")
+    nb_ = _neck_band(p, entry, spec)
+    asm, root, horizontal, on, parts, parent, cp, rr, ring = (nb_[k] for k in ("asm", "root", "horizontal", "on",
+                                                                     "parts", "parent", "cp", "rr", "ring"))
+    at = entry.get("at") or {"round": "end"}
+    ring = _mult(ring + int(p.get("ease", 2)), 2, 18)
+    band = [f"ring {ring}", f"even {max(1, int(p.get('rows', 2)))}"]
+    # the bib goes on the piece under the band's front: the band's own parent on an upright toy; on a quadruped
+    # (band round the head's neck, the head sewn on a horizontal body) the body's chest
+    bib_on = p.get("bib_on")
+    pe = next((e for e in asm if e.get("part") == on), None)
+    if bib_on is None:
+        # (round "end", or any round in the head's lower third: a bib on a quadruped's head is over its face)
+        try:
+            low = rr == "end" or float(rr) >= BIB_LOW_ROUND_FRAC * len(cp)
+        except (TypeError, ValueError):
+            low = False
+        bib_on = pe.get("on") if (pe is not None and pe.get("on") and horizontal and low) else on
+    bq = parts.get(bib_on, parent)
+    nb = len(counts(bq["rounds"])) if "rounds" in bq else len(cp)
+    if bib_on != on:
+        b_at = {"round": round(max(1.0, nb - 1.5), 1), "az": 180}       # the chest, just under the front pole
+    else:
+        r0 = len(cp) if rr == "end" else float(rr)
+        b_at = {"round": round(max(1.0, r0 - 3.0), 1), "az": 0}
+    width = int(p.get("bib_width", max(12, int(round(ring * 0.60)))))
+    bib = {"id": f"{pid}_bib", "name_en": "Bandana triangle", "name_ru": "Треугольник банданы",
+           "motif": {"kind": "triangle", "width": width, "every": 1, "stitch": "sc"}, "colour": col}
+    if p.get("bib_depth") is not None:
+        # (`bib_depth`: the triangle's rows - a bib shallower or deeper than half its width, decreases spread evenly)
+        bib["motif"]["rows"] = int(np.clip(int(p["bib_depth"]), 2, 4 * width))
+    # (hung from the band: its foundation edge is sewn stitch to stitch along the band's lower front edge and the
+    # rest lies on the chest - toy.py _hang_grid; laid as a loose applique its top corners were pulled across the
+    # neck into threads)
+    bib_e = {"part": f"{pid}_bib", "on": bib_on, "at": b_at, "applique": True, "drape": True, "hang": pid,
+             "thick": 1.15}
+    out = [(bib, bib_e)]
+    if p.get("tie", True):
+        # the knot: a compact stuffed ball where the band is tied, two leaf ends spread from under it (one leaf alone
+        # read as a loose tab stuck to the neck). At the side of the neck, where the front and the side both show it
+        # `tie_pos`: "back" (default: a compact horizontal knot on the nape's centre line, two equal ends spread below
+        # it in a V) or "side" (the knot at the side of the neck, seen from the front too)
+        side = str(p.get("tie_pos", "back")) == "side"
+        # (`tie_len`: the foundation chain of an end. A side knot's two ends are short tips that stand out from the
+        # knot, as a kerchief's corners do; the ends of a knot at the nape are longer and lie down the back)
+        leaf = {"kind": "leaf", "chain": int(np.clip(int(p.get("tie_len", BANDANA_TIE_SIDE_CH if side else 7)), 3, 12)),
+                "tall": "sc", "tip": "none"}
+        tie = {"id": f"{pid}_tie", "name_en": "Bandana tie end", "name_ru": "Кончик завязки банданы",
+               "motif": dict(leaf), "colour": col}
+        knot = {"id": f"{pid}_knot", "name_en": "Bandana knot", "name_ru": "Узел банданы",
+                "rounds": ["mr 6", "9", "6"], "end": "closed", "stuff": "light", "colour": col}
+        t_round = (len(cp) - 0.5) if rr == "end" else float(rr)
+        va = np.radians(BANDANA_TIE_V_DEG)
+        if bib_on != on:
+            # a quadruped's neck: the head's lowest rounds are inside the body; the knot lies on the body just
+            # behind the band - on the nape (back) or at the side of the neck
+            hr = (pe.get("at") or {}).get("round") if pe is not None else None
+            k_az = BANDANA_TIE_AZ if side else 0.0
+            if isinstance(hr, (int, float)):
+                y = spec.get("yarn", {})
+                back = ring * float(y.get("stitch_mm", 4.0)) / (2 * np.pi) / float(y.get("round_mm", 3.6))
+                t_at = {"round": round(max(1.0, min(float(hr), float(nb)) - back - 0.5), 1),
+                        "az": float((pe.get("at") or {}).get("az", 0)) + k_az}
+            else:
+                t_at = {"round": round(max(1.0, nb - 3.0), 1), "az": 60 if side else 0}
+            bs = {"band": pid, "az": k_az, "drop": BANDANA_KNOT_DROP}
+            t_on = bib_on
+            # (the ends run back along the spine from the nape, or down the flank from the side of the neck)
+            dirs = BANDANA_TIE_SIDE_DIRS if side else \
+                ([float(np.sin(va)), -0.15, -float(np.cos(va))], [-float(np.sin(va)), -0.15, -float(np.cos(va))])
+        else:
+            # (`beside`: when the toy fits the band to the neck joint, the knot goes to the band's own lower edge)
+            k_az = BANDANA_KNOT_AZ if side else 180.0
+            t_at, bs = {"round": round(t_round, 1), "az": k_az}, {"band": pid, "az": 180 - k_az,
+                                                                  "drop": BANDANA_KNOT_DROP}
+            t_on = on
+            dirs = BANDANA_TIE_SIDE_DIRS if side else \
+                ([float(np.sin(va)), -float(np.cos(va)), -0.18], [-float(np.sin(va)), -float(np.cos(va)), -0.18])
+        for i, d_ in enumerate(dirs):
+            q_e = {"part": tie["id"], "name": tie["id"] if i == 0 else f"{pid}_tie2", "on": t_on, "at": dict(t_at),
+                   "attach": "edge", "dir": [round(float(v), 3) for v in d_]}
+            q_e["lay"] = not side               # (a side knot's short tips stand free: too short and stiff to lie)
+            if bs:
+                q_e["beside"] = dict(bs)
+            out.append((tie if i == 0 else None, q_e))
+        k_e = {"part": knot["id"], "on": t_on, "at": dict(t_at), "sink": 2.0}
+        if bs:
+            k_e["beside"] = dict(bs)
+        out.append((knot, k_e))
+    return band, out
+
+
+BANDANA_TIE_SIDE_CH = 5   # a side knot's two ends: short tips on a chain this long (too short to hang) ...
+BANDANA_TIE_SIDE_DIRS = ([1, 0.45, -0.35], [1, 0.05, -0.7])   # ... standing out from the knot, sideways and back
+BANDANA_TIE_AZ = 80       # a quadruped's bandana knot: on the body behind the band, this far round from the nape
+BANDANA_KNOT_AZ = 80      # an upright toy's: at the side of the neck (az on the piece the band goes round)
+BANDANA_KNOT_DROP = 0.6   # the knot sits snugly right on the band's lower edge: covers tie junction, clear of spikes
+BANDANA_TIE_V_DEG = 30    # a bandana's two tie ends spread this far either side of straight down from the knot
+FOOT_REL = 0.28           # a paddle foot's widest round: this share of the body's widest
+WING_FINGERS = 3          # a dragon wing's fingers (points of its edge, a rib to each)
+WING_POINT_CH = 3         # ... each a chain this long worked back
+WING_REL = 1.05           # a dragon wing's arm (its fan's rows, body to joint) reaches this share of the body's radius
+WING_AZ = 136             # ... sewn on the upper back behind the shoulder (when the entry gives no az)
+WING_AZ_MIN = 100         # ... an entry az nearer the front/shoulder than this is moved back
+WING_SWEEP_DEG = 45       # ... swept back this far from straight out to the side (seen from above)
+WING_RISE_DEG = 30        # ... its seam's normal rising gently to shoulder height so outer tip arches outward & down
+WING_ROUND_FRAC = 0.74    # ... at this share of the body's rounds when the entry gives no round
+FOLDED_EAR_CHAIN_REL = 0.125  # a folded ear's foundation chain: this share of the head's widest round
+FOLDED_EAR_AT = (0.36, 80)    # ... sewn at this share of the head's rounds, this far round from the front
+HORN_MAX_REL = 0.2        # a horn's base: this share of the head's widest round
+HORN_SPLAY_DEG = 28       # ... leaning this far out from straight up (a V), a little back
+HORN_AT = (0.2, 42)       # ... sewn at this share of the head's rounds, this far round from the front
+TOE_KINDS = ("bead", "bobble", "stitch")
+TIP_KINDS = ("spade", "heart", "tuft", "arrow")
+SPIKE_SIZES = (10, 8, 6)  # a crest's spikes: base stitches of the big, middle and small cone
+SCARF_TAIL_REL = 0.55     # a scarf's hanging end has this share of the rounds of the piece it hangs down
+SCARF_TAIL_AZ = 24        # ... sewn under the band this far round from the front (the toy's left)
+SCARF_TAIL_DIR = [0.15, -1.0, 0.25]
+
+
+def scarf(p, entry, spec):
+    """A striped scarf, all as crocheted, in two pieces that are one garment: the band (a chain ring round the neck,
+    a few rounds, stripes: this part itself) and the hanging end (a tube worked from a chain ring, flattened, not
+    stuffed, its top sewn under the band at the front side so it hangs down the chest) with a yarn fringe knotted
+    into its free edge. Returns (band rounds, band colours, [(part, entry)], [face items])."""
+    from .rounds import counts
+    pid = p["id"]
+    col = p.get("colour", "red")
+    stripe = p.get("stripe")
+    on = entry.get("on")
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    parent = parts.get(on)
+    if parent is None or "rounds" not in parent:
+        raise ValueError(f"part {pid}: preset scarf needs its assembly entry on a crocheted piece (the neck)")
+    cp = counts(parent["rounds"])
+    at = entry.get("at") or {"round": "end"}
+    rr = at.get("round", "end")
+    ring = cp[-1] if rr == "end" else cp[min(max(int(round(float(rr))), 1), len(cp)) - 1]
+    ring = _mult(int(p.get("ring") or ring), 2, 18)
+    rows = max(2, int(p.get("rows", 4)))
+    band = [f"ring {ring}", f"even {rows - 1}"]
+    band_cols = [{"rounds": [k, k], "colour": stripe} for k in range(2, rows + 1, 2)] if stripe else []
+    out, face = [], []
+    L = int(p.get("tail") or max(10, round(SCARF_TAIL_REL * len(cp))))
+    if L > 0:
+        W = _mult(int(p.get("width") or 0.18 * ring), 2, 8)
+        tcols = [{"rounds": [k, k + 1], "colour": stripe} for k in range(3, L, 4)] if stripe else []
+        tail = {"id": f"{pid}_tail", "name_en": "Scarf end", "name_ru": "Конец шарфа",
+                "rounds": [f"ring {W}", f"even {L - 1}"], "colour": col, "end": "open", "stuff": "none",
+                "flatten": 0.9,
+                "bend": {"drape": True, "deg": 90, "over": 3, "relax_mm": LOP_RELAX_MM, "toward": [0.0, -1.0, 0.1],
+                         "at": L, "snug": True}}
+        if tcols:
+            tail["colours"] = tcols
+        r0 = len(cp) if rr == "end" else float(rr)
+        az = SCARF_TAIL_AZ * (-1 if p.get("side") == "right" else 1)
+        tail_e = {"part": tail["id"], "on": on, "at": {"round": round(max(1.0, r0 - 1.0), 1), "az": az},
+                  "attach": "end", "dir": [SCARF_TAIL_DIR[0] * (1 if az > 0 else -1)] + SCARF_TAIL_DIR[1:]}
+        out.append((tail, tail_e))
+        n_fr = int(p.get("fringe", 5))
+        if n_fr > 0:
+            face.append({"id": f"{pid}_fringe", "type": "fringe", "on": tail["id"], "points": [[1, -90], [1, 90]],
+                         "count": n_fr, "length_mm": float(p.get("fringe_mm", 14)), "droop": 1.0, "spread": 0.08,
+                         "doubled": True, "edge": True, "colour": col})
+    return band, band_cols, out, face
+
+
+PINAFORE_BIB_AZ = 32         # a pinafore's straps and buttons stand this far (degrees) either side of the front: the bib
+                             # between them is as wide as the chest between the arms
+PINAFORE_STRAP_ROUNDS = 5    # body rounds left above a pinafore's bib for its straps to show
+PINAFORE_LEGS_SHOWN = 0.55   # a pinafore's hem stays at least this share of the standing legs' length above the floor
+PINAFORE_HEM_FLOOR = 0.25    # ... and at least this share of the whole toy's height (legs show below the ruffle)
+PINAFORE_HEM_REL = 1.2       # ... and flares to at most this x its waist (an A-line, not a lampshade)
+SKIRT_DROP = (1.05, 0.52)    # a straight skirt round falls ~this x round_mm, an increase round (flaring) this x (fit
+                             # on built pinafores)
+
+
+def _skirt_legs(spec, parent, on):
+    """(exposed leg length mm below the body's bottom, estimated toy height mm) for a body standing on legs sewn
+    into its lower rounds (entries on it at round <= 0.35 of its rounds pointing down); None when it has none."""
+    from .rounds import counts
+    y = spec.get("yarn", {})
+    h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    z = body_profile(parent["rounds"], h, w)
+    N = len(z)
+    legs, tops = [], []
+    for e in spec.get("assembly", []):
+        q = parts.get(e.get("part"))
+        if e.get("on") != on or q is None or "rounds" not in q:
+            continue
+        d = e.get("dir") or [0, 0, 0]
+        rr = (e.get("at") or {}).get("round")
+        if (isinstance(rr, (int, float)) and float(rr) <= 0.35 * N and len(d) == 3
+                and float(d[1]) < -0.5 * float(np.linalg.norm(d))):
+            # (the leg's top is sewn into the body's lower rounds: only what hangs below the body shows)
+            zb = z[min(max(int(rr), 1), N) - 1]
+            legs.append(0.8 * len(counts(q["rounds"])) * h * abs(float(d[1])) / float(np.linalg.norm(d)) - zb)
+        elif rr == "end" or (isinstance(rr, (int, float)) and float(rr) >= N - 1):
+            # a head (or anything) sat on the body's top adds its own height
+            tops.append(body_profile(q["rounds"], h, w)[-1] - float(e.get("sink", 0)))
+    if not legs or max(legs) <= 0:
+        return None
+    Lg = max(legs)
+    return Lg, Lg + z[-1] + (max(tops) if tops else 0.0)
+
+
+def _skirt_fit_rounds(spec, parent, on, R):
+    """How far (mm) a skirt worked down from body round R may fall so that its hem stays above the floor by
+    PINAFORE_LEGS_SHOWN of the standing legs and PINAFORE_HEM_FLOOR of the toy's height (each skirt round falls
+    ~SKIRT_DROP round_mm); None when the body stands on no legs (a skirt to the floor is then fine)."""
+    lg = _skirt_legs(spec, parent, on)
+    if lg is None:
+        return None
+    Lg, H = lg
+    y = spec.get("yarn", {})
+    z = body_profile(parent["rounds"], float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0)))
+    zW = z[min(max(int(R), 1), len(z)) - 1]
+    return zW + Lg - max(PINAFORE_LEGS_SHOWN * Lg, PINAFORE_HEM_FLOOR * H)
+
+
+def _skirt_min_drop(spec):
+    """The shortest pinafore skirt (mm): ring, a straight round, +6 every other round twice, a straight round,
+    the shells."""
+    hs = float(spec.get("yarn", {}).get("round_mm", 3.6))
+    return 4 * SKIRT_DROP[0] * hs + 4 * SKIRT_DROP[1] * hs
+
+
+def _button_colour(spec, col):
+    """A button colour the spec has: white when it is in the palette, else the palette's lightest colour that is not
+    the dress's own (a key the palette lacks is drawn magenta: two neon dots on the bib)."""
+    pal = spec.get("colours") or {}
+    if "white" in pal and col != "white":
+        return "white"
+
+    def lum(h):
+        try:
+            h = str(h).lstrip("#")
+            return 0.299 * int(h[0:2], 16) + 0.587 * int(h[2:4], 16) + 0.114 * int(h[4:6], 16)
+        except (ValueError, IndexError):
+            return -1.0
+    keys = [k for k, v in pal.items() if k != col and lum(v) >= 0]
+    return max(keys, key=lambda k: lum(pal[k])) if keys else col
+
+
+def pinafore(p, entry, spec):
+    """A pinafore dress, all as crocheted: a chain ring round the body at the waist; the bodice worked UP from it
+    (rows that follow the body's own counts + a little ease, so it lies on the chest instead of standing off), the
+    skirt worked DOWN from the other side of the chain (skirt_rounds: a bell with a shell ruffle), two flat shoulder
+    straps (ch + sc rows) sewn from the top of the bodice in front over the shoulders to the back, and two buttons
+    where the straps meet the bodice in front. Returns (bodice part, bodice entry, face items)."""
+    from .rounds import counts
+    parent = next((q for q in spec.get("parts", []) if q.get("id") == entry.get("on")), None)
+    at = entry.get("at", {}) or {}
+    R = at.get("round")
+    if parent is None or "rounds" not in parent:
+        raise ValueError(f"part {p.get('id')}: preset pinafore needs its assembly entry on a crocheted body")
+    cb = counts(parent["rounds"])
+    N = len(cb)
+    if not isinstance(R, (int, float)):
+        # no waist round given: half way up the body, raised so the skirt's hem clears the standing legs
+        yarn = spec.get("yarn", {})
+        R0 = skirt_waist_round(parent["rounds"], [], yarn, frac=PINAFORE_WAIST_FRAC)
+        w0 = _mult(cb[min(max(R0, 2), N - 3) - 1] + int(p.get("ease", 4)), 6, 24)
+        steps = skirt_rounds(w0, int(p.get("hem", int(1.5 * w0))), bool(p.get("ruffle", True)))
+        if _skirt_legs(spec, parent, entry["on"]) is not None:
+            # on standing legs the skirt's length is fitted to them below: the waist stays half way up the body,
+            # raised only as far as the shortest skirt needs to end above the knees
+            R = min(max(R0, 2), N - 3)
+            top = min(N - 3, int(round(0.7 * N)))
+            while R < top and _skirt_fit_rounds(spec, parent, entry["on"], R) < _skirt_min_drop(spec):
+                R += 1
+        else:
+            R = skirt_waist_round(parent["rounds"], steps, yarn,
+                                  frac=float(p.get("waist_frac", PINAFORE_WAIST_FRAC)))
+        entry["at"] = dict(at, round=R)
+    R = int(round(float(R)))
+    R = min(max(R, 2), N - 3)
+    ease = int(p.get("ease", 4))
+    w = _mult(cb[R - 1] + ease, 6, 24)
+    # the body above the waist: bodice rounds follow it (worked up = toward the body's last round when it was worked
+    # bottom-up with the neck at the end)
+    # the bodice covers the chest up to the armpits (~0.78 of the body's rounds): the straps then run short over
+    # the shoulders instead of long bra-like bands from a low waist band
+    # (a smaller `bodice` than that is raised to it: 4 rounds from a waist on a round body stopped at its equator)
+    B = max(int(p.get("bodice", 0)), max(3, int(round(PINAFORE_CHEST_FRAC * N)) - R))
+    B = max(1, min(B, N - R - 2))
+    if p.get("straps", True) and "bodice" not in p:
+        # (PINAFORE_STRAP_ROUNDS of the body left above the bib: under a big head the straps of a bib that reaches
+        # the neck are never seen)
+        B = max(3, min(B, N - R - PINAFORE_STRAP_ROUNDS))
+    bod = [f"ring {w}"]
+    for k in range(1, B + 1):
+        c = cb[min(R - 1 + k, N - 1)] + ease
+        bod.append(str(max(12, int(round(c / 2.0)) * 2)))
+    pid = p["id"]
+    col = p.get("colour", "pink")
+    bodice = {"id": f"{pid}_bodice", "name_en": "Pinafore bodice", "name_ru": "Лиф сарафана", "rounds": bod,
+              "colour": col, "end": "open", "stuff": "none"}
+    b_entry = {"part": f"{pid}_bodice", "on": entry["on"], "at": {"round": R}, "around": True, "dir": [0, 1, 0]}
+    if "shift" in entry:
+        b_entry["shift"] = entry["shift"]
+    face = []
+    top = R + B - 0.5
+    if p.get("straps", True):
+        sh = min(N - 1.5, top + max(3.0, (N - top) * 0.75))
+        face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
+                     "points": [[top, PINAFORE_BIB_AZ], [0.5 * (top + sh), PINAFORE_BIB_AZ + 14], [sh, 68],
+                                [sh, 112], [0.5 * (top + sh), 166 - PINAFORE_BIB_AZ], [top, 180 - PINAFORE_BIB_AZ]],
+                     "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 8.0})
+    if p.get("buttons", True):
+        face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": PINAFORE_BIB_AZ},
+                     "mirror": True, "width_mm": 6.0, "height_mm": 6.0, "shape": "oval",
+                     "colour": p.get("button_colour") or _button_colour(spec, col)})
+    # the skirt ends above the knees: as many rounds as fit before it hides 2/3 of the standing legs (the hem asked
+    # for is the most it flares to)
+    # (and the hem asked for is the most it flares to, at most PINAFORE_HEM_REL x the waist: a 90 hem on a 66 waist
+    # stood out round the legs like a lampshade)
+    hem = min(int(p.get("hem", 10 ** 6)), _mult(int(PINAFORE_HEM_REL * w), 6, w + 12))
+    k = max(2, (hem - w) // 6)
+    hem = w + 6 * k
+    drop = _skirt_fit_rounds(spec, parent, entry["on"], R)
+    even = 1
+    if drop is not None:
+        hs = float(spec.get("yarn", {}).get("round_mm", 3.6))
+        st, inc = SKIRT_DROP[0] * hs, SKIRT_DROP[1] * hs
+        # ring + 1 straight + the shells round, then the flare's 2k increase rounds, then straight rounds
+        # (a bell: the first half of the flare in consecutive rounds, the rest every other round)
+        fl = lambda n: (2 * n - (n + 1) // 2) * inc              # noqa: E731
+        while k > 2 and 3 * st + fl(k) + st > drop:
+            k -= 1
+        hem = w + 6 * k
+        even = max(1, int((drop - 3 * st - fl(k)) / st))           # straight rounds down to above the knees
+    return w, hem, 1.0, even, bodice, b_entry, face
+
+
+# ---- garments: sweater, hoodie, vest, and charms (collar / vest) ---------------------------------------------------
+GARMENT_KINDS = ("sweater", "hoodie", "vest")
+GARMENT_TOP_REL = 0.62      # a garment tube follows the body up to its last round at least this share of the widest:
+                            # it never closes over a pole (a sweater's top is an opening round the neck, not a cap)
+GARMENT_FROM = {"sweater": (0.30, 0.24), "hoodie": (0.28, 0.22), "vest": (0.46, 0.32)}  # its hem: share of the body's
+                            # rounds from the start (upright body, horizontal body)
+GARMENT_EASE = 4            # stitches over the body's own count: the fabric lies on the body, it does not squeeze it
+GARMENT_HEAD_CLEAR = 0.30   # on a horizontal body a garment stops this share of the head's radius short of where the
+                            # head is sewn on (the neckband round the head's base covers the neck)
+SLEEVE_ROUNDS = (4, 6)      # a sleeve: a chain ring round the top of the limb, this many rounds (min, max) + a cuff
+                            # (more than NECK_MAX_ROUNDS in all: a sleeve is not a neckband round the shoulder joint)
+OPEN_FRONT_GAP = 0.14       # an open-front (cardigan) row is this share of the round short: the fronts stand apart
+HOOD_REL = 0.55             # a lowered hood: its widest round this share of the head's widest
+CHARM_KINDS = ("bell", "heart", "tag")
+
+
+def _garment_frame(spec, entry):
+    """(parent part, counts, root entry, horizontal, world axis start->end, head entry on the parent or None)."""
+    from .rounds import counts
+    asm = spec.get("assembly", [])
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    parent = parts.get(entry.get("on"))
+    if parent is None or "rounds" not in parent:
+        raise ValueError(f"garment {entry.get('part')}: its assembly entry must be on a crocheted body")
+    root = next((e for e in asm if "on" not in e), {})
+    is_root = root.get("part") == parent["id"] or root.get("name") == parent["id"]
+    ax = np.asarray(root.get("axis") or [0, 1, 0], float) if is_root else np.array([0.0, 1.0, 0.0])
+    ax = ax / (float(np.linalg.norm(ax)) or 1.0)
+    horizontal = abs(float(ax[1])) < 0.6
+    head_e = next((e for e in asm if e.get("on") == parent["id"] and "head" in str(e.get("part"))), None)
+    return parent, counts(parent["rounds"]), root, horizontal, ax, head_e
+
+
+def _front_az(spec, entry):
+    """Degrees to add to an az meant from the toy's front on the piece `entry` is sewn on: 180 when that piece is
+    the root and its entry turns az 0 to the back (`front` [0, 0, -1]: how a pose sets up a sitting pet's body),
+    else 0."""
+    asm = spec.get("assembly", [])
+    root = next((e for e in asm if "on" not in e), {})
+    fr = root.get("front")
+    if entry.get("on") == root.get("part") and isinstance(fr, (list, tuple)) and len(fr) == 3:
+        n = float(np.linalg.norm(fr)) or 1.0
+        if float(fr[2]) / n < -0.5:
+            return 180.0
+    return 0.0
+
+
+def _az(a):
+    return float((float(a) + 180.0) % 360.0 - 180.0) if abs(float(a)) > 180.0 else float(a)
+
+
+def _limb_entries(spec, parent_id, cb, horizontal):
+    """Entries of the limbs a garment's sleeves go on: an upright toy's arms (sewn on the upper half of the body),
+    a horizontal body's front legs (pointing down, sewn on its front half)."""
+    from .rounds import counts
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    N = len(cb)
+    out = []
+    skip = ("head", "ear", "tail", "muzzle", "snout", "wing", "horn", "cheek", "nose", "spike", "toe", "bow", "hat")
+    for e in spec.get("assembly", []):
+        q = parts.get(e.get("part"))
+        if e.get("on") != parent_id or q is None or "rounds" not in q or q.get("motif") or q.get("preset"):
+            continue
+        if e.get("around") or e.get("applique") or e.get("wear"):
+            continue
+        if any(w in str(e.get("name", e["part"])).lower() for w in skip):
+            continue
+        r = (e.get("at") or {}).get("round")
+        d = np.asarray(e.get("dir") or [0, -1, 0], float)
+        d = d / (float(np.linalg.norm(d)) or 1.0)
+        if not isinstance(r, (int, float)) or float(r) < 0.45 * N or len(counts(q["rounds"])) < 4:
+            continue
+        if horizontal and float(d[1]) > -0.5:
+            continue
+        out.append((e, q))
+    return out
+
+
+def _stripe_zones(stripes, first, last):
+    """A garment's `stripes` ([{"colour", "every", "width", "phase"}]) as `stripes` colour zones over its rounds."""
+    zs = []
+    for st in stripes or []:
+        if not isinstance(st, dict) or not st.get("colour"):
+            continue
+        z = {"every": max(2, int(st.get("every", 4))), "width": max(1, int(st.get("width", 1))),
+             "rounds": [int(first), int(last)]}
+        if st.get("phase"):
+            z["phase"] = int(st["phase"])
+        if st.get("az"):
+            z["az"] = list(st["az"])
+        zs.append({"stripes": z, "colour": st["colour"]})
+    return zs
+
+
+def charm(pid, ch, spec, default="white"):
+    """A small charm hung on a collar or a vest front: `{"kind": "bell" | "heart" | "tag", "colour", "accent"}` -
+    a bell is a little stuffed ball with a band (`accent`) round its waist; a heart a heart motif (an `accent`
+    border round); a tag a round tag (a 2-round circle motif, `accent` outer round). Returns the part."""
+    if ch is True:
+        ch = {}
+    kind = str(ch.get("kind", "bell"))
+    if kind not in CHARM_KINDS:
+        raise ValueError(f"charm kind {kind!r} (one of {', '.join(CHARM_KINDS)})")
+    pal = spec.get("colours") or {}
+    col = ch.get("colour") or ("gold" if "gold" in pal else _button_colour(spec, default))
+    acc = ch.get("accent")
+    names = {"bell": ("Bell", "Бубенчик"), "heart": ("Heart charm", "Подвеска-сердечко"),
+             "tag": ("Name tag", "Жетон")}
+    q = {"id": f"{pid}_charm", "name_en": names[kind][0], "name_ru": names[kind][1], "colour": col,
+         "layer": "accessory"}
+    if kind == "bell":
+        q.update({"rounds": ["mr 6", "12", "even 1", "9", "6"], "end": "closed", "stuff": "firm"})
+        if acc:
+            q["colours"] = [{"rounds": [3, 3], "colour": acc}]
+    elif kind == "heart":
+        q["motif"] = {"kind": "heart", "rounds": 1 if acc else 0}
+        if acc:
+            q["colours"] = [{"rounds": [2, 2], "colour": acc}]
+    else:
+        q["motif"] = {"kind": "circle", "rounds": 3 if acc else 2}
+        if acc:
+            q["colours"] = [{"rounds": [3, 3], "colour": acc}]
+    return q
+
+
+def charm_entry(q, on, at_round, az=0.0, front=(0.0, -0.35, 1.0)):
+    """A charm hangs from the lower edge of the band it is sewn on, at the front (`az` 0): a bell by a short
+    loop, its body clear below the band; a flat heart / tag by its top edge, face forward."""
+    e = {"part": q["id"], "on": on, "at": {"round": round(float(at_round), 2), "az": az}}
+    if q.get("motif"):
+        e.update({"attach": "edge", "dir": [0.0, -1.0, 0.12], "face": list(front), "sink": 0.6})
+    else:
+        e.update({"dir": [0.0, -0.55, 1.0], "sink": 1.0})
+    return e
+
+
+def garment(p, entry, spec, kind):
+    """A sweater, a hoodie or a vest, all as crocheted (`around: true` pieces that lie on the body and over every
+    limb placed after them: toy.py _wrap_around_solids). The garment itself is a tube worked from a chain ring at
+    its hem along the body (toward the neck end: up an upright body, forward along a horizontal one), its rounds
+    the body's own counts + `ease`, so it lies on the body; it stops while the body is still at least
+    GARMENT_TOP_REL of its widest (an opening round the neck, never a cap closed over the chest) and, on a
+    horizontal body, short of where the head is sewn on. Optional pieces:
+    - `collar` ("rib" | "turtle" | "none"; sweater): a ribbed neckband round the neck - the body's last round on an
+      upright toy, the head's base on a quadruped (_neck_band) - 1 or 3 ribbed rounds;
+    - `sleeves`: a short tube round the top of each arm / front leg, from a chain ring, with a ribbed cuff;
+    - `hem_rib`: the hem round in ribbing; `stripes` [{"colour", "every", "width"}]: striped rounds;
+    - hoodie `hood`: a lowered hood (a cup, pressed flat, sewn by its rim along the back of the neckline, lying on
+      the back); `open_front`: worked in turned rows a little shorter than the round, the fronts stand apart; with
+      `buttons` N buttons down one front (`button_colour`); `trim_colour` on the hem, the neckline, the cuffs and
+      the hood's rim;
+    - vest `trim_colour` (hem and top rounds), `straps` (two straps over the shoulders / round the chest), `charm`.
+    Returns (rounds, colours, extra [(part, entry)], face items, part keys)."""
+    from .rounds import counts
+    pid = p["id"]
+    col = p.get("colour", "red")
+    y = spec.get("yarn", {})
+    sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
+    parent, cb, root, horizontal, ax, head_e = _garment_frame(spec, entry)
+    N, mx = len(cb), max(cb)
+    a0 = _front_az(spec, entry)          # (az on the body, measured from the toy's front)
+    ease = int(p.get("ease", GARMENT_EASE))
+    top = max(i + 1 for i, c in enumerate(cb) if c >= GARMENT_TOP_REL * mx)
+    if horizontal and head_e is not None and isinstance((head_e.get("at") or {}).get("round"), (int, float)):
+        hq = next((q for q in spec.get("parts", []) if q.get("id") == head_e["part"]), None)
+        if hq is not None and "rounds" in hq:
+            Rh = max(counts(hq["rounds"])) * sw / (2 * np.pi)
+            top = min(top, int(np.floor(float(head_e["at"]["round"]) - GARMENT_HEAD_CLEAR * Rh / rh)))
+    cover = p.get("cover")
+    f0 = float(cover[0]) if cover else GARMENT_FROM[kind][1 if horizontal else 0]
+    if cover:
+        top = min(top, max(3, int(round(float(cover[1]) * N))))
+    bottom = int(np.clip(int(round(f0 * N)), 2, max(2, top - 3)))
+    if kind == "vest" and not cover:
+        top = max(bottom + 3, top - (1 if horizontal else 2))       # (a vest ends at the armpits)
+    gap = 0
+
+    def gc(r):
+        c = cb[min(max(r, 1), N) - 1] + ease
+        return max(12, int(round(c / 2.0)) * 2)
+    w0 = gc(bottom)
+    steps = [f"ring {w0}"]
+    hem_rib = bool(p.get("hem_rib", kind == "sweater"))
+    if hem_rib:
+        steps.append(f"rib {w0}")
+    prev = w0
+    for r in range(bottom + 1, top + 1):
+        c = int(np.clip(gc(r), int(np.ceil(prev / 2)), 2 * prev))
+        steps.append(str(c))
+        prev = c
+    n_g = len(steps)                                              # (a `rib` step is one round of the pattern)
+    first = 3 if hem_rib else 2
+    if kind == "hoodie" and p.get("open_front"):
+        # a cardigan / open jacket: after the hem the body is worked in turned rows that leave `gap` stitches at
+        # the centre front unworked (part key `opening`): the two fronts stand apart down the chest
+        gap = max(4, int(round(OPEN_FRONT_GAP * min(counts(steps)[first - 1:]) / 2.0)) * 2)
+    zones = _stripe_zones(p.get("stripes"), first, n_g - 1)
+    trim = p.get("trim_colour")
+    if trim:
+        zones += [{"rounds": [1, 2 if hem_rib else 1], "colour": trim}, {"rounds": [n_g, n_g], "colour": trim}]
+    keys = {"_hem": bottom}
+    if gap:
+        keys["opening"] = {"from": first - 1, "stitches": gap}
+    if horizontal:
+        keys["_dir"] = [round(float(v), 3) for v in ax]
+    else:
+        keys["_dir"] = [0, 1, 0]
+    extra, face = [], []
+    have = {q.get("id") for q in spec.get("parts", [])}
+    # ---- the neckband (sweater collar, hoodie / vest neckline in the trim colour) ----
+    coll = p.get("collar", "rib" if kind == "sweater" else "none")
+    if coll not in ("rib", "turtle", "none", False, None):
+        raise ValueError(f"part {pid}: collar {coll!r} (rib, turtle or none)")
+    if coll in ("rib", "turtle"):
+        nk = {"id": f"{pid}_neck", "name_en": "Turtleneck" if coll == "turtle" else "Neckband",
+              "name_ru": "Воротник-гольф" if coll == "turtle" else "Горловина", "colour": p.get("collar_colour", col),
+              "end": "open", "stuff": "none", "group": pid, "layer": "clothing"}
+        ne = {"part": nk["id"], "on": entry["on"], "at": {"round": "end"}}
+        info = _neck_band({"id": nk["id"], "preset": "collar"}, ne, spec)
+        ring = _mult(info["ring"] + 2, 2, 18)
+        nk["rounds"] = [f"ring {ring}", f"rib {ring} x{3 if coll == 'turtle' else 1}"]
+        ne.update({"around": True, "dir": [0, -1, 0]})
+        if nk["id"] not in have:
+            extra.append((nk, ne))
+    # ---- sleeves ----
+    if p.get("sleeves", kind != "vest") and kind != "vest":
+        for le, lq in _limb_entries(spec, parent["id"], cb, horizontal):
+            cl = counts(lq["rounds"])
+            if len(cl) < 2 * SLEEVE_ROUNDS[0]:
+                continue                    # (a stubby leg: the garment leaves it out through a leg hole)
+            nm = le.get("name", le["part"])
+            S = _mult(max(cl[-3:]) + 2, 2, 8)
+            L = int(np.clip(round(0.3 * len(cl)), *SLEEVE_ROUNDS))
+            sid = f"{pid}_sleeve"
+            sq = {"id": sid, "name_en": "Sleeve", "name_ru": "Рукав", "colour": col, "end": "open", "stuff": "none",
+                  "rounds": [f"ring {S}", f"even {L - 1}", f"rib {S}"], "group": pid,
+                  "layer": "clothing"}
+            sz = _stripe_zones(p.get("stripes"), 2, L)
+            if trim:
+                sz.append({"rounds": [L + 1, L + 1], "colour": trim})
+            if sz:
+                sq["colours"] = sz
+            se = {"part": sid, "name": f"{nm}_sleeve", "on": nm,
+                  "at": {"round": round(max(2.0, len(cl) - 1.5), 1)}, "around": True}
+            if le.get("mirror"):
+                se["mirror"] = True
+            extra.append((sq if sid not in have and not any(x[0] and x[0]["id"] == sid for x in extra) else None, se))
+    # ---- hoodie: hood, buttons ----
+    if kind == "hoodie" and p.get("hood", True):
+        hm = _head_max(spec)
+        Hm = _mult(int(round(HOOD_REL * hm)), 6, 24)
+        ev = max(2, int(round(0.35 * Hm / 6)))
+        hd = {"id": f"{pid}_hood", "name_en": "Hood", "name_ru": "Капюшон", "colour": col, "end": "open",
+              "stuff": "none", "rounds": ["mr 6", f"inc 6 to {Hm}", f"even {ev}"], "flatten": 0.7, "group": pid,
+              "layer": "clothing"}
+        nH = len(expand_rounds(hd["rounds"]))
+        hd["bend"] = {"drape": True, "deg": 90, "over": 3, "relax_mm": 4.0, "toward": [0.0, -1.0, -0.35],
+                      "at": nH, "snug": True, "twist": 1.0}
+        if trim:
+            hd["colours"] = [{"rounds": [nH, nH], "colour": trim}]
+        if horizontal:
+            hr = float(head_e["at"]["round"]) if head_e is not None and isinstance(
+                (head_e.get("at") or {}).get("round"), (int, float)) else top
+            h_at = {"round": round(min(top, hr) - 0.5, 1), "az": _az(0 + a0)}
+            h_dir = [0.0, 0.45, -float(np.sign(ax[2]) or 1.0)]
+        else:
+            h_at = {"round": round(top - 0.5, 1), "az": _az(180 + a0)}
+            h_dir = [0.0, 0.35, -1.0]
+        he = {"part": hd["id"], "on": entry["on"], "at": h_at, "dir": h_dir, "front": [0, 1, 0], "sink": 1.0}
+        if hd["id"] not in have:
+            extra.append((hd, he))
+    if kind == "hoodie" and int(p.get("buttons", 0) or 0) > 0:
+        nb = int(np.clip(int(p["buttons"]), 1, 6))
+        c_mid = int(counts(steps)[len(steps) // 2])
+        half = 180.0 * gap / c_mid
+        az_b = round(half + 360.0 * 1.6 / c_mid, 1)
+        rs = np.linspace(first + 0.5, n_g - 1.5, nb) if nb > 1 else [0.5 * (first + n_g)]
+        for i, r in enumerate(rs):
+            face.append({"id": f"{pid}_button{i + 1}", "type": "satin", "on": pid,
+                         "at": {"round": round(float(r), 1), "az": az_b if gap else 0.0},
+                         "width_mm": 5.0, "height_mm": 5.0, "shape": "oval", "layer": "clothing",
+                         "colour": p.get("button_colour") or _button_colour(spec, col)})
+    # ---- vest: straps, charm ----
+    if kind == "vest" and p.get("straps"):
+        tt = float(top + (bottom - top) * 0.0) + 0.0
+        if horizontal:
+            # a harness: a strap from each side of the vest's front edge forward round the chest under the head
+            pts = [[top - 0.5, 60], [min(N - 1.0, top + 1.5), 105], [min(N - 0.8, top + 2.5), 150],
+                   [min(N - 0.8, top + 2.5), 178]]
+        else:
+            sh = min(N - 1.5, tt + max(3.0, (N - tt) * 0.75))
+            pts = [[tt - 0.5, PINAFORE_BIB_AZ], [0.5 * (tt + sh), PINAFORE_BIB_AZ + 14], [sh, 68], [sh, 112],
+                   [0.5 * (tt + sh), 166 - PINAFORE_BIB_AZ], [tt - 0.5, 180 - PINAFORE_BIB_AZ]]
+        face.append({"id": f"{pid}_strap", "type": "strap", "on": entry["on"], "mirror": True,
+                     "points": [[round(float(a), 2), _az(float(b) + a0)] for a, b in pts], "layer": "clothing",
+                     "colour": trim or col, "thickness_mm": 2.4, "width_mm": 7.0})
+    if p.get("charm") and kind in ("vest", "hoodie", "sweater"):
+        # (a flat heart / tag is sewn on the garment's front as a badge - an applique that follows the garment's
+        # fabric; a bell hangs from the body just above the garment's front edge, clear of the fabric that is
+        # laid over everything else)
+        cq = charm(pid, p["charm"], spec, col)
+        az_c = 180.0 if horizontal else 0.0
+        if cq.get("motif"):
+            ce = {"part": cq["id"], "on": pid, "at": {"round": round(n_g - max(2.0, 0.3 * n_g), 1), "az": az_c},
+                  "applique": True, "lift": 0.8}
+        else:
+            ce = charm_entry(cq, entry["on"], min(N - 0.5, bottom + n_g - 0.5), _az(az_c + a0))
+        if cq["id"] not in have:
+            extra.append((cq, ce))
+    return steps, zones, extra, face, keys
+
+
+def expand_rounds(steps):
+    from .rounds import expand as _exp
+    return _exp(steps)
+
+
+EAR_KINDS = ("round", "pointed", "upright", "long", "floppy", "lop", "flop_triangle", "folded")
+# what this engine builds beyond v6, for the service's engine_caps(): a key here is read by expand() / Toy
+CAPS = {"garments": GARMENT_KINDS, "collar_charm": CHARM_KINDS, "ear_kinds": EAR_KINDS, "ear_inner_rounds": True,
+        "muzzle_kinds": MUZZLE_KINDS, "colour_stripes": True, "colour_spots": True, "open_front": True}
+
+
+COMPOSITE_PRESETS = ("bandana", "pinafore", "scarf", "sweater", "hoodie", "vest")   # presets that add pieces bound to each other (band + bib + tie ...)
+# presets sized from the toy they are put on (a beanie from the head's girth, a bow and a wing from the piece under
+# them): expanded when a spec is edited, they stayed the size of the first head while the fit resized it
+TOY_SIZED_PRESETS = ("beanie", "bow", "dragon_wing")
+KEEP_PRESETS = COMPOSITE_PRESETS + TOY_SIZED_PRESETS
+
+
+def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
+    """A copy of the spec with every part preset (and standalone `hang: true` draping) turned into plain keys
+    (rounds, end, stuff, spoon/dish, flat) and placement defaults on matching assembly entries. Returns the spec
+    unchanged (same content) when it uses no presets or standalone hang.
+
+    keep: preset kinds left as presets. By default the composite ones (bandana, pinafore) stay ONE preset in a
+    spec that edits and fits pass along (expanded into loose pieces, later edits moved a bandana's band and bib
+    apart); an edit (edit.apply) also keeps the toy-sized ones (keep=KEEP_PRESETS: the build sizes them for the
+    toy as it is then); the build (Toy) expands everything with keep=()."""
+    if not any(isinstance(p, dict) and ("preset" in p or p.get("hang") or p.get("toes") or p.get("tip")
+                                        or isinstance(p.get("inner"), str))
+               for p in spec.get("parts", [])):
         return spec
     out = copy.deepcopy(spec)
     parts = out["parts"]
+    for p in list(parts):
+        # a crest's runs (one entry = several spikes) become plain entries first: everything below sees them
+        if p.get("preset") == "spine_spikes" and "spine_spikes" not in keep:
+            extra_sp = []
+            _spine_spikes(p, out, extra_sp)
+            parts.extend(extra_sp)
+            for k in ("preset", "max"):
+                p.pop(k, None)
+    sewn = {e.get("part") for e in out.get("assembly", [])}
+    for p in parts:
+        # strict (the build): a preset piece with no assembly entry is an error (a spec being written or tested
+        # piece by piece may still lack it)
+        if strict and p.get("preset") and p["preset"] != "cute_head" and p.get("id") not in sewn:
+            # (a bow with no assembly entry used to vanish from the toy without a word)
+            raise ValueError(f"part {p.get('id')}: preset {p['preset']} has no assembly entry - it is never sewn "
+                             f"on and would be missing from the toy; add {{\"part\": \"{p.get('id')}\", \"on\": ...}}")
     # heads first: ear sizes follow the head
     order = sorted(range(len(parts)), key=lambda i: 0 if parts[i].get("preset") == "cute_head" else 1)
     dish_parts = {}
     hang_parts = set()
+    lop_parts = set()
+    wing_parts = set()
+    worn_parts = set()
+    around_parts = set()
+    bow_parts = set()
+    flat_bows = set()
+    new_parts, new_entries = [], []
+    folded_parts, horn_parts = set(), {}
+    muzzle_parts, upright_parts = set(), set()
+    flop_parts = set()
     for i in order:
         p = parts[i]
         kind = p.get("preset")
+        if kind and kind in keep:
+            continue
         if not kind:
+            if isinstance(p.get("inner"), str) and "rounds" in p:
+                # `inner` on an ear written round by round (an upright `soft: "ear"`, a traced ear): the same
+                # crocheted inside as the preset's - the front of each round worked in the inner colour, shaped
+                # like the ear (toy.py _inner_mask: the spoon's hollow, a dish's face, a flat ear's middle)
+                zs = p.setdefault("colours", [])
+                if not any(isinstance(z, dict) and z.get("inner") for z in zs):
+                    zs.insert(0, {"inner": True, "colour": p["inner"]})
+                p.pop("inner")
+            if p.get("hang") and "rounds" in p:
+                # standalone `hang: true` on custom-rounds ears: attach drape bend + hanging defaults automatically
+                p.setdefault("end", "open")
+                p.setdefault("stuff", "light")
+                if "spoon" not in p and "dish" not in p:
+                    p["spoon"] = 0.38
+                hang_parts.add(p["id"])
+                if "bend" not in p:
+                    from .rounds import expand as _exp
+                    b = dict(HANG_BEND); b["at"] = len(_exp(p["rounds"]))
+                    b["toward"] = list(HANG_BEND["toward"])
+                    p["bend"] = b
+                p.pop("hang", None)
             continue
         if kind == "cute_head":
             if p.get("crown") == "round":
                 y = out.get("yarn", {})
                 p.setdefault("rounds", round_crown_rounds(int(p.get("max", 54)), float(y.get("stitch_mm", 4.0)),
                                                           float(y.get("round_mm", 3.6))))
+            elif p.get("cheeks") or p.get("oblate") or p.get("chain"):
+                # baby cheeks (v6): the widest round sits low, the forehead is a round dome; `chain` = an oval
+                # start (wider than deep), `oblate` = fewer straight rounds, `rows` = the rounds in all
+                ck = p.get("cheeks", 0.6)
+                ck = 0.6 if ck is True else float(ck or 0.0)
+                M_ = int(p.get("max", 54))
+                ch_ = int(p.get("chain") or (max(4, int(round(M_ / 9))) if p.get("oval") else 0))
+                p.setdefault("rounds", plush_head_rounds(M_, chain=ch_, rounds=p.get("rows"), cheeks=ck,
+                                                         oblate=float(p.get("oblate") or 0.0)))
+                if ck > 0:
+                    p.setdefault("soft", "head")
             else:
                 p.setdefault("rounds", head_rounds(int(p.get("max", 54)), bool(p.get("oval"))))
+            for k_ in ("cheeks", "oblate", "chain", "rows"):
+                p.pop(k_, None)
             p.setdefault("stuff", "firm")
+        elif kind == "ear" and p.get("kind") == "folded":
+            # a folded leaf ear (dragon, elf, deer, kitten): a flat pointed leaf worked round a chain with a firm
+            # sc border, two layers joined by that border (a plump double rim); its lower side edges are folded in
+            # toward each other and the base pinched - a deep hollow open to the front, a pointed tip
+            N = int(p.get("chain") or p.get("length") or max(6, round(FOLDED_EAR_CHAIN_REL * _head_max(out))))
+            rw = p.get("rows", p.get("width", 3))
+            tall = rw if isinstance(rw, str) else ["sc", "hdc", "dc", "tr"][int(np.clip(int(rw), 1, 4)) - 1]
+            mo = {"kind": "folded_leaf", "chain": max(5, N), "tall": tall, "border": 1,
+                  "fold": float(np.clip(float(p.get("fold", 0.78)), 0.4, 0.95)),
+                  "cup": float(np.clip(float(p.get("cup", 0.5)), 0.0, 1.0)), "layers": 2}
+            p.setdefault("motif", mo)
+            if p.get("inner"):
+                p.setdefault("colours", []).insert(0, {"rounds": [1, 1], "colour": p["inner"]})
+            for k in ("chain", "fold", "cup"):
+                p.pop(k, None)
+            folded_parts.add(p["id"])
+        elif kind == "muzzle":
+            # a soft pillow muzzle: a cushion tip, a skirt of two widening rounds sewn following the head's curve;
+            # `kind` short_jowl / cat_cheeks: a wide short oval with sculpted cheek lobes (muzzle_shape)
+            hm = _head_max(out)
+            mk = str(p.get("kind") or "snout")
+            if mk not in MUZZLE_KINDS:
+                raise ValueError(f"part {p.get('id')}: muzzle kind {mk!r} (one of {', '.join(MUZZLE_KINDS)})")
+            M, L, ch_, sc_ = muzzle_shape(mk, hm, out.get("yarn", {}), p)
+            if "rounds" not in p:
+                p["rounds"] = snout_rounds(M, L, ch_, bool(p.get("flare", True)))
+                if sc_ and "sculpt" not in p:
+                    p["sculpt"] = sc_
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "light")
+            if p.get("flare", True):
+                p.setdefault("soft", {"form": "muzzle", "w": M})
+            muzzle_parts.add(p["id"])
+            for k_ in ("flare", "chain", "split_cheeks"):
+                p.pop(k_, None)
+        elif kind == "horn":
+            # a conical horn: mr 4 widening slowly to its base, optionally ribbed (back-loop rounds), a soft bend
+            hm = _head_max(out)
+            M = int(p.get("max") or max(8, round(HORN_MAX_REL * hm / 2.0) * 2))
+            if "rounds" not in p:
+                p["rounds"] = horn_rounds(M, p.get("length"), bool(p.get("ribbed")))
+                p.setdefault("soft", "horn")
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "firm")
+            from .rounds import expand as _exp
+            nr = len(_exp(p["rounds"]))
+            bd = p.get("bend", 18)
+            if isinstance(bd, (int, float)) and not isinstance(bd, bool):
+                if float(bd) > 0:
+                    p["bend"] = {"deg": float(bd), "at": round(nr * 0.55, 1), "over": max(2, nr // 2),
+                                 "toward": [0.35, 0.0, -1.0]}
+                else:
+                    p.pop("bend", None)
+            horn_parts[p["id"]] = float(p.get("splay", HORN_SPLAY_DEG))
+        elif kind == "spine_spikes":
+            pass                                   # (its runs were expanded above)
         elif kind == "ear":
             ek = p.get("kind", "round")
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
-            p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length")))
+            p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length"),
+                                              int(np.ceil(LOP_REACH * _head_rounds(out))) if ek == "lop" else 0))
             p.setdefault("end", "open")
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
             # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
-            is_hang = ek == "lop" or (ek in ("long", "floppy") and bool(p.get("hang")))
-            p.setdefault("stuff", "light" if is_hang else "none")
+            is_hang = ek in ("lop", "flop_triangle") or (ek in ("long", "floppy") and bool(p.get("hang")))
+            p.setdefault("stuff", "light" if ((is_hang and ek != "flop_triangle") or ek == "upright") else "none")
             key, amount = EAR_PRESS[ek]
             if "spoon" not in p and "dish" not in p:
                 p[key] = amount
+            if ek == "upright":
+                p.setdefault("cup", 0.78)              # (base corners folded forward: a deep ear with a rolled rim)
+                p.setdefault("soft", "ear")
+                upright_parts.add(p["id"])
             if p.get("inner"):
                 # the inside of the ear in its own colour, shaped like the ear (toy.py _inner_mask); a coloured
                 # inside reads as a hollow only when the spoon is pressed deeper (blind look 2026-10-07: 0.55)
@@ -189,23 +2107,424 @@ def expand(spec):
                     b["toward"] = list(HANG_BEND["toward"])
                     if ek == "floppy":
                         b["relax_mm"] = 6.0
+                    if ek == "flop_triangle":
+                        # (folds over at the seam: a crease, the flap flat against the cheek - its inside hidden)
+                        b = dict(FLOP_BEND, toward=list(FLOP_BEND["toward"]))
+                        b["at"] = len(_exp(p["rounds"]))
+                        flop_parts.add(p["id"])
+                    if ek == "lop":
+                        # falls along the skull from the seam (no coat-hanger arch); with a coloured inside the ear
+                        # turns half way below the seam: the inside still shows in front, but its width no longer
+                        # stands across the head (which held a fully untwisted ear a half-width off the cheek)
+                        b["relax_mm"] = LOP_RELAX_MM
+                        b["snug"] = True
+                        lop_parts.add(p["id"])
+                        if p.get("inner"):
+                            b["twist"] = LOP_INNER_TWIST
                     p["bend"] = b
             if p.get("dish"):
                 from .rounds import counts
                 c = counts(p["rounds"])
                 R = (c.index(max(c)) + 1) * float(out.get("yarn", {}).get("round_mm", 3.6))
                 dish_parts[p["id"]] = round(0.55 * R, 1)     # half the lower rim sunk into the head, as sewn
+        elif kind == "beanie":
+            M = int(p.get("max") or (_head_max(out) + 6))
+            cuff = int(p.get("cuff", 2))
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            fit = _beanie_fit(out, entry, M, cuff)
+            ev, fitted = None, False
+            if fit is not None:
+                M, ev, cuff = fit
+            M = _mult(int(round(M * _size_key(p))), 6, 36)
+            if p.get("depth") and "rounds" not in p:
+                # `depth` (mm): how far the hat comes down, from the top of its crown to its lower edge with the
+                # cuff folded, measured straight down - as many wall rounds as that takes (the fit above only keeps
+                # it off the brows)
+                y = out.get("yarn", {})
+                hs, ws = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+                want = float(np.clip(float(p["depth"]), *BEANIE_DEPTH_MM))
+                # ... on the forehead; `depth_back` (mm): on the nape - a hat worn back comes down further there,
+                # its axis leaning. The hat is as wide as the head under its edge (`max` when that is more): a
+                # narrower one stops on the skull's shoulders and hovers over the crown
+                worn = beanie_worn(out, entry, want, p.get("depth_back"))
+                if worn is not None:
+                    # (`max` is honoured up to one size looser: wider still, the hat is a lid standing off the head)
+                    M = max(worn["max"], min(int(p.get("max") or 0), worn["max"] + BEANIE_LOOSE))
+                    if worn["dir"] is not None:
+                        M += BEANIE_LOOSE          # (a leaning hat's rim passes the head's widest side)
+                    M = _mult(int(round(M * _size_key(p))), 6, 36)
+                    want = float(np.clip(worn["depth"], *BEANIE_DEPTH_MM))
+                    if entry is not None:
+                        # (a level hat goes straight down: the default slight lean of a worn piece would tip it)
+                        entry["dir"] = worn["dir"] if worn["dir"] is not None else [0.0, -1.0, 0.0]
+                        if (entry.get("at") or {}).get("round") in (1, 1.0, "start"):
+                            # (centred on the crown's pole: at round 1 the hat stood half a round off the head's
+                            # axis - tight on one side, off the head on the other - and a leaning hat turns about
+                            # the head's middle only from there)
+                            entry["at"] = {"round": "start"}
+                    p["rounds"] = beanie_fit_rounds(worn, M, want, y, cuff=cuff,
+                                                    fold=bool(p.get("fold", True)) and cuff > 0)
+                    fitted = True
+                    if bool(p.get("fold", True)) and cuff > 0:
+                        p["fold"] = cuff
+                        p.setdefault("notes", f"Turn the last {cuff} rounds of the ribbing up to the outside: "
+                                              "a folded cuff.")
+                else:
+                    ev = next((k for k in range(0, 15)
+                               if body_profile(beanie_rounds(M, cuff=cuff, even=k), hs, ws)[-1] >= want - 0.5 * hs), 14)
+            lid = None if fitted else _beanie_lid(p.get("rounds"))
+            if lid is not None and p.get("fold", True):
+                # written out as a flat lid on a cylinder (every increase in consecutive rounds, a wall, a cuff): the
+                # same girth and depth as a dome with a folded cuff - a lid's crown is a disc, its cuff a tall band
+                M, wall, cuff = lid
+                top = max(24, _mult(int(round(BEANIE_DOME_FROM * M)), 6, 24))
+                ev = max(0, wall - (M - top) // 6)
+                del p["rounds"]
+            # (the cuff is folded up - worked twice as long, the lower half turned to the outside - unless
+            # `fold: false`; rounds written by hand keep what they say)
+            fold = bool(p.get("fold", True)) and cuff > 0 and "rounds" not in p
+            p.setdefault("rounds", beanie_rounds(M, cuff=cuff, even=ev, fold=fold))
+            if fold:
+                p["fold"] = cuff
+                p.setdefault("notes", f"Turn the last {cuff} rounds of the ribbing up to the outside: a folded cuff.")
+            elif not fitted:
+                p.pop("fold", None)
+            pom = p.get("pompom")
+            if pom:
+                # a yarn pompom tied on the crown (face item: wound, tied, cut and trimmed - a fluffy ball, not a
+                # crocheted bobble disc), BEANIE_POMPOM_REL of the hat's width unless a size in mm is given
+                from .rounds import counts as _cnt
+                y = out.get("yarn", {})
+                wide = max(_cnt(p["rounds"])) * float(y.get("stitch_mm", 4.0)) / np.pi
+                D = round(BEANIE_POMPOM_REL * wide) if isinstance(pom, bool) else max(float(pom), round(BEANIE_POMPOM_MIN * wide))
+                existing = {f.get("id") for f in out.get("face", [])}
+                if f"{p['id']}_pompom" not in existing:
+                    out.setdefault("face", []).append({"id": f"{p['id']}_pompom", "type": "pompom", "on": p["id"],
+                                                       "at": {"round": 1, "az": 0}, "size_mm": D,
+                                                       "colour": p.get("pompom_colour", p.get("colour", "black"))})
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            worn_parts.add(p["id"])
+        elif kind in ("skirt", "dress"):
+            w = int(p.get("waist", 36))
+            h = int(p.get("hem", max(w + 24, 72)))
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True))))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            par = next((q for q in parts if entry is not None and q.get("id") == entry.get("on")), None)
+            if entry is not None and par is not None and "rounds" in par and \
+                    not isinstance((entry.get("at") or {}).get("round"), (int, float)):
+                # no waist round given: the skirt goes round the waist (about half way up the body), never so low
+                # that the bell sits on the floor like a lampshade over the legs
+                entry["at"] = dict(entry.get("at") or {}, round=skirt_waist_round(
+                    par["rounds"], p["rounds"], out.get("yarn", {}), float(p.get("waist_frac", 0.52))))
+        elif kind == "pinafore":
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset pinafore has no assembly entry")
+            w, h, min_rel, even, bodice, b_entry, face = pinafore(p, entry, out)
+            p.setdefault("rounds", skirt_rounds(w, h, bool(p.get("ruffle", True)), min_rel, even, bell=True))
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+            if not any(q.get("id") == bodice["id"] for q in parts):
+                new_parts.append(bodice)
+                new_entries.append((entry, b_entry))
+                existing = {f.get("id") for f in out.get("face", [])}
+                out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
+        elif kind == "bow":
+            if p.get("flat") is True or "flat" in p and isinstance(p["flat"], dict):
+                # the old flat bow (turned rows pinched in the middle), only when asked for
+                if p.get("flat") is True:
+                    p["flat"] = {"width_st": max(6, int(p.get("width", 9))), "rows": max(3, int(p.get("rows", 5)))}
+                p.setdefault("pinch", float(p.get("pinch", 0.72)))
+                flat_bows.add(p["id"])
+            else:
+                # a puffy 3D bow: one closed tube with a pinched middle (two stuffed loops + a knot), pressed
+                # flat front to back, sewn on by its knot with its loops lying across the head (entry `across`)
+                # (at least BOW_MIN_MAX stitches round: a thinner tube reads as a sausage, not as two loops)
+                hm = _head_max(out)
+                M = max(BOW_MIN_MAX, _mult(float(p.get("max") or BOW_MAX_REL * hm) * _size_key(p), 6, BOW_MIN_MAX))
+                # the whole bow spans at most BOW_SPAN_REL of the head's width: longer straight loops are cut back
+                y = out.get("yarn", {})
+                span = BOW_SPAN_REL * _size_key(p) * hm * float(y.get("stitch_mm", 4.0)) / np.pi
+                loop = max(0, int(p.get("loop", 1)))
+                knot = int(p.get("knot", max(6, M // 3)))
+                while loop > 0 and len(bow_rounds(M, loop, knot)) * float(y.get("round_mm", 3.6)) > span:
+                    loop -= 1
+                p.setdefault("rounds", bow_rounds(M, loop, knot))
+                p.setdefault("end", "closed")
+                p.setdefault("stuff", "light")
+                p.setdefault("flatten", BOW_FLATTEN)
+                bow_parts.add(p["id"])
+        elif kind == "bandana":
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset bandana has no assembly entry")
+            band, extra = bandana(p, entry, out)
+            p.setdefault("rounds", band)
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            p.setdefault("name_en", "Bandana neckband")
+            p.setdefault("name_ru", "Обхват банданы")
+            around_parts.add(p["id"])
+            have = {q.get("id") for q in parts}
+            for q, qe in extra:
+                if q is None:                       # (the second tie end: the same piece sewn on again)
+                    new_entries.append((None, qe))
+                elif q["id"] not in have:
+                    new_parts.append(q)
+                    new_entries.append((None, qe))
+        elif kind == "scarf":
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset scarf has no assembly entry")
+            band, band_cols, extra, face = scarf(p, entry, out)
+            p.setdefault("rounds", band)
+            if band_cols and "colours" not in p:
+                p["colours"] = band_cols
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            p.setdefault("name_en", "Scarf")
+            p.setdefault("name_ru", "Шарф")
+            entry.setdefault("around", True)
+            around_parts.add(p["id"])
+            have = {q.get("id") for q in parts}
+            for q, qe in extra:
+                if q["id"] not in have:
+                    new_parts.append(q)
+                    new_entries.append((None, qe))
+            existing = {f.get("id") for f in out.get("face", [])}
+            out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
+        elif kind == "collar":
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            root_ = next((e for e in out.get("assembly", []) if "on" not in e), {})
+            if entry is not None and entry.get("on") == root_.get("part") and \
+                    abs(float((root_.get("axis") or [0, 1, 0])[1])) < 0.6:
+                # (a collar on a lying body goes round the head's base, as a bandana's band: round the chest end it
+                # hung like a hoop across the body)
+                _neck_band(p, entry, out)
+            ring_n = _mult(int(p.get("ring", 36)), 2, 18)
+            rows_n = max(1, int(p.get("rows", 3)))
+            if p.get("rib", True):
+                p.setdefault("rounds", [f"ring {ring_n}", f"rib {ring_n} x{rows_n}"])
+            else:
+                p.setdefault("rounds", [f"ring {ring_n}", f"even {rows_n}"])
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            around_parts.add(p["id"])
+            if p.get("charm") and entry is not None:
+                # a bell / heart / tag hung at the front (az 0) from the collar's lower edge, outside the neck
+                cq = charm(p["id"], p["charm"], out, p.get("colour", "red"))
+                if not any(q.get("id") == cq["id"] for q in parts):
+                    new_parts.append(cq)
+                    new_entries.append((None, charm_entry(cq, entry.get("name", p["id"]),
+                                                          len(expand_rounds(p["rounds"])))))
+        elif kind in GARMENT_KINDS:
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset {kind} has no assembly entry")
+            g_rounds, g_zones, extra, face, gkeys = garment(p, entry, out, kind)
+            p.setdefault("rounds", g_rounds)
+            if g_zones:
+                p["colours"] = g_zones + list(p.get("colours") or [])
+            if gkeys.get("opening"):
+                p.setdefault("opening", gkeys["opening"])
+                if abs(float(gkeys["_dir"][1])) < 0.6:
+                    entry.setdefault("roll", 180)       # (a lying body's coat opens under the belly)
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "none")
+            p.setdefault("name_en", kind.capitalize())
+            p.setdefault("name_ru", {"sweater": "Свитер", "hoodie": "Худи", "vest": "Жилет"}[kind])
+            p.setdefault("layer", "clothing")
+            entry.setdefault("around", True)
+            entry.setdefault("dir", gkeys["_dir"])
+            entry["at"] = dict(entry.get("at") or {}, round=gkeys["_hem"])
+            around_parts.add(p["id"])
+            have = {q.get("id") for q in parts} | {q.get("id") for q in new_parts}
+            for q, qe in extra:
+                if q is not None and q["id"] not in have:
+                    new_parts.append(q)
+                    have.add(q["id"])
+                new_entries.append((None, qe))
+            existing = {f.get("id") for f in out.get("face", [])}
+            out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
+        elif kind == "foot":
+            # a plump paddle foot (penguin, duck, chick): an oval cup worked from a magic ring to FOOT_REL of the
+            # body's widest round, a few straight rounds, a round of decreases, lightly stuffed and pressed half
+            # flat - a soft cushion the toy stands on, not two layers of fabric pressed into a sliver
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            par = next((q for q in parts if entry is not None and q.get("id") == entry.get("on")), None)
+            from .rounds import counts as _cnt
+            bm = max(_cnt(par["rounds"])) if par is not None and "rounds" in par else 48
+            M = _mult(int(p.get("max") or FOOT_REL * bm), 6, 12)
+            p.setdefault("rounds", ["mr 6", f"inc 6 to {M}", f"even {int(p.get('length', 3))}", f"dec 6 to {M - 6}"])
+            p.setdefault("end", "open")
+            p.setdefault("stuff", "light")
+            p.setdefault("flatten", 0.45)
+        elif kind == "dragon_wing":
+            # a bat / dragon wing (motif bat_wing): a fan of dc rows from the wing's joint, `fingers` hollow arches
+            # between pointed finger tips along its lower edge, one wedge left straight and sewn to the body; the
+            # arm (body to joint) reaches WING_REL of the body's radius (`rows` is the most it has)
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            par = next((q for q in parts if entry is not None and q.get("id") == entry.get("on")), None)
+            y = out.get("yarn", {})
+            Hd = 2.0 * float(y.get("round_mm", 3.6))                     # a dc row
+            rows_n = max(3, int(p.get("rows", 6)))
+            if par is not None and "rounds" in par:
+                from .rounds import counts as _cnt
+                rb = max(_cnt(par["rounds"])) * float(y.get("stitch_mm", 4.0)) / (2 * np.pi)
+                rows_n = max(3, min(rows_n, int(round(WING_REL * _size_key(p) * rb / Hd))))
+            # (the membrane in the wing's colour; its arch row and the ribs - raised surface slip stitches from the
+            # joint to each finger tip, along the arm and along the leading edge - in the body's colour)
+            rib_col = p.get("rib_colour") or (par or {}).get("colour", "main")
+            fingers = int(np.clip(int(p.get("fingers", WING_FINGERS)), 2, 5))
+            p.setdefault("motif", {"kind": "bat_wing", "rows": rows_n, "fingers": fingers, "stitch": "dc",
+                                   "tall": "tr", "point": WING_POINT_CH})
+            if p["motif"].get("kind") == "bat_wing" and rib_col != p.get("colour"):
+                nr = int(p["motif"].get("rows", rows_n)) + 1
+                p.setdefault("colours", [{"rounds": [nr, nr], "colour": rib_col}])
+            p.setdefault("ribs", {"colour": rib_col, "edge": True, "arm": True})
+            wing_parts.add(p["id"])
+        elif kind == "bat_wing":
+            raise ValueError(f"part {p.get('id')}: the preset is called dragon_wing (its motif is bat_wing)")
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, sweater, hoodie, vest, dragon_wing, bow, foot, horn, muzzle, spine_spikes)")
         for k in PRESET_KEYS:
+            if k == "pinch" and "flat" in p:
+                continue
             p.pop(k, None)
+    for p in list(parts):
+        if p.get("preset") in keep and p.get("preset"):
+            continue
+        if p.get("toes"):
+            _toes(p, out, new_parts, new_entries, out.setdefault("face", []))
+        if p.get("tip"):
+            _tail_tip(p, out, new_parts, new_entries, out.setdefault("face", []))
+    if not out.get("face") and "face" not in spec:
+        out.pop("face", None)
+    parts.extend(new_parts)
+    for after, b_entry in new_entries:
+        asm = out["assembly"]
+        if after is None:
+            asm.append(b_entry)                        # (bandana bib and tie: after everything they lie on)
+            continue
+        asm.insert(asm.index(after), b_entry)          # the bodice is listed (and placed) before its skirt
+        around_parts.add(b_entry["part"])
     for e in out.get("assembly", []):
-        if e.get("part") in hang_parts and not e.get("applique"):
-            e.setdefault("dir", list(HANG_DIR))
+        if e.get("part") in flop_parts and not e.get("applique"):
+            # (sewn standing out and up from the temple: it folds down from there; the hanging-ear rule below
+            # would turn that dir straight down)
+            if not isinstance(e.get("at"), dict) or "round" not in e["at"]:
+                e["at"] = {"round": round(FLOP_AT[0] * _head_rounds(out), 1), "az": FLOP_AT[1], **(e.get("at") or {})}
+            e.setdefault("dir", list(FLOP_DIR))
+            e.setdefault("front", [0.2, 0.1, 1.0])
+            e.setdefault("sink", 1.2)
+        if e.get("part") in hang_parts and e.get("part") not in flop_parts and not e.get("applique"):
+            dv = e.get("dir")
+            if isinstance(dv, (list, tuple)) and len(dv) == 3:
+                n = float(np.linalg.norm(dv)) or 1.0
+                lop = e.get("part") in lop_parts
+                if dv[1] / n > (LOP_DIR_MIN_DOWN if lop else -0.25):
+                    # a stale dir from an upright/sideways ear (or a guess): a hanging ear is sewn pointing out and
+                    # down from the head; pointing up or straight out it stands off like a wing before it can fall
+                    # (a lop ear: anything more than ~32 deg off straight down, e.g. [0.85, -0.35, 0])
+                    hd = LOP_DIR if lop else HANG_DIR
+                    sx = 1.0 if float(dv[0]) >= 0 else -1.0
+                    e["dir"] = [sx * hd[0], hd[1], hd[2]]
+            e.setdefault("dir", list(LOP_DIR if e.get("part") in lop_parts else HANG_DIR))
             e.setdefault("front", [0, -1, 0.45])
-            e.setdefault("sink", 2.0)
+            e.setdefault("sink", 1.5)
         if e.get("part") in dish_parts and not e.get("applique"):
             e.setdefault("attach", "edge")
             e.setdefault("face", [0.1, 0.25, 1.0])
             e.setdefault("sink", dish_parts[e["part"]])
+        if e.get("part") in worn_parts:
+            e.setdefault("wear", True)
+            e.setdefault("pad", 1.2)
+            e.setdefault("dir", list(BEANIE_DIR))
+        if e.get("part") in around_parts:
+            e.setdefault("around", True)
+            e.setdefault("dir", [0, -1, 0])
+        if e.get("part") in wing_parts:
+            # on the upper back behind the shoulder, swept BACK and out: seen from the side the wing runs cleanly
+            # back along the back/haunch (clear of any bandana/shoulder), and from front & back the leading edge
+            # rises gently to the wrist joint and arches outward & downward like a cute baby bat cape
+            at = e.get("at") if isinstance(e.get("at"), dict) else {}
+            az = at.get("az", e.pop("az", None))
+            root_e = next((x for x in out.get("assembly", []) if "on" not in x), {})
+            par_e = next((x for x in out.get("assembly", []) if x.get("part") == e.get("on")), root_e)
+            par_axis = par_e.get("axis") or [0, 1, 0]
+            tilted_body = abs(float(par_axis[1])) < 0.72
+            if tilted_body:
+                # on a horizontal/crouching body az=0 is the TOP spine and az=180 is the BELLY:
+                # upper-back shoulder blades sit near az~52, never az=136 (that's the underbelly!)
+                moved_az = az is None
+                if moved_az:
+                    at = dict(at, az=52.0)
+                    e["at"] = at
+            else:
+                moved_az = az is None or (abs(float(az)) < WING_AZ_MIN and "dir" not in e and "face" not in e)
+                if moved_az:
+                    at = dict(at, az=float(WING_AZ) * (-1 if az is not None and float(az) < 0 else 1))
+                    e["at"] = at
+            if "round" not in at:
+                par = next((q for q in parts if q.get("id") == e.get("on")), None)
+                if par is not None and "rounds" in par:
+                    from .rounds import expand as _exp
+                    e["at"] = dict(at, round=round(WING_ROUND_FRAC * len(_exp(par["rounds"])), 1))
+            sw = np.radians(float(e.pop("sweep", WING_SWEEP_DEG)))
+            ri = np.radians(float(e.pop("rise", WING_RISE_DEG)))
+            sx = -1.0 if float((e.get("at") or {}).get("az", WING_AZ)) < 0 else 1.0
+            u = np.array([sx * np.cos(sw), 0.0, -np.sin(sw)])
+            def_dir = [round(float(v), 3) for v in np.cos(ri) * u + np.sin(ri) * np.array([0, 1.0, 0])]
+            def_face = [round(float(sx * np.sin(sw)), 3), 0.0, round(float(np.cos(sw)), 3)]
+            if moved_az and "dir" in e:
+                # stale shoulder-wing dir pointing sideways/forward: sweep it cleanly backward
+                dv = np.asarray(e["dir"], float)
+                dn = float(np.linalg.norm(dv)) or 1.0
+                if dv[2] / dn > -0.25:
+                    e["dir"] = def_dir
+            e.setdefault("attach", "edge")
+            e.setdefault("dir", def_dir)
+            # front faces forward-outward (+Z side): with bat_wing's clockwise fan, local +Y (the fingers) hangs down
+            e.setdefault("face", def_face)
+            # guard: never let a custom face flip a bat_wing upside-down (fingers pointing up toward ears!)
+            dv = np.asarray(e["dir"], float); fv = np.asarray(e["face"], float)
+            if float(np.cross(-fv, dv)[1]) > 0.05:
+                e["face"] = [round(float(-v), 3) for v in fv]
+            e.setdefault("sink", 1.5)
+        if e.get("part") in folded_parts and not e.get("applique"):
+            # sewn by its pinched base on the side of the head, standing out and up, the hollow open to the front
+            if not isinstance(e.get("at"), dict) or "round" not in e["at"]:
+                e["at"] = {"round": round(FOLDED_EAR_AT[0] * _head_rounds(out), 1), "az": FOLDED_EAR_AT[1],
+                           **(e.get("at") or {})}
+            e.setdefault("attach", "edge")
+            e.setdefault("dir", [0.86, 0.5, -0.05])
+            e.setdefault("face", [0.3, -0.12, 1.0])
+            e.setdefault("sink", 2.2)
+        if e.get("part") in horn_parts:
+            sp = np.radians(horn_parts[e["part"]])
+            if not isinstance(e.get("at"), dict) or "round" not in e["at"]:
+                e["at"] = {"round": round(HORN_AT[0] * _head_rounds(out), 1), "az": HORN_AT[1], **(e.get("at") or {})}
+            e.setdefault("dir", [round(float(np.sin(sp)), 3), round(float(np.cos(sp)), 3), -0.15])
+            e.setdefault("seat", "curve")
+        if e.get("part") in upright_parts:
+            e.setdefault("seat", "curve")
+            e.setdefault("sink", 2.5)
+        if e.get("part") in muzzle_parts:
+            e.setdefault("seat", "curve")
+            e.setdefault("dir", [0, 0.05, 1])
+        if e.get("part") in flat_bows:
+            e.setdefault("conform", True)
+            e.setdefault("lift", 1.0)
+        if e.get("part") in bow_parts:
+            e.setdefault("across", True)
+            if "dir" not in e and "face" not in e:
+                e["lie"] = True                    # (toy.py _place_across: off the crown it lies along the slope)
+            e.setdefault("dir", [1, 0, 0])
+            e.setdefault("face", [0, 0, 1])
+            e.setdefault("sink", 1.2)
     return out

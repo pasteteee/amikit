@@ -125,6 +125,37 @@ def scale_steps(steps, factor):
     return out
 
 
+def _reset_stale_placement(new, ops):
+    """A part turned into a hanging ear by this edit (`preset`/`kind`/`hang` set) gets its assembly entries' old
+    `dir`/`front` dropped, so the hanging defaults (presets.HANG_DIR) apply instead of an upright ear's direction
+    that keeps it standing out like a wing. A `dir`/`front` set by the same edit is kept."""
+    from .presets import HANG_DIR
+    changed, explicit = set(), set()
+    for op in ops:
+        path = op.get("path", "") or ""
+        segs = path.split(".")
+        if op.get("op") == "set" and len(segs) == 3 and segs[0] == "parts" and segs[2] in ("preset", "kind", "hang"):
+            changed.add(segs[1])
+        elif op.get("op") == "set" and len(segs) == 2 and segs[0] == "parts" and isinstance(op.get("value"), dict)                 and ("preset" in op["value"] or op["value"].get("hang")):
+            changed.add(segs[1])
+        if len(segs) == 3 and segs[0] == "assembly" and segs[2] in ("dir", "front"):
+            explicit.add((segs[1], segs[2]))
+    for pid in changed:
+        part = next((p for p in new.get("parts", []) if p.get("id") == pid), None)
+        if part is None:
+            continue
+        hanging = bool(part.get("hang")) or part.get("kind") == "lop"
+        if not hanging:
+            continue
+        for e in new.get("assembly", []):
+            if e.get("part") != pid or e.get("applique"):
+                continue
+            name = e.get("name", e.get("part"))
+            for k in ("dir", "front"):
+                if (name, k) not in explicit and (pid, k) not in explicit:
+                    e.pop(k, None)
+
+
 def apply(spec, ops, validate=True):
     """Apply ops to a copy of spec. Returns (new_spec, report). Raises EditError on failure."""
     new = _ensure_ids(copy.deepcopy(spec))
@@ -135,6 +166,15 @@ def apply(spec, ops, validate=True):
             if kind == "set":
                 obj, key = _resolve(new, op["path"])
                 obj[key] = op["value"]
+                # Setting a preset on an existing part via edit_toy must replace stale geometry from the previous
+                # rounds/motif/flat so presets.expand() actually generates the new construction.
+                if op["path"].startswith("parts."):
+                    segs = op["path"].split(".")
+                    if len(segs) == 3 and segs[2] == "preset" and isinstance(obj, dict):
+                        for stale in ("rounds", "bend", "spoon", "dish", "motif", "flat", "pinch"):
+                            obj.pop(stale, None)
+                    elif len(segs) == 2 and isinstance(op["value"], dict) and "preset" in op["value"]:
+                        pass  # full replacement already carries only the new keys
             elif kind == "add":
                 obj, key = _resolve(new, op["path"])
                 obj[key].append(op["value"])
@@ -165,6 +205,11 @@ def apply(spec, ops, validate=True):
                     del obj[key]
             elif kind == "scale_part":
                 from .rounds import counts
+                from .presets import resize_preset
+                if resize_preset(new, op["part"], float(op["factor"])):
+                    # (a toy-sized preset - beanie, bow, dragon_wing: its `size` key, its rounds come at the build)
+                    log.append(f"scale_part {op['part']}: preset size x{float(op['factor']):.2f}")
+                    continue
                 obj, key = _resolve(new, f"parts.{op['part']}.rounds")
                 n_old = len(counts(obj[key]))
                 obj[key] = scale_steps(obj[key], float(op["factor"]))
@@ -178,6 +223,13 @@ def apply(spec, ops, validate=True):
                     if "ellipse" in z:
                         (rc, ac), (rr, ar) = z["ellipse"]["center"], z["ellipse"]["radii"]
                         z["ellipse"] = {"center": [rc * k, ac], "radii": [rr * k, ar]}
+                    if isinstance(z.get("stripes"), dict):
+                        st = z["stripes"]
+                        if "rounds" in st:
+                            st["rounds"] = [max(1, int(round(r * k))) for r in st["rounds"]]
+                        st["every"] = max(1, int(round(int(st.get("every", 2)) * k)))
+                    if "spots" in z:
+                        z["spots"] = [[round(s[0] * k, 2), s[1], round(s[2] * k, 2), s[3]] for s in z["spots"]]
                 if isinstance(part.get("bend"), dict) and "at" in part["bend"]:
                     part["bend"]["at"] = round(part["bend"]["at"] * k, 1)
                 # things sewn to this piece keep their relative place (rounds renumbered)
@@ -214,6 +266,13 @@ def apply(spec, ops, validate=True):
             custom.prune(new)
         except ValueError as ex:
             raise EditError(str(ex)) from ex
+    _reset_stale_placement(new, ops)
+    from .presets import expand as _expand_presets, KEEP_PRESETS
+    if any(isinstance(p, dict) and ("preset" in p or p.get("hang")) for p in new.get("parts", [])):
+        try:
+            new = _expand_presets(new, keep=KEEP_PRESETS)
+        except ValueError as ex:
+            raise EditError(str(ex)) from ex
     report = {"log": log, "flags": []}
     if validate:
         from .toy import Toy
@@ -228,11 +287,18 @@ def apply(spec, ops, validate=True):
 def summary(spec):
     """Compact human/LLM-readable summary of a spec (what can be addressed by edits)."""
     from .rounds import counts
-    from .presets import expand as expand_presets
-    spec = expand_presets(spec)
+    from .presets import expand as expand_presets, KEEP_PRESETS
+    spec = expand_presets(spec, keep=KEEP_PRESETS)
     lines = [f"toy {spec.get('name')}: {spec.get('title', '')}"]
     lines.append("colours: " + ", ".join(f"{k}={v}" for k, v in spec.get("colours", {}).items()))
     for p in spec["parts"]:
+        if "rounds" not in p and p.get("preset"):
+            # a composite or toy-sized preset: its rounds are made for the toy as it is when it is built
+            keys = ", ".join(f"{k}={p[k]}" for k in p if k not in ("id", "preset", "colour", "layer", "name_en",
+                                                                    "name_ru", "group"))
+            lines.append(f"part {p['id']}: preset {p['preset']} (sized for the toy at build; change it through its "
+                         f"own keys){', ' + keys if keys else ''}, colour={p.get('colour')}")
+            continue
         if "rounds" not in p:
             kind = "chain cord" if "cord" in p else ("worked flat in rows" if "flat" in p else "no rounds")
             lines.append(f"part {p['id']}: {kind} {p.get('cord') or p.get('flat') or ''}, colour={p.get('colour')}")

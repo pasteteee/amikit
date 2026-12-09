@@ -83,7 +83,8 @@ def compare(spec_a, spec_b):
         d = np.concatenate([d1, d2])
         if Va.shape == Vb.shape:
             row["index_max_mm"] = round(float(np.linalg.norm(Va - Vb, axis=1).max()), 2)
-        cdiff = np.abs(ma[na]["C"] - mb[nb]["C"][i1]).max(1) > 0.08
+        # (the yarn's own colours: the contact shade baked at a seam moves with sub-mm shifts of the neighbours)
+        cdiff = np.abs(ma[na].get("C0", ma[na]["C"]) - mb[nb].get("C0", mb[nb]["C"])[i1]).max(1) > 0.08
         if cdiff.mean() > 0.05:            # (boundary vertices move with sub-mm geometry shifts)
             row["colour_area"] = round(float(cdiff.mean()), 3)
             res["colours_ok"] = False

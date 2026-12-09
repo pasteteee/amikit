@@ -18,6 +18,7 @@ from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
+SPOON_CURL_DEG = 110.0  # a `curl: 1` ear's side edges turn this far forward: past square, rolled in (its section a U)
 SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
 
 
@@ -49,6 +50,30 @@ def stitch_height(fu, fv):
 def _smoothstep(x):
     x = np.clip(x, 0.0, 1.0)
     return x * x * (3 - 2 * x)
+
+
+# sculpt kinds that are stuffing volume (a cheek, a muzzle, a belly): never a narrow ridge
+SOFT_SCULPT = ("cheek", "cheeks", "muzzle", "snout", "belly", "jowl")
+SCULPT_MIN_ROUNDS_FRAC = 0.22      # a soft dome spans at least this share of the piece's rounds (half-height)
+SCULPT_MIN_AZ = 58.0               # ... and at least this many degrees round the piece (half-width)
+SCULPT_MAX_SLOPE = 0.30            # its height over its half-height along the piece (mm / mm): a gentle swell
+
+
+def sculpt_kernel(sc, n_rounds, round_mm):
+    """(round half-width, az half-width deg, height mm, soft) a sculpt zone is built with. A soft zone (`kind` cheek,
+    muzzle, belly...) is a broad low dome however it is written: half-widths of at least 22 % of the rounds and
+    58 degrees, and its height limited to 0.30 x its half-height (a cheek swells, it never makes a ridge or a
+    'diamond' corner); other kinds (an indent, an instep) keep the radii given."""
+    rad = sc.get("radii", [3.5, 38.0])
+    dr = max(float(rad[0]), 0.5)
+    da = max(float(rad[1]), 5.0)
+    mm = float(sc.get("mm", 0.0))
+    soft = str(sc.get("kind", "")).lower() in SOFT_SCULPT and mm > 0
+    if soft:
+        dr = max(dr, SCULPT_MIN_ROUNDS_FRAC * float(n_rounds))
+        da = max(da, SCULPT_MIN_AZ)
+        mm = min(mm, SCULPT_MAX_SLOPE * dr * float(round_mm))
+    return dr, da, mm, soft
 
 
 class PieceDef:
@@ -87,6 +112,16 @@ class PieceDef:
         # spoon 0..1: an unstuffed open cup pressed so its front wall nests in its back wall (a crocheted ear):
         # two fabric layers with a rounded fold at the sides, concave in front, convex behind; 0 = off
         self.spoon = float(d.get("spoon", 0.0)) if not self.closed else 0.0
+        # cup 0..1 (with spoon > 0): base corners pinched/curved forward so the ear forms a deep 3D cup with a
+        # thick rolled outer rim (amigurumi "cup technique")
+        self.cup = float(d.get("cup", 0.0)) if (not self.closed and self.spoon > 0) else 0.0
+        # curl 0..1 (with spoon > 0): the ear's side edges roll forward along its whole length - its section is a
+        # U, not a flat spoon: the front edges stand up as thick rolled rims round a deep hollow (a corgi's, a fox's
+        # ear). The fabric keeps its width (the section bends, nothing stretches): 1 = the edges turned
+        # SPOON_CURL_DEG forward
+        self.curl = float(np.clip(float(d.get("curl", 0.0)), 0.0, 1.0)) if (not self.closed and self.spoon > 0) else 0.0
+        # sculpt: localized amigurumi shaping domes/indents in (round, az), e.g. puffy cheeks, snout, foot instep
+        self.sculpt = list(d.get("sculpt") or [])
         # dish 0..1: an unstuffed cup pressed along its axis: the magic ring is the centre of a concave front face,
         # the rounds after the widest roll back into a thick rounded rim and a back layer (a round bear ear)
         self.dish = float(d.get("dish", 0.0))
@@ -231,7 +266,7 @@ class PieceDef:
 
     # ---- local surface ------------------------------------------------------------------------------------
     def local_points(self, t, th, bend_phi=0.0, bend_free_start=False, squash=None, squash_phi=0.0,
-                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False):
+                     squash_rounds=3.0, drape_table=None, drape_twist=None, bend_mirror=False, sculpt_sign=1.0):
         """Base surface (before relief) in the local frame; t, th arrays of the same shape.
 
         bend_phi: direction of the bend in the local xy plane (0 = toward local +x).
@@ -251,6 +286,8 @@ class PieceDef:
             x, y = self._spoon(r, th, t)
         else:
             x, y = self._section(r, th)
+            if self.sculpt:
+                x, y = self._apply_sculpt(x, y, t, th, sculpt_sign)
         # uniform flattening along local x (an unstuffed ear pressed flat)
         if self.flatten > 0 and self.spoon <= 0:
             x, y = self._press(x, y, self.flatten)
@@ -411,8 +448,64 @@ class PieceDef:
         x, y = _stadium_arr(g / 2, Ls, th)
         # _stadium puts th = 0 at the start of a straight side (x = +g/2, y = 0 .. L/2): centre front
         u = np.clip(y / np.maximum(W, 1e-6), -1.0, 1.0)
-        x = x - D * (1 - u * u) + D / 3.0                  # bowed back in the middle, centred on the axis
+        D_tot = D
+        if self.cup > 0:
+            tt = np.zeros_like(r) if t is None else np.asarray(t, float)
+            frac = np.clip(tt / max(float(self.N), 1.0), 0.0, 1.0)
+            env = np.sin(np.pi * frac ** 0.85)
+            # bounded extra concavity so the back wall never balloons out sideways in front view
+            D_tot = D + 0.20 * self.cup * W * env
+            # gently pinch the lower/base lateral corners inward like a base-folded crocheted ear
+            if self.curl <= 0:                              # (a rolled ear's edges are its rim: not pinched in)
+                y = y * (1.0 - 0.16 * self.cup * (frac ** 1.25) * (0.35 + 0.65 * u * u))
+        if self.curl > 0:
+            # the section's middle line bent into an arc of its own length (centre in front): each side turns
+            # forward by up to `Phi` at its edge; the two layers keep their distance across it
+            tt = np.zeros_like(r) if t is None else np.asarray(t, float)
+            frac = np.clip(tt / max(float(self.N), 1.0), 0.0, 1.0)
+            # (from the tip's first rounds - a round tube there - to the full roll by a third of the ear)
+            Phi = np.radians(SPOON_CURL_DEG) * self.curl * _smoothstep(frac / 0.33)
+            ys = np.clip(y, -W, W)
+            phi = Phi * ys / np.maximum(W, 1e-6)
+            Rr = np.where(Phi > 1e-6, W / np.maximum(Phi, 1e-6), 1e9)
+            xm = np.where(Phi > 1e-6, Rr * (1.0 - np.cos(phi)), 0.0)
+            ym = np.where(Phi > 1e-6, Rr * np.sin(phi), ys)
+            xo = x                                         # the layer's offset off the middle line (the roll is its sag)
+            x = xm + xo * np.cos(phi)
+            y = ym - xo * np.sin(phi) + (y - ys)
+            # (centred on the axis: the mean of the rim and the middle)
+            x = x - np.where(Phi > 1e-6, Rr * (1.0 - np.sin(Phi) / np.maximum(Phi, 1e-6)), 0.0)
+            return x, y
+        x = x - D_tot * (1 - u * u) + D_tot / 3.0           # bowed back in the middle, centred on the axis
         return x, y
+
+    def _apply_sculpt(self, x, y, t, th, sign=1.0):
+        """Localized amigurumi shaping (puffy cheeks, subtle snout, instep, indents) in local (round, az)."""
+        az = (np.degrees(th) * sign + 180.0) % 360.0 - 180.0
+        delta = np.zeros_like(x, dtype=float)
+        for sc in self.sculpt:
+            if not isinstance(sc, dict):
+                continue
+            at = sc.get("at") or {}
+            r0 = float(at.get("round", self.N / 2.0)) - 0.5
+            a0 = float(at.get("az", 0.0))
+            dr, da, mm, soft = sculpt_kernel(sc, self.N, self.h)
+            if abs(mm) < 1e-6:
+                continue
+            targets = (a0, -a0) if (sc.get("mirror") and abs(a0) > 1e-3) else (a0,)
+            for ta in targets:
+                daz = (az - ta + 180.0) % 360.0 - 180.0
+                u2 = ((t - r0) / dr) ** 2 + (daz / da) ** 2
+                if soft:
+                    # a broad plush dome, curvature-continuous at its rim (no crease where it meets the head)
+                    w = np.where(u2 < 1.0, (1.0 - np.minimum(u2, 1.0)) ** 3, 0.0)
+                else:
+                    w = np.where(u2 < 1.0, 0.5 * (1.0 + np.cos(np.pi * np.sqrt(np.minimum(u2, 1.0)))), 0.0)
+                delta = delta + mm * w
+        rr = np.hypot(x, y)
+        pole = _smoothstep(rr / max(1.2 * self.w, 1e-6))
+        scale = np.maximum(0.18, (rr + delta * pole) / np.maximum(rr, 1e-6))
+        return x * scale, y * scale
 
     def spoon_dims_from_r(self, r, gap=None):
         r = np.asarray(r, float)

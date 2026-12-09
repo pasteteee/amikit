@@ -53,10 +53,17 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         seg_len = np.concatenate([seg_len, [max(r_rest[-2], 0.3 * h) * 0.9]])
     M = len(r_rest) - 1
     bend_w = np.ones(M + 1)
-    if loops:
+    flat_base_end = 0
+    # (three or more back-loop rounds are ribbing - rings of free front loops round a horn - not fold lines)
+    ribbing = bool(loops) and sum(1 for lp in loops if lp in ("blo", "flo")) >= 3
+    if loops and not ribbing:
         for i, lp in enumerate(loops):
             if lp in ("blo", "flo"):
                 bend_w[i] = 0.03                     # the fold sits at the bottom edge of the BLO round
+                if (lp == "blo" and flat_base_end == 0 and start in ("mr", "ch")
+                        and 2 <= i <= 6 and r_rest[i] > 1.2 * h and counts[i - 1] >= counts[0] + 6):
+                    # an early BLO fold after an increasing disc is a flat standing sole/base (boot, cup, planter)
+                    flat_base_end = i
     # initial guess: rest radii, meridian steps from the arclength rule
     dr = np.diff(r_rest)
     dz = np.sqrt(np.maximum(seg_len ** 2 - dr ** 2, (0.35 * seg_len) ** 2))
@@ -102,6 +109,9 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         area = np.pi * r ** 2 + 2 * L * r
         vol = np.sum(dzz * (area[:, 1:] + area[:, :-1] + np.sqrt(area[:, 1:] * area[:, :-1] + 1e-12)) / 3.0, axis=1)
         e -= p * vol / w
+        if flat_base_end > 0:
+            # keep a BLO flat sole softly level at z ≈ 0 with a plush cushioned bevel (never a hockey puck or ball)
+            e += 4.5 * np.sum(fab_c[1:flat_base_end + 1] * (z[:, 1:flat_base_end + 1] / h) ** 2, axis=1)
         return e
 
     def fun_jac(x):
@@ -116,7 +126,8 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         return float(f[0]), (f[1:] - f[0]) / dx
 
     x0 = np.concatenate([r_rest[free_r], z0[1:]])
-    bounds = [(0.0, None)] * nr + [(None, None)] * M
+    # a flat sole stands on the plane through its centre: its rounds never sag below the start
+    bounds = [(0.0, None)] * nr + [(0.0, None) if i < flat_base_end else (None, None) for i in range(M)]
     res = minimize(fun_jac, x0, jac=True, method="L-BFGS-B", bounds=bounds,
                    options={"maxiter": 3000, "maxfun": 200000})
     r, z = unpack(res.x)

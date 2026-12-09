@@ -220,16 +220,29 @@ def _profile(c, k=25):
 
 def synthesize(profile, n, M, start=6, step=None):
     """Rounds of n stitch counts following a normalised shape profile at widest count M, written the way
-    designers write them: growth in +start steps, plateaus kept flat, gentle decreases, every step valid."""
+    designers write them: growth in +start steps, plateaus kept flat, gentle decreases, every step valid.
+
+    A round grows by ONE designer step at most (+6, or +2/+3 for cones): a +12 round crowds twice the
+    increases into one row and stretches the fabric into a ruffle or a sharp shelf. When one step a round cannot
+    reach M within n rounds, the piece gets the extra growing rounds it needs (a wider piece is a longer one)."""
+    step = step or start
+    out = _synth(profile, n, M, start, step)
+    for extra in range(1, 13):
+        if max(out) >= M or max(profile) < 0.999:
+            break
+        out = _synth(profile, n + extra, M, start, step)
+    return out
+
+
+def _synth(profile, n, M, start, step):
     x = (np.arange(n) + 0.5) / n
     want = np.interp(x, np.linspace(0, 1, len(profile)), profile) * M
-    step = step or start
     out = [start]
     for i in range(1, n):
         prev = out[-1]
         w = want[i]
-        if w > prev + 0.5 * step:                        # growing: whole designer steps (+6, or +2/+3 for cones)
-            nxt = min(prev + step * max(1, int(round((w - prev) / step))), 2 * prev)
+        if w > prev + 0.5 * step:                        # growing: one designer step (+6, or +2/+3 for cones)
+            nxt = min(prev + step, 2 * prev)
         elif abs(w - prev) <= max(1.5, 0.07 * M):        # plateau: keep the count
             nxt = prev
         elif w < prev:                                   # shrinking: designers take off 1-6 per round

@@ -55,14 +55,21 @@ ST_RU = {"sc": "сбн", "hdc": "пссн", "dc": "ссн", "tr": "сс2н", "sl
 TURN_CH = {"sc": 1, "hdc": 2, "dc": 3, "tr": 4}
 KIND_EN = {"triangle": "triangle", "leaf": "pointed leaf", "hexagon": "hexagon", "circle": "circle",
            "half_circle": "half circle", "crescent": "crescent", "heart": "heart", "mask": "two-lobed mask",
-           "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal"}
+           "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal",
+           "folded_leaf": "pointed leaf with a sc border, folded into a cup",
+           "bat_wing": "bat wing: a fan of rows with pointed fingers and hollow arches"}
 KIND_RU = {"triangle": "треугольник", "leaf": "заострённый листик", "hexagon": "шестиугольник", "circle": "круг",
            "half_circle": "полукруг", "crescent": "полумесяц", "heart": "сердечко", "mask": "маска из двух долей",
-           "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток"}
+           "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток",
+           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком",
+           "bat_wing": "крыло летучей мыши: веер рядов с острыми пальцами и вогнутыми арками"}
 KINDS = tuple(KIND_EN)
 EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask")
 MOTIF_KEYS = {"kind", "width", "ends", "every", "stitch", "chain", "tall", "tip", "rounds", "rows", "edging", "sew",
-              "point_up", "points", "length", "lobes", "stitches"}
+              "point_up", "points", "length", "lobes", "stitches",
+              "border", "fold", "cup", "layers", "fingers", "point"}
+ARCH_LADDER = ["sl", "sc", "hdc", "dc", "tr"]        # a bat wing's arches: tall at the fingers, low between them
+FOLD_RANGE = (0.4, 0.95)                             # a folded leaf's `fold` is kept within this
 LADDER = ["sc", "hdc", "dc", "tr"]
 FAN = {"sc": 3, "hdc": 4, "dc": 6, "tr": 7}          # tall stitches in the last chain: a rounded petal tip
 
@@ -253,6 +260,11 @@ PH = {
               "начиная с первого сс2н, вяжите только в столбики (не в цепочки по краям и не в воздушные петли)",
               r"starting with the first tr, work into the stitches only \(not into the ch-3 posts or the ch-1 "
               r"spaces\)"),
+    "post": ("ch {0} (the first post, not counted)", "{0} цеп. п. (вместо первого столбика, в счёт не входят)",
+             r"ch (\d+) \(the first post, not counted\)"),
+    "lead": ("starting at the leading edge (where the last row ended)",
+             "начиная от ведущей кромки (там, где закончился предыдущий ряд)",
+             r"starting at the leading edge \(where the last row ended\)"),
     "curve": ("along the curved edge only (not along the straight edge)",
               "только по закруглённому краю (не по прямому краю)",
               r"along the curved edge only \(not along the straight edge\)"),
@@ -352,6 +364,17 @@ def _graded(L, tall):
     return out
 
 
+def _teardrop(L, tall):
+    """Stitches along one side of a teardrop leaf, from its pointed tip to its base: sl st, sc, hdc ... rising to
+    `tall`, kept to the base, the last one a step lower (the widest part in the lower half, a sharp tip)."""
+    lad = ["sl", "sc", "hdc", "dc", "tr"]
+    top = lad.index(tall)
+    out = [lad[min(top, i)] for i in range(L)]
+    if L > top + 1:
+        out[-1] = lad[max(1, top - 1)]
+    return out
+
+
 def _edging_rows(prev_n, ed, label):
     kind = ed.get("kind", "shell")
     if kind == "shell":
@@ -435,6 +458,27 @@ def gen_rows(m):
         tc = TURN_CH[st]
         rows.append(row("row", [st] * W, pre=[("chain", (W + tc,)), ("hook", (tc + 1,))]))
         n = W; k = 1
+        depth = int(m["rows"]) if m.get("rows") is not None and ends == "both" else None
+        if depth is not None:
+            # `rows`: the triangle is this many rows deep, its foundation row and its last stitches worked together
+            # included. The decreases are spread evenly over the rows between: a row takes 0, 1 or 2 stitches off
+            # each end (a straight row, or sc2tog / sc3tog at both ends) - a shallow bib decreases faster than one
+            # stitch a row, a deep one has straight rows between
+            if depth < 2:
+                raise MotifError("triangle: rows >= 2")
+            D = max(0, math.ceil((W - 3) / 2))                  # stitches off each end before the last row
+            L = max(1, depth - 2, math.ceil(D / 2))
+            for q in range(L):
+                d = (q + 1) * D // L - q * D // L
+                if n <= 3:
+                    break
+                d = min(d, (n - 2) // 2)
+                ops = [st] * n if d == 0 else [f"tog:{st}:{d + 1}"] + [st] * (n - 2 * (d + 1)) + [f"tog:{st}:{d + 1}"]
+                rows.append(row("row", ops, pre=[("turn", (tc,))]))
+                n = rows[-1]["n"]
+            if n > 1:
+                rows.append(row("row", [f"tog:{st}:{n}"], pre=[("turn", (tc,))]))
+            return rows
         while n > 1:
             k += 1
             turn = [("turn", (tc,))]
@@ -487,6 +531,50 @@ def gen_rows(m):
         if m.get("edging"):
             rows.append(_edging_rows(rows[-1]["n"], m["edging"], "row"))
             rows[-1]["pre"] = [("turn", (1,))] + ([("curve", ())] if m["edging"].get("where") == "curve" else [])
+        return rows
+    if kind == "folded_leaf":
+        # a pointed leaf worked round a chain (graded stitches), then `border` rounds of sc all round it: the
+        # firm rim that becomes the rolled lip of a folded ear; a picot at the tip in the last round
+        N = int(m.get("chain", 9)); tall = m.get("tall", "dc"); B = int(m.get("border", 1))
+        if N < 5:
+            raise MotifError("folded_leaf: chain >= 5")
+        if tall not in LADDER or not 0 <= B <= 3:
+            raise MotifError("folded_leaf: tall is sc/hdc/dc/tr, border 0..3")
+        side = _teardrop(N - 2, tall)
+        a = side; b = side[::-1]
+        tipless = [] if B else ["picot"]
+        rows.append(row("round", a + ["inc:sc:3"] + b + tipless, pre=[("chain", (N,)), ("hook", (2,))],
+                        post=[("join", ())], segments=[a + ["inc:sc:3"], b + tipless], mid=[("other", ())],
+                        around_chain=N))
+        g = 3                                           # stitches round the base end
+        for k in range(B):
+            base = ["inc:sc:2"] + ["sc"] * (g - 2) + ["inc:sc:2"]
+            ops = ["sc"] * (N - 2) + base + ["sc"] * (N - 2) + (["picot"] if k == B - 1 else [])
+            rows.append(row("round", ops, post=[("join", ())], border=True))
+            g += 2
+        return rows
+    if kind == "bat_wing":
+        # a fan of turned rows from the wing's joint (a magic ring): `fingers` + 1 wedges, the increases stacked
+        # on the finger lines (r stitches per wedge in row r: with dc rows each wedge opens ~32 degrees, like a
+        # twelfth of a flat dc circle); the last row shapes the edge - slip stitches across the wedge sewn to the
+        # body, then per arch tall stitches at the fingers and low ones between them (a hollow arch), and a chain
+        # point worked back at every finger tip
+        R = int(m.get("rows", 4)); Fg = int(m.get("fingers", 3)); st = m.get("stitch", "dc")
+        tall = m.get("tall", "tr"); pk = int(m.get("point", 3))
+        if not (2 <= R <= 12 and 2 <= Fg <= 5 and st in ("hdc", "dc", "tr") and tall in LADDER and 2 <= pk <= 6):
+            raise MotifError("bat_wing: rows 2..12, fingers 2..5, stitch hdc/dc/tr, tall sc..tr, point 2..6")
+        tc = TURN_CH[st]
+        rows.append(row("row", [st] * (Fg + 1), pre=[("post", (tc,)), ("mr", ())], post=[("tight", ())]))
+        for r_ in range(2, R + 1):
+            rows.append(row("row", ([st] * (r_ - 2) + [f"inc:{st}:2"]) * (Fg + 1), pre=[("turn", (tc,))]))
+        top = ARCH_LADDER.index(tall)
+        arch = []
+        for j in range(R):
+            f = abs(2 * (j + 0.5) / R - 1.0) / (1.0 - 1.0 / R)   # 1 at the fingers, 0 in the middle of the arch
+            arch.append(ARCH_LADDER[int(round(top * f ** 1.25))])
+        pt = "pt:" + ".".join(LADDER[min(LADDER.index(st), i)] for i in range(pk - 1))
+        ops = ([pt] + arch) * Fg + ["sl"] * R             # (worked from the leading edge to the sewn wedge)
+        rows.append(row("row", ops, pre=[("turn", (1,)), ("lead", ())], arch=True))
         return rows
     if kind == "crescent":
         N = int(m.get("chain", 12)); tall = m.get("tall", "tr")
@@ -796,6 +884,111 @@ def layout(kind, m, rows, w, h):
         curves = [_Curve(s, base, True), _Curve(s, tops, True)]
         sew = {"base": ((0.5 * w - h, -0.6 * h), (0.5 * w - h, 0.6 * h), (1.0, 0.0))}
         return curves, [True], sew, (Lc / 2, 0.0)
+    if kind == "folded_leaf":
+        N = int(m.get("chain", 9)); r = rows[0]
+        Lc = (N - 1) * w
+        side = r["segments"][0][:-1]
+        L = len(side)
+        xs = [Lc - (p - 0.5) * w for p in range(1, L + 1)]          # chain positions from the tip
+        hs_ = np.array([HT[o] for o in side], float) * h
+        if L >= 3:                                                  # (the fabric evens the steps between stitches)
+            hs_[1:-1] = 0.25 * hs_[:-2] + 0.5 * hs_[1:-1] + 0.25 * hs_[2:]
+        hb = float(hs_[-1])
+        tops, base = [], []
+        for x, hh in zip(xs, hs_):
+            tops.append([x, hh]); base.append([x, 0.0])
+        for a in (120, 180, 240):
+            aa = math.radians(a)
+            tops.append([0.5 * w + hb * 0.8 * math.cos(aa), hb * math.sin(aa) * 0.9]); base.append([0.5 * w, 0.0])
+        for x, hh in zip(xs[::-1], hs_[::-1]):
+            tops.append([x, -hh]); base.append([x, 0.0])
+        n = len(tops)
+        s = [0.0] + list(_stitch_s(n))                              # the tip first (the join), then the stitches
+        last_tip = len(rows) == 1
+        tops = [[Lc + (0.45 * h if last_tip else 0.32 * h), 0.0]] + tops
+        base = [[Lc, 0.0]] + base
+        curves = [_Curve(s, base, True), _Curve(s, tops, True)]
+        P = np.array(tops, float)
+        for k, rr in enumerate(rows[1:], 1):
+            # a border round: one sc height outside the round below, a plump rounded picot tip in the last one
+            nn = _outward_normals(P, True)
+            P = P + nn * (1.05 * h)
+            if k == len(rows) - 1:
+                P[0] = P[0] + np.array([0.38 * h, 0.0])
+            for j, jn in ((1, 2), (len(P) - 1, len(P) - 2)):        # soft rounded teardrop shoulders into the tip
+                P[j] = 0.62 * P[j] + 0.16 * P[0] + 0.22 * P[jn]
+            curves.append(_Curve(s, P.copy(), True))
+        xb = float(P[:, 0].min())
+        sew = {"base": ((xb, -0.9 * h), (xb, 0.9 * h), (1.0, 0.0))}
+        return curves, [True] * len(rows), sew, (Lc / 2, 0.0)
+    if kind == "bat_wing":
+        st = m.get("stitch", "dc"); H = HT[st] * h
+        Fg = int(m.get("fingers", 3)); W = Fg + 1
+        fan = [r for r in rows if not r.get("arch")]
+        R = len(fan)
+        beta = 2.0 * math.asin(min(0.95, w / (2.0 * H)))            # a wedge: r stitches wide r rows from the joint
+
+        def er(i):                                                  # CCW fan (same orientation as every motif):
+            return np.array([math.cos(i * beta), math.sin(i * beta)])  # wedges 0..Fg-1 = arches, wedge Fg = sewn wedge
+
+        curves.append(_Curve([0, 1], [[0, 0], [0, 0]], False))
+        for r_ in range(1, R + 1):
+            # stacked increases along the finger rays pull the arches slightly inward between fingers in later rows
+            S_r, P_r = [], []
+            rr = r_ * H
+            dip_frac = 0.14 * ((r_ / R) ** 1.5)
+            for i in range(W):
+                a, b = rr * er(i), rr * er(i + 1)
+                tm = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+                nm = np.array([tm[1], -tm[0]])                      # outward (CCW fan)
+                if i == Fg:                                         # the sewn wedge stays straight
+                    for f in (0.0, 0.5):
+                        S_r.append((i + f) / W); P_r.append(a + (b - a) * f)
+                else:
+                    for f in np.linspace(0.0, 1.0, 9, endpoint=False):
+                        scallop = math.sin(math.pi * f) ** 1.15
+                        S_r.append((i + f) / W); P_r.append(a + (b - a) * f - nm * (dip_frac * rr * scallop))
+            S_r.append(1.0); P_r.append(rr * er(W))
+            curves.append(_Curve(S_r, P_r, False, linear=True))
+        arch_row = rows[-1]
+        ops = arch_row["ops"]
+        pk = len(next(o for o in ops if o.startswith("pt:"))[3:].split("."))
+        heights = [HT[o] for o in ops if o in HT][:R]               # one arch (they are all alike), finger to finger
+        rho = R * H
+        dip_R = 0.14 * rho
+        S, P = [], []
+        tip_r = rho + 0.42 * max(heights) * h + 0.45 * pk * w
+        corner_r = rho + 0.35 * max(heights) * h
+        for i in range(W):
+            a, b = rho * er(i), rho * er(i + 1)
+            tm = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+            nm = np.array([tm[1], -tm[0]])                          # outward (CCW fan)
+            if i == Fg:                                             # the sewn wedge: slip stitches, smooth from corner
+                for f in (0.15, 0.55, 1.0):
+                    g = 1.0 - f
+                    lift = (0.32 * h) * (1.0 - g ** 2) + (corner_r - rho) * (g ** 2) * 0.65
+                    S.append((i + f) / W); P.append(a + (b - a) * f + nm * lift)
+                continue
+            # sleek concave scalloped arch from finger to finger: smooth crocheted trim with crisp finger points
+            low_off = 0.55 * h - dip_R
+            p0 = tip_r * er(i)
+            p1 = (corner_r if i == Fg - 1 else tip_r) * er(i + 1)
+            if i == 0:
+                S.append(0.0); P.append(p0)                         # outer wingtip: a neat chain point worked back
+            mid_pt = 0.5 * (a + b) + nm * low_off
+            ctrl = mid_pt * 2.0 - 0.5 * (p0 + p1)
+            for f in np.linspace(0.05, 0.95, 15):
+                u0 = (1.0 - f) ** 2
+                u1 = 2.0 * f * (1.0 - f)
+                u2 = f ** 2
+                S.append((i + f) / W); P.append(u0 * p0 + u1 * ctrl + u2 * p1)
+            S.append((i + 1) / W); P.append(p1)
+        curves.append(_Curve(S, P, False, linear=True))
+        A0, B0 = rho * er(Fg) + 0.0, rho * er(W) + 0.0
+        mid = (A0 + B0) / 2
+        inward = -mid / max(np.linalg.norm(mid), 1e-9)
+        sew = {"base": (tuple(A0), tuple(B0), tuple(inward))}
+        return curves, [False] * len(rows), sew, (0.0, 0.0)
     if kind in ("circle", "hexagon", "mask", "half_circle", "star"):
         half = kind == "half_circle"
         main = [r for r in rows if not r.get("edging") and not r.get("lobes")]
@@ -933,6 +1126,10 @@ def layout(kind, m, rows, w, h):
         k = int(np.argmin(ox))
         yk = oy[k] if kind == "lobed" else 0.0
         sew = {"base": ((ox[k], yk - w), (ox[k], yk + w), (1.0, 0.0))}
+        if kind == "heart":
+            # ... or by its notch, the point outward: a spade (a dragon's tail tip)
+            xn = float(curves[-1](np.array([0.0]))[0][0])
+            sew["notch"] = ((xn, -w), (xn, w), (-1.0, 0.0))
         return curves, [True] * len(rows), sew, (0.0, 0.0)
     if kind == "petal":
         N = int(m.get("chain", 7)); r = rows[0]
@@ -1072,6 +1269,22 @@ class MotifDef:
         self.R_out = float(np.linalg.norm(ol - self.centre, axis=1).max())
         ts = np.arange(self.M + 1, dtype=float)
         self.rb = np.array([self._r_of_t(t) for t in ts]); self.zb = np.zeros(self.M + 1)
+        # a folded leaf (an ear): the flat leaf rolled about its length - its lower side edges brought in toward
+        # each other (`fold`: the share of a full turn at the base), opening into a cup toward the tip (`cup`)
+        self.fold = 0.0; self.cup3 = 0.0
+        self.layers = max(1, min(2, int(self.m.get("layers", 1))))
+        if self.kind == "folded_leaf":
+            self.fold = float(np.clip(float(self.m.get("fold", 0.78)), *FOLD_RANGE))
+            self.cup3 = float(np.clip(float(self.m.get("cup", 0.5)), 0.0, 1.0))
+            o3 = self._to_seam(ol[:, 0], ol[:, 1])
+            self._fold_L = max(float(o3[0].max()), 1e-6)
+            xb = np.linspace(0.0, self._fold_L, 41)
+            wb = np.zeros_like(xb)
+            for i, x0 in enumerate(xb):
+                near = np.abs(o3[0] - x0) < self._fold_L / 30.0
+                wb[i] = float(np.abs(o3[1][near]).max()) if near.any() else 0.0
+            wb[1:-1] = (wb[:-2] + 2 * wb[1:-1] + wb[2:]) / 4
+            self._fold_x, self._fold_w = xb, np.maximum(wb, 0.4 * self.h)
 
     # ---- profile-like helpers
     def _curve_pts(self, b, s):
@@ -1142,26 +1355,46 @@ class MotifDef:
         x, y = self.flat_points(t, 2 * np.pi - np.asarray(th, float))
         return x, -y
 
+    def _to_seam(self, x, y):
+        """Raw flat coordinates -> the seam frame (X into the piece from the sewn edge, Y along it)."""
+        x = np.asarray(x, float) - self.sew_mid[0]; y = np.asarray(y, float) - self.sew_mid[1]
+        a, b = self.sew_in
+        return x * a + y * b, -x * b + y * a
+
+    def _fold3(self, X, Y):
+        """The seam-frame point of the flat piece -> where it is once folded (z < 0: toward the piece's face)."""
+        if not self.fold:
+            return X, Y, np.zeros_like(X)
+        u = np.clip(X / self._fold_L, 0.0, 1.0)
+        W = np.interp(X, self._fold_x, self._fold_w)
+        # the turn of the cross-section: nearly closed at the pinched base, staying gently cupped toward the tip
+        phi = 2 * np.pi * self.fold * (1.0 - u) ** 1.45 + 1.65 * self.cup3 * (
+            np.sin(np.pi * u ** 0.72) ** 0.55 + 0.16 * u * (1.0 - 0.5 * u)
+        )
+        a = np.maximum(phi / 2.0, 1e-3)
+        rho = W / a
+        al = np.clip(Y / rho, -a * 1.05, a * 1.05)
+        Yf = rho * np.sin(al)
+        Zf = -rho * (1.0 - np.cos(al)) - 0.14 * self.cup3 * self._fold_L * u ** 2
+        return X, Yf, Zf
+
     def local_points(self, t, th, mirror_y=False, **kw):
         """The motif standing on its sewn edge: local x = into the piece (away from the seam), local y along the
-        seam, z = 0 (the piece's plane); the middle of the sewn edge is the origin."""
+        seam, z = 0 (the piece's plane; a folded leaf leaves it); the middle of the sewn edge is the origin."""
         if mirror_y:
             th = 2 * np.pi - np.asarray(th, float)
         x, y = self.flat_points(t, th)
-        x = x + self.centre[0] - self.sew_mid[0]; y = y + self.centre[1] - self.sew_mid[1]
-        a, b = self.sew_in
-        X = x * a + y * b
-        Y = -x * b + y * a
+        X, Y = self._to_seam(x + self.centre[0], y + self.centre[1])
+        X, Y, Z = self._fold3(X, Y)
         if mirror_y:
             Y = -Y
-        return np.stack([X, Y, np.zeros_like(X)], axis=-1)
+        return np.stack([X, Y, Z], axis=-1)
 
     def outline_local(self, mirror_y=False):
-        ol = self.outline() - self.sew_mid
-        a, b = self.sew_in
-        X = ol[:, 0] * a + ol[:, 1] * b
-        Y = -ol[:, 0] * b + ol[:, 1] * a
-        return np.stack([X, -Y if mirror_y else Y, np.zeros_like(X)], -1)
+        ol = self.outline()
+        X, Y = self._to_seam(ol[:, 0], ol[:, 1])
+        X, Y, Z = self._fold3(X, Y)
+        return np.stack([X, -Y if mirror_y else Y, Z], -1)
 
     def anchor(self, t, **kw):
         th = np.linspace(0, 2 * np.pi, 48, endpoint=False)
@@ -1207,10 +1440,22 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
         for ends in ("both", "one"):
             for every in (1, 2, 3):
                 cands.append({"kind": kind, "width": W, "stitch": st, "ends": ends, "every": every})
+        cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
     elif kind == "leaf":
         for tall in ("hdc", "dc", "tr", "sc"):
             for tip in ("picot", "none"):
                 cands.append({"kind": kind, "chain": first_chain, "tall": tall, "tip": tip})
+    elif kind == "folded_leaf":
+        for tall in ("dc", "hdc", "tr", "sc"):
+            cands.append({"kind": kind, "chain": first_chain, "tall": tall, "border": n_rows - 1})
+    elif kind == "bat_wing" and n_rows >= 3:
+        st = next((o for o in rows_ops[0] if o in HT), "dc")
+        Fg = len(rows_ops[0]) - 1
+        pt = next((o for o in rows_ops[-1] if o.startswith("pt:")), None)
+        if pt:
+            for tall in ("tr", "dc", "hdc", "sc"):
+                cands.append({"kind": kind, "rows": n_rows - 1, "fingers": Fg, "stitch": st, "tall": tall,
+                              "point": len(pt[3:].split(".")) + 1})
     elif kind in ("circle", "hexagon"):
         for e in eds:
             R = n_rows - (1 if e else 0)
