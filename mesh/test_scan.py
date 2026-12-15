@@ -40,6 +40,30 @@ class GeometryTests(unittest.TestCase):
                 api.generate(p, temp, anatomy="seated-scarf")
             self.assertFalse((Path(temp) / "plan.json").exists())
 
+    def test_round_ears_below_the_crown_are_found(self):
+        def blob(c, r):
+            v = np.asarray(trimesh.creation.icosphere(subdivisions=5).vertices)
+            return v * r + c
+
+        v = np.vstack(
+            [
+                blob([0, 3.6, 0], [3.3, 3.6, 3.0]),
+                blob([0, 11.2, 0.4], [4.0, 4.8, 3.6]),
+                *(blob([s * 3.2, 13.4, 0], [1.4, 1.4, 0.9]) for s in (-1, 1)),
+                *(blob([s * 1.7, 0.9, 2.6], [1.1, 0.9, 1.4]) for s in (-1, 1)),
+                *(blob([s * 3.0, 4.8, 1.6], [0.9, 1.6, 0.9]) for s in (-1, 1)),
+            ]
+        )
+        v[:, 1] -= v[:, 1].min()
+        v *= 16 / v[:, 1].max()
+        patches, throat = scan._seeds(v)
+        ears = {p.name: p.c for p in patches if p.name.startswith("Ear")}
+        self.assertEqual(set(ears), {"Ear L", "Ear R"})
+        self.assertLess(ears["Ear L"][0], -2)
+        self.assertGreater(ears["Ear R"][0], 2)
+        self.assertLess(ears["Ear R"][1], 15.5)
+        self.assertLess(throat, 9)
+
     def test_require_direct_glb(self):
         with self.assertRaisesRegex(ValueError, "requires a GLB"):
             api.generate("x.json", "unused", anatomy="seated-scarf")
