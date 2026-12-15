@@ -44,12 +44,12 @@ def generate(
     w, h = gauge
     if not (0.35 <= w <= 0.65 and 0.70 <= h / w <= 1.05):
         raise ValueError("Expected 3.5–6.5 mm sc width and 0.70–1.05 row/width ratio")
-    if anatomy not in ("auto", "single", "seated-scarf"):
+    if anatomy not in ("auto", "single", "seated", "seated-scarf"):
         raise ValueError("Unknown GLB anatomy")
     direct = Path(config).suffix.lower() == ".glb"
     if not direct and anatomy != "auto":
         raise ValueError("Anatomy selection requires a GLB")
-    if anatomy == "seated-scarf" and (portrait or calibrate_from):
+    if anatomy in ("seated", "seated-scarf") and (portrait or calibrate_from):
         raise ValueError("A seated scan requires a GLB and optional front image only")
     vertex_labels = None
     if direct:
@@ -61,8 +61,10 @@ def generate(
             json.loads(Path(portrait).read_text(encoding="utf8")) if portrait else None
         )
         height = 14 if size is None else size
-        if anatomy == "seated-scarf":
-            plan, vertex_labels = from_scan(config, height, gauge, concept)
+        if anatomy in ("seated", "seated-scarf"):
+            plan, vertex_labels = from_scan(
+                config, height, gauge, concept, require_scarf=anatomy == "seated-scarf"
+            )
         else:
             try:
                 plan = from_mesh(config, height, gauge, calibrate_from, portrait=info)

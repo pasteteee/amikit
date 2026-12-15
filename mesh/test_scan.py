@@ -107,3 +107,36 @@ class ScanTests(unittest.TestCase):
 
             self.assertGreater(depth(stretched), depth(base) + 0.18)
             self.assertNotEqual(validate(stretched), validate(base))
+
+
+@unittest.skipUnless(
+    os.environ.get("SEATED_BEAR"), "Set SEATED_BEAR to the painted bear GLB"
+)
+class BareBearTests(unittest.TestCase):
+    def test_auto_segments_and_finds_embroidery_without_a_photo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(os.environ["SEATED_BEAR"])
+            out = Path(folder)
+            p = api.generate(source, out, size=16, gauge=(0.36, 0.366))
+            self.assertEqual(p["scan"]["method"], "seated")
+            self.assertEqual(p["scan"]["colour_source"], "vertex")
+            self.assertEqual(len(p["pieces"]), 10)
+            self.assertNotIn("Tail", p["scan"]["vertex_labels"].values())
+            self.assertTrue(all(part["group"] == "toy" for part in p["pieces"]))
+            self.assertFalse((out / "wear.yarnify.txt").exists())
+            self.assertNotIn("шарф", (out / "pattern.ru.md").read_text("utf8").lower())
+            self.assertEqual(len(p["eyes"]["refs"]), 2)
+            self.assertEqual(len(p["embroidery"]), 3)
+            start, left, right = p["embroidery"]
+            self.assertEqual(left["refs"][0], right["refs"][0])
+            self.assertEqual(start["refs"][-1], right["refs"][0])
+            self.assertTrue(
+                all(
+                    name == "Muzzle"
+                    for item in p["embroidery"]
+                    for name, r, n in item["refs"]
+                )
+            )
+            self.assertGreater(validate(p), 1000)
+            with self.assertRaisesRegex(ValueError, "scarf"):
+                api.generate(source, out / "rejected", anatomy="seated-scarf")

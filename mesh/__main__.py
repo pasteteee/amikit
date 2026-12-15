@@ -13,7 +13,7 @@ def main(argv=None, *, runner=None):
     parser.add_argument("output", type=Path)
     parser.add_argument(
         "--anatomy",
-        choices=("auto", "single", "seated-scarf"),
+        choices=("auto", "single", "seated", "seated-scarf"),
         default="auto",
         help="Try a fused seated toy on branched GLBs, or select the anatomy explicitly",
     )

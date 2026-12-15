@@ -230,14 +230,88 @@ def _seeds(v):
     return patches, throat
 
 
-def segment(v, normals):
-    patches, throat = _seeds(v)
-    # Refine using all sides. Ignore the flat reconstruction floor, collar
-    # and tab when fitting the plush. Retain them as separate label IDs.
+def _uncovered(v, patches, throat):
+    """Estimate proportions from visible surfaces when there is no collar.
+
+    The neck can be much narrower than the hips. Measure from the midline
+    of the trunk and the outside of the arm instead of scaling to the neck.
+    """
     y = v[:, 1]
-    # Detect the off-centre fold from depth contrast on the front of
-    # the neck. Use the same test for either direction of the hanging tab.
-    neck = patches[0].r[0] / 1.1
+    x = abs(v[:, 0])
+    head = patches[1]
+    chest = v[(x < 0.6) & (y > throat * 0.37) & (y < throat * 0.63)]
+    if len(chest) < 40:
+        raise ValueError("Cannot locate the chest")
+    back, front = np.quantile(chest[:, 2], [0.01, 0.99])
+    mid = (front + back) / 2
+    depth = (front - back) / 2
+    if depth < 1:
+        raise ValueError("No distinct torso")
+    arms = v[(y > throat * 0.49) & (y < throat * 0.77) & (x > depth * 0.75)]
+    if len(arms) < 50:
+        raise ValueError("Expected lateral forepaws")
+    reach = np.quantile(abs(arms[:, 0]), 0.985)
+    elbow = np.quantile(arms[:, 2], 0.98)
+    width = reach - 0.92
+    lead = v[(x < 0.46 * head.r[0]) & (y > throat + 0.35) & (y < head.c[1] + 0.5)]
+    if len(lead) < 50:
+        raise ValueError("No muzzle region")
+    peak = np.quantile(lead[:, 2], 0.995)
+    tip = lead[lead[:, 2] > peak - 0.13]
+    nose = np.median(tip, axis=0)
+    result = [
+        Patch("Body", [0, 0.48 * throat, mid], [width, depth, 0.527 * throat]),
+        head,
+        Patch(
+            "Muzzle",
+            [nose[0], nose[1] - 0.52, peak - 1.16],
+            [0.365 * head.r[0], 0.34 * head.r[0], 1.2],
+            [0, 0, 1],
+        ),
+        Patch("Nose", nose - [0, 0, 0.25], [0.16 * head.r[0], 0.46, 0.37], [0, 0, 1]),
+    ]
+    for s, key in [(-1, "L"), (1, "R")]:
+        ear = v[(y > head.c[1] + 0.48 * head.r[-1]) & (v[:, 0] * s > head.r[0] * 0.8)]
+        if len(ear) < 45:
+            raise ValueError("Insufficient ear surface")
+        top = np.quantile(ear[:, 1], 0.997)
+        ex = np.quantile(abs(ear[:, 0]), 0.996)
+        a, b = np.quantile(ear[:, 2], [0.03, 0.97])
+        r = np.clip(ex - 0.88 * head.r[0], 0.9, 1.96)
+        result.append(
+            Patch(
+                "Ear " + key,
+                [s * (ex - r), top - r, (a + b) / 2],
+                [r, (b - a) / 2, r * 1.12],
+                [s * 0.96, 1, 0.05],
+            )
+        )
+        result.append(next(p for p in patches if p.name == "Foot " + key))
+        result.append(
+            Patch(
+                "Arm " + key,
+                [s * (reach - 1.22), 0.68 * throat, (elbow + mid) / 2],
+                [1.17, 1.2, 2.8],
+                [0, -0.85, 1],
+            )
+        )
+    return result
+
+
+def _tail_rise(v, throat):
+    """A tail needs a measurable rear bulge relative to both flanks."""
+    rises = []
+    for level in np.linspace(0.15 * throat, 0.44 * throat, 11):
+        slab = v[abs(v[:, 1] - level) < 0.14]
+        centre = slab[abs(slab[:, 0]) < 0.45, 2]
+        sides = slab[(abs(slab[:, 0]) > 1.12) & (abs(slab[:, 0]) < 1.52), 2]
+        if min(len(centre), len(sides)) > 8:
+            rises.append(np.quantile(sides, 0.04) - np.quantile(centre, 0.04))
+    return len(rises) >= 3 and np.quantile(rises, 0.8) > 0.5
+
+
+def _clothing(v, throat, neck):
+    y = v[:, 1]
     collar = (
         (y > throat - 0.48 * neck) & (y < throat + 0.08) & (abs(v[:, 0]) < 1.075 * neck)
     )
@@ -245,10 +319,10 @@ def segment(v, normals):
     left = v[zone & (v[:, 0] < -0.22 * neck), 2]
     right = v[zone & (v[:, 0] > 0.22 * neck), 2]
     if min(len(left), len(right)) < 25:
-        raise ValueError("Missing front of collar")
+        return None
     peaks = np.quantile(left, 0.9), np.quantile(right, 0.9)
     if abs(peaks[0] - peaks[1]) < 0.06 * neck:
-        raise ValueError("No distinct scarf end on the neck")
+        return None
     side = -1 if peaks[0] > peaks[1] else 1
     tab = (
         (side * v[:, 0] < 0.76 * neck)
@@ -258,8 +332,25 @@ def segment(v, normals):
         & (v[:, 2] > np.mean(peaks))
     )
     if np.sum(tab & (y < throat - 0.8 * neck)) < 25:
-        raise ValueError("No hanging scarf end below the neck")
-    mask = (y > 0.18) & ~collar & ~tab
+        return None
+    return collar, tab
+
+
+def segment(v, normals, *, require_scarf=False):
+    patches, throat = _seeds(v)
+    clothes = _clothing(v, throat, patches[0].r[0] / 1.1)
+    tail = next((p for p in patches if p.name == "Tail"), None)
+    if clothes is None:
+        if require_scarf:
+            raise ValueError("No distinct scarf end on the neck")
+        patches = _uncovered(v, patches, throat)
+        collar = tab = np.zeros(len(v), bool)
+    else:
+        collar, tab = clothes
+    patches = [p for p in patches if p.name != "Tail"]
+    if tail is not None and _tail_rise(v, throat):
+        patches.append(tail)
+    mask = (v[:, 1] > 0.18) & ~collar & ~tab
     for step in [5, 3, 1]:
         ids = np.flatnonzero(mask)[::step]
         p = v[ids]
@@ -349,6 +440,19 @@ def courses(plan, patch, parent, scale, throat):
         shift = np.maximum(0, reach - norm(q))
         xyz += ((unit(q) * parent.r) * shift[..., None]) @ parent.frame.T
         xyz = gaussian_filter(xyz, (1.5, 1.8, 0), mode=("nearest", "wrap", "nearest"))
+    if role == "Arm":
+        # The two paws are fused in a seated scan. Keep the moving wrist
+        # above the contacting part of the sole, not deep inside its volume.
+        foot = next(q for q in plan["pieces"] if q["name"] == "Foot " + name[-1])
+        sole = np.vstack(foot["surface_cm"]) / scale
+        d, k = cKDTree(sole[:, [0, 2]]).query(xyz[:, :, [0, 2]], k=12)
+        top = np.max(sole[k, 1] - d * d / (2 * w / scale), axis=2)
+        lift = np.maximum(0, top - xyz[:, :, 1])
+        if np.quantile(lift, 0.95) > 0.36 * w / scale:
+            # Blend to zero at the shoulder, whose seam is already pinned.
+            xyz[:, :, 1] += gaussian_filter(lift, (3, 2), mode=("nearest", "wrap")) * (
+                1 - np.linspace(0, 1, len(xyz))[:, None] ** 6
+            )
     if role == "Head":
         # Flatten the hidden underside against the neckband.
         xyz[:, :, 1] = np.maximum(
@@ -398,7 +502,7 @@ def courses(plan, patch, parent, scale, throat):
         host = next(a for a in plan["pieces"] if a["name"] == parent.name)
         msg = {
             "Ear": "Совместите нижний край с наклоном головы и пришейте обе стороны.",
-            "Arm": "Закрепите верхнюю петлю под шарфом и обшейте плечо по контуру.",
+            "Arm": "Закрепите верхнюю петлю у плеча и обшейте край по контуру.",
             "Tail": "Пришейте основание сзади, направив кончик вверх.",
             "Muzzle": "Приколите под глазами. Пришейте по всему контуру.",
             "Nose": "Совместите с верхней частью мордочки и пришейте.",
@@ -467,7 +571,7 @@ def _scarf(plan, band, tab, scale):
     path = rad[:, None] * np.c_[np.sin(phase), np.cos(phase)]
     length = norm(path - np.roll(path, 1, axis=0)).sum()
     cols = max(12, round(length / w))
-    count = max(4, round((high - low) * scale / h))
+    count = 1 + max(3, round((high - low) * scale / h))
     wrap = _strip(
         plan,
         "Scarf",
@@ -477,13 +581,20 @@ def _scarf(plan, band, tab, scale):
         "Наберите цепочку по длине шарфа. Вяжите от нижнего края поворотными рядами. На коротких краях закрепите по две завязки из основной нити и завяжите их на затылке. К игрушке не пришивайте.",
     )
     for i, row in enumerate(wrap["rows"]):
-        v = i / (count - 1) - 0.5
+        v = max(0, i - 1) / (count - 2) - 0.5
         x, z = resample(path, len(row["colors"])).T * (1 + 0.035 * (1 - 4 * v * v))
         _record(
             wrap,
             i,
             np.c_[
-                x, np.full(len(x), (low + high) * 0.5 * scale + v * h * (count - 1)), z
+                x,
+                np.full(
+                    len(x),
+                    (low + high) * 0.5 * scale
+                    + v * h * (count - 2)
+                    + (-0.25 * h if not i else 0),
+                ),
+                z,
             ],
         )
     left, right = np.quantile(tab[:, 0], [0.02, 0.98])
@@ -537,7 +648,7 @@ def _scarf(plan, band, tab, scale):
     host, head = plan["pieces"][:2]
     # Guide both selvages. Attach to the corresponding latitude so that
     # the strip cannot roll into the recess between the body and head.
-    for i, parent in [(0, host), (-1, head)]:
+    for i, parent in [(1, host), (-1, head)]:
         row = np.asarray(wrap["surface_cm"][i])
         candidates = np.arange(1, len(row) - 1, 3)
         loft.attach(
@@ -596,27 +707,29 @@ def projection(path, v):
     return project
 
 
-def build(path, size, gauge, concept=None):
+def build(path, size, gauge, concept=None, *, require_scarf=False):
     v, m = shell.load(path, 16)
     scale = size / 16
     if len(v) < 3000:
         raise ValueError("Use a dense upright mesh for the seated-scarf preset")
     if not 9 <= size <= 35:
         raise ValueError("Expected a height of 9–35 cm")
-    patches, labels, throat = segment(v, m.vertex_normals)
+    patches, labels, throat = segment(v, m.vertex_normals, require_scarf=require_scarf)
+    scarf = bool(np.any(labels == -2))
     plan = {
-        "title": "Сидящий зверёк в шарфе",
+        "title": "Сидящий зверёк в шарфе" if scarf else "Сидящий зверёк",
         "lofted": True,
         "size": size,
         "gauge": list(gauge),
         "source_sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
         "scan": {
-            "method": "seated-scarf",
+            "method": "seated-scarf" if scarf else "seated",
             "vertices": len(v),
             "triangles": len(m.faces),
             "throat_cm": float(throat * scale),
             "vertex_labels": {str(i): key for i, key in enumerate(patches)}
-            | {"-1": "floor", "-2": "Scarf", "-3": "Scarf End"},
+            | {"-1": "floor"}
+            | ({"-2": "Scarf", "-3": "Scarf End"} if scarf else {}),
             "surface_samples": {p.name: len(p.samples) for p in patches.values()},
         },
         "pieces": [],
@@ -625,7 +738,6 @@ def build(path, size, gauge, concept=None):
         "embroidery": [],
         "finish": [
             "Распределите наполнитель по контрольным сечениям на выкройке. Проверьте симметрию и положение лап на ровной опоре.",
-            "Закройте шарф завязками на затылке. Для снятия развяжите их.",
         ],
         "palette": {
             "fur": "#ea7a31",
@@ -667,7 +779,7 @@ def build(path, size, gauge, concept=None):
         source=rim,
         mode="GLUE",
     )
-    if (labels == -3).sum() < 30 or (labels == -2).sum() < 80:
+    if scarf and ((labels == -3).sum() < 30 or (labels == -2).sum() < 80):
         raise ValueError("The seated-scarf preset needs a collar and a hanging end")
     parts = {obj["name"]: obj for obj in plan["pieces"]}
     for side in ("L", "R"):
@@ -688,18 +800,43 @@ def build(path, size, gauge, concept=None):
         )
         _stay(
             plan,
+            foot,
+            body,
+            0.36,
+            "Прихватите внутренний край лапки у животика, направив подошву вперёд.",
+        )
+        _stay(plan, arm, body, 0.68, "Прихватите внутренний край плеча.")
+        _stay(
+            plan,
+            arm,
+            foot,
+            0.40,
+            "Прикрепите низ передней лапки к бедру, не стягивая объём.",
+        )
+        _stay(
+            plan,
             arm,
             foot,
             0.17,
             "Закрепите кисть на верхней части задней лапки одним потайным стежком.",
         )
-    _scarf(plan, v[labels == -2], v[labels == -3], scale)
+    if scarf:
+        _scarf(plan, v[labels == -2], v[labels == -3], scale)
+        plan["finish"].append(
+            "Закройте шарф завязками на затылке. Для снятия развяжите их."
+        )
+    from . import scan_rgb
+
+    embedded = scan_rgb.apply(plan, v * scale, m, labels)
     if concept:
         from . import scan_face, scan_paint
 
         project = projection(concept, v * scale)
-        scan_paint.apply(plan, concept, project)
-        scan_face.apply(plan, concept, project)
+        if not embedded:
+            scan_paint.apply(plan, concept, project)
+            plan["scan"]["colour_source"] = "concept"
+        if not plan.get("eyes") and not plan["embroidery"]:
+            scan_face.apply(plan, concept, project)
         plan["scan"]["colour_reference_sha256"] = hashlib.sha256(
             Path(concept).read_bytes()
         ).hexdigest()

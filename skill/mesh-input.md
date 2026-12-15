@@ -243,25 +243,31 @@ The face shaping steps draw on [Stitches n Scraps](https://stitchesnscraps.com/t
 ## Fused seated scan
 
 Use the following command with a dense, fused, Y-up GLB facing +Z. The
-tested shape is a seated fox with visible ear tips, two front paws, forward
-soles, a neckband and a hanging scarf end. Keep the whole animal in view.
+tested shapes are a seated fox with a hanging scarf end and a bare teddy
+with round ears, forward soles and embedded vertex colours. Keep the whole animal in view.
 
 ```sh
 python -m amikit.mesh fox-hf.glb out/scan --anatomy seated-scarf --size 16 --gauge .36 .366 --concept fox.png
+python -m amikit.mesh bear.glb out/bear --anatomy seated --size 16 --gauge .36 .366
 ```
 
 The same options work after `python -m service mesh` in the engine service.
 The default `--anatomy auto` tries this route when a single shell hits a
-branched cut. Use `--anatomy single` to reject branches. The seated preset
+branched cut. Use `--anatomy single` to reject branches.
+`--anatomy seated` detects the scarf from the off-centre depth relief and
+checks for a tail against the side surfaces. `seated-scarf` requires the scarf. The seated preset
 estimates relative locations, fits oriented regions to surface samples and
 normals, integrates the measured wall lengths and closes occluded surfaces
-under seams. It assumes a seated pose and a fox palette. Other poses,
+under seams. It assumes a seated pose with raised ears, a protruding muzzle and paired paws. Other poses,
 clothing or species need separate validation. No remote calls are used
 unless verification on Yarnify3D is requested.
 
-The GLB determines the rows and attachment points. An optional transparent
-front cutout registers markings, eyes and embroidery. Without it the preset
-uses base colours and omits eye hardware and embroidery. `segments.npy`
+The GLB determines the rows and attachment points. Vertex colours and UV textures
+are sampled separately for each part using the surface normals. A paired
+dark eye region can become hardware. The stem and arcs of a thin mouth
+are traced to actual stitch references for embroidery. An optional front
+cutout supplies colour zones on unpainted fox scans. A colourless input
+without that image uses the preset palette and omits face annotations. `segments.npy`
 contains the inferred labels in loaded vertex order. The label map and
 source SHA-256 are in `plan.json`. Negative labels identify excluded base
 samples and the two wearable components. Never use this array as a labelled
@@ -279,7 +285,9 @@ before crocheting. The sample 3.6 × 3.66 cm per ten stitches and ten rows
 was chosen using editor measurements and has no physical validation.
 
 For a regression run set `SEATED_SCAN` to the source file with `fox.png`
-alongside it and run `python -m unittest amikit.mesh.test_scan`.
+alongside it. Set `SEATED_BEAR` to the vertex-painted test GLB, which
+can be generated with `python -m amikit.mesh.bear_fixture bear.glb`. Run
+`python -m unittest amikit.mesh.test_scan amikit.mesh.test_scan_rgb`.
 
 ## Unlabelled single-piece input and calibration
 
