@@ -26,6 +26,9 @@ The engine is built to be driven by **AI models** (from a concept picture, a pet
 > [`skill/review.md`](skill/review.md), how to compare a model with its concept and judge it.
 > The spec format itself is [`SPEC.md`](SPEC.md).
 
+For an existing labelled hamster or red panda GLB, follow the
+[offline mesh workflow and optional reconstruction prompts](skill/mesh-input.md).
+
 ## Quick start
 
 ```bash

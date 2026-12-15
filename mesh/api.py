@@ -1,0 +1,113 @@
+"""Compile a labelled mesh into a validated stitch plan and written patterns."""
+
+import json
+from pathlib import Path
+
+from .blocking import chart as blocking_chart
+from .boundaries import _triangles, interfaces
+from .chart import chart
+from .core import validate
+from .design import build
+from .export import russian, yarnify
+from .sections import Sections
+from .surface import load
+
+
+def subset(plan, wear):
+    parts = [p for p in plan["pieces"] if (p["group"] == "wear") == wear]
+    names = {p["name"] for p in parts}
+    return dict(
+        plan,
+        pieces=parts,
+        eyes=None if wear else plan["eyes"],
+        embroidery=[m for m in plan["embroidery"] if m["refs"][0][0] in names],
+        joins=[
+            j
+            for j in plan["joins"]
+            if not j["preview"] and j["pairs"][0][0][0] in names
+        ],
+    )
+
+
+def generate(
+    config,
+    dest,
+    size=None,
+    gauge=(0.5, 0.445),
+    concept=None,
+    *,
+    expected_pattern=None,
+    calibrate_from=None,
+    portrait=None,
+):
+    w, h = gauge
+    if not (0.35 <= w <= 0.65 and 0.70 <= h / w <= 1.05):
+        raise ValueError("Expected 3.5–6.5 mm sc width and 0.70–1.05 row/width ratio")
+    if Path(config).suffix.lower() == ".glb":
+        from .shell import build as from_mesh
+
+        info = (
+            json.loads(Path(portrait).read_text(encoding="utf8")) if portrait else None
+        )
+        plan = from_mesh(
+            config, 14 if size is None else size, gauge, calibrate_from, portrait=info
+        )
+    else:
+        if portrait:
+            raise ValueError("Portrait marks require a direct GLB")
+        if calibrate_from:
+            raise ValueError("Calibration is available only for direct GLB input")
+        xyz, rgb, labels = load(config, size)
+        if {100, 101, 186} <= set(labels):
+            panda = True
+        elif {100, 104, 105, 149, 155} <= set(labels):
+            panda = False
+        else:
+            raise ValueError(
+                "Unknown segmentation. Expected the hamster or red panda label layout."
+            )
+        if concept is not None and not Path(concept).is_file():
+            raise FileNotFoundError(concept)
+        faces = _triangles(config, len(xyz))
+        sections = Sections(xyz, faces, labels, w)
+        plan = build(
+            xyz,
+            rgb,
+            labels,
+            concept,
+            panda,
+            gauge,
+            interfaces(config, xyz, labels, faces=faces),
+            sections=sections,
+        )
+        plan["sections"] = sections.report
+    write(plan, dest, expected_pattern)
+    return plan
+
+
+def write(plan, dest, expected_pattern=None):
+    validate(plan)
+    files = {
+        "pattern.ru.md": russian(plan),
+        "colors.svg": chart(plan),
+        "blocking.svg": blocking_chart(plan),
+        "plan.json": json.dumps(plan, ensure_ascii=False, indent=1),
+    }
+    for label, variant in [
+        ("full", plan),
+        ("toy", subset(plan, False)),
+        *(
+            [("wear", subset(plan, True))]
+            if any(p["group"] == "wear" for p in plan["pieces"])
+            else []
+        ),
+    ]:
+        validate(variant)
+        files[label + ".yarnify.txt"] = yarnify(variant)
+    if expected_pattern is not None and files["full.yarnify.txt"] != expected_pattern:
+        raise ValueError("Saved simulation uses a different pattern")
+    dest = Path(dest)
+    dest.mkdir(exist_ok=True, parents=True)
+    for name, text in files.items():
+        (dest / name).write_text(text, encoding="utf-8")
+    return plan

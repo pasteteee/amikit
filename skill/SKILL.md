@@ -5,6 +5,9 @@ description: Design a high-quality amigurumi toy with the amikit engine, from a 
 
 # Designing toys with amikit
 
+For a segmented GLB or a reference that needs 3D reconstruction, see
+[Mesh input and prompts](mesh-input.md). The two supported mesh jobs run locally without a neural model.
+
 This is how the toys the owner approved were made: 131 of them, including 100 of 100 in the last batch. It also
 covers why other attempts failed. Everything here comes from those sessions, not from theory. Read it once, then
 keep [`recipes.md`](recipes.md) (constructions with numbers) and [`review.md`](review.md) (how to look, judge and

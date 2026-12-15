@@ -29,8 +29,8 @@ llm = ["anthropic>=1.0"]
 # (toys/) and test data stay local.
 package-dir = { "amikit" = "." }
 # style classes are subpackages (stylekit/, stylegen/): list them or the installed engine has no style classes
-packages = ["amikit", "amikit.stylekit", "amikit.stylegen"]
+packages = ["amikit", "amikit.stylekit", "amikit.stylegen", "amikit.mesh"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-amikit = ["*.md", "calibration.json", "editor/*.html", "editor/*.js", "editor/*.css", "skill/*.md", "skill/*.json", "skill/scripts/*.py"]
+amikit = ["mesh/lesson/*.js", "mesh/lesson/*.cjs", "*.md", "calibration.json", "editor/*.html", "editor/*.js", "editor/*.css", "skill/*.md", "skill/*.json", "skill/scripts/*.py"]
