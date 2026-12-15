@@ -1,4 +1,4 @@
-# From a labelled mesh to a crochet pattern
+# From a 3D mesh to a crochet pattern
 
 The hamster with a scarf and seed and the red panda in a strawberry beret already have
 labelled meshes. **Run these jobs locally.** No neural model, API key or network
@@ -240,7 +240,48 @@ The gesture sequence follows [Lion Brand](https://www.lionbrand.com/pages/how-to
 and [PlanetJune](https://www.planetjune.com/blog/amigurumi-help/how-to-crochet-an-invisible-decrease/).
 The face shaping steps draw on [Stitches n Scraps](https://stitchesnscraps.com/tutorial-needle-sculpting-amigurumi-doll-face/).
 
-## Unlabelled input and calibration
+## Fused seated scan
+
+Use the following command with a dense, fused, Y-up GLB facing +Z. The
+tested shape is a seated fox with visible ear tips, two front paws, forward
+soles, a neckband and a hanging scarf end. Keep the whole animal in view.
+
+```sh
+python -m amikit.mesh fox-hf.glb out/scan --anatomy seated-scarf --size 16 --gauge .36 .366 --concept fox.png
+```
+
+The same options work after `python -m service mesh` in the engine service.
+The default `--anatomy auto` tries this route when a single shell hits a
+branched cut. Use `--anatomy single` to reject branches. The seated preset
+estimates relative locations, fits oriented regions to surface samples and
+normals, integrates the measured wall lengths and closes occluded surfaces
+under seams. It assumes a seated pose and a fox palette. Other poses,
+clothing or species need separate validation. No remote calls are used
+unless verification on Yarnify3D is requested.
+
+The GLB determines the rows and attachment points. An optional transparent
+front cutout registers markings, eyes and embroidery. Without it the preset
+uses base colours and omits eye hardware and embroidery. `segments.npy`
+contains the inferred labels in loaded vertex order. The label map and
+source SHA-256 are in `plan.json`. Negative labels identify excluded base
+samples and the two wearable components. Never use this array as a labelled
+hamster or panda job.
+
+`formed.glb` is the fitted shape at the stitch locations. `scan-audit.png`
+compares projected stitch surfaces with the full source from three angles.
+The centre and height of each box are normalised. The source may include a
+reconstruction floor. `formed.json` uses physical-scale outer envelopes
+including yarn. With `--verify`, `model.glb` instead uses simulated stitch
+positions and `silhouette.json` measures those outer envelopes.
+`full.yarnify.txt` includes temporary garment pins. Use `pattern.ru.md`
+for the removable scarf and finishing embroidery. Check a real gauge swatch
+before crocheting. The sample 3.6 × 3.66 cm per ten stitches and ten rows
+was chosen using editor measurements and has no physical validation.
+
+For a regression run set `SEATED_SCAN` to the source file with `fox.png`
+alongside it and run `python -m unittest amikit.mesh.test_scan`.
+
+## Unlabelled single-piece input and calibration
 
 Use an upright single-piece GLB with embedded buffers and images. The loader
 reads baked vertex colours or an embedded base colour texture. The Y axis

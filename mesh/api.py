@@ -39,19 +39,42 @@ def generate(
     expected_pattern=None,
     calibrate_from=None,
     portrait=None,
+    anatomy="auto",
 ):
     w, h = gauge
     if not (0.35 <= w <= 0.65 and 0.70 <= h / w <= 1.05):
         raise ValueError("Expected 3.5–6.5 mm sc width and 0.70–1.05 row/width ratio")
-    if Path(config).suffix.lower() == ".glb":
+    if anatomy not in ("auto", "single", "seated-scarf"):
+        raise ValueError("Unknown GLB anatomy")
+    direct = Path(config).suffix.lower() == ".glb"
+    if not direct and anatomy != "auto":
+        raise ValueError("Anatomy selection requires a GLB")
+    if anatomy == "seated-scarf" and (portrait or calibrate_from):
+        raise ValueError("A seated scan requires a GLB and optional front image only")
+    vertex_labels = None
+    if direct:
+        from .scan import build as from_scan
+        from .shell import BranchedSurface
         from .shell import build as from_mesh
 
         info = (
             json.loads(Path(portrait).read_text(encoding="utf8")) if portrait else None
         )
-        plan = from_mesh(
-            config, 14 if size is None else size, gauge, calibrate_from, portrait=info
-        )
+        height = 14 if size is None else size
+        if anatomy == "seated-scarf":
+            plan, vertex_labels = from_scan(config, height, gauge, concept)
+        else:
+            try:
+                plan = from_mesh(config, height, gauge, calibrate_from, portrait=info)
+            except BranchedSurface as exc:
+                if anatomy != "auto" or portrait or calibrate_from:
+                    raise
+                try:
+                    plan, vertex_labels = from_scan(config, height, gauge, concept)
+                except ValueError as reason:
+                    raise ValueError(
+                        f"{exc}. Seated scan rejected: {reason}"
+                    ) from reason
     else:
         if portrait:
             raise ValueError("Portrait marks require a direct GLB")
@@ -82,6 +105,10 @@ def generate(
         )
         plan["sections"] = sections.report
     write(plan, dest, expected_pattern)
+    if vertex_labels is not None:
+        import numpy as np
+
+        np.save(Path(dest) / "segments.npy", vertex_labels, allow_pickle=False)
     return plan
 
 

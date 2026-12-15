@@ -12,6 +12,10 @@ from .export import _nearest_color
 from .surface import optimize
 
 
+class BranchedSurface(ValueError):
+    """A single circumferential chart cannot cover this cross section."""
+
+
 def load(path, size):
     import trimesh
 
@@ -109,7 +113,7 @@ class Slicer:
         self.coverage.append(len(ok) / len(r))
         self.multi.append(float(np.mean(multi)))
         if len(ok) < 0.89 * len(r):
-            raise ValueError(
+            raise BranchedSurface(
                 "Open or branched section. Split into pieces before compiling"
             )
         coords = self.uv if self.uv is not None else self.vertex.astype(float)
@@ -285,7 +289,7 @@ def build(path, size, gauge, previous=None, *, portrait=None):
     levels = np.linspace(0.015 * size, 0.985 * size, max(90, round(4 * size / h)))
     samples = [slicer.cut(y, categorical=bool(portrait)) for y in levels]
     if np.mean(slicer.multi) > 0.24:
-        raise ValueError(
+        raise BranchedSurface(
             "Too many nested surfaces for one piece. Split along the branches"
         )
     xz = gaussian_filter1d(np.array([s[0] for s in samples]), 0.9, axis=1, mode="wrap")

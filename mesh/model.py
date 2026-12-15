@@ -548,7 +548,7 @@ def generate(folder, pts_file, output_glb, *, form_to_mesh=False, variant="full"
 
         block(plan, all_rows, UNITS_PER_CM)
     width, height = np.array(plan["gauge"]) * UNITS_PER_CM
-    if "Scarf" in all_rows and "Body" in all_rows:
+    if not lofted and "Scarf" in all_rows and "Body" in all_rows:
         all_rows["Scarf"] = drape_scarf(
             plan, all_rows, width, height, formed=form_to_mesh
         )

@@ -1,4 +1,4 @@
-"""Compile a single-piece GLB or a segmented toy mesh into crochet instructions. Runs offline unless --verify is set."""
+"""Compile a fused seated scan, single-piece GLB or labelled mesh into crochet instructions. Runs offline unless --verify is set."""
 
 import argparse
 from pathlib import Path
@@ -11,6 +11,12 @@ def main(argv=None, *, runner=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--anatomy",
+        choices=("auto", "single", "seated-scarf"),
+        default="auto",
+        help="Try a fused seated toy on branched GLBs, or select the anatomy explicitly",
+    )
     parser.add_argument("--size", type=float, help="Overall target height in cm")
     parser.add_argument(
         "--gauge",
@@ -66,6 +72,7 @@ def main(argv=None, *, runner=None):
             expected_pattern=original,
             calibrate_from=args.calibrate_from,
             portrait=args.portrait,
+            anatomy=args.anatomy,
         )
         print(
             f"{args.output}  {len(plan['pieces'])} parts, {validate(plan)} stitches (turning chains excluded)"
@@ -106,6 +113,17 @@ def main(argv=None, *, runner=None):
             result = compare(args.config, args.output)
             print(
                 f"Silhouette overlap: front {result['front_iou']:.1%}, side {result['side_iou']:.1%}"
+            )
+        if plan.get("scan"):
+            from .scan_audit import audit
+
+            stats = audit(args.config, args.output / "plan.json", args.output)
+            print(
+                "Source to stitch surfaces: "
+                + ", ".join(
+                    f"{view} {values['iou']:.1%}"
+                    for view, values in stats["views"].items()
+                )
             )
         if args.video:
             from .video import render
