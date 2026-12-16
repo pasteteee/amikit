@@ -65,6 +65,19 @@ class TestRender(unittest.TestCase):
     def tearDownClass(cls):
         cls.r.release()
 
+    def test_ao_feedback_matches_cpu_at_the_horizon(self):
+        """An odd pass count selects the other buffer. At 50 rays one is exactly on the floor cutoff."""
+        from unittest.mock import patch
+        import moderngl
+        self.r.set_scene(Toy(_tube()).build(ku=4, kv=3), ao_dirs=0)
+        for count in (17, 50):
+            with self.subTest(count=count):
+                actual = self.r._bake_ao(count, res=256)
+                with patch.object(self.r, "_ao_feedback", side_effect=moderngl.Error("unavailable")):
+                    reference = self.r._bake_ao(count, res=256)
+                self.assertTrue(np.isfinite(actual).all())
+                self.assertLess(float(np.mean(np.abs(actual - reference))), 5e-5)
+
     def test_rows_read_horizontal(self):
         """On a tube's side the stitch pattern varies far more down the image (round after round) than across it
         (stitch after stitch): the shading averaged along each image row keeps the crease between rounds, the

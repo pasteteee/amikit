@@ -1,5 +1,11 @@
 # amikit: amigurumi from a spec
 
+For chenille, include `chenille` in `yarn.weight` or run
+`python -m amikit.build toy.json out --chenille --glb`. Gauge and stitch counts
+stay explicit. The renderer uses rounded loops, compressed eye sockets and
+object-space nap. The portable GLB uses linear colours and yarn attributes.
+Only the amikit-model/1 service should request `site_srgb=True` for its own viewer.
+
 amikit is an engine for designing crochet amigurumi toys. You describe a toy as one JSON spec: every piece as
 crochet rounds (`mr 6`, `inc 6 to 48`, `even 8`, ...), how the pieces are sewn together, and the face. amikit
 turns that spec into:

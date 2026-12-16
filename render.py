@@ -3,6 +3,7 @@ directions, yarn sheen and groove darkening, glossy safety eyes, a soft floor. R
 the concept turntables (front, 3/4, side, back).
 """
 from __future__ import annotations
+from contextlib import ExitStack
 import numpy as np
 import moderngl
 from PIL import Image
@@ -85,6 +86,7 @@ _FS = """
 uniform vec3 cam; uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_dir;
 uniform sampler2D shadow_map; uniform float shadow_texel; uniform float exposure; uniform vec3 bg_col; uniform float floor_fade;
 uniform float transparent; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px;
+uniform bool chenille;
 in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in float v_ao; in float v_h; in float v_mat; in vec4 v_ls;
 in vec3 v_nb; in vec2 v_uv; in float v_amp; in float v_asp;
 out vec4 frag;
@@ -149,7 +151,13 @@ void main(){
   float yarn_var = 1.0;
   float fiber = 0.5;
   float detail = 0.0;
-  if(v_amp > 0.0 && v_mat < 0.5){
+  if(chenille && v_amp > 0.0 && v_mat < 0.5){
+    vec3 pile = pileTexture(v_pos);
+    N = pileNormal(v_pos, normalize(mix(N, v_nb, .14)), pile.x);
+    yarn_var = pile.y * 1.05;
+    fiber = pile.z;
+    hpx = .12 + .89*v_h;
+  } else if(v_amp > 0.0 && v_mat < 0.5){
     // per-pixel hand-crocheted single crochet: a V of two plump legs of twisted plies per stitch, soft cotton fuzz,
     // every stitch a little different
     vec2 fw = fwidth(v_uv);
@@ -209,7 +217,7 @@ void main(){
     vec3 cavc = pow(vec3(cav), vec3(1.0) + STITCH_RICH * sat_w);
     // subtle warm interreflection in shaded folds (keeps creases clean yarn chroma rather than muddy grey)
     vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, pow(ao, 0.92))), 0.45 * sat_w);
-    float wrap = 0.58;
+    float wrap = chenille ? .35 : .58;
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+0.68)/1.68, 0.0);
     float ndv = max(dot(N,V), 0.0);
@@ -228,6 +236,7 @@ void main(){
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
     col += yalb * keyc * STITCH_SHEEN * pow(max(dot(N,H),0.0), 5.0) * crown * sh * ao_key;
+    if(chenille) col += fuzz_col * fres * .32 * lit * ao_amb;
   } else if(v_mat < 1.5 && v_amp > 1.5){
     // a catchlight on a safety eye: the soft box itself, pure white whatever the light does (never grey)
     frag = vec4(1.0, 1.0, 1.0, 1.0);
@@ -499,7 +508,8 @@ for _k, _v in THREAD.items():
 for _k, _v in STITCH.items():
     STITCH_GLSL = STITCH_GLSL.replace("STITCH_" + _k, repr(float(_v)))
     _FS = _FS.replace("STITCH_" + _k, repr(float(_v)))
-_FS = _FS.replace("STITCH_GLSL", STITCH_GLSL)
+from .chenille import PILE_GLSL
+_FS = _FS.replace("STITCH_GLSL", STITCH_GLSL + PILE_GLSL)
 
 def stitch_aspect(V, UV, F, on):
     """Per vertex: a stitch's width along its round over its height (round to round) on the surface, from the mesh
@@ -539,6 +549,29 @@ void main(){ gl_Position = mvp*vec4(in_pos,1.0); }
 _DEPTH_FS = """
 #version 330
 void main(){}
+"""
+
+
+_AO_VS = """
+#version 330
+uniform sampler2D depth_map;
+uniform vec4 direction;
+uniform mat4 mvp;
+in vec3 position;
+in vec3 normal;
+in vec2 previous;
+out vec2 totals;
+void main() {
+    float w = max(dot(normal, direction.xyz), 0.0);
+    totals = previous + vec2(0.0, w);
+    if (w <= 0.0 || direction.w == 0.0) return;
+    vec3 p = (mvp * vec4(position + normal * 0.35, 1.0)).xyz;
+    ivec2 size = textureSize(depth_map, 0);
+    ivec2 xy = clamp(ivec2((p.xy * 0.5 + 0.5) * vec2(size)), ivec2(0), size - 1);
+    if (any(greaterThan(abs(p.xy), vec2(1.0))) ||
+        p.z * 0.5 + 0.5 - 0.0008 <= texelFetch(depth_map, xy, 0).r)
+        totals.x += w;
+}
 """
 
 
@@ -602,6 +635,7 @@ class Renderer:
 
     # scene ------------------------------------------------------------------------------------------------
     def set_scene(self, parts, floor=True, ao_dirs=96):
+        self.prog["chenille"].value = any(p.get("chenille", False) for p in parts)
         V = []; N = []; C = []; H = []; M = []; F = []; off = 0
         self._eye_spans_new = []
         NB = []; UV = []; AMP = []
@@ -698,7 +732,7 @@ class Renderer:
         self.ibo_d = ctx.buffer(self.F_obj.tobytes())
         self.vao_d = ctx.vertex_array(self.dprog, [(self.vbo_d, "3f", "in_pos")], self.ibo_d)
 
-    def _depth_view(self, d, res):
+    def _draw_depth(self, d, res):
         """Orthographic depth map of the toy seen from direction d (looking along -d)."""
         c = self.center; R = self.radius * 1.15
         eye = c + d * R * 3
@@ -708,13 +742,59 @@ class Renderer:
         mvp = proj @ view
         if not hasattr(self, "_dfbo") or self._dfbo_res != res:
             self._dtex = self.ctx.depth_texture((res, res))
+            self._dtex.compare_func = ""
             self._dfbo = self.ctx.framebuffer(depth_attachment=self._dtex)
             self._dfbo_res = res
         self._dfbo.use(); self._dfbo.clear(depth=1.0)
         self.dprog["mvp"].write(_gl(mvp))
         self.vao_d.render(moderngl.TRIANGLES)
+        return mvp
+
+    def _depth_view(self, d, res):
+        mvp = self._draw_depth(d, res)
         depth = np.frombuffer(self._dtex.read(alignment=1), dtype="f4").reshape(res, res)
         return mvp, depth
+
+    def _ao_feedback(self, dirs, res):
+        """Accumulate per-vertex visibility on GL 3.3. Read back just the final sums."""
+        ctx = self.ctx
+        with ExitStack() as resources:
+            def keep(obj):
+                resources.callback(obj.release)
+                return obj
+
+            prog = keep(ctx.program(vertex_shader=_AO_VS, varyings=["totals"]))
+            prog["depth_map"].value = 0
+            n = len(self.V)
+            normals = keep(ctx.buffer(np.ascontiguousarray(self.N)))
+            accum = [keep(ctx.buffer(reserve=n * 8)) for _ in range(2)]
+            accum[0].clear()
+            inputs = [keep(ctx.vertex_array(prog, [
+                (self.vbo_d, "3f", "position"), (normals, "3f", "normal"),
+                (sums, "2f", "previous"),
+            ])) for sums in accum]
+            # The previous camera pass may have released its framebuffer.
+            # Bind a live target before creating another one. GL 3.3 requires
+            # an attachment even though transform feedback writes no pixels.
+            if hasattr(self, "_dfbo"):
+                self._dfbo.use()
+            pixel = keep(ctx.renderbuffer((1, 1)))
+            scratch = keep(ctx.framebuffer(color_attachments=[pixel]))
+            current = 0
+            for d in dirs:
+                above = d[1] >= -0.02
+                if above:
+                    prog["mvp"].write(_gl(self._draw_depth(d, res)))
+                    # Never sample an attachment of the bound framebuffer.
+                    scratch.use()
+                    self._dtex.use(0)
+                # Classify on the CPU before rounding directions to float32.
+                prog["direction"].value = (*d, float(above))
+                inputs[current].transform(accum[1 - current], mode=moderngl.POINTS, vertices=n)
+                current = 1 - current
+            sums = np.frombuffer(accum[current].read(), dtype="f4").reshape(n, 2)
+            self._dfbo.use()
+            return sums.T
 
     def _bake_ao(self, n_dirs, res=1024):
         # temporary upload for depth renders
@@ -727,6 +807,14 @@ class Renderer:
         k = np.arange(n_dirs) + 0.5
         phi = np.arccos(1 - 2 * k / n_dirs); th = np.pi * (1 + 5 ** 0.5) * k
         dirs = np.stack([np.sin(phi) * np.cos(th), np.cos(phi), np.sin(phi) * np.sin(th)], -1)
+        if n_dirs and backend_key(self.ctx.info.get("GL_RENDERER")) != "llvmpipe":
+            try:
+                num, den = self._ao_feedback(dirs, res)
+                ao = np.where(den > 0, num / np.maximum(den, 1e-9), 1.0)
+                return np.clip(ao, 0, 1) ** 0.8
+            except moderngl.Error:
+                # Preserve the original readback path if the driver rejects feedback.
+                self.ctx.disable(moderngl.RASTERIZER_DISCARD)
         P = self.V.astype(float) + self.N.astype(float) * 0.35
         Nn = self.N.astype(float)
         Ph = np.hstack([P, np.ones((len(P), 1))])
@@ -825,10 +913,17 @@ class Renderer:
 
     def views(self, out_prefix=None, which=("front", "34", "side", "back"), **kw):
         ims = {}
-        for v in which:
-            ims[v] = self.render(VIEWS[v], **kw)
-            if out_prefix:
-                ims[v].save(f"{out_prefix}{v}.png")
+        if not out_prefix:
+            return {v: self.render(VIEWS[v], **kw) for v in which}
+        # GL stays on its owning thread. Encode the last view while drawing the next.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="png") as pool:
+            pending = []
+            for v in dict.fromkeys(which):
+                ims[v] = self.render(VIEWS[v], **kw)
+                pending.append(pool.submit(ims[v].save, f"{out_prefix}{v}.png", compress_level=2))
+            for job in pending:
+                job.result()
         return ims
 
 

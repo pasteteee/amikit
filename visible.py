@@ -109,7 +109,7 @@ def features(toy, parts):
     return groups
 
 
-def visibility(toy, parts, views=("front", "34"), res=900):
+def visibility(toy, parts, views=("front", "34"), res=900, *, ctx=None):
     """{feature: {"kind", "front", "34"}} visible shares (0..1), and the list of flags."""
     import moderngl
     groups = features(toy, parts)
@@ -128,24 +128,33 @@ def visibility(toy, parts, views=("front", "34"), res=900):
     lo, hi = V.min(0), V.max(0)
     center = (lo + hi) / 2
     radius = float(np.linalg.norm(hi - lo) / 2)
-    ctx = moderngl.create_standalone_context()
-    try:
-        prog = ctx.program(vertex_shader=_VS, fragment_shader=_FS)
-        vbo = ctx.buffer(np.hstack([V, I[:, None]]).astype("f4").tobytes())
-        col = ctx.renderbuffer((res, res), components=1, dtype="f4")
-        dep = ctx.depth_renderbuffer((res, res))
-        fbo = ctx.framebuffer(color_attachments=[col], depth_attachment=dep)
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        def keep(obj):
+            stack.callback(obj.release)
+            return obj
+
+        if ctx is None:
+            ctx = keep(moderngl.create_standalone_context())
+        prog = keep(ctx.program(vertex_shader=_VS, fragment_shader=_FS))
+        vbo = keep(ctx.buffer(np.hstack([V, I[:, None]]).astype("f4").tobytes()))
+        col = keep(ctx.renderbuffer((res, res), components=1, dtype="f4"))
+        dep = keep(ctx.depth_renderbuffer((res, res)))
+        fbo = keep(ctx.framebuffer(color_attachments=[col], depth_attachment=dep))
         ctx.enable(moderngl.DEPTH_TEST)
 
         def draw(faces, mvp):
-            ibo = ctx.buffer(faces.astype("i4").tobytes())
-            vao = ctx.vertex_array(prog, [(vbo, "3f 1f", "in_pos", "in_id")], ibo)
-            fbo.use(); fbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-            prog["mvp"].write(mvp.T.astype("f4").tobytes())
-            vao.render(moderngl.TRIANGLES)
-            img = np.frombuffer(fbo.read(components=1, dtype="f4"), dtype="f4").reshape(res, res)
-            vao.release(); ibo.release()
-            return np.rint(img).astype(int)
+            with ExitStack() as buffers:
+                ibo = ctx.buffer(np.ascontiguousarray(faces, dtype="i4"))
+                buffers.callback(ibo.release)
+                vao = ctx.vertex_array(prog, [(vbo, "3f 1f", "in_pos", "in_id")], ibo)
+                buffers.callback(vao.release)
+                fbo.use(); fbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+                prog["mvp"].write(mvp.T.astype("f4").tobytes())
+                vao.render(moderngl.TRIANGLES)
+                # IDs are flat integer-valued floats in a single-sample R32F target.
+                img = np.frombuffer(fbo.read(components=1, dtype="f4"), dtype="f4")
+                return np.bincount(np.rint(img).astype(np.intp), minlength=len(solid) + 1)
 
         def faces_of(k):
             return solid[k - 1]["F"] + offs[k - 1]
@@ -153,18 +162,15 @@ def visibility(toy, parts, views=("front", "34"), res=900):
         out = {name: {"kind": kind} for name, (kind, _, _) in groups.items()}
         for v in views:
             mvp = _ortho_mvp(center, radius, *VIEWS[v])
-            full = draw(F, mvp)
-            counts = np.bincount(full.reshape(-1), minlength=len(solid) + 1)
+            counts = draw(F, mvp)
             for name, (kind, idx, hs) in groups.items():
                 mine = sorted({ids[id(parts[i])] for i in idx})
                 with_host = mine + [ids[id(by_name[h])] for h in hs if h in by_name]
                 ref = draw(np.concatenate([faces_of(k) for k in with_host]), mvp)
-                a = int(np.isin(ref, mine).sum())
+                a = int(ref[mine].sum())
                 kept = int(sum(counts[k] for k in mine))
                 out[name][v] = round(min(kept / a, 1.0), 3) if a else None
                 out[name][v + "_px"] = a
-    finally:
-        ctx.release()
     flags = []
     for name, r in out.items():
         lim = LIMITS[r["kind"]]

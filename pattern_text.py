@@ -4021,15 +4021,21 @@ def render_markdown(model, lang):
     L.append("## Материалы" if ru else "## Materials")
     L.append("")
     wt = str(y.get("weight", "DK"))
-    m100 = YARN_M100.get(wt.lower())
+    chenille = "chenille" in wt.lower()
+    if chenille:
+        wt = wt.lower().replace("chenille", "").strip()
+        wt = wt.upper() if wt in ("dk", "aran") else wt.title()
+    m100 = None if chenille else YARN_M100.get(wt.lower())
     if ru:
-        L.append(f"- Пряжа толщины {wt}" + (f" (≈ {m100} м/100 г)" if m100 else "") + ", хлопок или акрил; "
+        fibre = "плюшевая синель" if chenille else "хлопок или акрил"
+        L.append(f"- Пряжа толщины {wt}" + (f" (≈ {m100} м/100 г)" if m100 else "") + f", {fibre}; "
                  f"крючок {_num(y['hook_mm'], lang)} мм (на размер меньше, чем рекомендовано для пряжи, чтобы "
                  "полотно было плотным).")
         L.append("- Цвета (расход — приблизительная оценка: число петель × "
                  f"{_num(model['yarn_per_stitch_m'] * 100, lang)} см на сбн + хвосты для пришивания + 15 %):")
     else:
-        L.append(f"- {wt} weight yarn" + (f" (about {m100} m/100 g)" if m100 else "") + ", cotton or acrylic; "
+        fibre = "chenille" if chenille else "cotton or acrylic"
+        L.append(f"- {wt} weight yarn" + (f" (about {m100} m/100 g)" if m100 else "") + f", {fibre}; "
                  f"{_num(y['hook_mm'], lang)} mm hook (smaller than the yarn label suggests, for a tight fabric).")
         L.append("- Colours (amounts are an estimate: stitches × "
                  f"{_num(model['yarn_per_stitch_m'] * 100, lang)} cm per sc + sewing tails + 15 %):")

@@ -703,17 +703,19 @@ class Toy:
         t._builds = builds
         return t
 
-    def build(self, ku=6, kv=5, relief=1.0):
-        """The meshes of every piece. On a toy from Toy.cached() they are made once per (ku, kv, relief) and
+    def build(self, ku=6, kv=5, relief=1.0, *, chenille=None):
+        """Meshes are cached by (ku, kv, relief, chenille) on a toy from Toy.cached() and
         handed out as copies (a caller may edit the arrays); the flags and eye dimples a build adds are replayed."""
+        if chenille is None:
+            chenille = "chenille" in str(self.spec.get("yarn", {}).get("weight", "")).casefold()
         builds = getattr(self, "_builds", None)
         if builds is None:
-            return self._build(ku, kv, relief)
-        key = (ku, kv, relief)
+            return self._build(ku, kv, relief, chenille)
+        key = (ku, kv, relief, chenille)
         hit = builds.get(key)
         if hit is None:
             n0 = len(self.flags)
-            parts = self._build(ku, kv, relief)
+            parts = self._build(ku, kv, relief, chenille)
             builds[key] = (parts, self.flags[n0:], list(self.dimples), self.ground_shift)
             return _copy_parts(parts)
         parts, flags, dimples, shift = hit
@@ -3175,11 +3177,11 @@ class Toy:
         return out
 
     # mesh ------------------------------------------------------------------------------------------------
-    def _build(self, ku, kv, relief):
+    def _build(self, ku, kv, relief, chenille=False):
         self.dimples = []
         parts = []
         for name, inst in self.inst.items():
-            parts.append(self._mesh_piece(inst, ku, kv, relief))
+            parts.append(self._mesh_piece(inst, ku, kv, relief, chenille))
         parts.extend(copy.deepcopy(self.cord_meshes))
         parts.extend(copy.deepcopy(self.flat_meshes))
         parts.extend(self._knot_wraps(parts))
@@ -3198,6 +3200,14 @@ class Toy:
             dv = m["V"] - c
             d = np.linalg.norm(dv, axis=1)
             w = np.exp(-(d / rad) ** 2 * 1.5)
+            if m.get("chenille"):
+                # The washer compresses raised loops as well as pulling the
+                # fabric into a socket. Don't let a yarn crown cut into a bead.
+                pressure = 1. - _smooth01((d / rad - .40) / .53)
+                shift = m["ROFF"] * (.95 * pressure[:, None])
+                m["V"] -= shift
+                m["ROFF"] -= shift
+                m["AMP"] *= 1. - .95 * pressure
             m["V"] = m["V"] - n_eye * (depth * w)[:, None]
             # patches sewn flat over the socket (a penguin's face mask, a dog's eye patch) are pulled in with the
             # fabric under them, and the eye sits ON the patch: left where they were, the patch closed over a sunk
@@ -3229,7 +3239,7 @@ class Toy:
         self._seam_shading(parts)
         for m in parts:
             m["N"] = vertex_normals(m["V"], m["F"])
-            if "ROFF" in m:
+            if "ROFF" in m and "NB" not in m:
                 # the surface under the stitch relief (dimples, insets included): the renderer lights it with the
                 # relief of every stitch drawn per pixel (render.py), sharper than the mesh can carry
                 m["NB"] = vertex_normals(m["V"] - m["ROFF"], m["F"])
@@ -3275,13 +3285,8 @@ class Toy:
             V_sample = m["V"][::max(1, len(m["V"]) // 400)]
             # 1) Detached/floating attached piece
             if not e.get("applique") and not e.get("around") and not e.get("wear"):
-                # (every vertex of the piece: a sparse sample steps over the seam ring of a coarse build)
-                d_min = float(_kd_of(par_nm).query(m["V"])[0].min())
-                # (the distance is to the parent's nearest sampled VERTEX: on a coarse build they stand far apart,
-                # and a seam landing in the middle of a face is not a gap - half the vertex spacing is allowed for)
-                kd_p = _kd_of(par_nm)
-                spacing = float(np.median(kd_p.query(kd_p.data[::max(1, len(kd_p.data) // 200)], k=2)[0][:, 1]))
-                if d_min > 2.6 + 0.5 * max(spacing - 2.0, 0.0):
+                d_min = _attachment_gap(_kd_of(par_nm), m["V"], V_sample)
+                if d_min is not None:
                     self.flags.append(
                         f"{nm}: floats {d_min:.1f} mm away from {par_nm} (detached seam — check at / dir / sink / bend)"
                     )
@@ -3524,13 +3529,22 @@ class Toy:
             sigma = 1.6 + 0.9 * depth
             tree = cKDTree(seam[::2])
             lo, hi = seam.min(axis=0) - 3 * sigma, seam.max(axis=0) + 3 * sigma
-            idx = np.flatnonzero(np.all((host["V"] >= lo) & (host["V"] <= hi), axis=1))
+            idx = _in_box(host["V"], lo, hi)
             if not len(idx):
                 continue
             dh, _ = tree.query(host["V"][idx], distance_upper_bound=3 * sigma)
-            w = np.exp(-(np.minimum(dh, 3 * sigma) / sigma) ** 2)
-            w[~np.isfinite(dh)] = 0.0
-            n0 = vertex_normals(host["V"], host["F"])[idx]
+            active = np.isfinite(dh)
+            idx = idx[active]
+            if not len(idx):
+                continue
+            w = np.exp(-(dh[active] / sigma) ** 2)
+            # Only triangles incident on a pulled vertex contribute to its normal.
+            # Preserve face order so each accumulation rounds exactly as before.
+            adjacent = np.zeros(len(host["V"]), dtype=bool)
+            adjacent[idx] = True
+            faces = host["F"]
+            use = adjacent[faces[:, 0]] | adjacent[faces[:, 1]] | adjacent[faces[:, 2]]
+            n0 = vertex_normals(host["V"], faces[use])[idx]
             host["V"][idx] = host["V"][idx] - n0 * (depth * w)[:, None]
         for m in parts:
             m.pop("_kd_pinch", None)
@@ -3579,7 +3593,7 @@ class Toy:
                 if cast[j] is m:
                     continue
                 lo, hi = boxes[j]
-                idx = np.flatnonzero(np.all((V >= lo) & (V <= hi), axis=1))
+                idx = _in_box(V, lo, hi)
                 if not len(idx):
                     continue
                 d, k = t.query(V[idx], distance_upper_bound=reach)
@@ -3589,6 +3603,8 @@ class Toy:
                 idx, d, k = idx[ok], d[ok], k[ok]
                 if Nv is None:
                     Nv = vertex_normals(V, m["F"])
+                    if "ROFF" in m:
+                        m["NB"] = Nv  # same unrelieved surface used for per-pixel lighting
                 to = pts[j][k] - V[idx]
                 facing = np.einsum("ij,ij->i", to, Nv[idx]) / np.maximum(d, 1e-6)
                 # 0 when the other piece is straight behind this vertex, 1 when it stands beside or over it
@@ -3604,7 +3620,7 @@ class Toy:
             dark = 1.0 - f
             m["C"] = np.clip(m["C"] * (1.0 - dark[:, None] * warm_tint[None, :]), 0.0, 1.0)
 
-    def _mesh_piece(self, inst, ku, kv, relief):
+    def _mesh_piece(self, inst, ku, kv, relief, chenille=False):
         p = inst.p
         w = p.w
         chart = self.chart(inst)
@@ -3634,10 +3650,24 @@ class Toy:
             T = (b - 1) + Vv
             Vv = np.clip(Vv, 0, 1)
             TH = 2 * np.pi * U / n
+            if chenille:
+                # A wavy row boundary is shared by the bands on BOTH sides.
+                # Use angular coordinates so adding stitches cannot move it.
+                def drift(edge):
+                    if edge == 0 or edge == bands[-1]:
+                        return 0.
+                    k = p.counts[min(edge, p.N) - 1]
+                    return (.09 * np.sin(TH * k + edge * 1.71)
+                            + .055 * np.sin(TH * max(1, k // 3) - edge * 2.32))
+                T += drift(b - 1) * (1 - Vv) + drift(b) * Vv
             B = inst.base(T, TH)
             Nn = inst.base_normal(T, TH)
             fu = np.mod(U + LEAN * T, 1.0)
-            H = stitch_height(fu, Vv)
+            if chenille:
+                from .chenille import loop_height
+                H = loop_height(U + LEAN * T, Vv, n, b)
+            else:
+                H = stitch_height(fu, Vv)
             rib = p.rounds[min(b, p.N) - 1].loop == "rib"
             if rib:
                 # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between
@@ -3659,6 +3689,10 @@ class Toy:
                 amp = amp * np.clip((1 - Vv) * 3, 0.3, 1.0)
             if rib:
                 amp = amp * 1.25
+            elif chenille:
+                # Cap at thin applique edges. Keep the seam and facial landmarks
+                # referenced to the original underlying fabric.
+                amp = amp * (1.27 if inst.app is not None else 1.88)
             roff = Nn * (amp * (H - 0.45))[..., None]
             if ribbed_loops:
                 # ribbing in back loops (a horn): the free front loops of the round below stand out as a ring at
@@ -3852,6 +3886,8 @@ class Toy:
             ROFF = np.concatenate([ROFF, np.zeros((pad_n, 3))])
         m = {"name": inst.name, "V": V, "F": F, "C": C, "UV": UV,
              "H": Hh, "T": Tt, "mat": MAT["yarn"], "inst": inst, "AMP": AMP, "ROFF": ROFF}
+        if chenille:
+            m["chenille"] = True
         return m
 
     def _wing_ribs(self):
@@ -4514,8 +4550,39 @@ def _smooth01(x):
 
 # ---- mesh helpers ----------------------------------------------------------------------------------------
 
+def _attachment_gap(parent, V, sample):
+    """Return the same minimum gap as the full query, only if detached."""
+    # A single contact rules out a gap. A miss proves nothing: a sparse
+    # sample may step over the seam, so check every vertex before reporting.
+    if np.isfinite(parent.query(sample, distance_upper_bound=2.6)[0]).any():
+        return None
+    # On coarse builds a seam can land halfway between sampled vertices.
+    spaced = parent.data[::max(1, len(parent.data) // 200)]
+    spacing = float(np.median(parent.query(spaced, k=2)[0][:, 1]))
+    limit = 2.6 + 0.5 * max(spacing - 2.0, 0.0)
+    if np.isfinite(parent.query(V, distance_upper_bound=limit)[0]).any():
+        return None
+    # cKDTree's bound is strict, including the equality case here.
+    d_min = float(parent.query(V)[0].min())
+    return d_min if d_min > limit else None
+
+
+def _in_box(V, lo, hi):
+    x, y, z = V.T
+    return np.flatnonzero((x >= lo[0]) & (x <= hi[0]) & (y >= lo[1]) &
+                          (y <= hi[1]) & (z >= lo[2]) & (z <= hi[2]))
+
+
 def vertex_normals(V, F):
-    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    a = V[F[:, 0]]
+    fn = np.cross(V[F[:, 1]] - a, V[F[:, 2]] - a)
+    if V.dtype == np.float64 and len(F) > 200:
+        # bincount adds doubles sequentially. Group corners as in add.at below
+        # (all first corners, then all second, then all third), not by triangle.
+        indices = np.asarray(F.T, dtype=np.intp, order="C").ravel()
+        return _norm(np.column_stack([
+            np.bincount(indices, weights=np.tile(component, 3), minlength=len(V)) for component in fn.T
+        ]))
     N = np.zeros_like(V)
     for k in range(3):
         np.add.at(N, F[:, k], fn)
