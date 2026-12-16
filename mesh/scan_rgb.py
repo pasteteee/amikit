@@ -228,9 +228,10 @@ def _trace_mouth(plan, muzzle, nose, xyz, pigment, dark):
     return True
 
 
-def apply(plan, xyz, mesh, labels):
+def apply(plan, xyz, mesh, labels, *, rgb=None):
     """Use embedded surface colour when present, keeping stitch geometry fixed."""
-    rgb = _colours(mesh)
+    if rgb is None:
+        rgb = _colours(mesh)
     if rgb is None:
         return False
     if rgb.shape != xyz.shape or labels.shape != (len(xyz),):
@@ -280,9 +281,118 @@ def apply(plan, xyz, mesh, labels):
             max(plan["gauge"]),
             len(names),
         )
-        for i, (row, yarn) in enumerate(zip(part["rows"], yarns, strict=True)):
-            if i == 0 and part["kind"] != "strip":
-                yarn[:] = np.bincount(yarn).argmax()
+        # Yarnify requires a solid magic ring or a solid foundation
+        # chain and first return row. Pool both sides of that same edge.
+        opening = yarns[: 2 if part["kind"] == "strip" else 1]
+        first_colour = np.bincount(np.concatenate(opening)).argmax()
+        for yarn in opening:
+            yarn[:] = first_colour
+        for row, yarn in zip(part["rows"], yarns, strict=True):
             paint(row, [names[j] for j in yarn])
     plan["scan"]["colour_source"] = mesh.visual.kind
     return True
+
+
+def clean_projection(plan):
+    """Suppress dye bleeding on occluded surfaces of projected scans."""
+    from collections import Counter
+
+    pieces = {p["name"]: p for p in plan["pieces"]}
+    if "Head" not in pieces:
+        return
+
+    def rgb(k):
+        return np.frombuffer(
+            bytes.fromhex(plan["palette"][k].lstrip("#")), dtype=np.uint8
+        ).astype(float)
+
+    def distribution(piece):
+        return Counter(c for row in piece["rows"] for c in row["colors"])
+
+    head = pieces["Head"]
+    points = np.vstack(head["surface_cm"])
+    x, y, z = points.T
+    mid = (points.max(0) + points.min(0)) / 2
+    brow = (
+        (abs(x - mid[0]) < np.ptp(x) * 0.29)
+        & (z > mid[2])
+        & (y > mid[1] + np.ptp(y) * 0.16)
+        & (y < mid[1] + np.ptp(y) * 0.42)
+    )
+    cols = np.array([c for row in head["rows"] for c in row["colors"]])
+    fur = (
+        Counter(cols[brow].tolist()).most_common(1)[0][0]
+        if brow.any()
+        else distribution(head).most_common(1)[0][0]
+    )
+    clothing = {
+        c
+        for p in pieces.values()
+        if p["kind"] == "strip"
+        for c, _ in distribution(p).most_common(1)
+    }
+    fore = rgb(fur)
+
+    def related(k):
+        c = rgb(k)
+        return (
+            np.linalg.norm(c / max(1, c.max()) - fore / max(1, fore.max())) < 0.26
+            and c.max() > 0.39 * fore.max()
+            and c.max() <= fore.max() + 27
+        )
+
+    for name, part in pieces.items():
+        role = name.split()[0]
+        if role in ("Scarf", "Tail"):
+            continue
+        colors = distribution(part)
+        main = colors.most_common(1)[0][0]
+        if role == "Nose":
+            # A nose is small. Sample one continuous thread, favouring the
+            # accent at the tip over surrounding muzzle on the hidden back.
+            tip = Counter(c for r in part["rows"][:2] for c in r["colors"])
+            accent = [c for c, n in colors.items() if n >= 2 and c not in clothing]
+            if accent:
+                main = max(
+                    accent,
+                    key=lambda c: (
+                        (255 - rgb(c).mean() + np.ptp(rgb(c)) * 0.7)
+                        * (1 + 0.025 * tip[c])
+                    ),
+                )
+            for row in part["rows"]:
+                paint(row, [main] * len(row["colors"]))
+            continue
+        if role == "Muzzle":
+            for row in part["rows"]:
+                paint(row, [main] * len(row["colors"]))
+            continue
+        for ri, (row, pts) in enumerate(
+            zip(part["rows"], part["surface_cm"], strict=True)
+        ):
+            new = []
+            for c, pos in zip(row["colors"], pts, strict=True):
+                if c in clothing and c != fur:
+                    c = fur
+                if role in ("Body", "Head", "Arm", "Ear") and related(c):
+                    c = fur
+                if role == "Head" and pos[2] < mid[2] and pos[1] > mid[1]:
+                    c = fur
+                if (
+                    role == "Arm"
+                    and ri >= 0.38 * len(part["rows"])
+                    and fore.max() < 213
+                ):
+                    c = fur
+                if role == "Body" and (pos[1] < plan["size"] * 0.07 or pos[2] < 0):
+                    c = fur
+                if (
+                    role == "Foot"
+                    and ri > 0.55 * len(part["rows"])
+                    and fore.max() < 214
+                ):
+                    c = fur
+                new.append(c)
+            if ri == 0:
+                new = [Counter(new).most_common(1)[0][0]] * len(new)
+            paint(row, new)

@@ -413,3 +413,66 @@ arm rounds. The fitting stage spreads inner-arm tension and checks for
 reversed winding on the way into the neck. Check compare-shoulder.png
 and forming.json after regenerating with a matching editor run.
 The neutral relief view separates the old eye paint from measured peaks.
+
+### Studio photographs and seated scans
+
+For a front-facing unpainted GLB, project the transparent front cutout before compiling.
+Keep the source file. The first command requires a new GLB output path.
+
+```sh
+python -m amikit.mesh.scan_dye source.glb cutout.png yarn.glb
+python -m amikit.mesh yarn.glb out/seated --concept cutout.png --size 16 --gauge .40 .40 --anatomy seated
+python -m amikit.mesh.verify out/seated
+```
+
+This projection estimates up to ten yarn colours from lit samples. Shadows, the
+back of the toy and markings hidden under clothing need visual review. The
+compiler uses the painted scan and front image together to estimate sole width,
+limits the shoulder circumference against the wrist and head, and compares both
+sides. See `scan.limb_widths_cm` in the plan. On painted scans automatic scarf
+detection requires a contrasting colour at the neck and on the hanging end.
+For a matching-colour scarf use `seated-scarf` when the mesh supports it.
+Compare the simulated garment and limb poses with the reference even when
+all stitch IDs match. Changing the gauge requires a new swatch and simulation.
+
+### Optional material guidance
+
+For each photo, ask a vision model once for a JSON colour guide and cache it by image hash.
+Do not send vertices, patterns, other views or API credentials. Reuse the same JSON to
+try other stitch gauges. The test guides were annotated from the previews. Automatic
+vision requests are not part of this offline command.
+
+```sh
+python -m amikit.mesh.scan_materials out/seated out/guided guide.json cutout.png
+python -m amikit.mesh.verify out/guided
+```
+
+Suggested message for the vision model
+
+> Return only JSON with yarn and parts. Name the fewest distinct yarns that explain
+> the visible design, excluding shadow, light, eye hardware and embroidery. For
+> each yarn key supply ["#rrggbb","Russian colour name"]. Use the lit midtone.
+> Map default, Body, Head, Ear, Muzzle, Nose, Arm, Foot, Tail, Scarf and Scarf End
+> to yarn keys. Omit absent parts. For two-tone parts use {"base":"key"} with
+> optional sample (allowed additional yarn keys on the front), mask (true for a
+> dark eye patch), cheeks or lining (one yarn key), end or pad ([key, fraction
+> from first row]), toes (key), bib ([key, half width, top, bottom] in body
+> fractions measured from the bottom). Use Arm L and Arm R only for an asymmetric
+> design. Use the photographed colours, never transfer clothing dye to the toy.
+> If the eyes sit inside dark markings, optionally include top-level eye_centres
+> as [[x1,y1],[x2,y2]] from left to right. Divide x by the full cutout width
+> and y by its height, measured from the top left including transparent margins.
+> Omit uncertain landmarks.
+
+Example for a pale muzzle, ear lining and a removable contrasting scarf
+
+```json
+{"yarn":{"f":["#e76126","оранжевый"],"w":["#fff2da","молочный"],"t":["#199fa3","бирюзовый"],"b":["#60321f","коричневый"]},"parts":{"default":"f","Head":{"base":"f","cheeks":"w"},"Ear":{"base":"f","lining":"w"},"Nose":"b","Muzzle":"w","Scarf":"t","Scarf End":"t"}}
+```
+
+The guide changes stitch colours in both exports. It does not update the source mesh
+or the shaping. With eye_centres it also snaps the eyes to head stitches.
+The optional eye_mm is the hardware diameter in millimetres (default 10).
+The full Yarnify text includes temporary garment pins. Keep the
+manually attached garment removable. Inspect the simulated result for tilt and
+separation and check the original materials before releasing a pattern.

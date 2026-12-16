@@ -115,7 +115,7 @@ class Model:
         }
         if kind == "POSITION":
             acc.update(min=data.min(0).tolist(), max=data.max(0).tolist())
-        if dtype in ("u1", "<u2"):
+        if dtype in ("u1", "<u2") and kind != "index":
             acc["normalized"] = True
         self.doc["accessors"].append(acc)
         return len(self.doc["accessors"]) - 1
@@ -139,7 +139,7 @@ class Model:
             attrs["TEXCOORD_0"] = self.add(np.rint(65535 * uv), "TEXCOORD_0", "<u2")
         primitive = {
             "attributes": attrs,
-            "indices": self.add(indices, "index", "<u4"),
+            "indices": self.add(indices, "index", "<u2" if len(rgba) < 65535 else "<u4"),
             "material": material,
         }
         index = len(self.doc["meshes"])
@@ -499,6 +499,24 @@ def satin_nose(plan, rows, ink, width):
     )
 
 
+def _thread_surface(face, d2, width):
+    """Estimate the front of the yarn under a fine embroidered line.
+
+    Restrict the support to nearby posts. A broad parabolic envelope pulls
+    the stitches under a steep chin towards the distant tip of the nose.
+    """
+    radius = 0.63 * width
+    near = d2 <= np.maximum(
+        radius**2, d2.min(axis=1, keepdims=True) + (0.27 * width) ** 2
+    )
+    rim = np.sqrt(np.maximum(0, radius**2 - d2))
+    candidates = np.where(near, face[:, 2] + rim, -np.inf)
+    depth = candidates.max(axis=1)
+    # Smooth post transitions without moving the shared ends of the arcs.
+    depth[1:-1] = 0.25 * (depth[:-2] + 2 * depth[1:-1] + depth[2:])
+    return depth
+
+
 def generate(folder, pts_file, output_glb, *, form_to_mesh=False, variant="full"):
     folder = Path(folder)
     plan = json.loads((folder / "plan.json").read_text(encoding="utf-8-sig"))
@@ -698,6 +716,8 @@ def generate(folder, pts_file, output_glb, *, form_to_mesh=False, variant="full"
             face = np.vstack(all_rows[refs[0][0]])
             d2 = ((curve[:, None, :2] - face[None, :, :2]) ** 2).sum(axis=2)
             curve[:, 2] = np.max(face[:, 2] - d2 / (3 * width), axis=1) + 0.54 * width
+            if feature == "portrait_smile":
+                curve[:, 2] = _thread_surface(face, d2, width)
             if feature == "brow":
                 # Sample the temple slope locally. A maximum over a wide area
                 # would suspend the outer end in front of the rounded temple.

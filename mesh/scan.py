@@ -147,7 +147,7 @@ def _seeds(v):
     spans = np.array([np.quantile(abs(v[abs(y - h) < 0.12, 0]), 0.993) for h in edges])
     smooth = gaussian_filter1d(spans, 1.4)
     throat = edges[smooth.argmin()]
-    if not (11.8 < crown < 15.65 and smooth.min() < 0.92 * np.max(smooth)):
+    if not (10.2 < crown <= 16 and smooth.min() < 0.92 * np.max(smooth)):
         raise ValueError(
             "Expected a seated animal with a narrower neck and two raised ears"
         )
@@ -187,6 +187,9 @@ def _seeds(v):
     ]
     for sign, key in [(-1, "L"), (1, "R")]:
         ear = v[(y > crown - 0.4) & (sign * v[:, 0] > 0.52 * head_w)]
+        if len(ear) < 80 and crown > 15:
+            # Round ears may project sideways below the top of the head.
+            ear = v[(y > crown - 2.1) & (sign * v[:, 0] > head_w)]
         if len(ear) < 80:
             raise ValueError("Could not resolve both ear tips")
         ex = np.median(ear[:, 0])
@@ -278,14 +281,37 @@ def _uncovered(v, patches, throat):
         ex = np.quantile(abs(ear[:, 0]), 0.996)
         a, b = np.quantile(ear[:, 2], [0.03, 0.97])
         r = np.clip(ex - 0.88 * head.r[0], 0.9, 1.96)
-        result.append(
-            Patch(
-                "Ear " + key,
-                [s * (ex - r), top - r, (a + b) / 2],
-                [r, (b - a) / 2, r * 1.12],
-                [s * 0.96, 1, 0.05],
+        crown = head.c[1] + head.r[-1] / 1.04
+        if top - crown > 2.8:
+            # Fit long upright ears to the free part above the skull.
+            free = v[(y > crown + 0.12) & (s * v[:, 0] > 0.1)]
+            if len(free) < 45:
+                raise ValueError("Insufficient ear surface")
+            centre = np.median(free, axis=0)
+            height = top - crown + 1.15
+            lo, hi = np.quantile(free, [0.025, 0.975], axis=0)
+            low = free[free[:, 1] < crown + 1.0]
+            high = free[free[:, 1] > top - 0.85]
+            axis = [0, 1, 0]
+            if min(len(low), len(high)) > 5:
+                axis = np.median(high, axis=0) - np.median(low, axis=0)
+            result.append(
+                Patch(
+                    "Ear " + key,
+                    [centre[0], top - height / 2, centre[2]],
+                    [(hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2, height / 2],
+                    axis,
+                )
             )
-        )
+        else:
+            result.append(
+                Patch(
+                    "Ear " + key,
+                    [s * (ex - r), top - r, (a + b) / 2],
+                    [r, (b - a) / 2, r * 1.12],
+                    [s * 0.96, 1, 0.05],
+                )
+            )
         result.append(next(p for p in patches if p.name == "Foot " + key))
         result.append(
             Patch(
@@ -336,9 +362,50 @@ def _clothing(v, throat, neck):
     return collar, tab
 
 
-def segment(v, normals, *, require_scarf=False):
+def _scarf_dye(v, rgb, clothes, head, neck):
+    """Find a recurring dye shared by the front band and its hanging end.
+
+    Normalised RGB suppresses shading: a deep fold in the chest can
+    otherwise look like the raised edge of a contrasting garment.
+    """
+    collar, tab = clothes
+    face = (
+        (abs(v[:, 1] - head.c[1] - 0.5 * head.r[-1]) < 0.28)
+        & (abs(v[:, 0]) < 0.6 * neck)
+        & (v[:, 2] > 0)
+    )
+    band = collar & (abs(v[:, 0]) < 0.65 * neck) & (v[:, 2] > 0)
+    if min(face.sum(), band.sum(), tab.sum()) < 20:
+        return None
+    tones = rgb.astype(float)
+    hues = unit(tones)
+    fur = np.median(hues[face], axis=0)
+    contrast = (norm(hues - fur) > 0.32) & (tones.max(1) > 45)
+    candidates = tones[band & contrast]
+    if len(candidates) < 0.18 * band.sum():
+        return None
+    # Check the same dye on the flap, not merely a white bib on the neck.
+    bins, freq = np.unique(candidates.astype(int) // 24, axis=0, return_counts=True)
+    for i in np.argsort(-freq)[:6]:
+        colour = np.median(
+            candidates[(candidates.astype(int) // 24 == bins[i]).all(1)], axis=0
+        )
+        shared = contrast & (norm(hues - unit(colour)) < 0.17)
+        if shared[band].mean() >= 0.18 and shared[tab].mean() >= 0.23:
+            return colour
+    return None
+
+
+def segment(v, normals, *, require_scarf=False, rgb=None):
     patches, throat = _seeds(v)
     clothes = _clothing(v, throat, patches[0].r[0] / 1.1)
+    if (
+        clothes is not None
+        and not require_scarf
+        and rgb is not None
+        and _scarf_dye(v, rgb, clothes, patches[1], patches[0].r[0] / 1.1) is None
+    ):
+        clothes = None
     tail = next((p for p in patches if p.name == "Tail"), None)
     if clothes is None:
         if require_scarf:
@@ -423,7 +490,7 @@ def resample(row, n):
     )
 
 
-def courses(plan, patch, parent, scale, throat):
+def courses(plan, patch, parent, scale, throat, *, widths=None):
     w, h = plan["gauge"]
     name = patch.name
     role = name.split()[0]
@@ -463,6 +530,14 @@ def courses(plan, patch, parent, scale, throat):
         xyz[:, :, 1] += np.maximum(xyz[:, :, 1] - (throat - 1.4), 0) * 0.27
     if role in ("Body", "Foot"):
         xyz[:, :, 1] = np.maximum(xyz[:, :, 1], 0.14)
+    if widths and role in widths:
+        from .scan_limbs import shape
+
+        xyz = shape(xyz, role, widths[role], w / scale)
+    if role in ("Head", "Muzzle", "Nose", "Ear"):
+        from . import scan_portrait
+
+        xyz = scan_portrait.shape(plan, patch, xyz, scale)
     xyz *= scale
     # Integrate fabric length along the actual caudal-to-apical paths.
     arc = np.r_[0, np.cumsum(np.mean(norm(np.diff(xyz, axis=0)), axis=1))]
@@ -511,7 +586,7 @@ def courses(plan, patch, parent, scale, throat):
     return p
 
 
-def _heel_seam(plan, foot, body):
+def _heel_seam(plan, foot, body, *, seat=True):
     """Use the actual contact patch along the inner thigh of a closed leg."""
     tree = cKDTree(np.vstack(body["surface_cm"]))
     pairs = []
@@ -535,6 +610,24 @@ def _heel_seam(plan, foot, body):
                 continue
             taken.add(idx[k])
             pairs.append([[foot["name"], i, int(k) + 1], targets[idx[k]]])
+    if len(pairs) < 3 and seat:
+        # A shorter measured heel can lose contact. Seat the entire foot,
+        # keeping row lengths intact and never bridging a gap with a long seam.
+        rows = [np.asarray(r) for r in foot["surface_cm"]]
+        for _ in range(4):
+            heel = np.vstack(rows[len(rows) // 2 :])
+            distance, nearest = tree.query(heel)
+            order = distance.argsort()[: max(6, len(heel) // 25)]
+            delta = np.median(tree.data[nearest[order]] - heel[order], axis=0)
+            reach = norm(delta)
+            if reach > 4 * plan["gauge"][0] or reach < 1.0e-6:
+                break
+            rows = [r + delta * 0.72 for r in rows]
+            if np.sum(distance[order] < plan["gauge"][0]) >= 6:
+                break
+        foot["surface_cm"] = [row.round(5).tolist() for row in rows]
+        foot["y"] = [float(row[:, 1].mean()) for row in rows]
+        return _heel_seam(plan, foot, body, seat=False)
     if len(pairs) < 3:
         raise ValueError("Insufficient contact at the hip")
     join(
@@ -568,6 +661,30 @@ def _scarf(plan, band, tab, scale):
         np.interp(phase, phase[ok], rad[ok], period=2 * np.pi), 3, mode="wrap"
     )
     rad = rad * scale - 0.22 * w
+    # Keep the whole strip outside the neck. A scan can contain the
+    # fused coat beneath the band, especially at the back and centre front.
+    # Account for the clearance *before* choosing the chain length.
+    supports = np.vstack(
+        [
+            np.vstack(p["surface_cm"])
+            for p in plan["pieces"]
+            if p["name"] in ("Body", "Head")
+        ]
+    )
+    centre_y = (low + high) * scale * 0.5
+    belt = supports[
+        np.abs(supports[:, 1] - centre_y) <= max(h, (high - low) * scale * 0.43)
+    ]
+    if len(belt) >= 12:
+        lateral = belt[:, [0, 2]]
+        directions = np.c_[np.sin(phase), np.cos(phase)]
+        alignment = directions @ lateral.T
+        across = directions[:, ::-1] @ (lateral * [1, -1]).T
+        support = np.max(alignment - across**2 / (3 * w), axis=1)
+        required = gaussian_filter1d(support, 2.5, mode="wrap") + 1.05 * w
+        # The edge on the visible chest can be more than two stitches
+        # in front of a scanned stripe. Use its actual support radius.
+        rad = np.maximum(rad, required)
     path = rad[:, None] * np.c_[np.sin(phase), np.cos(phase)]
     length = norm(path - np.roll(path, 1, axis=0)).sum()
     cols = max(12, round(length / w))
@@ -637,6 +754,14 @@ def _scarf(plan, band, tab, scale):
                 + np.clip((low - y) * scale / (3 * h), 0, 1)
                 * np.clip(depth - free, -1.25 * w, 0),
             )
+        if y >= low:
+            collar = path[path[:, 1] > 0]
+            if len(collar):
+                front = np.max(
+                    collar[:, 1, None] - (collar[:, 0, None] - xx) ** 2 / (3 * w),
+                    axis=0,
+                )
+                free = np.maximum(free, front + 0.86 * w)
         _record(flap, i, np.c_[xx, np.full(len(u), y * scale), free])
     loft.attach(
         plan,
@@ -684,7 +809,7 @@ def _stay(plan, part, host, fraction, note):
         loft.attach(plan, part, host, note, source=j, indices=[k], mode="GLUE")
 
 
-def projection(path, v):
+def projection(path, v, *, registered=False):
     with Image.open(path) as im:
         rgba = np.asarray(im.convert("RGBA"))
     mask = rgba[:, :, 3] > 127
@@ -697,6 +822,10 @@ def projection(path, v):
     v0, v1 = np.quantile(y, [0.001, 0.999])
     width = np.ptp(v[:, 0])
     height = np.ptp(v[:, 1])
+    if registered:
+        # Registration has already compensated for anisotropic reconstruction.
+        # Use the same camera even if the scan contains a protruding floor.
+        width = height * (u1 - u0) / (v1 - v0)
 
     def project(pts):
         return np.c_[
@@ -714,7 +843,29 @@ def build(path, size, gauge, concept=None, *, require_scarf=False):
         raise ValueError("Use a dense upright mesh for the seated-scarf preset")
     if not 9 <= size <= 35:
         raise ValueError("Expected a height of 9–35 cm")
-    patches, labels, throat = segment(v, m.vertex_normals, require_scarf=require_scarf)
+    from . import scan_rgb
+
+    rgb = scan_rgb._colours(m)
+    original = v
+    normals = m.vertex_normals
+    registration = None
+    if concept and rgb is not None:
+        from .scan_fit import register
+
+        v, normals, registration = register(v, normals, concept)
+    # A narrowed silhouette can merge a wrist into the torso. Keep the
+    # original GLB as the fallback rather than fabricating missing pieces.
+    try:
+        patches, labels, throat = segment(
+            v, normals, require_scarf=require_scarf, rgb=rgb
+        )
+    except ValueError:
+        if registration is None:
+            raise
+        patches, labels, throat = segment(
+            original, m.vertex_normals, require_scarf=require_scarf, rgb=rgb
+        )
+        v, registration = original, None
     scarf = bool(np.any(labels == -2))
     plan = {
         "title": "Сидящий зверёк в шарфе" if scarf else "Сидящий зверёк",
@@ -758,6 +909,15 @@ def build(path, size, gauge, concept=None, *, require_scarf=False):
             "blush": "розовый",
         },
     }
+    from . import scan_portrait
+    from .scan_limbs import limits
+
+    if registration is not None:
+        plan["scan"]["silhouette_fit"] = registration
+    scan_portrait.prepare(plan, patches, scale, v, rgb, labels)
+
+    widths = limits(patches, concept if rgb is not None else None)
+    plan["scan"]["limb_widths_cm"] = {k: v * scale for k, v in widths.items()}
     for name, patch in patches.items():
         role = name.split()[0]
         parent = {
@@ -768,7 +928,7 @@ def build(path, size, gauge, concept=None, *, require_scarf=False):
             "Foot": "Body",
             "Tail": "Body",
         }.get(role)
-        courses(plan, patch, patches.get(parent), scale, throat)
+        courses(plan, patch, patches.get(parent), scale, throat, widths=widths)
     body, head = plan["pieces"][:2]
     rim = int(np.argmin(abs(np.array(body["y"]) - (throat - 0.7) * scale)))
     loft.attach(
@@ -825,19 +985,42 @@ def build(path, size, gauge, concept=None, *, require_scarf=False):
         plan["finish"].append(
             "Закройте шарф завязками на затылке. Для снятия развяжите их."
         )
-    from . import scan_rgb
-
-    embedded = scan_rgb.apply(plan, v * scale, m, labels)
+    if scarf and rgb is not None:
+        # Cloth is a separate layer. Its hidden back cannot inherit colours
+        # projected from the underlying toy or be darkened by its shadow.
+        seeds, _ = _seeds(v)
+        neck = seeds[0].r[0] / 1.1
+        dye = _scarf_dye(v, rgb, (labels == -2, labels == -3), seeds[1], neck)
+        if dye is not None:
+            rgb = rgb.copy()
+            rgb[labels == -2] = dye
+            flap = labels == -3
+            tint = unit(rgb[flap].astype(float))
+            # Preserve a second contrasting stripe only where it crosses
+            # most of the flap. Thin side shadows belong to the same yarn.
+            heights = np.rint(v[flap, 1] * scale / gauge[1]).astype(int)
+            other = (norm(tint - unit(dye)) > 0.32) & (rgb[flap].max(1) > 150)
+            fraction = np.bincount(heights, weights=other) / np.maximum(
+                np.bincount(heights), 1
+            )
+            rgb[np.flatnonzero(flap)[fraction[heights] < 0.72]] = dye
+    embedded = scan_rgb.apply(plan, v * scale, m, labels, rgb=rgb)
     if concept:
         from . import scan_face, scan_paint
 
-        project = projection(concept, v * scale)
+        project = projection(concept, v * scale, registered=registration is not None)
+        if embedded and len(np.unique(rgb, axis=0)) <= 10:
+            scan_rgb.clean_projection(plan)
         if not embedded:
             scan_paint.apply(plan, concept, project)
             plan["scan"]["colour_source"] = "concept"
-        if not plan.get("eyes") and not plan["embroidery"]:
-            scan_face.apply(plan, concept, project)
+        scan_face.apply(plan, concept, project)
+        from . import scan_motif
+
+        scan_motif.apply(plan, concept)
         plan["scan"]["colour_reference_sha256"] = hashlib.sha256(
             Path(concept).read_bytes()
         ).hexdigest()
-    return plan, labels
+    from .scan_joints import refine
+
+    return refine(plan, concept=concept if rgb is not None else None), labels

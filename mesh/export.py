@@ -284,6 +284,9 @@ def russian(plan):
         key: plan.get("color_names", {}).get(key) or _nearest_color(palette[key])
         for key in [*totals, *thread]
     }
+    # The materials list has its own RGB field. Keep the disambiguated
+    # labels for the instructions, where that field isn't present.
+    material_names = colors.copy()
     common = Counter(colors.values())
     for key, label in colors.items():
         if common[label] > 1:
@@ -316,13 +319,13 @@ def russian(plan):
         out.extend(
             ["Для вышивки возьмите тонкую нить или мулине следующих оттенков.", ""]
         )
-        out.extend(f"- {colors[key]} ({palette[key]})" for key in thread)
+        out.extend(f"- {material_names[key]} ({palette[key]})" for key in thread)
         out.append("")
     out.extend(
         ["| Цвет пряжи | Образец RGB | Петель по схеме |", "| --- | --- | ---: |"]
     )
     for key, count in totals.most_common():
-        out.append(f"| {colors[key]} | {palette[key]} | {count} |")
+        out.append(f"| {material_names[key]} | {palette[key]} | {count} |")
     out.extend(
         [
             "",

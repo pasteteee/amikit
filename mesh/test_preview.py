@@ -13,7 +13,7 @@ from .chart import chart
 from .core import piece
 from .export import yarnify
 from .model import generate
-from .verify import audit, numbering
+from .verify import audit, check, numbering
 
 
 class PreviewTests(unittest.TestCase):
@@ -58,6 +58,19 @@ class PreviewTests(unittest.TestCase):
         self.points["99"] = self.points.pop("18")
         with self.assertRaisesRegex(ValueError, "missing"):
             audit(self.plan, self.points)
+
+    def test_capture_from_different_pattern_with_same_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for name, data in (
+                ("plan.json", json.dumps(self.plan)),
+                ("full.yarnify.txt", yarnify(self.plan)),
+                ("check.pts.json", json.dumps(self.points)),
+                ("check.capture.json", json.dumps({"patternSha256": "0" * 64})),
+            ):
+                (folder / name).write_text(data, encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "different pattern"):
+                check(folder, folder / "check", existing=True)
 
     def test_glb_and_stale_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:

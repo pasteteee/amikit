@@ -12,6 +12,11 @@ def main(argv=None, *, runner=None):
     parser.add_argument("config", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument(
+        "--target-only",
+        action="store_true",
+        help="Trace the input GLB directly into target.glb without compiling a pattern",
+    )
+    parser.add_argument(
         "--anatomy",
         choices=("auto", "single", "seated", "seated-scarf"),
         default="auto",
@@ -54,6 +59,18 @@ def main(argv=None, *, runner=None):
     )
     args = parser.parse_args(argv)
     direct = args.config.suffix.lower() == ".glb"
+    if args.target_only:
+        if not direct or args.verify or args.points or args.video:
+            parser.error("--target-only requires a GLB and no simulation or video")
+        from .surface_yarn import build
+
+        info = build(
+            args.config, args.output, 14 if args.size is None else args.size, args.gauge
+        )
+        print(
+            f"target.glb   {info['posts']} surface posts, {info['exported_size_mm']} mm"
+        )
+        return 0
     if args.video and not (args.verify or args.points or direct):
         parser.error("--video requires --verify or --points")
     try:
@@ -77,6 +94,8 @@ def main(argv=None, *, runner=None):
         print(
             f"{args.output}  {len(plan['pieces'])} parts, {validate(plan)} stitches (turning chains excluded)"
         )
+        if direct:
+            print("target.glb   original mesh in yarn | formed.glb   assembled pattern")
         if direct and not (args.verify or args.points):
             from .model import generate as make_glb
             from .silhouette import compare

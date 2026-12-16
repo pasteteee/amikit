@@ -40,6 +40,7 @@ def generate(
     calibrate_from=None,
     portrait=None,
     anatomy="auto",
+    surface_target=True,
 ):
     w, h = gauge
     if not (0.35 <= w <= 0.65 and 0.70 <= h / w <= 1.05):
@@ -61,6 +62,12 @@ def generate(
             json.loads(Path(portrait).read_text(encoding="utf8")) if portrait else None
         )
         height = 14 if size is None else size
+        if surface_target:
+            # Freeze the original surface before segmentation, pose fitting
+            # or stitch quantisation. The pattern cannot write to this asset.
+            from .surface_yarn import build as build_target
+
+            build_target(config, dest, height, gauge)
         if anatomy in ("seated", "seated-scarf"):
             plan, vertex_labels = from_scan(
                 config, height, gauge, concept, require_scarf=anatomy == "seated-scarf"

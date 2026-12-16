@@ -86,6 +86,13 @@ def sample():
 
 
 class ExportTest(unittest.TestCase):
+    def test_similar_yarns_show_each_code_once_in_materials(self):
+        plan = sample()
+        plan["color_names"]["red"] = "песочный"
+        text = russian(plan)
+        for code in plan["palette"].values():
+            self.assertIn(f"| песочный | {code} |", text)
+
     def test_mirrored_repeats_preserve_the_operation_order(self):
         for delta in ("inc", "dec"):
             for width in range(2, 11):
