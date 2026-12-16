@@ -1,6 +1,7 @@
 """Compile a labelled mesh into a validated stitch plan and written patterns."""
 
 import json
+from collections import Counter
 from pathlib import Path
 
 from .blocking import chart as blocking_chart
@@ -121,7 +122,28 @@ def generate(
     return plan
 
 
+def solid_foundation(plan):
+    """Work each magic ring, foundation chain and first strip row in one yarn.
+
+    A multicolour scan can paint a few posts of the first row in a second
+    colour (a striped scarf end). Nobody changes yarn inside a magic ring or
+    a chain, so those posts take the row's main colour. Returns the number of
+    recoloured posts.
+    """
+    changed = 0
+    for p in plan["pieces"]:
+        firsts = 2 if p.get("kind") == "strip" else 1
+        for row in p["rows"][:firsts]:
+            colors = row["colors"]
+            if len(set(colors)) > 1:
+                main = Counter(colors).most_common(1)[0][0]
+                changed += sum(c != main for c in colors)
+                row["colors"] = [main] * len(colors)
+    return changed
+
+
 def write(plan, dest, expected_pattern=None):
+    solid_foundation(plan)
     validate(plan)
     files = {
         "pattern.ru.md": russian(plan),

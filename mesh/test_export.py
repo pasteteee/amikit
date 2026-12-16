@@ -190,6 +190,24 @@ class ExportTest(unittest.TestCase):
         )
         self.assertNotIn("| чёрный |", russian(plan))
 
+    @unittest.skipUnless(__package__, "needs the package for api")
+    def test_multicolour_foundation_is_worked_in_its_main_yarn(self):
+        from .api import solid_foundation
+
+        plan = sample()
+        plan["palette"]["fur"] = plan["palette"].get("fur", "#ffaa33")
+        scarf = plan["pieces"][-1]["rows"]
+        scarf[0]["colors"] = ["red", "fur", "red", "red"]
+        scarf[1]["colors"] = ["fur", "red", "red"]
+        plan["pieces"][0]["rows"][0]["colors"][2] = "red"
+        with self.assertRaisesRegex(ValueError, "one color for the foundation"):
+            yarnify(plan)
+        self.assertEqual(solid_foundation(plan), 3)
+        self.assertEqual(set(scarf[0]["colors"]), {"red"})
+        self.assertEqual(set(scarf[1]["colors"]), {"red"})
+        self.assertIn("4 ch", yarnify(plan))
+        self.assertEqual(solid_foundation(plan), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -147,9 +147,11 @@ def _seeds(v):
     spans = np.array([np.quantile(abs(v[abs(y - h) < 0.12, 0]), 0.993) for h in edges])
     smooth = gaussian_filter1d(spans, 1.4)
     throat = edges[smooth.argmin()]
-    if not (10.2 < crown <= 16 and smooth.min() < 0.92 * np.max(smooth)):
+    # Round ears sit beside the crown instead of above it, so the midline can
+    # reach the top of the scan. The neck must still narrow below the head.
+    if not (10.2 < crown <= 16.01 and smooth.min() < 0.92 * np.max(smooth)):
         raise ValueError(
-            "Expected a seated animal with a narrower neck and two raised ears"
+            "Expected a seated animal with a narrower neck below the head"
         )
     head = v[(y > throat + 0.9) & (y < crown - 2)]
     if len(head) < 100:
@@ -186,9 +188,16 @@ def _seeds(v):
         ),
     ]
     for sign, key in [(-1, "L"), (1, "R")]:
-        ear = v[(y > crown - 0.4) & (sign * v[:, 0] > 0.52 * head_w)]
+        # Measure each ear from the top of its own side of the head: a raised
+        # ear tops the crown, a round one sits lower at the temple.
+        side = v[(y > throat + 0.5 * (crown - throat)) & (sign * v[:, 0] > 0.52 * head_w)]
+        if len(side) < 80:
+            raise ValueError("Could not resolve both ear tips")
+        top = np.quantile(side[:, 1], 0.995)
+        ear = side[side[:, 1] > min(crown, top) - 0.4]
+        if len(ear) < 80:
+            ear = side[side[:, 1] > top - 0.9]
         if len(ear) < 80 and crown > 15:
-            # Round ears may project sideways below the top of the head.
             ear = v[(y > crown - 2.1) & (sign * v[:, 0] > head_w)]
         if len(ear) < 80:
             raise ValueError("Could not resolve both ear tips")
@@ -198,7 +207,7 @@ def _seeds(v):
             [
                 Patch(
                     "Ear " + key,
-                    [ex * 0.92, crown - 0.74, ez - 0.15],
+                    [ex * 0.92, min(crown, top) - 0.74, ez - 0.15],
                     [1.35, 0.62, 2.28],
                     [sign * 0.72, 1, 0.16],
                 ),
