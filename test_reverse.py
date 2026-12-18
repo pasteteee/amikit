@@ -199,6 +199,229 @@ class ReverseTests(unittest.TestCase):
             self.assertGreaterEqual(len(toy.inst), 1, name)
             self.assertTrue(any(f["type"] == "safety_eye" for f in spec["face"]), name)
 
+    # ---- regression tests for empirical web-pattern fixes 1-10 ----
+
+    def test_fix1_multi_star_and_repeat_variants(self):
+        cases = [
+            ("inc, sc 4, *inc* 3 times, sc 4, *inc* 2 times [20]", 14, 20),
+            ("inc, sc 8, *inc, sc* 2 times, inc, sc 8, *inc, sc* 2 times [32]", 26, 32),
+            ("sc 1, inc, sc 9, *sc 1, inc* rep 3 times, sc 9, *sc 1, inc* rep 2 times (36 sts)", 30, 36),
+            ("*Inc* all around (12)", 6, 12),
+            ("*Inc, Sc 2* all around (24)", 18, 24),
+            ("Repeat *Inc, Sc in the next st* all around (18)", 12, 18),
+            ("*2SC in the next ST* repeat from *to* a total of 6 times. (12)", 6, 12),
+            ("*SC in the next ST, 2SC in the next ST,* repeat from *to* a total of 6 times. (18)", 12, 18),
+            ("[1 increase] repeat till end of the round (12 stitches).", 6, 12),
+            ("[3 sc, 1 decrease] repeat until the end of the round (24 stitches).", 30, 24),
+            ("пр * 6 (12)", 6, 12),
+        ]
+        for text, prev, want in cases:
+            r = parse_round(text, prev)
+            self.assertEqual(r["n"], want, text)
+            self.assertEqual(r["notes"], [], text)
+
+    def test_fix2_mr_ch2_curly_braces_and_cyrillic_homoglyphs(self):
+        cases = [
+            ("MR - 6 x SC into the ring {6} - watch this step by step video tutorial on How to crochet a magic ring", None, 6, "mr"),
+            ("Magic ring - 6 x SC into the ring {6}", None, 6, "mr"),
+            ("Make a MC and SC 6 into the MC. (6)", None, 6, "mr"),
+            ("Create a magic circle with 6 SC", None, 6, "mr"),
+            ("In main owl color, magic circle, ch 1, 6 SC into ring, join to first SC, ch 1 (6)", None, 6, "mr"),
+            ("ch 2, starting in the 2nd ch from hook, sc 8 (8 sts) (you can use the magic circle if you prefer)", None, 8, "mr"),
+            ("ch 2, 6 sc in 2nd ch from hook", None, 6, "mr"),
+            # Latin K + Cyrillic А, Latin c + Cyrillic бн, Cyrillic х multiplication
+            ("6 cбн в KА (6)", None, 6, "mr"),
+        ]
+        for text, prev, want, start in cases:
+            r = parse_round(text, prev)
+            self.assertEqual(r["n"], want, text)
+            self.assertEqual(r["start"], start, text)
+            self.assertEqual(r["notes"], [], text)
+        # Cyrillic homoglyph in round 2 with Cyrillic х
+        r2 = parse_round("(1 cбн, пр) х6 (18)", 12)
+        self.assertEqual(r2["n"], 18)
+        self.assertEqual(r2["notes"], [])
+
+    def test_fix3_unreadable_trusts_stated_ch_clamped_empty_parts_safe(self):
+        # Empty pattern with no readable pieces must not crash with ValueError: max() empty
+        spec_empty, _ = to_spec("# Empty\n\nJust some blog text with no rounds.")
+        self.assertEqual(spec_empty["parts"], [])
+        # Unreadable R2 trusts stated total (12) instead of cascading RoundError on R3 (18)
+        pat = """# Test Toy
+### Head
+R1: 6 sc in magic ring (6)
+R2: weird bobble thingamajig (12)
+R3: (sc, inc) x6 (18)
+R4: (sc, dec) x6 (12)
+R5: dec x6 (6)
+"""
+        spec, _ = to_spec(pat)
+        toy = build_toy(spec)
+        self.assertEqual(toy.inst["head"].p.counts, [6, 12, 18, 12, 6])
+        # ch < 3 (e.g. ch 4 -> 4 stitches) clamps cleanly to mr instead of RoundError
+        pat_ch = """# Small Chain
+### Ear
+R1: ch 5, sc in 2nd ch from hook, 3 sc (4)
+R2: inc x4 (8)
+R3: dec x4 (4)
+"""
+        spec_ch, _ = to_spec(pat_ch)
+        self.assertTrue(spec_ch["parts"][0]["rounds"][0].startswith("mr "))
+        build_toy(spec_ch)
+
+    def test_fix4_heading_hijacking_rejected_and_colour_preserved(self):
+        pat = """# Bear
+### Ears (Make 2)
+With cream yarn:
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: sc around (12)
+### Head
+Start in brown
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: (sc, inc) x6 (18)
+R4: sc around (18)
+R5: (sc, dec) x6 (12)
+R6: dec x6 (6)
+### Basic Stitches Tutorial
+Some prose without rounds.
+"""
+        spec, _ = to_spec(pat)
+        ids = [p["id"] for p in spec["parts"]]
+        self.assertEqual(ids, ["ear", "head"])
+        ear = next(p for p in spec["parts"] if p["id"] == "ear")
+        head = next(p for p in spec["parts"] if p["id"] == "head")
+        self.assertEqual(ear["colour"], "cream")
+        self.assertEqual(head["colour"], "brown")
+        ear_asm = next(e for e in spec["assembly"] if e["part"] == "ear")
+        self.assertTrue(ear_asm.get("mirror"))
+        # Russian color-change/start headings rejected
+        pat_ru = """# Лисенок
+### Ушки (2 шт):
+Начать рыжим:
+1 ряд: 6 сбн в КА (6)
+Смена цвета на бежевый:
+2 ряд: пр * 6 (12)
+3 ряд: 12 сбн (12)
+"""
+        spec_ru, _ = to_spec(pat_ru)
+        self.assertEqual(len(spec_ru["parts"]), 1)
+        self.assertIn("ушки", spec_ru["parts"][0]["id"])
+
+    def test_fix5_verbose_and_compact_en_stitch_phrasing(self):
+        cases = [
+            ("Sc 2 in each sc around. (12 sts)", 6, 12),
+            ("*Sc 1, 2 sc in next sc*, rep 6 times. (18 sts)", 12, 18),
+            ("*2 SC in next st, 1 SC in next st. Repeat from * around. (18 sts)", 12, 18),
+            ("*2 SC in next st, 1 SC in each of the next 4 sts. Repeat from * around. (36 sts)", 30, 36),
+            ("sc inc x 6 = 12 sc", 6, 12),
+            ("(1 sc, sc inc) x 6 = 18 sc", 12, 18),
+            ("(2 sc, sc dec) x 6 = 18 sc", 24, 18),
+            ("Sc evenly around.", 18, 18),
+            ("2SC in next st, 1SC in next st", 2, 3),
+        ]
+        for text, prev, want in cases:
+            r = parse_round(text, prev)
+            self.assertEqual(r["n"], want, text)
+            self.assertEqual(r["notes"], [], text)
+
+    def test_fix6_inline_photo_refs_and_prose_prefixes(self):
+        r1 = parse_round(
+            "sc in next 6 st, work through both a flattened wing and the body: sc in next 3 st, "
+            "sc in next 12 st, work through both a flattened wing and the body: sc in next 3 st (24)",
+            24,
+        )
+        self.assertEqual(r1["n"], 24)
+        self.assertEqual(r1["notes"], [])
+        r2 = parse_round(
+            "sc in next 4 st, (going through the flattened gill stitches and the body: sc in next 3 st) "
+            "repeat this 3 times, sc in next 5 st (photo 5) (18)",
+            18,
+        )
+        self.assertEqual(r2["n"], 18)
+        self.assertEqual(r2["notes"], [])
+        r3 = parse_round("(3 rounds): SC in each ST around {24}", 24)
+        self.assertEqual(r3["n"], 24)
+        self.assertEqual(r3["notes"], [])
+        r4 = parse_round("sc 41, Attach the tail in the next 6 stitches: (sc 6), sc 13 [60]", 60)
+        self.assertEqual(r4["n"], 60)
+        self.assertEqual(r4["notes"], [])
+        r5 = parse_round("SC in the first st, SC INC in the next, rep around (18)", 12)
+        self.assertEqual(r5["n"], 18)
+        self.assertEqual(r5["notes"], [])
+        r6 = parse_round("*2 SC in first st, SC in next st, repeat from * around, join, ch 1 (18)", 12)
+        self.assertEqual(r6["n"], 18)
+        self.assertEqual(r6["notes"], [])
+
+    def test_fix7_midround_color_codes_and_switches(self):
+        r_mr = parse_round("LG: start 6 sc into a Magic Ring [6]", None)
+        self.assertEqual((r_mr["start"], r_mr["n"], r_mr["colour"]), ("mr", 6, "lg"))
+        r_mid = parse_round("sc 10, DG: sc 7, LG: sc 43 [60]", 60, cur_colour="lg")
+        self.assertEqual(r_mid["n"], 60)
+        self.assertEqual(r_mid["runs"], [["lg", 10], ["dg", 7], ["lg", 43]])
+        self.assertEqual(r_mid["notes"], [])
+        r_sw = parse_round("sc 25, Switch to brown yarn, BLO: sc 11 [36]", 36, cur_colour="cream")
+        self.assertEqual(r_sw["n"], 36)
+        self.assertEqual(r_sw["loop"], "blo")
+        self.assertEqual(r_sw["runs"], [["cream", 25], ["brown", 11]])
+        self.assertEqual(r_sw["notes"], [])
+        r_lead = parse_round("Change to CHOC, 2 sc, (in FLO) inc in next 3 sts, (in both loops) 7 sc. (15)", 12)
+        self.assertEqual((r_lead["colour"], r_lead["n"]), ("choc", 15))
+        self.assertEqual(r_lead["notes"], [])
+
+    def test_fix8_bracket_repeats_not_misparsed_as_color_tags(self):
+        for text, prev, want in (
+            ("[Inc] x6 (12)", 6, 12),
+            ("[Sc] x36 (36) 5 rounds", 36, 36),
+            ("[Invdec] x6 (6)", 12, 6),
+        ):
+            r = parse_round(text, prev)
+            self.assertEqual(r["n"], want, text)
+            self.assertIsNone(r["runs"], text)
+            self.assertEqual(r["notes"], [], text)
+
+    def test_fix9_uk_dialect_and_space_delimited_row_labels(self):
+        lab = round_label("Row 1 Work 6 dc in a magic ring [6]")
+        self.assertIsNotNone(lab)
+        self.assertEqual(lab[:2], (1, 1))
+        r1 = parse_round(lab[3], None)
+        self.assertEqual((r1["start"], r1["n"]), ("mr", 6))
+        r3 = parse_round("(dc in next st, 2 dc in next st) rep 6 times [18]", 12)
+        self.assertEqual(r3["n"], 18)
+        self.assertEqual(r3["notes"], [])
+        r_dec = parse_round("(dc in next st, dc2tog) rep 6 times [12]", 18)
+        self.assertEqual(r_dec["n"], 12)
+        self.assertEqual(r_dec["notes"], [])
+
+    def test_fix10_no_false_heart_and_multivariant_dedup(self):
+        pat = """# Cute Rabbit
+Give her a chance and Rose the Rabbit will hop into your heart.
+Materials: Cream (I used Red Heart Super Saver - Aran)
+### Head
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: sc around (12)
+R4: dec x6 (6)
+### Body
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: sc around (12)
+R4: dec x6 (6)
+### Head
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: dec x6 (6)
+### Body
+R1: 6 sc in magic ring (6)
+R2: inc x6 (12)
+R3: dec x6 (6)
+"""
+        spec, log = to_spec(pat)
+        self.assertFalse(any("not modelled: heart" in ln for ln in log), log)
+        self.assertEqual([p["id"] for p in spec["parts"]], ["head", "body"])
+        build_toy(spec)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -129,12 +129,26 @@ def _find(inst, normal, rounds=None, near=None):
     lo, hi = (1.0, float(N)) if rounds is None else (float(max(1, rounds[0])), float(min(N, rounds[1])))
     best = None
     want = _unit(normal)
-    for r in np.linspace(lo, hi, max(2, int((hi - lo) * 4) + 1)):
-        for az in np.arange(-180, 180, 3.0):
+    # Coarse search
+    for r in np.linspace(lo, hi, max(2, int((hi - lo) * 2) + 1)):
+        for az in np.arange(-180, 180, 6.0):
             P, n = inst.point(float(r), float(az))
             sc = float(n @ want)
             if best is None or sc > best[0]:
                 best = (sc, float(r), float(az), P, n)
+    if best is None:
+        return None
+    # Local refinement around coarse optimum
+    _, r0, az0, _, _ = best
+    r_lo, r_hi = max(lo, r0 - 0.5), min(hi, r0 + 0.5)
+    r_grid = [r0] if r_hi <= r_lo + 1e-6 else np.linspace(r_lo, r_hi, 5)
+    for r in r_grid:
+        for az in np.arange(az0 - 6.0, az0 + 6.1, 1.5):
+            az_w = ((az + 180.0) % 360.0) - 180.0
+            P, n = inst.point(float(r), float(az_w))
+            sc = float(n @ want)
+            if sc > best[0]:
+                best = (sc, float(r), float(az_w), P, n)
     return best
 
 
@@ -161,6 +175,23 @@ def _closing_depth(child_pdef, rim_r):
 
 def free_assembly(spec, doc, by_name, log):
     parts = {p["id"]: p for p in spec["parts"]}
+    if not parts:
+        return
+    # Guard multi-variant pages (e.g. 4 dog breeds or 3 cat colorways on one page)
+    has_dup_core = any(re.fullmatch(r"(?:head|body|head_body)\d+", pid) for pid in parts)
+    if has_dup_core or len(parts) > 16:
+        seen_bases = set()
+        kept = []
+        for p in spec["parts"]:
+            base = re.sub(r"\d+$", "", p["id"])
+            if base in seen_bases and p["id"] != base:
+                continue
+            seen_bases.add(base)
+            kept.append(p)
+        if len(kept) < len(spec["parts"]):
+            log.append(f"multi-variant pattern: keeping first variant ({len(kept)} of {len(spec['parts'])} pieces)")
+            spec["parts"] = kept
+            parts = {p["id"]: p for p in spec["parts"]}
     pieces = {i: p for i, p in enumerate(doc["pieces"])}
     names = {p["id"]: p.get("name_en", p["id"]) for p in spec["parts"]}
     title = (doc.get("title") or "") + " " + " ".join(doc.get("other", [])[:3])
@@ -182,6 +213,17 @@ def free_assembly(spec, doc, by_name, log):
     if root in parts and parts[root].get("end") == "open" and one_piece:
         pass
     placed = {root}
+    inst_cache = {}
+
+    def _get_inst(name):
+        if name in inst_cache:
+            return inst_cache[name]
+        t = build_toy(_clean_spec(spec))
+        for k_, v_ in t.inst.items():
+            inst_cache[k_] = v_
+        inst_cache[name] = _inst(t, name)
+        return inst_cache[name]
+
     # head on body
     head = next((pid for pid in parts if kinds[pid] == "head"), None)
     if head and root != head:
@@ -192,8 +234,8 @@ def free_assembly(spec, doc, by_name, log):
             log.append("head and body are both open: the two openings are sewn together (head on top)")
         elif B.get("end") == "open":
             # the body's opening sewn onto the closed head: sink so the rim meets the head's surface
-            t = build_toy(_clean_spec(spec))
-            rim_n = t.inst[root].p.counts[-1]
+            rinst = _get_inst(root)
+            rim_n = rinst.p.counts[-1]
             rim_r = rim_n * float(spec["yarn"]["stitch_mm"]) / (2 * math.pi)
             from .piece import PieceDef
             hp = PieceDef(head, {k: v for k, v in H.items() if not k.startswith("_")}, {**spec["yarn"]})
@@ -212,7 +254,7 @@ def free_assembly(spec, doc, by_name, log):
                        "muzzle", "nose", "beak", "ear", "horn", "arm", "wing", "fin", "leg", "tail", "inner_ear",
                        "pad") else 99)
     face_host = head or root
-    _free_eyes(spec, doc, ctx, face_host, log)
+    _free_eyes(spec, doc, ctx, face_host, log, get_inst=_get_inst, placed=placed)
     for pid in order:
         P = parts[pid]
         k = kinds[pid]
@@ -251,8 +293,7 @@ def free_assembly(spec, doc, by_name, log):
         if parent not in placed:
             log.append(f"{pid}: parent {parent} not placed — skipped")
             continue
-        t = build_toy(_clean_spec(spec))
-        pinst = _inst(t, parent)
+        pinst = _get_inst(parent)
         txt = " ".join(sew)
         rr = None
         for s in sew:                       # a stated range of rounds wins over a single round
@@ -328,8 +369,8 @@ def free_assembly(spec, doc, by_name, log):
             gap = int(m.group(1))
             eye = next((f for f in spec["face"] if f["type"] == "safety_eye"), None)
             if eye:
-                n_e = pinst.p.counts[int(eye["at"]["round"]) - 1]
-                n_r = pinst.p.counts[int(round(r)) - 1]
+                ei_r = min(max(int(eye["at"]["round"]) - 1, 0), len(pinst.p.counts) - 1)
+                n_e = pinst.p.counts[ei_r]
                 # the ear's seam runs across the rounds, so its lower end is level with the eyes
                 az = abs(eye["at"]["az"]) + 360 * ((gap + 0.5) / n_e)
                 log.append(f"{pid}: {gap} st beyond the eyes -> {az:.0f} deg")
@@ -353,7 +394,7 @@ def free_assembly(spec, doc, by_name, log):
         spec["assembly"].append(e)
         placed.add(pid)
     _free_face(spec, doc, ctx, face_host, kinds, log)
-    _not_modelled(ctx, log)
+    _not_modelled(doc, ctx, log)
     _through_both_layers(spec, doc, log)
     _settle(spec, kinds, log)
     for p in spec["parts"]:
@@ -363,6 +404,10 @@ def free_assembly(spec, doc, by_name, log):
 def _settle(spec, kinds, log):
     """A sitting toy rests on its body: legs and tails that the defaults point below the body's bottom are lifted
     (their direction tilted up) until the body touches the floor."""
+    if len(spec.get("assembly") or []) <= 1:
+        return
+    if not any(kinds.get(e["part"]) in ("leg", "tail", "arm") and "dir" in e for e in spec["assembly"]):
+        return
     for it in range(8):
         t = build_toy(_clean_spec(spec))
         parts = t.build(ku=2, kv=2)
@@ -440,8 +485,7 @@ def _yarn_colours(spec, doc, log):
         log.append(f"yarn colour: {c} (from the materials)")
 
 
-def _free_eyes(spec, doc, ctx, host, log):
-    t = build_toy(_clean_spec(spec))
+def _free_eyes(spec, doc, ctx, host, log, get_inst=None, placed=None):
     size = None
     for ln in doc.get("other", []) + doc.get("materials", []) + [s for _, _, s in ctx]:
         if re.search(r"\beyes?\b", ln, re.I):
@@ -452,14 +496,20 @@ def _free_eyes(spec, doc, ctx, host, log):
     if size is None:
         size = 8.0
         log.append("assumed: safety eyes 8 mm (size not stated)")
+    t = None if get_inst is not None else build_toy(_clean_spec(spec))
     done_eyes = False
     for i, last, s in ctx:
         if done_eyes or not re.search(r"\beyes?\b", s, re.I) or not re.search(r"\b(insert|fasten|place|attach|put)", s, re.I):
             continue
         hid = doc["pieces"][i]["id"] if i is not None else host
-        if hid not in t.inst and hid + "_L" not in t.inst:
-            hid = host
-        inst = _inst(t, hid)
+        if get_inst is not None:
+            if placed is not None and hid not in placed:
+                hid = host
+            inst = get_inst(hid)
+        else:
+            if hid not in t.inst and hid + "_L" not in t.inst:
+                hid = host
+            inst = _inst(t, hid)
         rr = _rounds_in(s)
         sp = _spacing(s)
         m = re.search(r"(\d+)\s*rounds?\s*down", s, re.I)
@@ -472,7 +522,8 @@ def _free_eyes(spec, doc, ctx, host, log):
             r = None
         if r is None:
             continue
-        n = inst.p.counts[int(r) - 1]
+        r_idx = min(max(int(r) - 1, 0), len(inst.p.counts) - 1)
+        n = inst.p.counts[r_idx]
         if sp is not None:
             az = 360.0 * (sp + 1) / 2 / n
         else:
@@ -486,6 +537,8 @@ def _free_eyes(spec, doc, ctx, host, log):
 
 
 def _free_face(spec, doc, ctx, host, kinds, log):
+    if not any(re.search(r"felt|fabric|embroider", s, re.I) for _, _, s in ctx):
+        return
     yarn = spec["yarn"]
     t = build_toy(_clean_spec(spec))
     # felt / fabric pieces and embroidery the text asks for
@@ -547,10 +600,21 @@ def _free_face(spec, doc, ctx, host, kinds, log):
             break
 
 
-def _not_modelled(ctx, log):
+def _not_modelled(doc, ctx, log):
     seen = set()
-    for _, _, s in ctx:
+    # Restrict to piece notes and assembly lines (exclude blog intro prose / materials in doc["other"])
+    lines = [s for i, _, s in ctx if i is not None]
+    for s in doc.get("assembly", []):
+        lines.extend(_sentences(s))
+    for s in lines:
         for w in ("ribbon", "button", "bow", "heart"):
-            if re.search(r"\b" + w + r"s?\b", s, re.I) and w not in seen:
+            if w in seen:
+                continue
+            s_chk = s
+            if w == "heart":
+                # Exclude yarn brand 'Red Heart' and figurative blog prose ('into your heart', etc.)
+                s_chk = re.sub(r"\bred\s+heart\b", "", s_chk, flags=re.I)
+                s_chk = re.sub(r"\b(?:your|my|everyone'?s|their|our|his|her)\s+hearts?\b", "", s_chk, flags=re.I)
+            if re.search(r"\b" + w + r"s?\b", s_chk, re.I):
                 seen.add(w)
                 log.append(f"not modelled: {w} ({_strip_md(s)[:90]})")

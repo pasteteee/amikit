@@ -29,9 +29,34 @@ import numpy as np
 # ---------------------------------------------------------------------------------------------------------------
 # text normalisation
 
+_CYR_HOMOGLYPHS = str.maketrans({
+    # Latin -> Cyrillic lookalikes
+    "A": "А", "B": "В", "C": "С", "E": "Е", "H": "Н", "K": "К", "M": "М",
+    "O": "О", "P": "Р", "T": "Т", "X": "Х",
+    "a": "а", "c": "с", "e": "е", "k": "к", "o": "о", "p": "р", "x": "х", "y": "у",
+    # Greek -> Cyrillic lookalikes (used as copy-protection on some RU blogs)
+    "Α": "А", "Β": "В", "Ε": "Е", "Η": "Н", "Κ": "К", "Μ": "М", "Ο": "О",
+    "Ρ": "Р", "Τ": "Т", "Χ": "Х",
+    "α": "а", "ε": "е", "κ": "к", "ο": "о", "ρ": "р", "χ": "х",
+})
+
+
+def _fix_cyr_word(m):
+    w = m.group(0)
+    return w.translate(_CYR_HOMOGLYPHS) if re.search(r"[А-Яа-яЁё]", w) else w
+
+
 def _clean(s: str) -> str:
-    s = s.replace(" ", " ").replace("×", "x").replace("–", "-").replace("—", "-").replace("−", "-")
+    s = s.replace("\u00a0", " ").replace("×", "x").replace("–", "-").replace("—", "-").replace("−", "-")
     s = s.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'").replace("≈", "~")
+    if re.search(r"[А-Яа-яЁё]", s):
+        # Cyrillic 'х' used as multiplication sign ('(1 сбн, пр) х6', 'пр х 6') -> Latin 'x'
+        s = re.sub(r"(?<=[\s\)\]\d])[хХ](?=\s*\d)", "x", s)
+        s = re.sub(r"(?<=\d)\s*[хХ](?=\s|$|[,;.)\]])", " x", s)
+        # Normalize Latin/Greek homoglyphs inside words containing Cyrillic letters
+        s = re.sub(r"[A-Za-zА-Яа-яЁё\u0370-\u03ff]+", _fix_cyr_word, s)
+        # Whole-token 'KA' after 'в' on Cyrillic lines -> 'КА'
+        s = re.sub(r"(?<=\bв\s)[KkΚК][AaΑА]\b", "КА", s)
     return s
 
 
@@ -57,12 +82,12 @@ _LABEL = re.compile(
          (?:\s*(?:-|to|through|&|and|до|по)\s*(?:rnds?|rounds?|rows?|r|р)?\s*\.?\s*(?P<b>\d+))?
      |(?P<a2>\d+)(?:\s*-\s*(?P<b2>\d+))?\s*(?:-?[йяе]\s*)?(?P<w2>ряды?|ряд|круги?|rnds?|rounds?|rows?)
     )
-    \s*(?:\*\*|__)?\s*(?:[:.)]|-\s|\s(?=\(|\d|sc|inc|dec|ch|mr|сбн|пр|уб))\s*(?:\*\*|__)?""",
+    \s*(?:\*\*|__)?\s*(?:[:.)]|-\s|\s(?=\(|\[|\*|\d|sc|dc|hdc|htr|tr|inc|dec|ch|mr|mc|magic|work|make|start|begin|create|сбн|пр|уб))\s*(?:\*\*|__)?""",
     re.I | re.X)
 
 
 _BARE = re.compile(r"^\s*(?:[-*•]\s+)?(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?\s*[:.)]\s*(?P<rest>.*)$")
-_CROCHET = re.compile(r"\b(sc|inc|dec|sc2tog|invdec|magic ring|mr|ch|st|sts|сбн|пр|уб|ка)\b", re.I)
+_CROCHET = re.compile(r"\b(sc|dc|hdc|htr|tr|inc|dec|sc2tog|dc2tog|invdec|invdc2tog|magic ring|magic circle|mr|mc|ch|st|sts|сбн|пр|уб|ка)\b", re.I)
 
 
 def round_label(line):
@@ -101,21 +126,35 @@ _AROUND = r"(?:around|in each (?:st(?:itch)?|stitch) around|in each st(?:itch)?|
 def _norm_ops(low):
     """Designers' stitch wording -> tokens sc / inc / inc3 / dec / same."""
     low = " " + low + " "
-    low = re.sub(r"\b(?:then|and|also|work|make|start|begin|now)\b", " ", low)
-    low = re.sub(r"single crochets?|сбн", "sc", low)
-    low = re.sub(r"\b1 sc in (?:the )?same st(?:itch)?\b|1 сбн в ту же п\.?", " same ", low)
-    low = re.sub(r"\b(?:inv(?:isible)?\s*)?dec(?:rease)?s?\b|\bsc\s*2\s*tog\b|\binvdec\b|\bуб(?:авк[аи])?\b", " dec ", low)
-    low = re.sub(r"\binc(?:rease)?s?\b|\bпр(?:ибавк[аи])?\b", " inc ", low)
-    low = re.sub(r"\b3 sc (?:in|into) (?:the )?(?:next|same|one|1|following) st(?:itch)?\b|3 сбн в 1 п\.?", " inc3 ", low)
-    low = re.sub(r"\b2 sc (?:in|into) (?:the )?(?:next|same|one|1|following) st(?:itch)?\b", " inc ", low)
-    low = re.sub(r"\b2 sc (?:in|into) (?:each|every|all)(?: (?:the )?(?:remaining )?(?:sts?|stitch(?:es)?))?\b", " inc in each st ", low)
-    low = re.sub(r"\b3 sc (?:in|into) (?:each|every|all)(?: (?:sts?|stitch(?:es)?))?\b", " inc3 in each st ", low)
-    low = re.sub(r"\b(?:sl\s*sts?|slst|hdc|dc|tr|ss|сс|пссн|ссн|сн)\b", " sc ", low)
+    # Compact tokens: '2SC' -> '2 sc', '3dc' -> '3 dc', '2inc' -> '2 inc'
+    low = re.sub(r"\b(\d+)(sc|dc|hdc|htr|tr|inc|dec|invdec|sc2tog|dc2tog|сбн|пр|уб)\b", r"\1 \2", low)
+    low = re.sub(r"\b(?:then|and|also|work|make|start|begin|now|evenly)\b", " ", low)
+    low = re.sub(r"single crochets?|double crochets?|half double crochets?|half treble crochets?|сбн", "sc", low)
+    # Decreases (both US sc2tog/sc dec and UK dc2tog/invdc2tog) BEFORE dc->sc
+    low = re.sub(
+        r"\b(?:inv(?:isible)?\s*)?(?:(?:sc|dc)\s+)?dec(?:rease)?s?\b"
+        r"|\b(?:inv)?(?:sc|dc)\s*2\s*tog\b|\binvdec\b|\bуб(?:авк[аи])?\b",
+        " dec ", low,
+    )
+    low = re.sub(r"\b(?:sc|dc)\s+inc(?:rease)?s?\b|\binc(?:rease)?s?\b|\bпр(?:ибавк[аи])?\b", " inc ", low)
+    # Normalize UK dc/htr and US hdc/dc/tr/sl st -> sc BEFORE '2 sc in next st' / '3 sc in next st'
+    low = re.sub(r"\b(?:sl\s*sts?|slst|hdc|htr|dc|tr|ss|сс|пссн|ссн|сн)\b", " sc ", low)
+    low = re.sub(r"\s+", " ", low)
+    # 'sc 2 in next/each st/sc' -> '2 sc in next/each st/sc'
+    low = re.sub(r"\bsc\s+([23])\s+(in|into)\b", r"\1 sc \2", low)
+    low = re.sub(r"\b1 sc in (?:the )?same (?:st(?:itch)?|sc)\b|1 сбн в ту же п\.?", " same ", low)
+    low = re.sub(r"\b3 sc (?:in|into) (?:the )?(?:next|same|one|1|following|first|last)(?!\s*\d)(?: (?:st(?:itch)?|sc))?\b|3 сбн в 1 п\.?", " inc3 ", low)
+    low = re.sub(r"\b2 sc (?:in|into) (?:the )?(?:next|same|one|1|following|first|last)(?!\s*\d)(?: (?:st(?:itch)?|sc))?\b", " inc ", low)
+    low = re.sub(r"\b2 sc (?:in|into) (?:the )?(?:next|following|first|last) (\d+)(?: (?:sts?|stitch(?:es)?|sc))?\b", r" inc in next \1 st ", low)
+    low = re.sub(r"\b2 sc (?:in|into) (?:each|every|all)(?: (?:the )?(?:remaining )?(?:sts?|stitch(?:es)?|sc))?\b", " inc in each st ", low)
+    low = re.sub(r"\b3 sc (?:in|into) (?:each|every|all)(?: (?:the )?(?:sts?|stitch(?:es)?|sc))?\b", " inc3 in each st ", low)
+    low = re.sub(r"\bdec\s+across\b", " dec ", low)
     return re.sub(r"\s+", " ", low).strip()
 
 
 _TOK = r"(sc|inc3|inc|dec|same)"
 _STS = r"(?:sts?|stitch(?:es)?|п\.?)"
+_STS_IN = r"(?:sts?|stitch(?:es)?|sc|ch(?:s|ains?)?|п\.?)"
 
 
 def _atom(it):
@@ -123,34 +162,44 @@ def _atom(it):
     s = it.strip().strip(".;:").strip()
     if not s:
         return [], False
+    # Strip prose clause prefixes like 'work through both a flattened wing and the body:' or 'attach the first leg:'
+    s = re.sub(
+        r"^(?:(?:work(?:ing)?|go(?:ing)?|crochet(?:ing)?)\s+through\s+[^:]+:|(?:(?:start|finish)\s+)?attach(?:ing)?\s+[^:]+:)\s*",
+        "", s, flags=re.I,
+    ).strip()
+    if not s:
+        return [], False
     low = s.lower()
     if re.fullmatch(r"(ch\s*\d*|turn|ch \d+,? turn|sl\s*st (to|in) (first|1st|the first) (st|sc).*|join.*|"
                     r"(?:fasten|finish) off.*|place marker.*|pm|stuff.*|work in (a )?spiral.*|в\.?п\.?.*|"
-                    r"(?:do not|don't) (?:join|turn).*|mark .*|(?:with|in) \w+ yarn)", low):
+                    r"(?:do not|don't) (?:join|turn).*|mark .*|(?:with|in) \w+ yarn|"
+                    r"attaching\s+.*)", low):
         return [], False
     low = _norm_ops(low)
     around = False
-    m = re.search(r"\s*\b(?:around|all around|to (?:the )?end|по кругу|until end|to end of (?:the )?(?:round|rnd))$", low)
+    m = re.search(r"\s*\b(?:around|all around|(?:to|till|until) (?:the )?end(?: of (?:the )?(?:round|rnd))?|по кругу)$", low)
     if m:
         around = True
         low = low[:m.start()].strip()
-    m = re.fullmatch(_TOK + r" (?:in|into) (?:each|every|all|all the)(?: (?:remaining )?" + _STS + r")?(?: around)?", low)
+    m = re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:each|every|all|all the)(?: (?:remaining )?" + _STS_IN + r")?(?: around)?", low)
     if m:
         return [m.group(1)], True
-    m = re.fullmatch(_TOK + r" (?:in|into) (?:each|every)(?: st| stitch)? (?:of (?:the )?)?(?:next|following) (\d+)(?: " + _STS + ")?", low)         or re.fullmatch(_TOK + r" (?:in|into) (?:the )?(?:next|following|all|all the|each of (?:the )?next) (\d+)(?: " + _STS + r")?", low)
+    m = (re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:each|every)(?: st| stitch| sc)? (?:of (?:the )?)?(?:next|following|first|last|remaining) (\d+)(?: " + _STS_IN + ")?", low)
+         or re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:the )?(?:next|following|first|last|remaining|all|all the|each of (?:the )?(?:next|following)) (\d+)(?: " + _STS_IN + r")?", low)
+         or re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:each|every) of (?:the )?(\d+)(?: " + _STS_IN + r")?", low))
     if m:
         k = int(m.group(2))
         if m.group(1) == "dec" and "all" in low:
             k //= 2
         return [m.group(1)] * k, around
-    m = re.fullmatch(_TOK + r" (?:in|into) (?:the )?(?:next|following|same|1|one)(?: " + _STS + r")?", low)
+    m = re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:the )?(?:next|following|same|first|last|1|one)(?: " + _STS_IN + r")?", low)
     if m:
         return [m.group(1)], around
-    m = re.fullmatch(r"(?:(\d+)\s*(?:x\s*)?)?" + _TOK + r"(?:\s*(?:x\s*)?(\d+))?(?: times)?(?: " + _STS + r")?", low)
+    m = re.fullmatch(r"(?:(\d+)\s*(?:[x*]\s*)?)?" + _TOK + r"(?:\s*(?:[x*]\s*)?(\d+))?(?: times)?(?: " + _STS + r")?", low)
     if m:
         k = int(m.group(1) or m.group(3) or 1)
         return [m.group(2)] * k, around
-    m = re.fullmatch(_TOK + r" (?:in|into) (?:each|every) " + _STS, low)
+    m = re.fullmatch(r"(?:1\s+)?" + _TOK + r" (?:in|into) (?:each|every) " + _STS_IN, low)
     if m:
         return [m.group(1)], True
     raise ParseError(f"cannot read {it.strip()!r}")
@@ -171,8 +220,15 @@ def _split_top(s, seps=","):
     return [x for x in out if x.strip()]
 
 
-_REP = re.compile(r"^\s*(?:x\s*(\d+)|(\d+)\s*x(?!\w)|\*\s*(\d+)|(?:rep(?:eat)?\s*)?(\d+)\s*times|rep(?:eat)?\s*(?:x\s*)?(\d+)(?:\s*times)?"
-                  r"|(around|to end|all around|по кругу)|(?:repeat|rep)\s+around)\s*(?:times)?\s*", re.I)
+_REP = re.compile(
+    r"^\s*(?:x\s*(\d+)|(\d+)\s*x(?!\w)|\*\s*(\d+)"
+    r"|(?:rep(?:eat)?\.?\s*(?:this\s*)?(?:(?:a\s+)?total\s+of\s+)?)?(\d+)\s*times"
+    r"|rep(?:eat)?\.?\s*(?:this\s*)?(?:x\s*)?(\d+)(?:\s*times)?"
+    r"|(all\s+around|around|(?:to|till|until)\s+(?:the\s+)?end(?:\s+of\s+(?:the\s+)?(?:round|rnd))?|по\s+кругу)"
+    r"|(?:repeat|rep)\.?\s+(?:all\s+around|around|(?:to|till|until)\s+(?:the\s+)?end(?:\s+of\s+(?:the\s+)?(?:round|rnd))?))"
+    r"\s*(?:times)?\s*",
+    re.I,
+)
 
 
 def _seq(s, prev):
@@ -250,26 +306,65 @@ def _prod(ops):
     return sum(PRODUCE[o] for o in ops)
 
 
+_STAR_FROM = re.compile(
+    r"(?:rep(?:eat)?\.?\s+)?\*([^*]+?)\*?\s*[,;.]?\s*rep(?:eat)?\.?\s*from\s*\*(?:\s*to\s*\*)?\s*"
+    r"(?:(?:a\s+)?total\s+of\s+)?"
+    r"(?:(?:(\d+)\s*more|an\s+additional\s+(\d+))\s*times|(\d+)\s*times|x\s*(\d+)"
+    r"|(all\s+around|around|(?:to|till|until)\s+(?:the\s+)?end(?:\s+of\s+(?:the\s+)?(?:round|rnd))?|across))?",
+    re.I,
+)
+_STAR_PAIR = re.compile(
+    r"(^|[,;:.]\s*)(?:rep(?:eat)?\.?\s+)?\*([^\s*][^*]*?)\*\s*(?:[,;.]\s*)?"
+    r"(?:(?:rep(?:eat)?\.?\s*(?:this\s*)?)?(?:x\s*(\d+)|(?:a\s+total\s+of\s+)?(\d+)\s*times|(\d+)\s*x(?!\w))"
+    r"|(?:rep(?:eat)?\.?\s*)?(all\s+around|around|(?:to|till|until)\s+(?:the\s+)?end(?:\s+of\s+(?:the\s+)?(?:round|rnd))?))?",
+    re.I,
+)
+_WHOLE_REP_AROUND = re.compile(
+    r"^(.+?)\s*[,.;]\s*rep(?:eat)?\.?\s*(?:all\s+)?around(?:\s*[,.;]\s*(?:join(?:\s+[^,;.]*)?|ch\s*\d+|sl\s*st[^,;.]*))*\.?\s*$",
+    re.I,
+)
+
+
 def _stars(s):
-    """'*sc 2, inc* x6' / '*sc 2, inc; rep from * 5 more times' / '*sc, inc* around' -> '(...) x6' groups."""
-    m = re.search(r"\*([^*]+?)[;,.]?\s*(?:rep(?:eat)?\.?\s*from\s*\*\s*(?:(\d+)\s*more\s*times|(\d+)\s*times|"
-                  r"(around|to end|across)|\s*)|$)", s, re.I)
-    if "*" in s and m and re.search(r"rep(?:eat)?\.?\s*from\s*\*", s, re.I):
-        more, times, around = m.group(2), m.group(3), m.group(4)
-        unit = m.group(1).strip().rstrip(",;")
-        if more:
-            rep = f"x{int(more) + 1}"
-        elif times:
-            rep = f"x{times}"
-        else:
-            rep = "around"
-        return s[:m.start()] + f"({unit}) {rep}" + s[m.end():]
-    m = re.search(r"\*([^*]+)\*\s*(?:,\s*)?(?:(?:rep(?:eat)?\s*)?(?:x\s*(\d+)|(\d+)\s*times|(\d+)\s*x)|(around|"
-                  r"(?:rep(?:eat)?\s*)?around|rep(?:eat)?\s*(?:to end|around)))?", s, re.I)
-    if m:
-        n = m.group(2) or m.group(3) or m.group(4)
-        rep = f"x{n}" if n else "around"
-        return s[:m.start()] + f"({m.group(1).strip().rstrip(',;')}) {rep}" + s[m.end():]
+    """'*sc 2, inc* x6' / '*sc 2, inc; rep from * 5 more times' / '*sc, inc* all around' -> '(...) x6' groups."""
+    for _ in range(8):
+        if "*" not in s:
+            break
+        prev_s = s
+        m = _STAR_FROM.search(s)
+        if m:
+            more = m.group(2) or m.group(3)
+            times, x_n = m.group(4), m.group(5)
+            unit = m.group(1).strip().rstrip(",;.")
+            if more:
+                rep = f"x{int(more) + 1}"
+            elif times or x_n:
+                rep = f"x{times or x_n}"
+            else:
+                rep = "around"
+            after = s[m.end():]
+            # Convert sentence break '. <next stitch>' after repeat group into ', ' so _split_top splits cleanly
+            if re.match(r"^\.\s+\S", after):
+                after = "," + after[1:]
+            s = s[:m.start()] + f"({unit}) {rep}" + after
+            continue
+        m = _STAR_PAIR.search(s)
+        if m:
+            n = m.group(3) or m.group(4) or m.group(5)
+            rep = f"x{n}" if n else "around"
+            unit = m.group(2).strip().rstrip(",;.")
+            prefix = m.group(1)
+            if prefix.startswith("."):
+                prefix = ", "
+            s = s[:m.start()] + prefix + f"({unit}) {rep}" + s[m.end():]
+            continue
+        if s == prev_s:
+            break
+    # Unstarred whole-line repeat: 'SC in first st, SC INC in next, rep around' -> '(...) around'
+    if "*" not in s and not re.search(r"[\(\[]", s):
+        mw = _WHOLE_REP_AROUND.match(s.strip())
+        if mw:
+            s = f"({mw.group(1).strip().rstrip(',;.')}) around"
     return s
 
 
@@ -278,35 +373,118 @@ COLOUR_WORDS = ("white", "black", "pink", "brown", "tan", "beige", "cream", "gre
                 "navy", "teal", "gold", "mustard", "lavender", "light", "dark", "pale", "main", "contrast")
 
 
-def parse_round(body, prev, colours=()):
+_NON_COLOUR_CODES = {
+    "BLO", "FLO", "MR", "SC", "DC", "HDC", "HTR", "TR", "INC", "DEC",
+    "CH", "ST", "STS", "ROW", "RND", "SL", "SS", "BO", "PC", "PM",
+}
+_STITCH_TAG_RE = re.compile(
+    r"\b(?:sc|dc|hdc|htr|tr|inc|dec|invdec|sc2tog|dc2tog|sl\s*st|slst|ch|mr|mc|bo|pc|"
+    r"bobble|popcorn|increase|decrease|сбн|пр|уб)\b",
+    re.I,
+)
+_REPEAT_AFTER_RE = re.compile(
+    r"^\s*(?:x\s*\d+|\d+\s*x(?!\w)|\*\s*\d+|\d+\s*times|rep(?:eat)?\b|around\b|all\s+around\b)",
+    re.I,
+)
+_MID_COLOR_RE = re.compile(
+    r"(?:^|[,.;]\s*|\s+)(?:"
+    r"(?P<code>[A-Z]{1,4}|[Cc]olou?r\s*[A-Z0-9])\s*:"
+    r"|(?i:change|switch)\s+(?i:colou?rs?\s+|yarn\s+)?(?i:to|for)\s+(?P<sw>[^,.;:]+?)(?:\s+(?i:yarn))?\s*[,.;:]"
+    r")\s*"
+)
+_COUNT_BRACKET = r"[\(\[\{]\s*(\d+)\s*(?:sts?|stitches|sc|dc|hdc|tr|п\.?|петель|петли)?\s*[\)\]\}]"
+
+
+def _strip_stated_total(s):
+    """Extract (cleaned_s, stated_int_or_None, notes_after_or_None) from a round line."""
+    notes_after = None
+    # Strip leading round-count prefix: '(3 rounds): SC in each ST around {24}'
+    s = re.sub(r"^\(\s*\d+\s*(?:rounds?|rnds?|rows?|рядов|ряда)\s*\)\s*:?\s*", "", s, flags=re.I)
+    # Strip trailing 'ch 1, turn' before checking round-count / total annotations
+    s = re.sub(r"[,.;]?\s*(?:ch\s*\d+\s*,?\s*)?turn\.?\s*$", "", s, flags=re.I)
+    # Strip trailing round-count annotations: '— 7 rounds', '(8 rounds total at 42 sts each)', '(36) 5 rounds'
+    s = re.sub(r"\s*-\s*\d+\s*(?:rounds?|rows?|рядов|ряда)\s*$", "", s, flags=re.I)
+    s = re.sub(r"\s*\(\s*\d+\s*(?:rounds?|rnds?|rows?|рядов|ряда)[^)]*\)\s*$", "", s, flags=re.I)
+    s = re.sub(r"\s+\d+\s*(?:rounds?|rnds?|rows?|рядов|ряда)\s*$", "", s, flags=re.I)
+    # Strip trailing promo/video/tutorial text after a dash (even without a count bracket before it)
+    s = re.sub(r"\s*-\s*(?:watch|see|click|check)\s+(?:this|the|my|our)?\s*(?:step\s+by\s+step\s+)?(?:video|tutorial|photo|pic).*$", "", s, flags=re.I)
+    # A note, promo, parenthetical prose, or '- change yarn / leave a stitch marker ...' after the stitch-count bracket
+    m = re.search(
+        r"(" + _COUNT_BRACKET + r")\s*(?:"
+        r"[.;]\s+([A-ZА-Я].*)$"
+        r"|-\s*(?:watch|see|click|check|note|tip|video|photo|pic|change|switch|leave|insert|place|stuff|fasten)\b.*$"
+        r"|\([^)]*[a-zA-Zа-яА-Я]{3,}[^)]*\)\s*[.;]?\s*$"
+        r")",
+        s, re.I,
+    )
+    if m:
+        if m.group(3):
+            notes_after = m.group(3)
+        s = s[:m.start()] + m.group(1)
+    stated = None
+    m = (re.search(_COUNT_BRACKET + r"\s*[.;]?\s*$", s, re.I)
+         or re.search(r"(?:[-=:]|total of|total)\s*(\d+)\s*(?:sts?|stitches|sc|dc|п\.?)?\s*[.;]?\s*$", s, re.I))
+    if m:
+        stated = int(m.group(1))
+        s = s[:m.start()].strip()
+    return s, stated, notes_after
+
+
+def _extract_stated(body):
+    """Best-effort stated stitch count extraction from a raw round line (for ParseError fallback)."""
+    s = _strip_md(_clean(body))
+    _, stated, _ = _strip_stated_total(s)
+    if stated is not None:
+        return stated
+    # Fallback: first bracketed count before any trailing text
+    m = re.search(_COUNT_BRACKET, s, re.I)
+    return int(m.group(1)) if m else None
+
+
+def parse_round(body, prev, colours=(), cur_colour=None):
     """One round's text (after the label) -> dict(ops, stated, n, runs, loop, start, chain, colour, change_to).
 
     runs: [[colour, stitches made], ...] in working order when the round changes colour, else None."""
-    s = _clean(body)
-    s = re.sub(r"\s*-\s*\d+\s*(rounds|rows|рядов|ряда)\s*$", "", s)        # our "— 7 rounds" / "— 7 rows" (turned rows)
-    s = re.sub(r"\s*\((?:\d+\s*(?:rounds|rnds|рядов|ряда))\)\s*$", "", s, flags=re.I)
-    s = _strip_md(s)
+    s = _strip_md(_clean(body))
     res = {"ops": None, "stated": None, "loop": "both", "start": None, "chain": 0, "colour": None,
            "change_to": None, "runs": None, "notes": []}
-    # a note after the total: "(12 st). Stuff body firmly through hole."
-    m = re.search(r"([\(\[]\s*\d+\s*(?:sts?|stitches|sc|п\.?|петель|петли)?\s*[\)\]])\s*[.;]\s+([A-ZА-Я].*)$", s)
-    if m:
-        res["notes_after"] = m.group(2)
-        s = s[:m.start()] + m.group(1)
-    # stated total at the end: (24) [24] (24 sts) - 24 sts / = 24
-    m = re.search(r"[\(\[]\s*(\d+)\s*(?:sts?|stitches|sc|п\.?|петель|петли)?\s*[\)\]]\s*[.;]?\s*$", s, re.I) or \
-        re.search(r"(?:[-=:]|total of|total)\s*(\d+)\s*(?:sts?|stitches|п\.?)?\s*[.;]?\s*$", s, re.I)
-    if m:
-        res["stated"] = int(m.group(1))
-        s = s[:m.start()].strip()
+    s, stated, notes_after = _strip_stated_total(s)
+    if notes_after:
+        res["notes_after"] = notes_after
+    if stated is not None:
+        res["stated"] = stated
+    # Strip inline photo/video/pattern-note parenthetical references
+    s = re.sub(
+        r"\s*\(\s*(?:see\s+)?(?:(?:first|last|next)\s+[^)]*in\s+)?(?:photo|pic(?:ture)?\.?|fig(?:ure)?\.?|image|video|pattern\s+notes?|tutorial)[^)]*\)",
+        "", s, flags=re.I,
+    )
+    s = re.sub(r"\s*\(\s*(?:watch|you can use)\s+[^)]*\)", "", s, flags=re.I)
     # leading "with pink:" (our format) / "with white yarn," / "in white:"
     m = re.match(r"^(?:with|in|using)\s+(?:colou?r\s+)?([a-z][\w ]*?)(?:\s+yarn)?\s*[:,]\s*", s, re.I)
-    if m and not re.match(r"(?:the |a )?(mr|magic|blo|flo|back|front)", m.group(1), re.I):
+    if m and not re.match(r"(?:the |a )?(mr|mc|magic|blo|flo|back|front|both)", m.group(1), re.I):
         res["colour"] = m.group(1).strip().lower().replace(" ", "_")
         s = s[m.end():]
-    # trailing colour change "change to white" / "change colour to X" / "fasten off X, join Y"
-    m = re.search(r"[,.;]?\s*(?:then\s+)?(?:change|switch)\s+(?:colou?rs?\s+)?(?:to|for)\s+([a-z][\w ]*?)(?:\s+yarn)?"
-                  r"(?:\s+in the last (?:st|stitch)[^,.;]*)?\s*[.;]?\s*$", s, re.I)
+    # leading "Change to CHOC, ..." / "Switch to Color 2. ..." when stitch text follows
+    m = re.match(
+        r"^(?:change|switch)\s+(?:colou?rs?\s+|yarn\s+)?(?:to|for)\s+([a-z0-9][\w ]{0,24}?)(?:\s+yarn)?\s*[,.;:]\s*(?=\S)",
+        s, re.I,
+    )
+    if m:
+        res["colour"] = m.group(1).strip().lower().replace(" ", "_")
+        s = s[m.end():]
+    # leading abbreviated colour code: "LG: start 6 sc..." / "Color A: ..."
+    m = re.match(r"^([A-Z]{1,4}|[Cc]olou?r\s*[A-Z0-9])\s*:\s*", s)
+    if m:
+        code = m.group(1).strip().upper()
+        if code not in _NON_COLOUR_CODES and not (code == "MC" and prev is None):
+            res["colour"] = m.group(1).strip().lower().replace(" ", "_")
+            s = s[m.end():]
+    # trailing colour change "change to white" / "change colour to X" / "change color to white and join..."
+    m = re.search(
+        r"[,.;]?\s*(?:then\s+)?(?:change|switch)\s+(?:colou?rs?\s+)?(?:to|for)\s+([a-z0-9][\w ]*?)(?:\s+yarn)?"
+        r"(?:\s+(?:in the last (?:st|stitch)|and\s+join)[^,.;]*)?(?:\s*,\s*ch\s*\d+)?\s*[.;]?\s*$",
+        s, re.I,
+    )
     if m:
         res["change_to"] = m.group(1).strip().lower().replace(" ", "_")
         s = s[:m.start()]
@@ -315,69 +493,141 @@ def parse_round(body, prev, colours=()):
         res["loop"] = "blo"
     elif re.search(r"\bflo\b|front loops? only|in front loops?|за передн", low):
         res["loop"] = "flo"
-    s = re.sub(r"\(?\b(?:in\s+)?(?:blo|flo|back loops? only|front loops? only)\b\)?[:,]?", "", s, flags=re.I)
-    s = re.sub(r"\b(?:working|work)\s+(?:in|into)\s+(?:the\s+)?(?:back|front)\s+loops?(?:\s+only)?[:,]?", "", s,
+    s = re.sub(
+        r"\(?\b(?:(?:working|work)\s+)?(?:(?:in|into)\s+)?(?:the\s+)?(?:blo|flo|back loops? only|front loops? only|both loops)\b\)?[:,]?",
+        "", s, flags=re.I,
+    )
+    s = re.sub(r"\b(?:working|work)\s+(?:in|into)\s+(?:the\s+)?(?:back|front|both)\s+loops?(?:\s+only)?[:,]?", "", s,
                flags=re.I)
+    s = re.sub(r"\b(?:вяжем\s+)?за\s+(?:задн\w+|передн\w+)\s+стенк\w*(?:\s+пет\w+)?[:,]?", "", s, flags=re.I)
+    # Strip prose clause prefixes like 'work through both a flattened wing and the body:' or 'attach the first leg:'
+    s = re.sub(
+        r"(?:^|(?<=[,;(]))\s*(?:(?:work(?:ing)?|go(?:ing)?|crochet(?:ing)?)\s+through\s+[^:]+:|(?:(?:start|finish)\s+)?attach(?:ing)?\s+[^:]+:)\s*",
+        "", s, flags=re.I,
+    )
     s = s.strip(" ,:;")
-    # magic ring / chain-oval starts
-    s = re.sub(r"^(?:start|begin|make|work|crochet)\s+(?:with\s+)?", "", s, flags=re.I)
-    m = re.match(r"^(?:make\s+(?:a\s+)?)?(?:(\d+)\s*(?:sc|сбн)\s*(?:in(?:to)?\s*|в\s+)?(?:an?\s+|the\s+)?"
-                 r"(?:mr|magic\s*(?:ring|circle|loop)|adjustable\s*ring|ка|кольц\w*(?:\s*амигуруми)?)"
-                 r"|(?:mr|magic\s*(?:ring|circle)|ка)\s*(?:with\s*)?(?:of\s*)?(\d+)\s*(?:sc|сбн)?"
-                 r"|(?:sc|сбн)\s*(\d+)\s*(?:in(?:to)?\s*)?(?:an?\s+|the\s+)?(?:mr|magic\s*(?:ring|circle)|ка))\b\.?\s*",
-                 s, re.I)
+    # magic ring / ch 2 / chain-oval starts
+    s_mr = re.sub(r"^(?:start|begin|make|work|crochet|create)\s+(?:with\s+)?(?:an?\s+)?", "", s, flags=re.I)
+    _mr_tok = r"(?:mr|mc|magic\s*(?:ring|circle|loop)|adjustable\s*ring|ка|кольц\w*(?:\s*амигуруми)?)"
+    _mr_st = r"(?:sc|dc|hdc|сбн)"
+    m = re.match(
+        r"^(?:make\s+(?:an?\s+)?)?(?:"
+        r"(\d+)\s*(?:x\s*)?" + _mr_st + r"\s*(?:in(?:to)?\s*|в\s+)?(?:an?\s+|the\s+)?" + _mr_tok
+        + r"|" + _mr_tok + r"(?:\s*[-:,]\s*|\s+)(?:(?:with|of|and)\s+)?(?:ch(?:ain)?\s*1\s*[,;.]?\s*)?"
+        r"(?:(\d+)\s*(?:x\s*)?" + _mr_st + r"|" + _mr_st + r"\s*(?:x\s*)?(\d+)|(\d+))"
+        r"(?:\s*(?:in(?:to)?\s*(?:an?\s+|the\s+)?(?:ring|circle|loop|mc|mr)|в\s*кольцо))?"
+        + r"|" + _mr_st + r"\s*(?:x\s*)?(\d+)\s*(?:in(?:to)?\s*)?(?:an?\s+|the\s+)?" + _mr_tok
+        + r")\b\.?\s*",
+        s_mr, re.I,
+    )
     if m:
-        n = int(m.group(1) or m.group(2) or m.group(3))
+        n = int(next(g for g in m.groups() if g is not None))
         res.update(start="mr", n=n, ops=["sc"] * n)
         if res["stated"] and res["stated"] != n:
             res["notes"].append(f"magic ring with {n} sc but the total says {res['stated']}")
         return res
     if prev is None:
-        m = re.match(r"^(?:with\s+\w+[:,]\s*)?ch(?:ain)?\s*(\d+)\b", s, re.I)
-        if m or re.search(r"(2nd|second) (ch|chain) from (the )?hook|other side of the chain|from hook", s, re.I):
+        # "ch 2, ... N sc in 2nd ch from hook" -> magic ring equivalent (mr N), NOT a chain oval!
+        m_ch2 = re.match(r"^(?:with\s+\w+[:,]\s*)?ch(?:ain)?\s*2\b(.*)$", s_mr, re.I)
+        if m_ch2:
+            tail_ch2 = m_ch2.group(1)
+            n = res["stated"]
+            if n is None:
+                # Look for stitch count in the rest of the ch-2 instruction (ignoring '2nd ch')
+                tail_clean = re.sub(r"(?:starting\s+)?in\s+(?:the\s+)?(?:2nd|second)\s+ch(?:ain)?\s+from\s+(?:the\s+)?hook", "", tail_ch2, flags=re.I)
+                ms = re.search(r"(\d+)\s*(?:x\s*)?" + _mr_st + r"|" + _mr_st + r"\s*(?:x\s*)?(\d+)", tail_clean, re.I)
+                if ms:
+                    n = int(ms.group(1) or ms.group(2))
+            if n is not None and n >= 1:
+                res.update(start="mr", n=n, ops=["sc"] * n)
+                return res
+        m = re.match(r"^(?:with\s+\w+[:,]\s*)?ch(?:ain)?\s*(\d+)\b", s_mr, re.I)
+        if m or re.search(
+            r"(2nd|second) (ch|chain) from (the )?hook|other side of the chain|from hook|"
+            r"во? ?2-?ю петл|со? второй петли от крючка|по другой стороне цепочки",
+            s_mr, re.I,
+        ):
             # chain-oval round 1: the stated count decides (sc along both sides of the chain)
             n = res["stated"]
             if n is None:
                 try:
-                    n = _chain_round_count(s)
+                    n = _chain_round_count(s_mr)
                 except ParseError:
                     n = None
             if n is None:
                 raise ParseError("chain-oval round 1 without a total")
+            if n < 6:
+                res.update(start="mr", n=n, ops=["sc"] * n)
+                return res
             res.update(start="ch", n=n, ops=["sc"] * n, chain=(n + 1) // 2)
             if n % 2:
                 res["notes"].append(f"chain-oval round 1 with an odd total {n}: read as {n + 1}")
                 res["n"] = n + 1
             return res
-    # colour segments: "[white] 7 sc, dec [orange] ..." and "2 sc in orange, 15 sc in white"
+    # colour segments: "[white] 7 sc, dec [orange] ...", mid-round "DG: sc 7, LG: sc 43",
+    # "sc 25, Switch to brown yarn, sc 11", and "2 sc in orange, 15 sc in white"
     segs = None
-    if re.search(r"\[[a-z][\w ]*\]", s, re.I):
-        parts = re.split(r"\[([a-z][\w ]*)\]", s, flags=re.I)
+    base_col = res["colour"] or cur_colour or "main"
+    # Only treat [word] as a colour tag when NOT a stitch/op token and NOT followed by repeat syntax
+    bracket_tags = [
+        mb for mb in re.finditer(r"\[([a-z][\w ]*)\]", s, re.I)
+        if not _STITCH_TAG_RE.search(mb.group(1))
+        and not _REPEAT_AFTER_RE.match(s[mb.end():])
+    ]
+    if bracket_tags:
         segs = []
-        for k in range(1, len(parts), 2):
-            segs.append((parts[k].strip().lower().replace(" ", "_"), parts[k + 1].strip(" ,")))
-    elif re.search(r"\d+\s*(?:sc|сбн)\s+in\s+[a-z]", s, re.I) and not re.search(
-            r"in\s+(?:the\s+)?(?:next|same|each|every|mr|magic|blo|flo|back|front|one|1st|first|2nd)", s, re.I):
-        segs = []
-        for it in _split_top(s):
-            mm = re.fullmatch(r"\s*(\d+)\s*(?:sc|сбн)\s+in\s+([a-z][\w ]*)\s*", it, re.I)
-            if not mm:
-                segs = None
-                break
-            segs.append((mm.group(2).strip().lower().replace(" ", "_"), f"{mm.group(1)} sc"))
+        pos = 0
+        if bracket_tags[0].start() > 0:
+            head_txt = s[:bracket_tags[0].start()].strip(" ,;")
+            if head_txt:
+                segs.append((base_col, head_txt))
+        for idx, mb in enumerate(bracket_tags):
+            nxt = bracket_tags[idx + 1].start() if idx + 1 < len(bracket_tags) else len(s)
+            segs.append((mb.group(1).strip().lower().replace(" ", "_"), s[mb.end():nxt].strip(" ,;")))
+    else:
+        mid_matches = [
+            mm for mm in _MID_COLOR_RE.finditer(s)
+            if (mm.group("sw") is not None)
+            or (mm.group("code").strip().upper() not in _NON_COLOUR_CODES)
+        ]
+        if mid_matches:
+            segs = []
+            if mid_matches[0].start() > 0:
+                head_txt = s[:mid_matches[0].start()].strip(" ,;.")
+                if head_txt:
+                    segs.append((base_col, head_txt))
+            for idx, mm in enumerate(mid_matches):
+                nxt = mid_matches[idx + 1].start() if idx + 1 < len(mid_matches) else len(s)
+                col_raw = mm.group("code") or mm.group("sw")
+                col_nm = col_raw.strip().lower().replace(" ", "_")
+                segs.append((col_nm, s[mm.end():nxt].strip(" ,;.")))
+        elif re.search(r"\d+\s*(?:sc|сбн)\s+in\s+[a-z]", s, re.I) and not re.search(
+                r"in\s+(?:the\s+)?(?:next|same|each|every|mr|mc|magic|blo|flo|back|front|one|1st|first|2nd|last|all)", s, re.I):
+            segs = []
+            for it in _split_top(s):
+                mm = re.fullmatch(r"\s*(\d+)\s*(?:sc|сбн)\s+in\s+([a-z][\w ]*)\s*", it, re.I)
+                if not mm:
+                    segs = None
+                    break
+                segs.append((mm.group(2).strip().lower().replace(" ", "_"), f"{mm.group(1)} sc"))
     if segs:
         ops, runs = [], []
-        for c, txt in segs:
-            o, _ = _seq(_stars(txt), None)
+        consumed_so_far = 0
+        for idx, (c, txt) in enumerate(segs):
+            if not txt:
+                continue
+            seg_prev = (prev - consumed_so_far) if (prev is not None and idx == len(segs) - 1) else None
+            o, _ = _seq(_stars(_num_words(txt)), seg_prev)
             ops += o
+            consumed_so_far += _cons(o)
             if runs and runs[-1][0] == c:
                 runs[-1][1] += _prod(o)
             else:
                 runs.append([c, _prod(o)])
         res["ops"] = ops
-        res["runs"] = runs
+        res["runs"] = runs or None
     else:
-        s2 = _stars(_num_words(s))
+        s2 = _stars(_num_words(s_mr))
         if not s2.strip():
             res["ops"] = None
         else:
@@ -461,13 +711,23 @@ def _make_count(head):
     return 1
 
 
+_NON_HEADING_RE = re.compile(
+    r"^(?:with|using|in|start(?:ing)?|begin(?:ning)?|switch|change|colou?r|gauge|pattern\s+(?:for\s+)?gauge|"
+    r"notes?|abbreviations?|basic\s+stitches|tutorial|written\s+instructions|"
+    r"начать|вязать|вяжем|начинаем|смена|нитью|цвет|схема\s+вязания|условные\s+обозначения|описание\s+вязания)\b|\btutorial\b",
+    re.I,
+)
+
+
 def _is_heading(line):
     s = line.strip()
     if not s:
         return False
+    t = _strip_md(re.sub(r"^#{1,4}\s+", "", s)).strip(" :-")
+    if not t or _NON_HEADING_RE.search(t):
+        return False
     if re.match(r"^#{1,4}\s", s):
         return True
-    t = _strip_md(s).strip(" :")
     if len(t) > 60 or round_label(s):
         return False
     if re.fullmatch(r"\*\*[^*]+\*\*:?", s):
@@ -681,7 +941,10 @@ def piece_part(p, colours_known, log, main=None):
             if cur is None:
                 cur = "main"
             for k in range(a, b + 1):
-                steps.append(step)
+                if not steps and not re.match(r"^(?:mr|ch|ring)\s+", step):
+                    steps.append(f"mr {max(n_, 1)}")
+                else:
+                    steps.append(step)
                 expanded.append({"round": k, "n": n_, "runs": None, "colour": cur})
             prev = n_
             continue
@@ -690,17 +953,28 @@ def piece_part(p, colours_known, log, main=None):
                          re.I):
                 log.append(f"{p['name']} R{a}: a partial round (the rest is left unworked) — not modelled")
                 continue
-            r = parse_round(rest, prev - opening["stitches"] if turned and prev else prev)
+            r = parse_round(rest, prev - opening["stitches"] if turned and prev else prev, cur_colour=cur)
             if turned:
                 r = dict(r, n=r["n"] + opening["stitches"])
                 if r.get("runs"):
                     r["runs"] = None             # (a multi-colour turned row: colours of the window unknown)
         except ParseError as ex:
             log.append(f"{p['name']} R{a}: {ex} — line: {rest!r}")
+            stated_fb = _extract_stated(rest)
             if prev is None:
-                raise
-            r = {"n": prev, "ops": None, "loop": "both", "start": None, "runs": None, "colour": None,
-                 "change_to": None, "notes": ["unreadable: read as an even round"], "stated": None, "chain": 0}
+                if stated_fb is not None and stated_fb >= 1 and _CROCHET.search(_clean(rest)):
+                    n_fb = stated_fb
+                    start_fb = "mr"
+                else:
+                    raise
+            else:
+                start_fb = None
+                if stated_fb is not None and stated_fb >= 1:
+                    n_fb = min(3 * prev, max((prev + 1) // 2, stated_fb))
+                else:
+                    n_fb = prev
+            r = {"n": n_fb, "ops": None, "loop": "both", "start": start_fb, "runs": None, "colour": None,
+                 "change_to": None, "notes": ["unreadable: read as an even round"], "stated": stated_fb, "chain": 0}
         for nt in r["notes"]:
             log.append(f"{p['name']} R{a}{'-' + str(b) if b != a else ''}: {nt}")
         if r.get("colour"):
@@ -708,10 +982,11 @@ def piece_part(p, colours_known, log, main=None):
         if cur is None:
             cur = r.get("colour") or "main"
         for k in range(a, b + 1):
-            if r["start"] == "mr" and k == a:
-                steps.append(f"mr {r['n']}")
-            elif r["start"] == "ch" and k == a:
-                steps.append(f"ch {r['n'] // 2}")
+            if not steps:
+                if r["start"] == "ch" and r["n"] // 2 >= 3:
+                    steps.append(f"ch {r['n'] // 2}")
+                else:
+                    steps.append(f"mr {max(r['n'], 1)}")
             else:
                 steps.append(f"{r['loop']} {r['n']}" if r["loop"] != "both" else str(r["n"]))
             expanded.append({"round": k, "n": r["n"], "runs": r["runs"], "colour": cur})
@@ -721,6 +996,8 @@ def piece_part(p, colours_known, log, main=None):
         if r.get("change_to"):
             cur = r["change_to"]
         # a "Change to X" line between rounds (our format) is in the notes of the round it follows
+    if not steps:
+        raise ParseError("no readable rounds")
     part = {"id": pid, "rounds": steps}
     if p.get("_split"):
         part["split"] = True
@@ -909,13 +1186,16 @@ def motif_part(p, kind, log):
 
 def _start_colour(lines):
     for ln in lines:
-        low = _strip_md(ln).lower()
-        m = (re.match(r"^with " + _CNAME + r"\s*:", low) or
-             re.search(r"(?:^|\s)(?:start with|starting with|use with|use|using|with|work in|in)\s+(?:the\s+)?"
+        low = _strip_md(re.sub(r"^#{1,4}\s+", "", ln.strip())).lower()
+        m = (re.search(r"(?:^|\s)(?:start with|starting with|use with|use|using|with|work in|in)\s+(?:the\s+)?"
                        + _CNAME + r"\s+(?:yarn|colou?r|thread)(?:\W|$)", low) or
+             re.match(r"^with\s+" + _CNAME + r"\s*:", low) or
+             re.match(r"^(?:start(?:ing)?\s+in|in|using)\s+(?:the\s+)?" + _CNAME + r"\s*(?:[:(]|$)", low) or
              re.search(r"(?:^|\s)colou?r\s*:\s*" + _CNAME + r"\s*$", low))
         if m:
-            return m.group(1).strip().replace(" ", "_")
+            c = re.sub(r"\s+(?:yarn|colou?r|thread)$", "", m.group(1).strip())
+            if c:
+                return c.replace(" ", "_")
     return None
 
 
