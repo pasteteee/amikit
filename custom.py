@@ -1580,3 +1580,6 @@ def describe(spec):
     if spots:
         lines.append("markings already on the toy: " + ", ".join(spots))
     return "\n".join(lines)
+
+
+from . import anatomy  # noqa: E402,F401  (registers the body-part ops: hooves, mane, horns, tails, legs ...)
