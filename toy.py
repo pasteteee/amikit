@@ -729,7 +729,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "curl", "sculpt",
-                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft"},
+                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft", "fluff"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -3252,6 +3252,7 @@ class Toy:
                 for k in ("N", "NB"):
                     if k in m:
                         m[k] = np.where(turned[:, None], -m[k], m[k])
+        parts.extend(self._fluff_all(parts))
         # warn when two draped appliques sit on top of each other on the same parent (duplicate piece / Z-fighting)
         draped = [e for e in self.entries if e.get("applique") and e.get("drape") and e.get("name") in self.inst]
         for i in range(len(draped)):
@@ -3352,6 +3353,154 @@ class Toy:
         return parts
 
     FOOT_WORDS = ("foot", "feet", "paw", "flipper_foot", "webbed")
+
+    # fluff: a brushed (or boucle) halo over a piece --------------------------------------------------------
+    def _fluff_all(self, parts):
+        """Halo meshes for every piece with a `fluff` key (see _fluff)."""
+        out = []
+        keep_clear = []
+        for m in parts:
+            fi = m.get("face_item") or {}
+            if fi.get("type") in ("safety_eye", "eye", "safety_nose") or (
+                    fi.get("type") in ("satin", "stitch", "felt")
+                    and str(fi.get("id") or fi.get("role") or "").startswith(
+                        ("eye", "nose", "mouth", "smile", "line", "tongue", "nostril", "lid", "brow", "white"))):
+                keep_clear.append(m["V"][:: max(1, len(m["V"]) // 300)])
+        clear = cKDTree(np.vstack(keep_clear)) if keep_clear else None
+        # the coat is combed back from the nose (or the front of the head when it has none)
+        nose = [m["V"].mean(axis=0) for m in parts
+                if (m.get("face_item") or {}).get("type") == "safety_nose"
+                or str((m.get("face_item") or {}).get("id") or "").startswith("nose")]
+        if nose:
+            self._fluff_origin = nose[0]
+        else:
+            allv = np.vstack([m["V"] for m in parts if m.get("mat", 0) == MAT["yarn"]])
+            self._fluff_origin = allv[np.argmax(allv[:, 2] + 0.3 * allv[:, 1])]
+        for i, m in enumerate(parts):
+            inst = m.get("inst")
+            if inst is None or "C" not in m or m.get("mat", 0) != MAT["yarn"] or not m["name"] == inst.name:
+                continue
+            fl = inst.p.d.get("fluff")
+            if not fl:
+                continue
+            out.append(self._fluff(m, fl if isinstance(fl, dict) else {"amount": float(fl)}, clear, seed=i))
+        return [m for m in out if m is not None]
+
+    def _fluff(self, m, fl, clear, seed=0):
+        """A piece brushed after crocheting (`fluff`: amount 0..1, or {amount, length_mm, curl 0..1, droop 0..1,
+        lift 0..1, comb "back" | "down", density, fibre}):
+        a slicker brush pulls fibres out of acrylic / wool yarn into a soft halo that hides the stitches - the
+        fluffy coat of a Pomeranian, a Persian, a Samoyed or an Angora rabbit. `curl` > 0 = a boucle yarn's little
+        loops instead (Poodle, Bichon, lamb). Fibres root in the fabric, take the colour of the stitch they grow
+        from (a brushed tabby keeps its stripes), stand out along the surface and droop a little; they stay off the
+        eyes, nose and mouth and are shorter round them."""
+        a = float(np.clip(fl.get("amount", 0.7), 0.0, 1.0))
+        if a <= 0:
+            return None
+        curl = float(np.clip(fl.get("curl", 0.0), 0.0, 1.0))
+        droop = float(np.clip(fl.get("droop", 0.35), 0.0, 1.0))
+        th = float(self.yarn.get("thickness_mm", 0.45 * float(self.yarn.get("stitch_mm", 4.0))))
+        # boucle: little arched loops about a stitch high; brushed: fibres 2-6 strands of yarn long
+        L0 = float(fl.get("length_mm", (1.3 + 0.7 * a) * th if curl else (2.2 + 3.4 * a) * th))
+        comb = fl.get("comb", "back")
+        rng = np.random.default_rng(1000 + seed)
+        V, F, C = m["V"], m["F"], m["C"]
+        Nv = m.get("NB", m["N"])
+        A = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
+        area = float(A.sum())
+        dens = ((0.45 + 0.5 * a) if curl else (0.8 + 1.6 * a)) * float(fl.get("density", 1.0)) / max(th, 0.5) ** 2
+        n = int(min(90000, area * dens))
+        if n < 10:
+            return None
+        tri = rng.choice(len(F), size=n, p=A / area)
+        u, v = rng.uniform(0, 1, n), rng.uniform(0, 1, n)
+        flip = u + v > 1
+        u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
+        w = 1 - u - v
+        f = F[tri]
+        P = V[f[:, 0]] * w[:, None] + V[f[:, 1]] * u[:, None] + V[f[:, 2]] * v[:, None]
+        Nn = _norm(Nv[f[:, 0]] * w[:, None] + Nv[f[:, 1]] * u[:, None] + Nv[f[:, 2]] * v[:, None])
+        col = C[f[:, 0]] * w[:, None] + C[f[:, 1]] * u[:, None] + C[f[:, 2]] * v[:, None]
+        L = L0 * rng.uniform(0.55, 1.15, n)
+        if clear is not None:
+            dist, _ = clear.query(P, k=1)
+            near = np.clip((dist - 0.8) / (2.2 * L0 + 2.0), 0.0, 1.0)
+            keep = near > 0.12
+            P, Nn, col, L, near = P[keep], Nn[keep], col[keep], L[keep], near[keep]
+            L = L * (0.35 + 0.65 * near)          # short fur round the eyes, the nose and the mouth
+            n = len(P)
+            if n < 10:
+                return None
+        # direction: combed like an animal's coat - back from the nose and down the body - lifted off the fabric
+        # at the root and laid along it toward the tip (fibres standing straight out read as a hedgehog's spines)
+        down = np.array([0.0, -1.0, 0.0])
+        flow = (P - self._fluff_origin) / max(1.0, float(np.ptp(P[:, 1]) if len(P) else 1.0))
+        if comb == "down":      # a long coat parted along the back and falling straight down the sides
+            flow = 0.35 * _norm(flow + 1e-9) + down * 2.0
+        else:
+            flow = _norm(flow + 1e-9) + down * (0.6 + 0.8 * droop)
+        tang = flow - (np.einsum("ij,ij->i", flow, Nn))[:, None] * Nn
+        tang = np.where(np.linalg.norm(tang, axis=1, keepdims=True) > 1e-4, _norm(tang + 1e-9), 0.0)
+        rnd = _norm(rng.normal(0, 1, (n, 3)))
+        rnd = rnd - (np.einsum("ij,ij->i", rnd, Nn))[:, None] * Nn
+        tang = _norm(tang + rnd * (0.55 + 0.4 * curl) + 1e-9)
+        lift = float(fl.get("lift", 0.5 + 0.4 * curl))     # how far the root stands off the fabric (0 flat .. 1 out)
+        S = 6 if curl else 4                        # segments per fibre (a loop needs more to arch)
+        t = np.linspace(0.0, 1.0, S + 1)
+        # the fibre leaves the fabric at `lift` and bends over along the comb toward its tip
+        bend = (lift * (1.0 - 0.75 * t))[None, :, None]
+        dseg = _norm(Nn[:, None, :] * bend + tang[:, None, :] * (1.0 - bend))
+        step = (L[:, None] / S)[:, :, None] * dseg
+        pts = np.concatenate([np.zeros((n, 1, 3)), np.cumsum(step[:, :-1], axis=1)], axis=1)
+        pts = pts + (P - 0.2 * th * Nn)[:, None, :]
+        d = _norm(pts[:, -1] - pts[:, 0] + 1e-9)
+        ref = np.where(np.abs(d[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
+        e1 = _norm(np.cross(d, ref))
+        e2 = np.cross(d, e1)
+        ph = rng.uniform(0, 2 * np.pi, n)
+        if curl:
+            # a boucle loop: the strand arches out of the fabric and back into it a stitch away, twisted a little
+            # out of its plane - a nubbly coat of little loops (Poodle, Bichon), not a fuzz of single fibres
+            span = (0.55 + 0.35 * curl) * L
+            h = (0.45 + 0.25 * curl) * L
+            arch = (P - 0.15 * th * Nn)[:, None, :] + tang[:, None, :] * (span[:, None] * (t[None, :] - 0.5))[:, :, None]
+            arch = arch + Nn[:, None, :] * (h[:, None] * np.sin(np.pi * t)[None, :] ** 0.8)[:, :, None]
+            side = _norm(np.cross(Nn, tang) + 1e-9)
+            arch = arch + side[:, None, :] * ((0.22 * curl * L)[:, None] * np.sin(2 * np.pi * t[None, :] + ph[:, None]))[:, :, None]
+            pts = arch
+            d = _norm(pts[:, -1] - pts[:, 0] + 1e-9)
+            ref = np.where(np.abs(d[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
+            e1 = _norm(np.cross(d, ref))
+            e2 = np.cross(d, e1)
+        else:
+            wav = 0.10 * L[:, None] * np.sin(np.pi * t[None, :] * 1.3 + ph[:, None])
+            pts = pts + e1[:, None, :] * (wav * t[None, :])[:, :, None]
+        # a fibre is a thin three-sided tube, tapering to its tip
+        sides = 3
+        r = th * 0.22 * (1.0 - 0.25 * np.abs(2 * t - 1)) if curl else (
+            th * 0.075 * float(fl.get("fibre", 1.0)) * (1.0 - 0.7 * t))
+        ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+        ring = (np.cos(ang)[None, None, :, None] * e1[:, None, None, :]
+                + np.sin(ang)[None, None, :, None] * e2[:, None, None, :]) * r[None, :, None, None]
+        Vf = (pts[:, :, None, :] + ring).reshape(-1, 3)
+        Nf = (np.cos(ang)[None, None, :, None] * e1[:, None, None, :] + np.sin(ang)[None, None, :, None]
+              * e2[:, None, None, :])
+        Nf = _norm((0.3 * Nf + 0.7 * Nn[:, None, None, :]) * np.ones((1, S + 1, 1, 1))).reshape(-1, 3)
+        k = np.arange(S)[:, None] * sides + np.arange(sides)[None, :]
+        k1 = np.arange(S)[:, None] * sides + (np.arange(sides)[None, :] + 1) % sides
+        quad = np.stack([np.stack([k, k1 + sides, k + sides], -1), np.stack([k, k1, k1 + sides], -1)], 2)
+        quad = quad.reshape(-1, 3)
+        per = (S + 1) * sides
+        Ff = (quad[None, :, :] + (np.arange(n) * per)[:, None, None]).reshape(-1, 3)
+        # colour: the stitch's own, a little varied, the tips catching more light
+        shade = rng.normal(1.0, 0.045, n)[:, None, None] * (0.95 + 0.15 * t)[None, :, None]
+        Cf = np.clip(col[:, None, :] * shade, 0, 1)
+        Cf = np.repeat(Cf[:, :, None, :], sides, axis=2).reshape(-1, 3)
+        return {"name": f"fringe@{m['name']}~fluff", "V": Vf.astype(float), "F": Ff.astype(np.int64),
+                "C": Cf, "N": Nf, "UV": np.zeros((len(Vf), 2)), "H": np.full(len(Vf), 0.55), "mat": MAT["yarn"],
+                "fluff": True,
+                "FIBRES": np.column_stack([np.arange(n) * per, np.full(n, S + 1), np.full(n, sides),
+                                           np.zeros(n), np.zeros(n)]).astype(np.int64)}
 
     def _check_feet_pompoms(self):
         """A foot crocheted as an open, unstuffed cup and pressed (nearly) flat is two layers of fabric: a thin
@@ -4484,9 +4633,11 @@ class Toy:
         r_idx = max(3, int(root * m) + 2)
         pieces = [(path[:r_idx], th * 0.42, 6)] + [(stacked[i0 + sum(lens[:j]): i0 + sum(lens[:j + 1])], fr, 4)
                                                      for j in range(len(lens))]
-        for P, rad, sides in pieces:
+        fib = []
+        for pi, (P, rad, sides) in enumerate(pieces):
             if len(P) < 2:
                 continue
+            fib.append((base, len(P), sides, 2, 1 if pi == 0 else 0))   # (export.light_fibres thins these)
             Tm = _norm(np.gradient(P, axis=0))
             nr = np.cross(Tm, np.where(np.abs(Tm[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]])))
             tube = tube_mesh(P, nr, rad, sides=sides)
@@ -4496,7 +4647,8 @@ class Toy:
             Hs.append(np.full(len(tube["V"]), 0.55))
             base += len(tube["V"])
         return {"name": f"fringe@{inst.name}", "V": np.vstack(Vs), "F": np.vstack(Fs), "C": np.vstack(Cs),
-                "UV": np.vstack(UVs), "H": np.concatenate(Hs), "mat": MAT["yarn"]}
+                "UV": np.vstack(UVs), "H": np.concatenate(Hs), "mat": MAT["yarn"],
+                "FIBRES": np.array(fib, dtype=np.int64)}
 
     def _blush(self, inst, host, f, parts):
         P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))

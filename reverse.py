@@ -1250,6 +1250,12 @@ def finish_part(part, p, log):
     mcurl = re.search(r"<!-- \(curl ([\d.,]+)\s*%\) -->", t)
     if mcurl:
         part["curl"] = round(float(mcurl.group(1).replace(",", ".")) / 100, 3)
+    mfl = re.search(r"<!-- fluff (\{.*?\}|[\d.]+) -->", t)
+    if mfl:
+        try:
+            part["fluff"] = json.loads(mfl.group(1))      # a brushed / boucle / silky coat (toy._fluff)
+        except ValueError:
+            pass
     msc = re.search(r"<!-- sculpt (\[.+?\]) -->", t)
     if msc:
         try:

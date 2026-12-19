@@ -127,6 +127,7 @@ ROLE_RULES = [  # (role, substrings) - first match wins
     ("front_leg", ("front_leg", "front_paw", "arm", "hand", "foreleg")),
     ("haunch", ("haunch", "thigh")),
     ("hind_leg", ("hind_leg", "hind_foot", "hind_paw", "back_leg", "leg", "foot", "feet", "paw")),
+    ("body", ("tube",)),        # a finger puppet's head-and-body tube takes the coat
 ]
 TARGETS = {
     "ears": ["ear"], "ear": ["ear"], "inner_ears": ["inner_ear"], "head": ["head"], "body": ["body"],
@@ -244,6 +245,8 @@ def surface_place(spec, pid, where):
     az = float((inst.az_of_theta(TH[k]) + 180) % 360 - 180)
     if inst.mirror:
         az = -az
+    if abs(d[0]) < 1e-9:        # a place on the middle line (chin, forehead, chest, back): exactly on it
+        az = 0.0 if d[2] >= 0 else 180.0
     return {"round": round(float(T[k]) + 0.5, 1), "az": round(az, 1)}
 
 
@@ -335,6 +338,12 @@ def _spot(spec, op):
         pz["offset_mm"] = [round(off[0] + o2[0], 1), round(off[1] + o2[1], 1)]
     else:
         on = op.get("on", "body")
+        if "on" not in op and op.get("where") in FACE_WHERE:
+            try:                    # a chin / cheek / forehead mark goes on the piece with the face
+                from . import coats
+                on = coats.face_frame(spec)[0]
+            except ValueError:
+                pass
         pid = _parts(spec, on)[0]
         side = str(op.get("side", "L")).upper()[:1]
         if "at" in op:
@@ -1036,6 +1045,9 @@ def op_colour(spec, op):
         return
     if t == "inner_ears":
         return op_marking(spec, {"kind": "inner_ears", "colour": op["colour"]})
+    if t in ("muzzle", "snout") and not roles(spec).get("muzzle"):
+        from . import coats
+        return coats.muzzle_patch(spec, op)
     for pid in _parts(spec, t):
         p = _part(spec, pid)
         old = p.get("colour")
@@ -1059,6 +1071,9 @@ def _eye_rounds(spec):
 
 def op_marking(spec, op):
     k = op["kind"]
+    from . import coats
+    if k in coats.MARKINGS:
+        return coats.marking(spec, k, op)
     amt = op.get("amount")
     d = _eye_d(spec)
     side = str(op.get("side", "both"))
@@ -1124,6 +1139,11 @@ def op_marking(spec, op):
             N = len(counts(p["rounds"]))
             p.setdefault("colours", []).append({"rounds": [1, max(1, int(round(a * N)))], "colour": cname, "id": k})
         return
+    if k in ("chest", "belly") and "parts" not in op:
+        try:                        # a one-piece toy's face is on the body: the patch goes under the face
+            return coats.front_patch(spec, k, op)
+        except ValueError:
+            pass
     if k in ("chest", "belly", "saddle", "back"):
         body = _parts(spec, "body")[0]
         W, L = _size_of(spec, body)
@@ -1184,6 +1204,8 @@ def op_marking(spec, op):
                         z["az"] = [70, 290]
                     zs.append(z)
         return
+    if k == "muzzle" and not roles(spec).get("muzzle"):
+        return coats.muzzle_patch(spec, op)
     if k == "muzzle":
         for pid in _parts(spec, "muzzle"):
             _part(spec, pid)["colour"] = colour_name(spec, c)
@@ -1544,6 +1566,8 @@ def op_eyes(spec, op):
                         f["colour"] = c
         else:
             op_colour(spec, {"target": "eyes", "colour": op["colour"]})
+        from . import coats
+        coats.eye_contrast(spec)
 
 
 def op_nose(spec, op):
@@ -1565,7 +1589,19 @@ OPS = {"colour": op_colour, "spot": _spot, "marking": op_marking, "ears": op_ear
 
 def apply_op(spec, op):
     """Apply one customisation op to spec in place."""
-    OPS[op["op"]](spec, {k: v for k, v in op.items() if k != "op"})
+    body = {k: v for k, v in op.items() if k != "op"}
+    if op["op"] == "coat":
+        from . import coats
+        if body.get("kind") in coats.FURS:
+            # brushed / boucle / silky: the coat's own fibres (coats.fur); farm.op_coat keeps its strand kinds
+            coats.fur(spec, body["kind"], body)
+            return
+        if "coat" not in OPS:
+            raise ValueError(f"coat kind must be one of {', '.join(coats.FURS)}")
+    OPS[op["op"]](spec, body)
+    if op["op"] == "colour":
+        from . import coats
+        coats.eye_contrast(spec)        # a dark coat round dark eyes: a white felt rim, pale stitched features
 
 
 def describe(spec):
