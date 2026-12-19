@@ -1133,6 +1133,9 @@ def op_marking(spec, op):
         where = {"chest": "chest", "belly": "belly", "saddle": "back", "back": "back"}[k]
         size = {"chest": [W * (0.45 + 0.4 * a), L * (0.4 + 0.5 * a)], "belly": [W * (0.4 + 0.4 * a), L * (0.35 + 0.4 * a)],
                 "saddle": [W * (0.6 + 0.5 * a), L * (0.5 + 0.5 * a)], "back": [W * (0.6 + 0.5 * a), L * (0.5 + 0.5 * a)]}[k]
+        if k == "chest" and not roles(spec).get("head"):
+            # one-piece toys (loaf, mochi): the front of the body is the face, so the bib goes under the chin
+            where, size = "belly", [size[0] * 0.7, size[1] * 0.7]
         _spot(spec, {"on": body, "where": where, "colour": c, "size_mm": size, "wobble": 0.12 if k != "saddle" else 0.2,
                      "parts": op.get("parts", [body])})
         return
@@ -1324,10 +1327,13 @@ def _cat_marking(spec, k, op, c, amt, d):
         s = 0.5 if a is None else max(0.2, min(0.9, a))
         for pid in rs.get("muzzle", []):
             _part(spec, pid)["colour"] = colour_name(spec, white)
-        for sub in ({"kind": "blaze", "colour": white, "amount": 0.35 + 0.5 * s},
-                    {"kind": "chest", "colour": white, "amount": 0.4 + 0.5 * s},
-                    {"kind": "belly", "colour": white, "amount": 0.4 + 0.5 * s},
-                    {"kind": "socks", "colour": white, "amount": 0.3 + 0.5 * s}):
+        subs = [{"kind": "blaze", "colour": white, "amount": 0.35 + 0.5 * s},
+                {"kind": "chest", "colour": white, "amount": 0.4 + 0.5 * s},
+                {"kind": "belly", "colour": white, "amount": 0.4 + 0.5 * s},
+                {"kind": "socks", "colour": white, "amount": 0.3 + 0.5 * s}]
+        if not rs.get("head"):              # one-piece toys (loaf, mochi): the chest bib is the whole face there
+            subs = [{"kind": "blaze", "colour": white, "amount": 0.2 + 0.3 * s}] + subs[2:]
+        for sub in subs:
             try:
                 op_marking(spec, sub)
             except (ValueError, KeyError, IndexError):
