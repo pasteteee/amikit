@@ -741,6 +741,7 @@ class Toy:
                  "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
+                 "brushed",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
                  "strength", "rotate", "notes", "layer", "group", "name_en", "name_ru"},
     }
@@ -4386,6 +4387,7 @@ class Toy:
         droop = float(f.get("droop", 0.6))
         curl = np.radians(float(f.get("curl", 0)))
         spread = float(f.get("spread", 0.15))
+        brushed = float(f.get("brushed", 0) or 0)
         rng = np.random.default_rng(int(f.get("seed", 7)))
         cols = f.get("colours") or [f.get("colour", "black")]
         P, N = self._thread_path(inst, host, pts, lift=0.0)
@@ -4419,27 +4421,82 @@ class Toy:
                 path = p0 + nrm * th * 0.3 + half * tang * th * 0.35 + np.vstack(
                     [[0, 0, 0], np.cumsum(dirs[:-1] * (Lk / (m - 1)), axis=0)])
                 # strands rest on the toy instead of passing through it
-                for o in self.inst.values():
-                    if o is inst and f.get("edge"):
-                        continue        # knotted into the free edge of a strip: they hang off that edge
-                    sd, Q, NQ = o.signed_distance(path)
-                    dq = np.linalg.norm(path - Q, axis=1)
-                    near = dq < 1.2 * o.p.max_radius()
-                    # off the side of an open rim the nearest-sample normal does not face the point: no push there
-                    facing = np.abs(sd) > 0.5 * dq - 1e-6
-                    # ... and nothing outside the piece's own bounds is inside it (a ring scarf's inward normals
-                    # reached strands a hand's width below it)
-                    Pk = o.kd()[1]
-                    inbox = np.all((path > Pk.min(0) - 1.0) & (path < Pk.max(0) + 1.0), axis=1)
-                    push = np.where(near & facing & inbox & (sd < th * 0.6), th * 0.6 - sd, 0.0)
-                    path = path + NQ * push[:, None]
+                path = self._rest_on_toy(inst, f, path, th)
+                col = self.colours.get(cols[k % len(cols)], hex_rgb("#888888"))
+                if brushed > 0:
+                    out.append(self._brushed_strand(inst, f, path, th, Lk, brushed, col, rng))
+                    continue
                 tube = tube_mesh(path, np.tile(side, (m, 1)), th / 2, sides=7)
                 ply = 0.5 + 0.5 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2)   # plied twist
-                col = self.colours.get(cols[k % len(cols)], hex_rgb("#888888"))
                 out.append({"name": f"fringe@{inst.name}", "V": tube["V"], "F": tube["F"],
                             "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"], "H": ply,
                             "mat": MAT["yarn"]})
         return out
+
+    def _rest_on_toy(self, inst, f, path, th):
+        """Loose yarn points pushed out of every piece they would pass through (they lie on the toy)."""
+        for o in self.inst.values():
+            if o is inst and f.get("edge"):
+                continue        # knotted into the free edge of a strip: they hang off that edge
+            sd, Q, NQ = o.signed_distance(path)
+            dq = np.linalg.norm(path - Q, axis=1)
+            near = dq < 1.2 * o.p.max_radius()
+            # off the side of an open rim the nearest-sample normal does not face the point: no push there
+            facing = np.abs(sd) > 0.5 * dq - 1e-6
+            # ... and nothing outside the piece's own bounds is inside it (a ring scarf's inward normals
+            # reached strands a hand's width below it)
+            Pk = o.kd()[1]
+            inbox = np.all((path > Pk.min(0) - 1.0) & (path < Pk.max(0) + 1.0), axis=1)
+            push = np.where(near & facing & inbox & (sd < th * 0.6), th * 0.6 - sd, 0.0)
+            path = path + NQ * push[:, None]
+        return path
+
+    def _brushed_strand(self, inst, f, path, th, L, b, col, rng):
+        """A brushed-out strand (`brushed` 0..1 on a fringe): the knot keeps a short twisted root, then the plies are
+        combed apart into a soft fan of fine fibres that widens toward the tip - a fluffy ruff, mane or tuft instead
+        of a bundle of stiff cords (a grass skirt)."""
+        m = len(path)
+        T = _norm(np.gradient(path, axis=0))
+        ref = np.where(np.abs(T[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
+        U = _norm(np.cross(T, ref))
+        W = np.cross(T, U)
+        t = np.linspace(0.0, 1.0, m)
+        root = 0.16
+        grow = np.clip((t - root) / (1 - root), 0, 1) ** 0.7
+        R = b * (0.9 * th + 0.24 * L) * grow                   # the fan's radius along the strand
+        n_fib = int(12 + 28 * b)
+        fr = max(0.1, th * 0.12)
+        fibres = []
+        for j in range(n_fib):
+            ang = rng.uniform(0, 2 * np.pi)
+            rad = np.sqrt(rng.uniform(0.04, 1.0))               # spread evenly over the fan's section
+            wav = rng.uniform(1.5, 3.5)
+            ph = rng.uniform(0, 2 * np.pi)
+            a = ang + 0.8 * np.sin(wav * np.pi * t + ph)        # each fibre waves a little
+            r = R * rad * (1 + 0.18 * np.sin(wav * 1.7 * np.pi * t + ph))
+            P = path + U * (np.cos(a) * r)[:, None] + W * (np.sin(a) * r)[:, None]
+            keep = max(4, int(m * rng.uniform(0.78, 1.0)))      # cut ends at different lengths
+            fibres.append(P[:keep])
+        lens = [len(P) for P in fibres]
+        stacked = self._rest_on_toy(inst, f, np.vstack(fibres), fr * 2)
+        Vs, Fs, Cs, UVs, Hs, base = [], [], [], [], [], 0
+        i0 = 0
+        r_idx = max(3, int(root * m) + 2)
+        pieces = [(path[:r_idx], th * 0.42, 6)] + [(stacked[i0 + sum(lens[:j]): i0 + sum(lens[:j + 1])], fr, 4)
+                                                     for j in range(len(lens))]
+        for P, rad, sides in pieces:
+            if len(P) < 2:
+                continue
+            Tm = _norm(np.gradient(P, axis=0))
+            nr = np.cross(Tm, np.where(np.abs(Tm[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]])))
+            tube = tube_mesh(P, nr, rad, sides=sides)
+            Vs.append(tube["V"]); Fs.append(tube["F"] + base); UVs.append(tube["UV"])
+            shade = np.clip(col * (1.09 + rng.normal(0, 0.03)), 0, 1)    # combed fibre catches the light
+            Cs.append(np.tile(shade, (len(tube["V"]), 1)))
+            Hs.append(np.full(len(tube["V"]), 0.55))
+            base += len(tube["V"])
+        return {"name": f"fringe@{inst.name}", "V": np.vstack(Vs), "F": np.vstack(Fs), "C": np.vstack(Cs),
+                "UV": np.vstack(UVs), "H": np.concatenate(Hs), "mat": MAT["yarn"]}
 
     def _blush(self, inst, host, f, parts):
         P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
