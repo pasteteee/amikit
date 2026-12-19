@@ -4579,11 +4579,31 @@ class Toy:
         rot = np.radians(f.get("rotate", 0.0))
         up = _norm(WORLD_Y - (WORLD_Y @ n) * n); side = np.cross(n, up)
         e1 = np.cos(rot) * side + np.sin(rot) * up; e2 = -np.sin(rot) * side + np.cos(rot) * up
-        nr, na = 8, 48
+        holes = self._felt_holes(inst, P, n, max(a, b))
+        nr, na = (8, 48) if not holes else (18, 96)
         rr = np.linspace(0, 1, nr); aa = np.linspace(0, 2 * np.pi, na, endpoint=False)
         R_, A_ = np.meshgrid(rr, aa, indexing="ij")
-        pts = P + (R_ * np.cos(A_) * a / 2)[..., None] * e1 + (R_ * np.sin(A_) * b / 2)[..., None] * e2
+        X, Y = R_ * np.cos(A_), R_ * np.sin(A_)
+        if f.get("shape") == "teardrop":
+            # an egg drawn out to a soft point at the bottom (before the tilt): a dog's mask round an eye that runs
+            # down towards the muzzle, a panda's eye patch
+            X = X * (1.0 + 0.24 * Y)
+            Y = Y * (1.0 + 0.22 * np.clip(-Y, 0.0, None))
+            X = X / np.abs(X).max()
+            Y = (Y - 0.5 * (Y.max() + Y.min())) / (0.5 * (Y.max() - Y.min()))
+        pts = P + (X * a / 2)[..., None] * e1 + (Y * b / 2)[..., None] * e2
         pts = pts.reshape(-1, 3)
+        snapped = np.zeros(len(pts), bool)
+        for hc, hr in holes:
+            # the eye goes on over the felt (its post through a snipped hole): the felt stops at the bead's rim
+            dv = pts - hc
+            dv = dv - np.outer(dv @ n, n)
+            dist = np.linalg.norm(dv, axis=1)
+            inside = dist < hr
+            if inside.any():
+                u = np.where(dist[inside, None] > 1e-6, dv[inside] / np.maximum(dist[inside, None], 1e-6), e1)
+                pts[inside] = hc - n * float((hc - P) @ n) + u * hr
+                snapped |= inside
         if "_kd" not in host:
             host["_kd"] = cKDTree(host["V"])
         d, idx = host["_kd"].query(pts, k=8)
@@ -4594,10 +4614,36 @@ class Toy:
         for i in range(nr - 1):
             for j in range(na):
                 a0 = i * na + j; a1 = i * na + (j + 1) % na; b0 = (i + 1) * na + j; b1 = (i + 1) * na + (j + 1) % na
-                F += [[a0, b0, b1], [a0, b1, a1]]
+                for tri in ([a0, b0, b1], [a0, b1, a1]):
+                    if not snapped[tri].all():
+                        F.append(tri)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
         return {"name": f"felt@{inst.name}", "V": V, "F": np.array(F), "C": np.tile(col, (len(V), 1)),
                 "UV": np.zeros((len(V), 2)), "H": np.ones(len(V)), "mat": MAT["felt"]}
+
+    def _felt_holes(self, inst, P, n, extent):
+        """[(centre, radius)] of the eyes on this piece that a felt shape centred at P reaches: the felt goes under
+        them, so it stops at the bead (or at its white felt disc)."""
+        out = []
+        for e in self.spec.get("face", []):
+            if e.get("type") not in ("safety_eye", "eye") or "at" not in e:
+                continue
+            try:
+                if self.inst[self._side(e["on"], None)] is not inst:
+                    continue
+            except KeyError:
+                continue
+            size = e.get("size_mm", 9.0)
+            r = float(size if np.isscalar(size) else size[0]) / 2.0
+            r = max(r, float(e.get("white_mm", 0.0) or 0.0) / 2.0)
+            azs = [e["at"].get("az", 0)] + ([-e["at"].get("az", 0)] if e.get("mirror") else [])
+            for az in azs:
+                C, _ = inst.point(float(e["at"]["round"]), float(az))
+                C = np.asarray(C, float)
+                dv = C - P
+                if np.linalg.norm(dv - (dv @ n) * n) < extent / 2.0 + r:
+                    out.append((C, r))
+        return out
 
 
 def _smooth01(x):

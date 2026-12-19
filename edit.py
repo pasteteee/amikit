@@ -41,8 +41,8 @@ class EditError(ValueError):
 
 
 # customisation ops in the words of a pet's owner (amikit/custom.py): colour, spot, marking, ears, tail, shape,
-# eyes, nose
-CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose")
+# eyes, nose, muzzle
+CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle")
 
 
 def _ensure_ids(spec):
