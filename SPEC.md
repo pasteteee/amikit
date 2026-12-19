@@ -269,6 +269,17 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
   toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
   paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
+  Breed ears (`presets.BREED_EARS`): a plain ear pressed and bent once where the breed's ear folds; `fold` (share
+  of the rounds from the tip where it bends) and `fold_deg` override the bend, entry keys as usual.
+  `{"preset": "ear", "kind": "fold"}` — Scottish Fold: pointed rounds (0.27 of the head), pressed FLAT
+  (`flatten` 0.9: a spoon cannot fold flat, bent across its hollow it rolls into a tube), its upper half folded
+  forward and down onto its own front (`bend` 165 deg over 1 round toward the front), the ear leaning forward
+  (`dir` [0.5, 0.75, 0.42], at 0.24 of the head's rounds, az 60): the pair reads as a cap on a round head; no
+  coloured inside (the flap covers it). `rose` — greyhound, whippet, bulldog: a small flat triangle laid back
+  with its tip folded out. `curl` — American Curl: a cupped pointed ear whose upper 40 % arcs back. `side` —
+  sheep, goat, calf: a flat teardrop sewn on the side of the head (0.32, az 84) sticking out sideways, its outer
+  half drooping. `petal` — guinea pig, piglet: a small thin round ear sticking out from the top of the head and
+  drooping. A dog's button ear (pug, terrier) is `flop_triangle`;
   `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
   leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
   layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
