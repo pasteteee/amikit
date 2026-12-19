@@ -1658,7 +1658,6 @@
     "fox dwarf (fuchszwerg) rabbit",
     "fuchszwerg",
     "лисий кролик",
-    "лисичка",
     "лисичка (карликовый лисий кролик)"
    ],
    "tier": 3,
@@ -2343,12 +2342,9 @@
    "name_ru": "Гладкошёрстная морская свинка (американская)",
    "aliases": [
     "american guinea pig",
-    "cavy",
-    "guinea pig",
     "smooth guinea pig",
     "гладкошерстная свинка",
-    "гладкошёрстная морская свинка (американская)",
-    "морская свинка"
+    "гладкошёрстная морская свинка (американская)"
    ],
    "tier": 1,
    "rank": 1,
@@ -2384,11 +2380,9 @@
    "name_ru": "Сирийский хомяк",
    "aliases": [
     "golden hamster",
-    "hamster",
     "syrian hamster",
     "золотистый хомяк",
-    "сирийский хомяк",
-    "хомяк"
+    "сирийский хомяк"
    ],
    "tier": 1,
    "rank": 1,
@@ -2621,7 +2615,6 @@
     "russian dwarf",
     "winter white",
     "winter white (djungarian) hamster",
-    "джунгарик",
     "джунгарский хомяк",
     "джунгарский хомячок (джунгарик)"
    ],
@@ -3456,11 +3449,9 @@
    "aliases": [
     "ass",
     "burro",
-    "donkey",
     "donkey (standard)",
     "donkey (standard) horse",
     "осел",
-    "ослик",
     "осёл",
     "осёл домашний"
    ],
@@ -4247,11 +4238,9 @@
    "name": "Shetland Pony Horse",
    "name_ru": "Шетландский пони",
    "aliases": [
-    "pony",
     "shetland",
     "shetland pony",
     "shetland pony horse",
-    "пони",
     "шетландский пони",
     "шетлендский пони"
    ],
@@ -7232,7 +7221,6 @@
    "name_ru": "Голштинская порода (голштино-фризская)",
    "aliases": [
     "black and white cow",
-    "cow",
     "dairy cow",
     "friesian",
     "holstein",
@@ -7240,7 +7228,6 @@
     "holstein friesian cow",
     "голштинская",
     "голштинская порода (голштино-фризская)",
-    "корова",
     "черно-пестрая корова"
    ],
    "tier": 1,
@@ -9792,14 +9779,10 @@
    "name": "Merino Sheep",
    "name_ru": "Меринос",
    "aliases": [
-    "lamb",
     "merino",
     "merino sheep",
-    "sheep",
     "меринос",
-    "мериносовая овца",
-    "овечка",
-    "овца"
+    "мериносовая овца"
    ],
    "tier": 1,
    "rank": 1,
@@ -11692,12 +11675,9 @@
     "large white",
     "large white (yorkshire)",
     "large white (yorkshire) pig",
-    "pig",
     "yorkshire pig",
     "крупная белая",
-    "крупная белая порода",
-    "свинка",
-    "свинья"
+    "крупная белая порода"
    ],
    "tier": 1,
    "rank": 1,
@@ -12905,12 +12885,9 @@
    "name_ru": "Нигерийская карликовая коза",
    "aliases": [
     "dwarf goat",
-    "goat",
     "nigerian dwarf",
     "nigerian dwarf goat",
     "карликовая коза",
-    "коза",
-    "козочка",
     "нигерийская карликовая",
     "нигерийская карликовая коза"
    ],

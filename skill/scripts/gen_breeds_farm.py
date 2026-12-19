@@ -14,6 +14,18 @@ import json
 import re
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from amikit import starter  # noqa: E402
+
+# bare animal words in English and Russian (the starter's species words plus farm extras)
+BARE = ({w for ws in starter.SPECIES_WORDS.values() for w in ws} | set(starter.FARM)
+        | {w for ws in getattr(starter, "EXTRA_WORDS", {}).values() for w in (ws if not isinstance(ws, str) else [ws])}
+        | {"pig", "piggy", "cow", "calf", "bull", "sheep", "lamb", "goat", "kid", "horse", "pony", "foal", "donkey",
+           "guinea pig", "cavy", "hamster", "rabbit", "bunny", "свинья", "свинка", "корова", "бычок", "овца",
+           "овечка", "барашек", "коза", "козочка", "лошадь", "лошадка", "пони", "ослик", "морская свинка",
+           "хомяк", "хомячок", "кролик"})
+
 HERE = Path(__file__).resolve().parents[1]
 
 FILES = {"bunny": "bunny", "hamster": None, "horse": "horse", "cow": "cow", "highland-cow": "cow",
@@ -265,7 +277,9 @@ def main():
             noun = {"horse": "Horse", "sheep": "Sheep", "goat": "Goat", "cow": "Cow", "pig": "Pig", "bunny": "Rabbit",
                     "guinea": "Guinea Pig", "hamster": "Hamster"}[an]
             title = name if noun.lower() in name.lower() or (an == "bunny" and "lop" in name.lower()) else f"{name} {noun}"
-            aliases = sorted({x.lower() for x in [name, title, *e.get("aliases", [])] if x})
+            # a bare animal word ("pig", "корова") must stay the plain toy, never turn into this breed
+            aliases = sorted({x.lower() for x in [name, title, *e.get("aliases", [])] if x}
+                             - BARE)
             breeds[e["id"]] = {
                 "species": species, "animal": e.get("animal"), "slug": e.get("slug"), "name": title,
                 "name_ru": e.get("name_ru"), "aliases": aliases, "tier": e.get("popularity", {}).get("tier"),
