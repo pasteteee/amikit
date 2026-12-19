@@ -875,9 +875,33 @@ def op_lop_ears(spec, op):
                 e.pop(key, None)
 
 
+def op_pig_snout(spec, op):
+    """A pig snout that sticks out: a flat disc on a short tube, two big nostrils on the flat end."""
+    muz = next(iter(roles(spec).get("muzzle", [])), None)
+    if not muz:
+        raise ValueError("this toy has no snout piece")
+    p = _part(spec, muz)
+    w = max(counts(p["rounds"]))
+    w = max(12, int(round(w * float(op.get("size", 1.15)) / 6)) * 6)
+    steps, n = ["mr 6"], 6
+    while n < w:
+        n = min(w, n + 6)
+        steps.append(str(n))
+    p["rounds"] = steps + [f"blo {w}", f"even {int(op.get('length', 3))}"]
+    p["stuff"] = "firm"
+    for e in _entries(spec, muz):
+        e["sink"] = 0.5
+    k = _size_k(spec, face_host(spec))
+    for f in spec.get("face", []):
+        if f.get("on") == muz and f.get("id") == "nostril":
+            f["width_mm"], f["height_mm"] = round(3.4 * k, 2), round(5.2 * k, 2)
+            f["at"] = {"round": round(len(steps) * 0.55, 2), "az": 90}
+
+
 OPS = {"animal": op_animal, "mane": op_mane, "tail_fringe": op_tail_fringe, "horns": op_horns, "beard": op_beard,
        "hooves": op_hooves, "side_ears": op_side_ears, "no_tail": op_no_tail, "wool": op_wool, "coat": op_coat,
-       "cheeks": op_cheeks, "emotion": op_emotion, "accessory": op_accessory, "lop_ears": op_lop_ears}
+       "cheeks": op_cheeks, "emotion": op_emotion, "accessory": op_accessory, "lop_ears": op_lop_ears,
+       "pig_snout": op_pig_snout}
 
 
 def register():
