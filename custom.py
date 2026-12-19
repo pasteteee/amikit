@@ -127,6 +127,8 @@ ROLE_RULES = [  # (role, substrings) - first match wins
     ("front_leg", ("front_leg", "front_paw", "arm", "hand", "foreleg")),
     ("haunch", ("haunch", "thigh")),
     ("hind_leg", ("hind_leg", "hind_foot", "hind_paw", "back_leg", "leg", "foot", "feet", "paw")),
+    # a finger puppet is one open tube that is head and body at once: the coat colour and markings go on it
+    ("body", ("tube",)),
 ]
 TARGETS = {
     "ears": ["ear"], "ear": ["ear"], "inner_ears": ["inner_ear"], "head": ["head"], "body": ["body"],

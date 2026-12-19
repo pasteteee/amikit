@@ -1378,6 +1378,9 @@ def pattern_model(toy):
             if "shift" in e:
                 st["fine"]["shift"] = float(e["shift"])
             st["fall"] = bool(e.get("fall"))
+            if e.get("under"):
+                # pieces sewn on over the garment (a muzzle over a ball toy's bandana band)
+                st["under"] = [str(x) for x in e["under"]]
             st["ring_end"] = r_ == "end"
             st["start_at"] = _dominant(-inst.R[:, 2])
             steps.append(st)
@@ -3273,7 +3276,9 @@ def _assembly(model, lang):
                      f"{dirt or 'вниз'}; пришейте кольцо к {pn(parent, 'dat')} по кругу, остальное полотно свободно "
                      "лежит на детали" + (" (разрез — спереди)" if st.get("split") else "") + "."
                      + (f" Полотно свисает с кольца и ложится на {pn(parent, 'acc')} ниже него." if st.get("fall")
-                        else ""))
+                        else "")
+                     + (" Наденьте её до того, как пришить " + " и ".join(pn(u, 'acc') for u in st["under"])
+                        + ": их пришивают поверх ободка." if st.get("under") else ""))
             else:
                 s = (f"{n}. **{title} → {par_nom}**{cnt_en}. Put the {pn(part)} around the {pn(parent)}: the chain ring "
                      f"({st['ring_n']} st) lies along " + (f"the edge of the last round of the {pn(parent)}" if st.get("ring_end")
@@ -3281,7 +3286,10 @@ def _assembly(model, lang):
                      f"{dirt or 'down'}; sew the ring to the {pn(parent)} all round and let the rest lie free on it"
                      + (" (the opening at the front)" if st.get("split") else "") + "."
                      + (f" The fabric hangs from the ring and lies along the {pn(parent)} below it." if st.get("fall")
-                        else ""))
+                        else "")
+                     + (" Put it on before you sew on the " + " and the ".join(pn(u) for u in st["under"])
+                        + ": sew " + ("it" if len(st["under"]) == 1 else "them") + " on over the band."
+                        if st.get("under") else ""))
             f = st["fine"]
             bits = []
             if "dir" in f:

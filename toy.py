@@ -736,7 +736,8 @@ class Toy:
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
-                  "across", "below", "beside", "hug", "lie", "neck", "hang"},
+                  "across", "below", "beside", "hug", "lie", "neck", "hang",
+                  "under"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
@@ -1380,6 +1381,14 @@ class Toy:
             best[use] = sd[use]; N[use] = NQ[use]
         return best, N
 
+    def _sewn_over(self, garment_name):
+        """Names of the pieces sewn on OVER a garment (its entry's `under`: part ids, e.g. a muzzle sewn on over a
+        bandana's band on a ball-shaped toy whose face reaches down to where the band goes): the garment and the
+        cloth hung from it pass under them instead of being pushed out over them."""
+        e = next((q for q in self.entries if q.get("name") == garment_name), None)
+        ids = set((e or {}).get("under") or ())
+        return {o.name for o in self.inst.values() if o.p.id in ids}
+
     def _hang_grid(self, inst):
         """Lay a triangle hung from a neckband (entry key `hang`: the band's instance): its foundation edge follows
         the band's lower front edge, stitch to stitch from the centre front, and every stitch column falls from
@@ -1408,6 +1417,8 @@ class Toy:
         solids = [o for o in self.inst.values() if o.placed and o is not inst and o is not band and o.app is None
                   and getattr(o.p, "motif", None) is None and not is_soft(o.p) and o.p.stuff != "none"
                   and getattr(o, "push", None) is None and not o.name.startswith(band.name + "_")]
+        over = self._sewn_over(band.name)
+        solids = [o for o in solids if o.name not in over]
         if not solids:
             solids = [inst.app[0]]
 
@@ -2685,6 +2696,10 @@ class Toy:
             P = P0.reshape(-1, 3).copy()
         others = [o for o in self.inst.values() if o.placed and o is not inst and o.app is None
                   and getattr(o, "push", None) is None]
+        over = self._sewn_over(inst.name)
+        if over:
+            others = [o for o in others if o.name not in over]
+        others = self._drop_worn(e, others)
         # a narrow band (a bandana's, a collar) round the body's neck end, part of its ring under the head sewn there:
         # lifted out of the head along the head's own normal it left the body and came out of the crease in
         # shreds. A band stays on the piece it is tied round and slides along it from under the other one
@@ -2722,6 +2737,8 @@ class Toy:
                 if float(self.inst[q["on"]].point(float(r_), float((q.get("at") or {}).get("az", 0.0)))[0][1])                         > y_waist + 0.5 * p.h:
                     over.add(o.name)
             others = [o for o in others if o.name not in over]
+        if band_par is not None:
+            P = self._hug_band(P, band_par, lift, ng, float(p.counts[0]) * float(p.w))
         for _ in range(5 if band_par is None else BAND_SLIDE_PASSES):
             moved = False
             for o in others:
@@ -2789,6 +2806,34 @@ class Toy:
                         ext[i] = Q - P[i]
         inst.push = (tg, ng, P - P0 + ext)
         inst.invalidate()
+
+    def _drop_worn(self, e, others):
+        """A garment round the body is never pushed out of a piece worn on another piece (a hat on the head): an open
+        worn cup's inside reads as "inside" to points well below its opening, so a scarf or a pair of dungarees under
+        a bucket or frog hat flared out into a wide cone. Pieces worn on the garment's own piece still count."""
+        if not e.get("around"):
+            return others
+        worn = {q.get("name") for q in self.entries if q.get("wear") and q.get("on") != e.get("on")}
+        return [o for o in others if o.name not in worn]
+
+    @staticmethod
+    def _hug_band(P, band_par, lift, ng, length_mm):
+        """A narrow band tied round a piece hugs it: its ring is worked as a circle, but round a body pressed flat (a
+        loaf's oval body, a slice of toast: `flatten` keeps the perimeter, so the stitch count still fits) the
+        circle stood off the flat sides like a hoop. Points standing off the piece by more than a millimetre are
+        drawn in onto its surface (the push out of the other pieces comes after); a band that already fits a
+        round body is left as it is, and so is a band too long for the piece (drawn in, its ring would be
+        shorter than its stitches: it hangs loose, and the check flags it as floating)."""
+        sd, Q, NQ = band_par.signed_distance(P)
+        far = sd > lift + 1.0
+        if not np.any(far):
+            return P
+        H = P.copy()
+        H[far] = Q[far] + NQ[far] * lift
+        ring = H.reshape(-1, ng, 3)[0]
+        if float(np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1).sum()) < 0.8 * length_mm:
+            return P
+        return H
 
     def _locate_on(self, parent, X):
         """(round, az) of the point of `parent` nearest to X (two passes: coarse grid, then a fine one)."""
