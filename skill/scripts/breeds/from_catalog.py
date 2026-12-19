@@ -143,14 +143,14 @@ def augment(b):
     elif "Spitz" in group and ("curl" in notes or "over the back" in notes or "plume" in notes or "sickle" in notes):
         tk = "spitz"
     elif "bushy" in notes or "brush" in notes or "tail_bushy" in gaps:
-        tk = "bushy"             # a tapered brush beside the haunch; full length outgrows a chibi's body
+        tk = "bushy"             # a tapered brush beside the haunch, sized by the engine
     if tk:
         old = next((o for o in ops if o["op"] == "tail"), None)
         new = {"op": "tail", "kind": tk}
         if old and old.get("length"):
             new["length"] = old["length"]
         if tk == "bushy":
-            new["length"] = 0.65
+            new.pop("length", None)   # the engine sizes a sitting brush from the body's height
             new["fluffy"] = 0.5
         if tk == "spitz":
             light = mz or next((o.get("colour") for o in ops if o["op"] == "marking"
