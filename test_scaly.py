@@ -156,7 +156,7 @@ class TestValidation(unittest.TestCase):
         spec = starter.make("dino", "chibi")["spec"]
         cases = [({"op": "fish", "tail": "comet"}, "fish tail"), ({"op": "fish", "dorsal": "x"}, "fish dorsal"),
                  ({"op": "fish", "fin": "small"}, "fish takes"), ({"op": "spines", "kind": "fur"}, "spines kind"),
-                 ({"op": "horns", "kind": "antlers"}, "horns kind"), ({"op": "snout", "kind": "pig"}, "snout kind"),
+                 ({"op": "horns", "kind": "banana"}, "horns kind"), ({"op": "snout", "kind": "pig"}, "snout kind"),
                  ({"op": "shell", "pattern": "x"}, "shell takes")]
         for op, words in cases:
             with self.subTest(op=op):

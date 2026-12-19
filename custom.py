@@ -1099,8 +1099,9 @@ def op_colour(spec, op):
             if r is None or r == "inner_ear" or "rounds" not in p and "preset" not in p:
                 continue
             p["colour"] = c
-            # the style's own paw pads / soles stay (the card's pink soles); markings and spots go
-            keep = [z for z in p.get("colours", []) if _is_pad(z)]
+            # the style's own paw pads / soles and an ear's inner lining stay (the card's pink soles, a pig's
+            # pink ear lining); markings and spots go
+            keep = [z for z in p.get("colours", []) if _is_pad(z) or z.get("inner")]
             if keep:
                 p["colours"] = keep
             else:
@@ -1721,3 +1722,6 @@ def describe(spec):
     if spots:
         lines.append("markings already on the toy: " + ", ".join(spots))
     return "\n".join(lines)
+
+
+from . import anatomy  # noqa: E402,F401  (registers the body-part ops: hooves, mane, horns, tails, legs ...)

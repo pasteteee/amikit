@@ -31,11 +31,12 @@ class Species(unittest.TestCase):
 
 class Breeds(unittest.TestCase):
     def test_every_breed_is_well_formed(self):
+        from amikit import farm   # farm-animal presets also use the farm ops (mane, horns, coat...)
         for bid, b in starter.breeds().items():
-            self.assertIn(b["species"], starter.SPECIES_WORDS, bid)
+            self.assertIn(b["species"], set(starter.SPECIES_WORDS) | set(starter.FARM.values()) | set(starter.FARM), bid)
             self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
             for op in b["ops"]:
-                self.assertIn(op["op"], starter.CUSTOM_OPS, bid)
+                self.assertIn(op["op"], set(starter.CUSTOM_OPS) | set(farm.OPS), bid)
             for op in b.get("site_ops", []):
                 self.assertNotIn(op["op"], starter.CUSTOM_OPS, bid)   # site-only constructions go apart
 

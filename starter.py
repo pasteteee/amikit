@@ -78,7 +78,7 @@ NEAREST = {
     "capybara": ("bear", "pig"), "cow": ("pig", "bear"), "pig": ("bear",), "fox": ("cat", "dog"),
     "penguin": ("duck", "chick"), "duck": ("chick", "penguin"), "chick": ("duck",), "bird": ("chick", "duck"),
     "owl": ("chick", "bird"), "parrot": ("chick", "bird"), "elephant": ("bear",), "whale": ("blob",),
-    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "giraffe": ("dog",),
+    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "pony": ("dog",), "goat": ("dog", "bear"), "giraffe": ("dog",),
     "turtle": ("frog",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
     "mouse": ("bear",), "dino": ("frog",),
 }
@@ -90,7 +90,8 @@ EXTRA_WORDS = {
     "tiger": ("tiger", "тигр", "тигрёнок"), "leopard": ("leopard", "леопард"), "lynx": ("lynx", "рысь"),
     "wolf": ("wolf", "волк", "волчонок"), "raccoon": ("raccoon", "енот"), "red panda": ("red panda", "малая панда"),
     "otter": ("otter", "выдра"), "sloth": ("sloth", "ленивец"), "monkey": ("monkey", "обезьянка", "обезьяна"),
-    "sheep": ("sheep", "овечка", "овца"), "lamb": ("lamb", "ягнёнок"), "alpaca": ("alpaca", "альпака", "лама"),
+    "sheep": ("sheep", "овечка", "овца", "барашек", "баран"), "lamb": ("lamb", "ягнёнок", "ягненок"),
+    "goat": ("goat", "kid goat", "коза", "козочка", "козлёнок", "козленок", "козёл", "козел"), "alpaca": ("alpaca", "альпака", "лама"),
     "deer": ("deer", "олень", "оленёнок"), "hedgehog": ("hedgehog", "ёжик", "ежик", "ёж"),
     "squirrel": ("squirrel", "белка", "бельчонок"), "unicorn": ("unicorn", "единорог"), "horse": ("horse", "pony",
     "лошадка", "пони"), "giraffe": ("giraffe", "жираф"), "turtle": ("turtle", "черепаха"), "seal": ("seal",
@@ -193,11 +194,12 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
 # ------------------------------------------------------------------------------------------------ breeds
 @lru_cache(maxsize=1)
 def breeds() -> dict[str, dict]:
-    """skill/breeds.json merged with every skill/breeds_<group>.json (breeds_cat.json, breeds_dog.json, ...): one
-    file per species group so the groups are edited apart. A later file's entry replaces an earlier one's."""
+    """Breed presets: skill/breeds.json, then every other skill/breeds*.json (farm, cats, ...); first id wins."""
     out = dict(json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"])
-    for f in sorted(BREEDS.parent.glob("breeds_*.json")):
-        out.update(json.loads(f.read_text(encoding="utf-8"))["breeds"])
+    for f in sorted(BREEDS.parent.glob("breeds*.json")):
+        if f != BREEDS:
+            for k, v in json.loads(f.read_text(encoding="utf-8")).get("breeds", {}).items():
+                out.setdefault(k, v)
     return out
 
 
@@ -327,13 +329,29 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
         from . import posture
         spec, _ = posture.stand(spec)
     asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
-    if breed and breeds()[breed]["species"] not in (sp, asked):
+    if breed and FARM.get(breeds()[breed]["species"], breeds()[breed]["species"]) not in (
+            sp, asked, FARM.get(asked or "", asked)):
         breed = None    # a cat breed asked on a dog: ignored
     want = (breed_ops(breed, site=False) if breed else []) + list(ops or [])
+    from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
+    farm_kind = _farm_animal(asked)
+    if farm_kind and sp != farm_kind:
+        # an animal without a style class (horse, sheep, goat, guinea pig, hamster): farm.py turns the nearest base
+        # into it before the breed preset
+        if not any(o.get("op") == "animal" for o in want):
+            want = [{"op": "animal", "kind": farm_kind}] + want
     spec, applied, skipped = apply_safely(spec, want)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
+
+
+FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat",
+        "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
+
+
+def _farm_animal(asked: str | None) -> str | None:
+    return FARM.get(asked or "")
 
 
 def _base_species(model: str | None) -> str | None:
