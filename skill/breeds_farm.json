@@ -647,57 +647,6 @@
     }
    ]
   },
-  "european_rabbit": {
-   "species": "bunny",
-   "animal": "bunny",
-   "slug": "european-rabbit",
-   "name": "European rabbit",
-   "name_ru": "Европейский кролик",
-   "aliases": [
-    "european rabbit",
-    "wild rabbit",
-    "дикий кролик",
-    "европейский кролик"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "brown"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "ear_tips",
-     "colour": "black"
-    },
-    {
-     "op": "ears",
-     "kind": "long",
-     "size": 1.0
-    },
-    {
-     "op": "tail",
-     "kind": "stub"
-    },
-    {
-     "op": "marking",
-     "kind": "tail_tip",
-     "colour": "white"
-    }
-   ]
-  },
   "french_angora": {
    "species": "bunny",
    "animal": "bunny",
@@ -1206,7 +1155,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "blue"
+     "colour": "#8b939c"
     },
     {
      "op": "ears",
@@ -1348,7 +1297,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "blue"
+     "colour": "#8b939c"
     },
     {
      "op": "ears",
@@ -3072,7 +3021,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "animal",
@@ -3081,7 +3030,7 @@
     {
      "op": "coat",
      "kind": "rosettes",
-     "colour": "red"
+     "colour": "rust"
     }
    ]
   },
@@ -3528,7 +3477,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate",
+     "mane": "silver",
      "ears": 1.6
     },
     {
@@ -3548,7 +3497,7 @@
     },
     {
      "op": "mane",
-     "colour": "chocolate",
+     "colour": "silver",
      "length": 0.55,
      "forelock": false
     }
@@ -3696,7 +3645,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -3736,7 +3685,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -3890,7 +3839,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -3966,7 +3915,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -3975,7 +3924,7 @@
     },
     {
      "op": "mane",
-     "colour": "chocolate",
+     "colour": "cream",
      "length": 1.4
     }
    ]
@@ -4075,7 +4024,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -4268,7 +4217,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -4283,7 +4232,7 @@
     },
     {
      "op": "mane",
-     "colour": "chocolate",
+     "colour": "cream",
      "length": 1.4
     },
     {
@@ -4350,7 +4299,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -4391,41 +4340,6 @@
      "op": "colour",
      "target": "muzzle",
      "colour": "charcoal"
-    }
-   ]
-  },
-  "plains_zebra": {
-   "species": "horse",
-   "animal": "horse",
-   "slug": "plains-zebra",
-   "name": "Plains zebra Horse",
-   "name_ru": "Бурчеллова зебра",
-   "aliases": [
-    "common zebra",
-    "plains zebra",
-    "plains zebra horse",
-    "zebra",
-    "бурчеллова зебра",
-    "зебра",
-    "саванная зебра"
-   ],
-   "tier": 1,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "white"
-    },
-    {
-     "op": "animal",
-     "kind": "horse",
-     "mane": "chocolate"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
     }
    ]
   },
@@ -4559,7 +4473,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -4592,7 +4506,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -4718,38 +4632,6 @@
     }
    ]
   },
-  "grevys_zebra": {
-   "species": "horse",
-   "animal": "horse",
-   "slug": "grevys-zebra",
-   "name": "Grévy's zebra Horse",
-   "name_ru": "Зебра Греви",
-   "aliases": [
-    "grévy's zebra",
-    "grévy's zebra horse",
-    "imperial zebra",
-    "зебра греви"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "white"
-    },
-    {
-     "op": "animal",
-     "kind": "horse",
-     "mane": "chocolate"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
-    }
-   ]
-  },
   "hanoverian": {
    "species": "horse",
    "animal": "horse",
@@ -4814,7 +4696,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -4912,7 +4794,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate",
+     "mane": "silver",
      "ears": 1.6
     },
     {
@@ -4932,7 +4814,7 @@
     },
     {
      "op": "mane",
-     "colour": "chocolate",
+     "colour": "silver",
      "length": 0.55,
      "forelock": false
     }
@@ -5087,7 +4969,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -5140,42 +5022,6 @@
      "colour": "black",
      "length": 0.55,
      "forelock": false
-    }
-   ]
-  },
-  "przewalskis_horse": {
-   "species": "horse",
-   "animal": "horse",
-   "slug": "przewalskis-horse",
-   "name": "Przewalski's horse",
-   "name_ru": "Лошадь Пржевальского",
-   "aliases": [
-    "przewalski's horse",
-    "takhi",
-    "лошадь пржевальского"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "fawn"
-    },
-    {
-     "op": "animal",
-     "kind": "horse",
-     "mane": "chocolate"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "colour",
-     "target": "legs",
-     "colour": "brown"
     }
    ]
   },
@@ -5440,7 +5286,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -5747,7 +5593,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -6700,7 +6546,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "colour",
@@ -6804,37 +6650,6 @@
     }
    ]
   },
-  "mountain_zebra": {
-   "species": "horse",
-   "animal": "horse",
-   "slug": "mountain-zebra",
-   "name": "Mountain zebra Horse",
-   "name_ru": "Горная зебра",
-   "aliases": [
-    "mountain zebra",
-    "mountain zebra horse",
-    "горная зебра"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "white"
-    },
-    {
-     "op": "animal",
-     "kind": "horse",
-     "mane": "chocolate"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
-    }
-   ]
-  },
   "new_forest_pony": {
    "species": "horse",
    "animal": "horse",
@@ -6889,7 +6704,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -6923,44 +6738,6 @@
      "op": "animal",
      "kind": "horse",
      "mane": "black"
-    }
-   ]
-  },
-  "onager": {
-   "species": "horse",
-   "animal": "horse",
-   "slug": "onager",
-   "name": "Onager Horse",
-   "name_ru": "Кулан",
-   "aliases": [
-    "asiatic wild ass",
-    "kulan",
-    "onager",
-    "onager horse",
-    "кулан"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "sand"
-    },
-    {
-     "op": "animal",
-     "kind": "horse",
-     "mane": "chocolate"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
     }
    ]
   },
@@ -7014,7 +6791,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -7046,7 +6823,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate"
+     "mane": "cream"
     },
     {
      "op": "marking",
@@ -7084,7 +6861,7 @@
     {
      "op": "animal",
      "kind": "horse",
-     "mane": "chocolate",
+     "mane": "silver",
      "ears": 1.6
     },
     {
@@ -7104,7 +6881,7 @@
     },
     {
      "op": "mane",
-     "colour": "chocolate",
+     "colour": "silver",
      "length": 0.55,
      "forelock": false
     }
@@ -7594,6 +7371,16 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#55504d"
     }
    ]
   },
@@ -7705,6 +7492,16 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
+    },
+    {
+     "op": "colour",
+     "target": "body",
+     "colour": "white"
     }
    ]
   },
@@ -7822,7 +7619,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "marking",
@@ -7892,100 +7689,6 @@
     }
    ]
   },
-  "african_buffalo": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "african-buffalo",
-   "name": "African buffalo Cow",
-   "name_ru": "Африканский буйвол",
-   "aliases": [
-    "african buffalo",
-    "african buffalo cow",
-    "cape buffalo",
-    "африканский буйвол",
-    "буйвол",
-    "кафрский буйвол"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "black"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "alpine_ibex": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "alpine-ibex",
-   "name": "Alpine ibex Cow",
-   "name_ru": "Альпийский козёл",
-   "aliases": [
-    "alpine ibex",
-    "alpine ibex cow",
-    "ibex",
-    "steinbock",
-    "альпийский козёл",
-    "козерог"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "brown"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "ayrshire_cattle": {
    "species": "cow",
    "animal": "cow",
@@ -8023,109 +7726,6 @@
     {
      "op": "horns",
      "kind": "longhorn",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "bighorn_sheep": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "bighorn-sheep",
-   "name": "Bighorn sheep Cow",
-   "name_ru": "Толсторог",
-   "aliases": [
-    "bighorn",
-    "bighorn sheep",
-    "bighorn sheep cow",
-    "снежный баран",
-    "толсторог"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "brown"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "blue_wildebeest": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "blue-wildebeest",
-   "name": "Blue wildebeest Cow",
-   "name_ru": "Голубой гну",
-   "aliases": [
-    "blue wildebeest",
-    "blue wildebeest cow",
-    "gnu",
-    "wildebeest",
-    "гну",
-    "голубой гну"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "grey"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
      "colour": "cream"
     },
     {
@@ -8250,6 +7850,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -8292,6 +7897,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -8327,62 +7937,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
-    }
-   ]
-  },
-  "gemsbok": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "gemsbok",
-   "name": "Gemsbok Cow",
-   "name_ru": "Сернобык",
-   "aliases": [
-    "gemsbok",
-    "gemsbok cow",
-    "oryx",
-    "орикс",
-    "сернобык"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "silver"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "black"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
+     "colour": "#6b6461"
     }
    ]
   },
@@ -8517,107 +8076,6 @@
     }
    ]
   },
-  "impala": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "impala",
-   "name": "Impala Cow",
-   "name_ru": "Импала",
-   "aliases": [
-    "impala",
-    "impala cow",
-    "импала",
-    "чернопятая антилопа"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "caramel"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "dik_dik": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "dik-dik",
-   "name": "Kirk's dik-dik Cow",
-   "name_ru": "Дик-дик Кирка",
-   "aliases": [
-    "dik-dik",
-    "kirk's dik-dik",
-    "kirk's dik-dik cow",
-    "дик-дик кирка",
-    "дикдик"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "grey"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "limousin": {
    "species": "cow",
    "animal": "cow",
@@ -8663,122 +8121,6 @@
     }
    ]
   },
-  "mountain_goat": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "mountain-goat",
-   "name": "Mountain goat Cow",
-   "name_ru": "Снежная коза",
-   "aliases": [
-    "mountain goat",
-    "mountain goat cow",
-    "снежная коза"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "white"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "coat",
-     "kind": "teddy",
-     "colour": "white"
-    },
-    {
-     "op": "coat",
-     "kind": "topknot",
-     "colour": "white"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "musk_ox": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "musk-ox",
-   "name": "Muskox Cow",
-   "name_ru": "Овцебык",
-   "aliases": [
-    "musk ox",
-    "muskox",
-    "muskox cow",
-    "мускусный бык",
-    "овцебык"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "chocolate"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "saddle",
-     "colour": "sand",
-     "amount": 0.3
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "coat",
-     "kind": "teddy",
-     "colour": "chocolate"
-    },
-    {
-     "op": "coat",
-     "kind": "topknot",
-     "colour": "chocolate"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "nelore": {
    "species": "cow",
    "animal": "cow",
@@ -8807,57 +8149,6 @@
      "op": "side_ears",
      "size": 1.0,
      "droop": 0.05
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "saiga": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "saiga",
-   "name": "Saiga antelope Cow",
-   "name_ru": "Сайгак",
-   "aliases": [
-    "saiga",
-    "saiga antelope",
-    "saiga antelope cow",
-    "сайга",
-    "сайгак"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "sand"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
     },
     {
      "op": "hooves",
@@ -8965,56 +8256,6 @@
     }
    ]
   },
-  "springbok": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "springbok",
-   "name": "Springbok Cow",
-   "name_ru": "Антилопа-прыгун",
-   "aliases": [
-    "springbok",
-    "springbok cow",
-    "антилопа-прыгун",
-    "спрингбок"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "caramel"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "swamp_buffalo": {
    "species": "cow",
    "animal": "cow",
@@ -9067,58 +8308,6 @@
     }
    ]
   },
-  "thomsons_gazelle": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "thomsons-gazelle",
-   "name": "Thomson's gazelle Cow",
-   "name_ru": "Газель Томсона",
-   "aliases": [
-    "gazelle",
-    "thomson's gazelle",
-    "thomson's gazelle cow",
-    "tommy",
-    "газель",
-    "газель томсона"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "fawn"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "wagyu": {
    "species": "cow",
    "animal": "cow",
@@ -9156,170 +8345,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
-    }
-   ]
-  },
-  "yak": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "yak",
-   "name": "Wild yak Cow",
-   "name_ru": "Як",
-   "aliases": [
-    "wild yak",
-    "wild yak cow",
-    "yak",
-    "як"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "black"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "muzzle",
-     "colour": "grey"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "coat",
-     "kind": "teddy",
-     "colour": "black"
-    },
-    {
-     "op": "coat",
-     "kind": "topknot",
-     "colour": "black"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "arabian_oryx": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "arabian-oryx",
-   "name": "Arabian oryx Cow",
-   "name_ru": "Аравийский орикс",
-   "aliases": [
-    "arabian oryx",
-    "arabian oryx cow",
-    "аравийский орикс"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "white"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "brown"
-    },
-    {
-     "op": "colour",
-     "target": "legs",
-     "colour": "brown"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "argali": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "argali",
-   "name": "Argali Cow",
-   "name_ru": "Архар",
-   "aliases": [
-    "argali",
-    "argali cow",
-    "аргали",
-    "архар"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "fawn"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
+     "colour": "#6b6461"
     }
    ]
   },
@@ -9486,55 +8516,6 @@
     }
    ]
   },
-  "bongo": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "bongo",
-   "name": "Bongo Cow",
-   "name_ru": "Бонго",
-   "aliases": [
-    "bongo",
-    "bongo cow",
-    "бонго"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "rust"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "brangus": {
    "species": "cow",
    "animal": "cow",
@@ -9566,60 +8547,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
-    }
-   ]
-  },
-  "chamois": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "chamois",
-   "name": "Chamois Cow",
-   "name_ru": "Серна",
-   "aliases": [
-    "chamois",
-    "chamois cow",
-    "серна"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "brown"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "white"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
+     "colour": "#6b6461"
     }
    ]
   },
@@ -9650,56 +8582,6 @@
      "op": "side_ears",
      "size": 1.0,
      "droop": 0.05
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "common_eland": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "common-eland",
-   "name": "Common eland Cow",
-   "name_ru": "Канна",
-   "aliases": [
-    "common eland",
-    "common eland cow",
-    "eland",
-    "канна"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "fawn"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
     },
     {
      "op": "hooves",
@@ -9764,7 +8646,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "tail",
@@ -9820,53 +8702,6 @@
     }
    ]
   },
-  "gayal": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "gayal",
-   "name": "Gayal (Mithun) Cow",
-   "name_ru": "Гаял (митан)",
-   "aliases": [
-    "gayal",
-    "gayal (mithun)",
-    "gayal (mithun) cow",
-    "mithun",
-    "гаял",
-    "гаял (митан)"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "black"
-    },
-    {
-     "op": "marking",
-     "kind": "socks",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "longhorn",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "gelbvieh": {
    "species": "cow",
    "animal": "cow",
@@ -9894,57 +8729,6 @@
      "op": "side_ears",
      "size": 1.0,
      "droop": 0.05
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "greater_kudu": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "greater-kudu",
-   "name": "Greater kudu Cow",
-   "name_ru": "Большой куду",
-   "aliases": [
-    "greater kudu",
-    "greater kudu cow",
-    "kudu",
-    "большой куду",
-    "куду"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "grey"
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
     },
     {
      "op": "hooves",
@@ -10172,6 +8956,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -10252,6 +9041,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -10540,61 +9334,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
-    }
-   ]
-  },
-  "pronghorn": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "pronghorn",
-   "name": "Pronghorn Cow",
-   "name_ru": "Вилорог",
-   "aliases": [
-    "pronghorn",
-    "pronghorn cow",
-    "вилорог"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "caramel"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "white"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "collar",
-     "colour": "white",
-     "amount": 0.3
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
+     "colour": "#a07a62"
     }
    ]
   },
@@ -10770,7 +9514,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "tail",
@@ -10809,7 +9553,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "tail",
@@ -10819,46 +9563,6 @@
      "op": "side_ears",
      "size": 1.0,
      "droop": 0.05
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
-  "takin": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "takin",
-   "name": "Takin Cow",
-   "name_ru": "Такин",
-   "aliases": [
-    "golden fleece",
-    "takin",
-    "takin cow",
-    "такин"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "golden"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "horns",
-     "kind": "cow",
-     "colour": "cream"
     },
     {
      "op": "hooves",
@@ -10921,43 +9625,6 @@
     }
    ]
   },
-  "wild_bactrian_camel": {
-   "species": "cow",
-   "animal": "cow",
-   "slug": "wild-bactrian-camel",
-   "name": "Wild Bactrian camel Cow",
-   "name_ru": "Дикий двугорбый верблюд",
-   "aliases": [
-    "bactrian camel",
-    "wild bactrian camel",
-    "wild bactrian camel cow",
-    "двугорбый верблюд",
-    "дикий двугорбый верблюд",
-    "хаптагай"
-   ],
-   "tier": 3,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "sand"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
-     "op": "side_ears",
-     "size": 1.0,
-     "droop": 0.05
-    },
-    {
-     "op": "hooves",
-     "colour": "charcoal"
-    }
-   ]
-  },
   "yakutian_cattle": {
    "species": "cow",
    "animal": "cow",
@@ -10995,6 +9662,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -11045,6 +9717,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -11518,7 +10195,8 @@
      "op": "coat",
      "kind": "long",
      "colour": "black",
-     "length": 0.8
+     "length": 0.8,
+     "clear_face": true
     }
    ]
   },
@@ -11718,7 +10396,8 @@
      "op": "coat",
      "kind": "long",
      "colour": "white",
-     "length": 0.8
+     "length": 0.8,
+     "clear_face": true
     }
    ]
   },
@@ -12009,7 +10688,8 @@
      "op": "coat",
      "kind": "long",
      "colour": "white",
-     "length": 0.8
+     "length": 0.8,
+     "clear_face": true
     }
    ]
   },
@@ -12498,7 +11178,8 @@
      "op": "coat",
      "kind": "long",
      "colour": "white",
-     "length": 0.8
+     "length": 0.8,
+     "clear_face": true
     }
    ]
   },
@@ -12535,7 +11216,8 @@
      "op": "coat",
      "kind": "long",
      "colour": "white",
-     "length": 0.8
+     "length": 0.8,
+     "clear_face": true
     }
    ]
   },
@@ -13024,6 +11706,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13056,6 +11743,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#b56728"
     }
    ]
   },
@@ -13091,7 +11783,7 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
@@ -13130,6 +11822,16 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13160,38 +11862,11 @@
     {
      "op": "tail",
      "kind": "curled"
-    }
-   ]
-  },
-  "wild_boar": {
-   "species": "pig",
-   "animal": "pig",
-   "slug": "wild-boar",
-   "name": "Wild boar Pig",
-   "name_ru": "Кабан",
-   "aliases": [
-    "boar",
-    "wild boar",
-    "wild boar pig",
-    "вепрь",
-    "кабан"
-   ],
-   "tier": 1,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "brown"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13234,6 +11909,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f0d9cf"
     }
    ]
   },
@@ -13259,11 +11939,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#914724"
     }
    ]
   },
@@ -13298,11 +11983,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13339,6 +12029,16 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
+    },
+    {
+     "op": "colour",
+     "target": "body",
+     "colour": "white"
     }
    ]
   },
@@ -13365,6 +12065,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13390,11 +12095,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13425,11 +12135,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13457,6 +12172,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13483,37 +12203,11 @@
     {
      "op": "tail",
      "kind": "curled"
-    }
-   ]
-  },
-  "wild_boar_piglet": {
-   "species": "pig",
-   "animal": "pig",
-   "slug": "wild-boar-piglet",
-   "name": "Wild boar piglet",
-   "name_ru": "Кабанчик (полосатый)",
-   "aliases": [
-    "humbug piglet",
-    "wild boar piglet",
-    "кабанчик (полосатый)",
-    "поросёнок кабана"
-   ],
-   "tier": 2,
-   "rank": null,
-   "ops": [
-    {
-     "op": "colour",
-     "target": "all",
-     "colour": "caramel"
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "cream"
-    },
-    {
-     "op": "tail",
-     "kind": "long"
+     "colour": "#b56728"
     }
    ]
   },
@@ -13545,11 +12239,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13587,11 +12286,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13617,11 +12321,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13647,6 +12356,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13672,6 +12386,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13707,6 +12426,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#914724"
     }
    ]
   },
@@ -13738,6 +12462,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cdc3b2"
     }
    ]
   },
@@ -13763,11 +12492,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13793,6 +12527,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -13830,11 +12569,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#b56728"
     }
    ]
   },
@@ -13867,6 +12611,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -13922,11 +12671,16 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#9e2b25"
     }
    ]
   },
@@ -13959,6 +12713,11 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#d0cec8"
     }
    ]
   },
@@ -13995,11 +12754,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -14026,11 +12790,16 @@
     {
      "op": "ears",
      "kind": "floppy",
-     "size": 0.6
+     "size": 0.45
     },
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#cb8990"
     }
    ]
   },
@@ -14075,6 +12844,11 @@
      "op": "marking",
      "kind": "blaze",
      "colour": "white"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#a07a62"
     }
    ]
   },
@@ -14156,7 +12930,9 @@
     {
      "op": "coat",
      "kind": "teddy",
-     "colour": "white"
+     "colour": "white",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14316,6 +13092,11 @@
      "op": "horns",
      "kind": "nubs",
      "colour": "sand"
+    },
+    {
+     "op": "side_ears",
+     "size": 0.45,
+     "droop": 0.1
     }
    ]
   },
@@ -14353,6 +13134,11 @@
      "kind": "spots",
      "colour": "white",
      "amount": 0.4
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -14391,7 +13177,9 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "white"
+     "colour": "white",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14507,7 +13295,9 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "white"
+     "colour": "white",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14544,7 +13334,9 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "golden"
+     "colour": "golden",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14578,7 +13370,14 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "black"
+     "colour": "black",
+     "length": 0.7,
+     "clear_face": true
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -14702,7 +13501,9 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "white"
+     "colour": "white",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14815,7 +13616,9 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "white"
+     "colour": "white",
+     "length": 0.7,
+     "clear_face": true
     }
    ]
   },
@@ -14847,6 +13650,11 @@
     {
      "op": "side_ears",
      "long": true
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -14874,6 +13682,11 @@
      "kind": "goat",
      "horn": "sand",
      "beard": "black"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -14905,7 +13718,14 @@
     {
      "op": "coat",
      "kind": "long",
-     "colour": "charcoal"
+     "colour": "charcoal",
+     "length": 0.7,
+     "clear_face": true
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#6b6461"
     }
    ]
   },
@@ -15184,6 +14004,11 @@
      "op": "horns",
      "kind": "nubs",
      "colour": "sand"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#a07a62"
     }
    ]
   },
@@ -15231,13 +14056,13 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "red"
+     "colour": "rust"
     },
     {
      "op": "animal",
      "kind": "goat",
      "horn": "sand",
-     "beard": "red"
+     "beard": "rust"
     },
     {
      "op": "horns",
@@ -15362,6 +14187,11 @@
      "op": "horns",
      "kind": "nubs",
      "colour": "sand"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#a07a62"
     }
    ]
   }

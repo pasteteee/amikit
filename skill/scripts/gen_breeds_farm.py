@@ -36,6 +36,17 @@ if HAND_FILE.exists():
     HAND = json.loads(HAND_FILE.read_text(encoding="utf-8"))
 
 
+def shade(colour: str, k: float) -> str:
+    """A darker (k < 1) or lighter (k > 1) hex of a palette colour: a pig's snout a shade off its coat."""
+    import sys
+    sys.path.insert(0, str(HERE.parents[1]))
+    from amikit.custom import PALETTE
+    h = colour if colour.startswith("#") else PALETTE.get(colour, ("#c9a06a",))[0]
+    rgb = [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    rgb = [max(0, min(255, int(round(c * k if k < 1 else c + (255 - c) * (k - 1))))) for c in rgb]
+    return "#" + "".join(f"{c:02x}" for c in rgb)
+
+
 def word_colour(text: str) -> str | None:
     t = text.lower()
     for w, c in WORDS.items():
@@ -83,7 +94,19 @@ def drop(ops, *keys):
     return out
 
 
-def clean(ops, animal):
+# animal-fancy colour words: a "blue" rabbit or cat is slate grey, a "red" guinea pig or cow is rust
+FANCY = {"blue": "#8b939c", "red": "rust", "lilac": "#b7a9ad"}
+
+
+def recolour(ops):
+    for o in ops:
+        for key in ("colour", "mane", "wool", "face", "beard"):
+            if isinstance(o.get(key), str) and o[key] in FANCY:
+                o[key] = FANCY[o[key]]
+    return ops
+
+
+def clean(ops, animal, zebra=False):
     """Catalog ops that the starter toys cannot take well: style proportions stay the style's (no shape ops),
     safety eyes stay black (a coloured iris reads as a doll), a dorsal stripe is not tiger stripes, an ear
     `length` is a count of rounds in custom.op_ears (the catalog meant a factor)."""
@@ -94,14 +117,14 @@ def clean(ops, animal):
             continue
         if o.get("op") == "eyes":
             continue
-        if o.get("op") == "marking" and o.get("kind") == "stripes":
+        if o.get("op") == "marking" and o.get("kind") == "stripes" and not zebra:
             continue
         if o.get("op") == "ears":
             o.pop("length", None)
             if animal in ("cow", "pig") and o.get("kind") != "floppy":
                 continue
             if animal == "pig" and o.get("kind") == "floppy":
-                o["size"] = min(float(o.get("size", 1.0)), 0.6)
+                o["size"] = min(float(o.get("size", 1.0)), 0.45)
             if animal == "bunny" and o.get("kind") == "floppy":
                 o = {"op": "lop_ears"}
         out.append(o)
@@ -110,14 +133,15 @@ def clean(ops, animal):
 
 def preset(entry, animal):
     gaps = set(entry["engine"].get("gaps", []))
-    ops = clean([dict(o) for o in entry["engine"]["ops"]], animal)
+    ops = recolour(clean([dict(o) for o in entry["engine"]["ops"]], animal, zebra="zebra" in entry["id"]))
     first, rest = split_ops(ops)
     main = main_colour(entry)
     species = animal
     feats = []
     if animal == "horse":
         mane = marking_colour(entry, "mane") or marking_colour(entry, "tail") or (
-            "chocolate" if main not in ("black", "chocolate", "charcoal") else "black")
+            {"white": "cream", "cream": "cream", "grey": "silver", "silver": "white", "black": "black",
+             "chocolate": "black", "charcoal": "black"}.get(main, "chocolate"))
         for o in rest:
             if o.get("op") == "colour" and o.get("target") == "tail":
                 mane = o["colour"]
@@ -142,7 +166,7 @@ def preset(entry, animal):
         if gaps & {"horns_curled", "horns_multi", "horns_spiral"}:
             feats.append({"op": "horns", "kind": "ram", "colour": "sand"})
         if "coat_long" in gaps:
-            feats.append({"op": "coat", "kind": "long", "colour": main, "length": 0.8})
+            feats.append({"op": "coat", "kind": "long", "colour": main, "length": 0.8, "clear_face": True})
     elif animal == "goat":
         rest = drop(rest, "ears", "tail", "shape", "nose")
         animal_op = {"op": "animal", "kind": "goat", "horn": "sand", "beard": main}
@@ -153,7 +177,8 @@ def preset(entry, animal):
         if gaps & {"horns_spiral", "horns_very_long"}:
             feats.append({"op": "horns", "kind": "longhorn", "colour": "sand", "size": 0.8})
         if "coat_long" in gaps or "coat_curly" in gaps:
-            feats.append({"op": "coat", "kind": "teddy" if "coat_curly" in gaps else "long", "colour": main})
+            feats.append({"op": "coat", "kind": "teddy" if "coat_curly" in gaps else "long", "colour": main,
+                          "length": 0.7, "clear_face": True})
     elif animal == "cow":
         species, animal_op = "cow", None
         rest = drop(rest, "shape:legs", "ears")
@@ -196,7 +221,13 @@ def preset(entry, animal):
             first = [{"op": "colour", "target": "all", "colour": "#f2c2b0"}]
     else:
         raise ValueError(animal)
-    out = first + ([animal_op] if animal_op else []) + rest + feats
+    if animal == "pig" and main not in ("black", "charcoal", "chocolate") and not any(
+            o.get("op") == "colour" and o.get("target") == "muzzle" for o in rest):
+        feats.append({"op": "colour", "target": "muzzle", "colour": shade(main, 0.86)})
+    if animal in ("cow", "pig", "goat") and main in ("black", "charcoal", "chocolate") and not any(
+            o.get("op") == "colour" and o.get("target") == "muzzle" for o in rest):
+        feats.append({"op": "colour", "target": "muzzle", "colour": "#6b6461" if main != "chocolate" else "#a07a62"})
+    out = recolour(first + ([animal_op] if animal_op else []) + rest + feats)
     if animal in ("horse", "goat", "sheep") and not any(o.get("op") == "hooves" for o in out):
         pass   # the animal op adds plain hooves
     return species, out
@@ -214,6 +245,11 @@ def main():
             continue
         for e in json.loads(p.read_text(encoding="utf-8")):
             if e["id"] in SKIP or e.get("kind") not in (None, "breed", "variety", "colour_morph", "species"):
+                continue
+            if e.get("kind") in ("species", "subspecies") and "donkey" not in e.get("group", "").lower() \
+                    and f != "hamster":
+                continue     # wild relatives (antelopes, zebras, wild pigs): other threads' animals
+            if "wild" in e.get("group", "").lower() and f in ("pig", "cow"):
                 continue
             an = animal
             if f == "hamster":

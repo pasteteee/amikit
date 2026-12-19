@@ -31,11 +31,13 @@ class Species(unittest.TestCase):
 
 class Breeds(unittest.TestCase):
     def test_every_breed_is_well_formed(self):
+        from amikit import farm   # farm-animal presets also use the farm ops (mane, horns, coat...)
+        allowed = {"colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose"} | set(farm.OPS)
         for bid, b in starter.breeds().items():
-            self.assertIn(b["species"], starter.SPECIES_WORDS, bid)
+            self.assertIn(b["species"], set(starter.SPECIES_WORDS) | set(starter.FARM.values()) | set(starter.FARM), bid)
             self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
             for op in b["ops"]:
-                self.assertIn(op["op"], ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose"), bid)
+                self.assertIn(op["op"], allowed, bid)
 
     def test_aliases_find_the_breed(self):
         self.assertEqual(starter.find_breed("наш корги Бублик"), "corgi")

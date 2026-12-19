@@ -236,6 +236,9 @@ def op_horns(spec, op):
 
 def op_beard(spec, op):
     host = face_host(spec)
+    # the beard hangs where a neck bow sits: drop the style's bow
+    for pid in [p["id"] for p in spec["parts"] if p["id"] == "bow"]:
+        _remove_part(spec, pid)
     c = colour_name(spec, op.get("colour", "cream"))
     k = _size_k(spec, host) * float(op.get("length", 1.0))
     muz = next((p for p in roles(spec).get("muzzle", [])), None)
@@ -335,8 +338,19 @@ def op_wool(spec, op):
         fc = colour_name(spec, op["face"])
         hp = _part(spec, host)
         hp["colour"] = fc
+        dark = custom._lab(spec.get("colours", {}).get(fc, "#151313") if fc != "black" else "#151313")[0] < 35
         for pid in roles(spec).get("ear", []):
             _part(spec, pid)["colour"] = fc
+            if dark:   # black-faced breeds (Suffolk, Valais) have black ears inside too
+                for z in _part(spec, pid).get("colours", []):
+                    if z.get("inner"):
+                        z["colour"] = colour_name(spec, "#5a5250")
+        for pid in roles(spec).get("muzzle", []):
+            _part(spec, pid)["colour"] = colour_name(spec, "#4a4442") if dark else fc
+            if dark:
+                for f in spec.get("face", []):
+                    if f.get("on") == pid and f.get("id") in ("nostril", "smile"):
+                        f["colour"] = colour_name(spec, "#c9b8ae")
     if op.get("cap", True):
         # rows of curled locks from the forehead over the crown to the nape
         spec["face"] = [f for f in spec.get("face", []) if not str(f.get("id", "")).startswith("wool")]
@@ -406,10 +420,10 @@ def op_coat(spec, op):
                 count=int(24 * k + 6), length_mm=18 * k, colour=c, droop=0.2, curl=230, spread=0.5,
                 thick=thick * 1.15, seed=42, fid="coat_lion_b")
     elif kind in ("angora", "long", "teddy", "rosettes"):
-        L = {"angora": 20, "long": 34, "teddy": 12, "rosettes": 11}[kind] * k
-        curl = {"angora": 60, "long": 10, "teddy": 300, "rosettes": 280}[kind]
-        droop = {"angora": 0.45, "long": 0.95, "teddy": 0.0, "rosettes": 0.3}[kind]
-        cnt = {"angora": 1.0, "long": 1.0, "teddy": 0.8, "rosettes": 0.7}[kind]
+        L = {"angora": 15, "long": 34, "teddy": 12, "rosettes": 11}[kind] * k
+        curl = {"angora": 240, "long": 10, "teddy": 300, "rosettes": 280}[kind]
+        droop = {"angora": 0.1, "long": 0.95, "teddy": 0.0, "rosettes": 0.3}[kind]
+        cnt = {"angora": 1.3, "long": 1.0, "teddy": 0.8, "rosettes": 0.7}[kind]
         # head: crown and cheeks
         for i, r in enumerate((rt + down * 1.0, rt + down * 0.5 * abs(rl - rt), rl)):
             if kind != "long" and i == 2:
@@ -418,6 +432,9 @@ def op_coat(spec, op):
                 azs = [(r, -90), (r, 0), (r, 90)]
             else:
                 azs = [(r, 60), (r, 120), (r, 180), (r, 240), (r, 300)]
+            if op.get("clear_face"):
+                # keep the face readable: no strands in front of the eyes and muzzle
+                azs = [(r, a) for r, a in azs if 80 <= a % 360 <= 280] or [(r, 100), (r, 180), (r, 260)]
             _fringe(spec, host, azs, count=int(14 * k * cnt + 4), length_mm=L, colour=c, droop=droop, curl=curl,
                     spread=0.5, thick=thick, seed=50 + i, fid=f"coat_h{i}")
         if kind in ("angora", "teddy") :
@@ -436,7 +453,12 @@ def op_coat(spec, op):
 
 def op_cheeks(spec, op):
     host = face_host(spec)
-    c = colour_name(spec, op.get("colour", "cream"))
+    hc = _part(spec, host).get("colour", "main")
+    hx = "#151313" if hc == "black" else spec.get("colours", {}).get(hc, "#ffffff")
+    if isinstance(hx, dict):
+        hx = hx.get("hex", "#ffffff")
+    dark = isinstance(hx, str) and hx.startswith("#") and custom._lab(hx)[0] < 30
+    c = colour_name(spec, op.get("colour") or (hc if dark else "cream"))
     k = _size_k(spec, host)
     eyes = custom._eyes(spec)
     if eyes and isinstance(eyes[0].get("at"), dict):
@@ -445,10 +467,10 @@ def op_cheeks(spec, op):
         er, ea = _place(spec, host, "cheek_L")
     rt, _ = _place(spec, host, "top")
     down = 1 if rt < n_rounds(spec, host) / 2 else -1
-    m = max(12, int(round(24 * k / 6)) * 6)
+    m = max(12, int(round(20 * k / 6)) * 6)
     part = _ru_name({"id": "cheek_pouch", "rounds": ["mr 6", f"inc 6 to {m}", "even 1"], "colour": c, "end": "open",
                      "stuff": "light"}, "щёчка", "cheek pouch")
-    entry = {"part": "cheek_pouch", "on": host, "at": {"round": round(er + down * 2.6, 1), "az": round(ea + 14, 1)},
+    entry = {"part": "cheek_pouch", "on": host, "at": {"round": round(er + down * 3.8, 1), "az": round(ea + 22, 1)},
              "dir": [0.55, -0.2, 1], "mirror": True}
     _add_part(spec, part, entry)
     # the blush moves onto the pouch
@@ -464,8 +486,8 @@ def _long_snout(spec, kind):
     muz = next(iter(roles(spec).get("muzzle", [])), None)
     M = _max(spec, host)
     one_piece = custom.role_of(host) == "body"
-    w = {"horse": 0.62, "goat": 0.46, "sheep": 0.42}[kind] * M * (0.7 if one_piece else 1.0)
-    ch = {"horse": 6, "goat": 4, "sheep": 3}[kind]
+    w = {"horse": 0.62, "goat": 0.46, "sheep": 0.42, "guinea": 0.40}[kind] * M * (0.7 if one_piece else 1.0)
+    ch = {"horse": 6, "goat": 4, "sheep": 3, "guinea": 4}[kind]
     w = max(2 * ch + 6, int(round((w - 2 * ch) / 6)) * 6 + 2 * ch)
     rounds = [f"ch {ch}", f"inc 6 to {w}", "even 3" if kind == "horse" else "even 1"]
     colour = None
@@ -492,7 +514,7 @@ def _long_snout(spec, kind):
     if entry is not None and eyes and isinstance(eyes[0].get("at"), dict) and eyes[0].get("on") == host:
         rt, _ = _place(spec, host, "top")
         down = 1 if rt < n_rounds(spec, host) / 2 else -1
-        lift = {"horse": 2.5, "goat": 1.5, "sheep": 1.0}[kind] * (n_rounds(spec, host) / 26.0)
+        lift = {"horse": 2.5, "goat": 1.5, "sheep": 1.0, "guinea": 0.5}[kind] * (n_rounds(spec, host) / 26.0)
         for f in spec.get("face", []):
             if f.get("on") == host and isinstance(f.get("at"), dict) and f.get("type") in (
                     "safety_eye", "eye", "felt", "blush") or (f.get("on") == host and f.get("role") in ("eye", "glint")):
@@ -514,10 +536,11 @@ def _long_snout(spec, kind):
     dark = colour_name(spec, "charcoal") if kind == "horse" else colour_name(spec, "chocolate")
     nr = max(1.0, n_m * (0.45 if kind == "horse" else 0.35))
     k = _size_k(spec, host)
-    spec["face"].append({"type": "satin", "on": muz, "at": {"round": round(nr, 1), "az": 55 if kind == "horse" else 40},
+    if kind != "guinea":
+      spec["face"].append({"type": "satin", "on": muz, "at": {"round": round(nr, 1), "az": 55 if kind == "horse" else 40},
                          "width_mm": round(3.2 * k + 1, 1), "height_mm": round(4.2 * k + 1, 1), "shape": "oval",
                          "colour": dark, "mirror": True, "id": "nostril"})
-    if kind == "sheep":
+    if kind in ("sheep", "guinea"):
         spec["face"].append({"type": "satin", "on": muz, "at": {"round": 1.0, "az": 0}, "width_mm": round(6 * k + 1, 1),
                              "height_mm": round(4 * k + 1, 1), "shape": "heart" if False else "oval",
                              "colour": colour_name(spec, "nose_pink"), "id": "nose"})
@@ -576,7 +599,7 @@ def op_animal(spec, op):
         spec["subject"] = "horse"
     elif kind == "sheep":
         if rs.get("ear"):
-            op_side_ears(spec, {"size": 0.9, "droop": 0.35})
+            op_side_ears(spec, {"size": 0.9, "droop": 0.35, "colour": op.get("face")})
         _long_snout(spec, "sheep")
         op_wool(spec, {"colour": op.get("wool", "white"), "face": op.get("face")})
         if roles(spec).get("tail"):
@@ -621,10 +644,11 @@ def op_animal(spec, op):
                 for e in _entries(spec, pid):
                     for key in ("attach", "face", "sink", "seat", "front", "roll", "cup"):
                         e.pop(key, None)
-                    e["at"] = {"round": round((rt + 0.5 * (rl - rt)) * 2) / 2, "az": 80}
-                    e["dir"] = [1, 0.45, -0.1]
+                    e["at"] = {"round": round((rt + 0.66 * (rl - rt)) * 2) / 2, "az": 84}
+                    e["dir"] = [1, 0.15, 0.05]
                     e["seam"] = "flat"
         op_no_tail(spec, {})
+        _long_snout(spec, "guinea")
         for f in spec.get("face", []):
             if f.get("id") == "whisker" or "whisk" in str(f.get("id", "")):
                 f["_drop"] = True
@@ -633,7 +657,7 @@ def op_animal(spec, op):
     elif kind == "hamster":
         if rs.get("ear"):
             custom.op_ears(spec, {"kind": "round", "size": 0.7})
-        op_cheeks(spec, {"colour": op.get("cheeks", "cream")})
+        op_cheeks(spec, {"colour": op.get("cheeks")})
         if roles(spec).get("tail"):
             custom.op_tail(spec, {"kind": "stub"})
             for t in roles(spec)["tail"]:
