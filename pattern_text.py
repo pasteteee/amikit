@@ -4135,10 +4135,12 @@ def render_markdown(model, lang):
             if h.get("shape") == "teardrop":
                 return _plural_ru(h["count"], "капля", "капли", "капель") if ru else "teardrop"
             return _plural_ru(h["count"], "овал", "овала", "овалов") if ru else "oval"
-        L.append("- Фетр: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} {_fw(h)} {_fz(h)} мм)"
-                                        for h in felts) if ru else
-                 "- Felt: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} × {_fz(h)} mm {_fw(h)})"
-                                        for h in felts))
+        # (with its hex: a felt colour no yarn uses is in no other list, and read back it was the palette shade)
+        hx = model.get("hex")
+        L.append("- Фетр: " + ", ".join(f"{colour_word(h['colour'], lang)}{_hx(h['colour'], hx)} "
+                                        f"({h['count']} {_fw(h)} {_fz(h)} мм)" for h in felts) if ru else
+                 "- Felt: " + ", ".join(f"{colour_word(h['colour'], lang)}{_hx(h['colour'], hx)} "
+                                        f"({h['count']} × {_fz(h)} mm {_fw(h)})" for h in felts))
     if blush:
         hx = model.get("hex", {})
         bc = sorted({h["colour"] for h in blush})
