@@ -183,16 +183,18 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -201,14 +203,6 @@
    "colourways": [
     "sable",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "miniature_poodle": {
@@ -452,6 +446,10 @@
    ],
    "ops": [
     {
+     "op": "stance",
+     "kind": "dachshund"
+    },
+    {
      "op": "colour",
      "target": "all",
      "colour": "rust"
@@ -520,6 +518,10 @@
    ],
    "ops": [
     {
+     "op": "stance",
+     "kind": "dachshund"
+    },
+    {
      "op": "colour",
      "target": "all",
      "colour": "rust"
@@ -576,6 +578,10 @@
     "такса стандартная длинношёрстная"
    ],
    "ops": [
+    {
+     "op": "stance",
+     "kind": "dachshund"
+    },
     {
      "op": "colour",
      "target": "all",
@@ -642,6 +648,10 @@
     "такса стандартная гладкошёрстная"
    ],
    "ops": [
+    {
+     "op": "stance",
+     "kind": "dachshund"
+    },
     {
      "op": "colour",
      "target": "all",
@@ -1740,10 +1750,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.15
@@ -1755,19 +1761,17 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "coat_long",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "husky": {
@@ -1824,7 +1828,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -2082,16 +2088,18 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -2108,12 +2116,6 @@
     {
      "op": "fur",
      "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
-    {
-     "op": "fur",
-     "region": "tail",
      "length": "long",
      "density": "dense"
     }
@@ -2240,16 +2242,18 @@
      "kind": "folded"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -2260,14 +2264,6 @@
     "red and white",
     "blue merle",
     "tricolour"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "english_cocker_spaniel": {
@@ -2586,7 +2582,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -3088,7 +3086,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -3513,6 +3513,10 @@
    ],
    "ops": [
     {
+     "op": "stance",
+     "kind": "dachshund"
+    },
+    {
      "op": "colour",
      "target": "all",
      "colour": "brown"
@@ -3598,6 +3602,10 @@
    ],
    "ops": [
     {
+     "op": "stance",
+     "kind": "dachshund"
+    },
+    {
      "op": "colour",
      "target": "all",
      "colour": "rust"
@@ -3665,6 +3673,10 @@
    ],
    "ops": [
     {
+     "op": "stance",
+     "kind": "dachshund"
+    },
+    {
      "op": "colour",
      "target": "all",
      "colour": "rust"
@@ -3724,6 +3736,10 @@
     "такса кроличья жесткошёрстная"
    ],
    "ops": [
+    {
+     "op": "stance",
+     "kind": "dachshund"
+    },
     {
      "op": "colour",
      "target": "all",
@@ -3806,6 +3822,10 @@
     "такса стандартная жесткошёрстная"
    ],
    "ops": [
+    {
+     "op": "stance",
+     "kind": "dachshund"
+    },
     {
      "op": "colour",
      "target": "all",
@@ -4362,10 +4382,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "head",
      "width": 0.85
@@ -4377,6 +4393,12 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -4393,12 +4415,6 @@
     {
      "op": "fur",
      "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
-    {
-     "op": "fur",
-     "region": "tail",
      "length": "long",
      "density": "dense"
     }
@@ -4430,10 +4446,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "head",
      "width": 1.15
@@ -4456,6 +4468,12 @@
      "colour": "#7a4a22"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -4468,14 +4486,6 @@
    "colourways": [
     "brown",
     "white and black (Landseer)"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "rhodesian_ridgeback": {
@@ -4627,7 +4637,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "black",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -5190,10 +5202,6 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "colour",
      "target": "tail",
      "colour": "charcoal"
@@ -5201,6 +5209,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -5726,10 +5740,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 0.6
@@ -5747,6 +5757,12 @@
      "op": "marking",
      "kind": "merle",
      "colour": "charcoal"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -5757,14 +5773,6 @@
     "brindle and white",
     "red and white",
     "black and white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "dogue_de_bordeaux": {
@@ -6235,24 +6243,18 @@
      "colour": "white"
     },
     {
-     "op": "tail",
-     "kind": "up"
-    },
-    {
      "op": "ears",
      "kind": "folded"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "american_staffordshire_terrier": {
@@ -6536,10 +6538,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.2
@@ -6547,6 +6545,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -6561,14 +6565,6 @@
    "colourways": [
     "red brown with mask",
     "sand with mask"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "rat_terrier": {
@@ -6866,7 +6862,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -7216,7 +7214,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "charcoal",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -7389,16 +7389,18 @@
      "size": 1.3
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -7410,12 +7412,6 @@
     {
      "op": "fur",
      "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
-    {
-     "op": "fur",
-     "region": "tail",
      "length": "long",
      "density": "dense"
     }
@@ -8067,10 +8063,6 @@
      "size": 1.3
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
@@ -8081,6 +8073,12 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -8092,12 +8090,6 @@
     {
      "op": "fur",
      "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
-    {
-     "op": "fur",
-     "region": "tail",
      "length": "long",
      "density": "dense"
     }
@@ -8558,10 +8550,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.2
@@ -8579,6 +8567,12 @@
      "colour": "#7a4a22"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -8592,13 +8586,6 @@
     "red gold",
     "blue and tan",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "australian_terrier": {
@@ -9146,7 +9133,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -9419,7 +9408,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -9616,7 +9606,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -9719,7 +9711,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "brown",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -9765,7 +9759,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "golden",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -10077,7 +10073,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -10375,16 +10373,18 @@
      "size": 1.1
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "colourways": [
@@ -10568,10 +10568,6 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "golden"
     },
@@ -10582,18 +10578,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "borzoi": {
@@ -10703,10 +10697,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "head",
      "size": 1.15
@@ -10725,6 +10715,12 @@
      "length": "short"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -10738,14 +10734,6 @@
     "fawn",
     "red",
     "white with patches"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "central_asian_shepherd": {
@@ -11042,10 +11030,6 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
@@ -11056,18 +11040,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "east_european_shepherd": {
@@ -11113,10 +11095,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.1
@@ -11128,6 +11106,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -11136,14 +11120,6 @@
    "colourways": [
     "zonal grey",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "eurasier": {
@@ -11492,7 +11468,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -12384,7 +12361,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -12729,7 +12708,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -12809,7 +12789,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -12856,28 +12837,22 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "yorkipoo": {
@@ -14740,7 +14715,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -14840,7 +14817,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -15258,7 +15237,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -15423,10 +15404,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.15
@@ -15438,18 +15415,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "alano_espanol": {
@@ -15616,13 +15591,15 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.15
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "colourways": [
@@ -15950,16 +15927,18 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -15968,14 +15947,6 @@
    "colourways": [
     "grey",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "atlas_mountain_dog": {
@@ -16002,12 +15973,14 @@
      "kind": "folded"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -16020,12 +15993,6 @@
     "pied"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -17612,16 +17579,18 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -17635,13 +17604,6 @@
    "colourways": [
     "sable",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "canadian_eskimo_dog": {
@@ -17764,7 +17726,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -17843,7 +17807,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ]
   },
@@ -18431,16 +18397,18 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -19069,7 +19037,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "tan",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -19126,12 +19096,14 @@
      "kind": "folded"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -19141,14 +19113,6 @@
    "colourways": [
     "black tricolour",
     "black and tan"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "english_toy_terrier": {
@@ -19300,16 +19264,18 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -19324,14 +19290,6 @@
    "colourways": [
     "wolf grey",
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "fila_brasileiro": {
@@ -20779,7 +20737,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -20886,16 +20846,18 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -20905,14 +20867,6 @@
    "colourways": [
     "blond",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "magyar_agar": {
@@ -21316,7 +21270,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -21376,7 +21332,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -21486,12 +21443,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -21504,14 +21463,6 @@
    ],
    "colourways": [
     "black with white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "karelian_bear_dog": {
@@ -21567,7 +21518,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "white",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -21612,12 +21565,14 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -21627,14 +21582,6 @@
    "gaps": [
     "coat_fluffy",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "kerry_beagle": {
@@ -21778,10 +21725,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.15
@@ -21793,6 +21736,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -21801,14 +21750,6 @@
    ],
    "colourways": [
     "black and tan"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "kintamani_bali_dog": {
@@ -21885,7 +21826,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -22118,10 +22060,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.15
@@ -22131,6 +22069,12 @@
      "colour": "black"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -22138,14 +22082,6 @@
    "gaps": [
     "coat_fluffy",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "lapponian_herder": {
@@ -22524,10 +22460,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "head",
      "width": 1.15
@@ -22535,6 +22467,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -22545,14 +22483,6 @@
     "coat_fluffy",
     "ruff",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "mcnab_dog": {
@@ -22744,10 +22674,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.2
@@ -22761,6 +22687,12 @@
      "length": "short"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -22768,14 +22700,6 @@
    "gaps": [
     "coat_fluffy",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "mudhol_hound": {
@@ -22878,29 +22802,23 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy",
     "eyes_triangular"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "huntaway": {
@@ -22995,7 +22913,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -23040,10 +22959,6 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "straight"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
@@ -23055,6 +22970,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -23063,14 +22984,6 @@
    ],
    "colourways": [
     "sable"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "norwegian_elkhound_black": {
@@ -23104,7 +23017,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -23217,12 +23131,14 @@
      "size": 1.2
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -23231,14 +23147,6 @@
    "colourways": [
     "black",
     "blue merle"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "olde_english_bulldogge": {
@@ -23813,7 +23721,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -24179,10 +24088,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.15
@@ -24190,6 +24095,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -24200,14 +24111,6 @@
     "coat_fluffy",
     "ruff",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "pont_audemer_spaniel": {
@@ -24633,10 +24536,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.2
@@ -24650,6 +24549,12 @@
      "colour": "black"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -24658,14 +24563,6 @@
     "coat_fluffy",
     "jowls",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "pyrenean_sheepdog_smooth": {
@@ -24896,12 +24793,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -24911,14 +24810,6 @@
    "gaps": [
     "coat_fluffy",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "romanian_carpathian": {
@@ -24961,10 +24852,6 @@
      "kind": "floppy"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "eyes",
      "colour": "amber"
     },
@@ -24975,18 +24862,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "romanian_mioritic": {
@@ -25014,10 +24899,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.2
@@ -25025,6 +24906,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -25238,10 +25125,6 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.15
@@ -25257,6 +25140,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -25265,14 +25154,6 @@
    "colourways": [
     "wood brown",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "sao_miguel_cattle_dog": {
@@ -25397,7 +25278,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -25712,7 +25594,9 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "cream",
+     "fluffy": 0.35
     }
    ],
    "gaps": [
@@ -25759,10 +25643,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "body",
      "size": 1.15
@@ -25776,6 +25656,12 @@
      "length": "long"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -25786,14 +25672,6 @@
    ],
    "colourways": [
     "sable"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "silken_windhound": {
@@ -25948,12 +25826,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -25964,14 +25844,6 @@
     "coat_fluffy",
     "ruff",
     "tail_bushy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "slovakian_hound": {
@@ -26936,7 +26808,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "fluffy": 0.35
     }
    ],
    "colourways": [
@@ -27281,12 +27154,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "up"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -27296,13 +27171,6 @@
    "gaps": [
     "coat_fluffy",
     "tail_plume"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "tosa": {
@@ -27468,12 +27336,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     }
    ],
    "gaps": [
@@ -27481,14 +27351,6 @@
    ],
    "colourways": [
     "white with fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "transylvanian_hound": {
@@ -27845,12 +27707,14 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "length": 0.65,
+     "fluffy": 0.5
     },
     {
      "op": "coat",
@@ -27863,14 +27727,6 @@
    ],
    "colourways": [
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "zuchon": {

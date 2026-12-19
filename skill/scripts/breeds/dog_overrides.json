@@ -305,7 +305,9 @@
    },
    {
     "op": "tail",
-    "kind": "curled"
+    "kind": "spitz",
+    "tip": "cream",
+    "fluffy": 0.35
    }
   ]
  },
@@ -347,7 +349,9 @@
    },
    {
     "op": "tail",
-    "kind": "curled"
+    "kind": "spitz",
+    "tip": "white",
+    "fluffy": 0.35
    }
   ]
  },

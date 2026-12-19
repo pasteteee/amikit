@@ -142,12 +142,16 @@ def augment(b):
         tk = "corkscrew"
     elif "Spitz" in group and ("curl" in notes or "over the back" in notes or "plume" in notes or "sickle" in notes):
         tk = "spitz"
-    # (bushy is left out for now: on a sitting toy it curls into a fringed disc behind the rump; long + fur reads better)
+    elif "bushy" in notes or "brush" in notes or "tail_bushy" in gaps:
+        tk = "bushy"             # a tapered brush beside the haunch; full length outgrows a chibi's body
     if tk:
         old = next((o for o in ops if o["op"] == "tail"), None)
         new = {"op": "tail", "kind": tk}
         if old and old.get("length"):
             new["length"] = old["length"]
+        if tk == "bushy":
+            new["length"] = 0.65
+            new["fluffy"] = 0.5
         if tk == "spitz":
             light = mz or next((o.get("colour") for o in ops if o["op"] == "marking"
                                 and o.get("kind") in ("chest", "bib", "belly")), None)
@@ -155,12 +159,13 @@ def augment(b):
                 new["tip"] = light
             fl = str((toy.get("coat") or {}).get("texture", "")) + " " + " ".join(gaps)
             if "fluffy" not in fl:
-                new = {"op": "tail", "kind": "curled"}   # smooth spitz (husky, shiba): the plume's fringe reads as
-                # a mop, and a tip on the base kinds hangs the tail under the body (reported to the engine thread)
+                new["fluffy"] = 0.35     # smooth spitz (husky): a thin fringe, the plume is for fluffy coats
         ops = [o for o in ops if o["op"] != "tail"]
         ops.append(new)
-        if tk == "spitz":   # the shape carries the fluff; a fur fringe on it doubles it
+        if tk in ("spitz", "bushy"):   # the shape carries the fluff; a fur fringe on it doubles it
             ops = [o for o in ops if not (o["op"] == "fur" and o.get("region") == "tail")]
+    if "dachshund" in b["id"]:
+        ops.insert(0, {"op": "stance", "kind": "dachshund"})   # first: markings go on the new body
     coat = toy.get("coat") or {}
     texture, length = coat.get("texture", ""), coat.get("length", "")
     fur = None
@@ -201,7 +206,7 @@ def main():
             e["ops"].append(so)
         if o.get("drop"):
             e["ops"] = [op for op in e["ops"] if op["op"] not in o["drop"]]
-        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat")
+        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat", "stance")
         is_site = lambda op: op["op"] not in custom or (op["op"] == "muzzle" and "kind" in op)
         site = [op for op in e["ops"] if is_site(op)]
         e["ops"] = [op for op in e["ops"] if not is_site(op)]
