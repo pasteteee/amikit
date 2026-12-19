@@ -193,6 +193,7 @@ def preset(entry, animal):
     elif animal == "pig":
         species, animal_op = "pig", None
         rest = drop(rest, "shape:legs")
+        feats.append({"op": "pig_snout"})
         if "coat_curly" in gaps or "coat_wool" in gaps:
             feats.append({"op": "coat", "kind": "teddy", "colour": main})
         if "mane" in gaps and "coat_fluffy" in gaps:
