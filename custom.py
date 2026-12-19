@@ -787,6 +787,7 @@ MUZZLE_RISE = 0.8
 # (~0.37 of the head), a cute style's short (~0.11-0.17), so `long` on a realistic toy stays near its own length
 MUZZLE_CAP = {"long": 0.42, "very_long": 0.55}
 MUZZLE_CAP_ANY = 0.6
+SNOUT_GROW = 4            # a pig's snout (flat back-loop face): wall rounds added per unit of length past 1
 
 
 def _half_up(x):
@@ -900,7 +901,10 @@ def regrow_muzzle(spec, pid, length=1.0, width=1.0, droop=None):
                 new_steps.append(s)
         j = max(i for i, r in enumerate(rs) if r.loop not in ("both", None, ""))
         side = len(old) - 1 - j
-        add = _half_up(side * length) - side if side else _half_up(length - 1.0)
+        # (a snout's wall is only a round or two: a factor of it hardly shows, so a longer snout also gets
+        #  SNOUT_GROW rounds per unit of length past 1 - "long" makes a short cylinder 3-4 rounds deep)
+        add = max(_half_up(side * length) - side if side else _half_up(length - 1.0),
+                  _half_up((length - 1.0) * SNOUT_GROW))
         if add > 0:
             m_last = re.fullmatch(r"even (\d+)", new_steps[-1])
             if m_last:

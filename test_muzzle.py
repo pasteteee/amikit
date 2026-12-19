@@ -103,6 +103,9 @@ class TestMuzzleOp(unittest.TestCase):
         steps = _muzzle(s)["rounds"]
         self.assertTrue(any(str(x).startswith("blo ") for x in steps))
         self.assertGreater(len(counts(steps)), len(counts(_muzzle(base)["rounds"])))
+        # "long" is a short cylinder that sticks out: 3-4 rounds of wall after the back-loop face, not one more
+        wall = len(counts(steps)) - 1 - max(i for i, x in enumerate(steps) if str(x).startswith("blo "))
+        self.assertGreaterEqual(wall, 3)
 
     def test_narrow_long_muzzle_on_a_chibi_builds(self):
         # (was "a chain oval needs at least 3 chains" for any width under ~0.9 on a ch 3 muzzle)

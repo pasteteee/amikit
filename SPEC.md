@@ -687,7 +687,8 @@ a wider, shallower pad; `long` (collie, shepherd) grows 4 a round to a taper and
 drops a little (dir) and moves up between the eyes; `very_long` (horse, borzoi) more so. Lengths are relative to
 the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's muzzle is already long). The nose
 and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
-and changes its side rounds. `shape` with target `muzzle` and `length` / `width` goes the same way (a length
+and changes its side rounds (`SNOUT_GROW` 4 more per unit of length past 1: `long` is a short cylinder 3-4 rounds
+deep that sticks out). `shape` with target `muzzle` and `length` / `width` goes the same way (a length
 below 1 widens the pad unless `width` is given). `width` (0.6..1.6) changes the chain, 2 stitches a round per
 chain stitch; a chain is never under 3 (a chibi's ch 3 muzzle asked narrower loses the 2 a round off its rounds).
 Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
