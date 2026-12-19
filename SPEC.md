@@ -269,6 +269,17 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
   toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
   paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
+  Breed ears (`presets.BREED_EARS`): a plain ear pressed and bent once where the breed's ear folds; `fold` (share
+  of the rounds from the tip where it bends) and `fold_deg` override the bend, entry keys as usual.
+  `{"preset": "ear", "kind": "fold"}` — Scottish Fold: pointed rounds (0.27 of the head), pressed FLAT
+  (`flatten` 0.9: a spoon cannot fold flat, bent across its hollow it rolls into a tube), its upper half folded
+  forward and down onto its own front (`bend` 165 deg over 1 round toward the front), the ear leaning forward
+  (`dir` [0.5, 0.75, 0.42], at 0.24 of the head's rounds, az 60): the pair reads as a cap on a round head; no
+  coloured inside (the flap covers it). `rose` — greyhound, whippet, bulldog: a small flat triangle laid back
+  with its tip folded out. `curl` — American Curl: a cupped pointed ear whose upper 40 % arcs back. `side` —
+  sheep, goat, calf: a flat teardrop sewn on the side of the head (0.32, az 84) sticking out sideways, its outer
+  half drooping. `petal` — guinea pig, piglet: a small thin round ear sticking out from the top of the head and
+  drooping. A dog's button ear (pug, terrier) is `flop_triangle`;
   `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
   leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
   layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
@@ -661,11 +672,21 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "blaze" | "mask" | "eye_patch" | "eyebrows" | "tan_points" | "socks" | "tail_tip" |
                   "ear_tips" | "chest" | "belly" | "saddle" | "spots" | "stripes" | "muzzle" | "inner_ears" | "half_face" |
                   "collar", "colour": "white", "amount": 0.5, "side": "L" | "R" | "both"}
-{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded", "size": 1.2, "inner": "pink"}
+{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "button" | "rose" | "curl" | "side" |
+                "petal", "size": 1.2, "inner": "pink"}
 {"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long"}
 {"op": "shape", "target": "legs", "length": 0.7}                         // size / length / width factors
 {"op": "eyes", "colour": "amber"}  {"op": "nose", "colour": "pink"}
+{"op": "muzzle", "length": "flat" | "short" | "medium" | "long" | "very_long", "width": 1.0}
 ```
+Muzzle length (`custom.op_muzzle`): the toy's own sewn muzzle (a chain oval or a magic ring worked from the tip)
+regrown in place. `flat` (pug, Persian, French bulldog) = the style's rounds kept (at least 3) on a longer chain:
+a wider, shallower pad; `long` (collie, shepherd) grows 4 a round to a taper and goes on straight, and the seam
+drops a little (dir) and moves up between the eyes; `very_long` (horse, borzoi) more so. Lengths are relative to
+the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's muzzle is already long). The nose
+and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
+and changes its side rounds. `shape` with target `muzzle` and `length` / `width` goes the same way (a length
+below 1 widens the pad unless `width` is given).
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.
