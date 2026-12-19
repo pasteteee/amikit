@@ -108,6 +108,10 @@ LOP_REACH = 0.95          # a lop ear has at least this share of the head's roun
                           # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
 LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
 LOP_INNER_TWIST = 0.5      # a lop ear with a coloured inside turns half way below the seam
+LOP_AT = (0.18, 50)        # a lop ear written without a seat: sewn at this share of the head's rounds (at least
+                           # round 2.5), this far round from the front - high on the side of the crown, as the
+                           # designers' lop rabbits (stylegen species "lop"). Without it the seat fell back to the
+                           # head's last round and the ears hung from the neck to the floor
 
 
 def _mult(x, k, lo):
@@ -3593,6 +3597,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                     sx = 1.0 if float(dv[0]) >= 0 else -1.0
                     e["dir"] = [sx * hd[0], hd[1], hd[2]]
             e.setdefault("dir", list(LOP_DIR if e.get("part") in lop_parts else HANG_DIR))
+            if e.get("part") in lop_parts and (not isinstance(e.get("at"), dict) or "round" not in e["at"]):
+                e["at"] = {"round": round(max(2.5, LOP_AT[0] * _head_rounds(out)), 1), "az": LOP_AT[1],
+                           **(e.get("at") or {})}
             e.setdefault("front", [0, -1, 0.45])
             e.setdefault("sink", 1.5)
         if e.get("part") in dish_parts and not e.get("applique"):
