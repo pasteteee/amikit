@@ -193,7 +193,12 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
 # ------------------------------------------------------------------------------------------------ breeds
 @lru_cache(maxsize=1)
 def breeds() -> dict[str, dict]:
-    return json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"]
+    """skill/breeds.json merged with every skill/breeds_<group>.json (breeds_cat.json, breeds_dog.json, ...): one
+    file per species group so the groups are edited apart. A later file's entry replaces an earlier one's."""
+    out = dict(json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"])
+    for f in sorted(BREEDS.parent.glob("breeds_*.json")):
+        out.update(json.loads(f.read_text(encoding="utf-8"))["breeds"])
+    return out
 
 
 def find_breed(text: str, species: str | None = None) -> str | None:
@@ -209,10 +214,17 @@ def find_breed(text: str, species: str | None = None) -> str | None:
     return best[1] if best else None
 
 
-def breed_ops(breed: str) -> list[dict]:
+# a breed's `site_ops` are the site engine's extra constructions (engine/service V1: muzzle, fur, coat_pattern,
+# yarn, ...): the site applies them after `ops`; amikit alone has no handler for them and leaves them out
+CUSTOM_OPS = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle")
+
+
+def breed_ops(breed: str, site: bool = True) -> list[dict]:
+    """The breed's ops; with site (default, what engine/service/pet.make takes) its site_ops follow."""
     if breed not in breeds():
         raise KeyError(f"unknown breed {breed!r}; known: {', '.join(breeds())}")
-    return copy.deepcopy(breeds()[breed]["ops"])
+    b = breeds()[breed]
+    return copy.deepcopy(b["ops"] + (b.get("site_ops", []) if site else []))
 
 
 def breeds_for(species: str) -> list[str]:
@@ -315,7 +327,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
     if breed and breeds()[breed]["species"] not in (sp, asked):
         breed = None    # a cat breed asked on a dog: ignored
-    want = (breed_ops(breed) if breed else []) + list(ops or [])
+    want = (breed_ops(breed, site=False) if breed else []) + list(ops or [])
     spec, applied, skipped = apply_safely(spec, want)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
