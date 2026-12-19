@@ -672,11 +672,21 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "blaze" | "mask" | "eye_patch" | "eyebrows" | "tan_points" | "socks" | "tail_tip" |
                   "ear_tips" | "chest" | "belly" | "saddle" | "spots" | "stripes" | "muzzle" | "inner_ears" | "half_face" |
                   "collar", "colour": "white", "amount": 0.5, "side": "L" | "R" | "both"}
-{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded", "size": 1.2, "inner": "pink"}
+{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "button" | "rose" | "curl" | "side" |
+                "petal", "size": 1.2, "inner": "pink"}
 {"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long"}
 {"op": "shape", "target": "legs", "length": 0.7}                         // size / length / width factors
 {"op": "eyes", "colour": "amber"}  {"op": "nose", "colour": "pink"}
+{"op": "muzzle", "length": "flat" | "short" | "medium" | "long" | "very_long", "width": 1.0}
 ```
+Muzzle length (`custom.op_muzzle`): the toy's own sewn muzzle (a chain oval or a magic ring worked from the tip)
+regrown in place. `flat` (pug, Persian, French bulldog) = the style's rounds kept (at least 3) on a longer chain:
+a wider, shallower pad; `long` (collie, shepherd) grows 4 a round to a taper and goes on straight, and the seam
+drops a little (dir) and moves up between the eyes; `very_long` (horse, borzoi) more so. Lengths are relative to
+the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's muzzle is already long). The nose
+and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
+and changes its side rounds. `shape` with target `muzzle` and `length` / `width` goes the same way (a length
+below 1 widens the pad unless `width` is given).
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.

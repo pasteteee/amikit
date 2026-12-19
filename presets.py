@@ -610,7 +610,8 @@ def ear_rounds(kind, M, length=None, min_len=0):
         base = BREED_EARS[kind][0]
         return ear_rounds(base, M, length if length or base != "floppy" else 3, min_len)
     if kind == "round":
-        M = _mult(M, 6, 18)
+        # (a small toy's round ear may be 12 wide: an 18 floor made size 0.5 on a mini as big as size 1)
+        M = _mult(M, 6, 12)
         return ["mr 6", f"inc 6 to {M}", "even 1", str(M * 7 // 8), str(M * 3 // 4)]
     if kind == "pointed":
         # Soft rounded-tip almond/triangular ear (fox, cat): starts at mr 6 (never needle-sharp lynx spike),
