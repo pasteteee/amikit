@@ -206,7 +206,7 @@ def preset(entry, animal):
             feats.append({"op": "coat", "kind": "angora", "colour": main})
         if "ears_lop_full" in gaps:
             rest = drop(rest, "ears")
-            feats.append({"op": "ears", "kind": "floppy", "size": 1.5})
+            feats.append({"op": "lop_ears"})   # the engine's lop hangs right; a scaled floppy ear broke the toy
     elif animal in ("guinea", "hamster"):
         species = animal
         rest = drop(rest, "shape:legs", "ears", "tail")

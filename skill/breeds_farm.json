@@ -594,9 +594,7 @@
      "kind": "stub"
     },
     {
-     "op": "ears",
-     "kind": "floppy",
-     "size": 1.5
+     "op": "lop_ears"
     }
    ]
   },
