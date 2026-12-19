@@ -22,6 +22,12 @@ class FarmBreeds(unittest.TestCase):
             self.assertFalse([s for s in r.get("skipped", []) if s["op"]["op"] in farm.OPS], bid)
             Toy(r["spec"])
 
+    def test_bare_animal_word_is_not_a_breed(self):
+        # "pig" is the plain pig toy, not the most popular pig breed
+        for w in ("pig", "cow", "sheep", "goat", "horse", "pony", "свинья", "корова", "овечка"):
+            self.assertIsNone(starter.find_breed(w), w)
+        self.assertEqual(starter.find_breed("Large White pig"), "large_white")
+
     def test_horse_gets_a_muzzle_mane_and_hooves(self):
         spec = starter.make("horse", "chibi")["spec"]
         ids = _roles(spec)
