@@ -666,7 +666,10 @@ class Renderer:
             UV.append(p["UV"] if (nb is not None and "UV" in p) else np.zeros((len(p["V"]), 2)))
             AMP.append(p["AMP"] * self.bump if (nb is not None and "AMP" in p) else np.zeros(len(p["V"])))
         V = np.concatenate(V); N = np.concatenate(N)
-        lo, hi = V.min(0), V.max(0)
+        # a brushed halo (toy._fluff) is framed with the toy, not as its outline: a fluffy coat must not shrink it
+        solid = [p["V"] for p in parts if not p.get("fluff")]
+        SV = np.concatenate(solid) if solid else V
+        lo, hi = SV.min(0), SV.max(0)
         self.center = (lo + hi) / 2
         self.radius = float(np.linalg.norm(hi - lo) / 2)
         n_obj = len(V)

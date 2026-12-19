@@ -1230,6 +1230,7 @@ def pattern_model(toy):
             "spoon": pdef.spoon, "dish": pdef.dish, "press_dims": _press_dims(pdef),
             **({"cup": getattr(pdef, "cup", 0.0)} if getattr(pdef, "cup", 0.0) > 0 else {}),
             **({"curl": getattr(pdef, "curl", 0.0)} if getattr(pdef, "curl", 0.0) > 0 else {}),
+            **({"fluff": pdef.d["fluff"]} if (getattr(pdef, "d", None) or {}).get("fluff") else {}),
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
@@ -2954,9 +2955,41 @@ def _press_text(part, lang):
             f"line.<!-- (spoon {pct} %) -->{cup_en}")
 
 
+def _fluff_note(fl, lang):
+    """How to brush a piece (part key `fluff`, toy._fluff); the exact values ride in a comment for the reader."""
+    raw = json.dumps(fl, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    d = fl if isinstance(fl, dict) else {"amount": float(fl)}
+    a = float(d.get("amount", 0.7))
+    if lang == "ru":
+        if d.get("curl"):
+            return ("Шерсть-кудряшки: свяжите эту деталь пряжей букле (с мелкими петельками) той же толщины — "
+                    f"петельки и дают кудрявую шёрстку.<!-- fluff {raw} -->")
+        how = ("Расчешите деталь щёткой-пуходёркой (для животных) короткими движениями от носа назад и вниз"
+               if d.get("comb", "back") == "back" else
+               "Расчешите деталь щёткой-пуходёркой, затем мелкой расчёской прочешите волоски строго вниз и пригладьте "
+               "влажной ладонью — длинная гладкая шёрстка")
+        strength = "" if d.get("comb", "back") != "back" else (
+            ", слегка" if a < 0.45 else (", до мягкого ореола" if a < 0.8 else ", до густого пушистого ореола"))
+        return (f"{how}{strength}, пока волоски не скроют петли; у глаз и носа — коротко. Расчёсывается акрил "
+                f"или шерсть, хлопок — нет.<!-- fluff {raw} -->")
+    if d.get("curl"):
+        return ("Curly coat: crochet this piece in a bouclé yarn (one with little loops) of the same weight; the loops "
+                f"make the curls.<!-- fluff {raw} -->")
+    how = ("Brush the piece with a slicker (pet) brush in short strokes, back from the nose and down"
+           if d.get("comb", "back") == "back" else
+           "Brush the piece with a slicker (pet) brush, then comb the fibres straight down with a fine comb and smooth "
+           "them with a damp hand for a long silky coat")
+    strength = "" if d.get("comb", "back") != "back" else (
+        ", lightly" if a < 0.45 else (", into a soft halo" if a < 0.8 else ", into a thick fluffy halo"))
+    return (f"{how}{strength}, until the fibres hide the stitches; keep it short round the eyes and nose. Acrylic "
+            f"or wool brushes out, cotton does not.<!-- fluff {raw} -->")
+
+
 def _finish_notes(part, lang):
     ru = lang == "ru"
     out = []
+    if part.get("fluff"):
+        out.append(_fluff_note(part["fluff"], lang))
     n_last = part["rounds"][-1]["n"]
     pct = int(round(100 * float(part["flatten"] or 0)))
     # a thickness the crocheter can check instead of a percentage (the exact amount stays in a comment)

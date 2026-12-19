@@ -51,6 +51,93 @@ def _linear_colours(part, ao):
     return rgba
 
 
+# fibre meshes (a brushed fringe's fans, a brushed coat's halo) carry FIBRES: one row per fibre tube
+# [first vertex, rings, sides, extra vertices after the rings (end caps), 1 = always keep (a strand's root)]. The renders draw every fibre; a GLB
+# for the browser would carry tens of MB of them, so the export keeps a share of the fibres, each a thicker
+# three-sided tube with at most FIBRE_RINGS rings, inside FIBRE_BUDGET vertices for the whole toy.
+FIBRE_BUDGET = 36000
+FIBRE_RINGS = 4
+
+
+def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
+    """(parts, ao, aspect) with every FIBRES mesh thinned for export; AO / aspect stay aligned per vertex."""
+    fib = [p for p in parts if p.get("FIBRES") is not None and len(p["FIBRES"])]
+    if not fib:
+        return parts, ao, aspect
+    est = sum(len(p["FIBRES"]) * min(FIBRE_RINGS, int(np.median(p["FIBRES"][:, 1]))) * 3 for p in fib)
+    keep = min(1.0, budget / max(est, 1))
+    widen = float(np.clip(keep ** -0.5, 1.0, 2.4))
+    ao = None if ao is None else np.asarray(ao, np.float32).reshape(-1)
+    aspect = None if aspect is None else np.asarray(aspect, np.float32).reshape(-1)
+    out, ao_out, asp_out, off = [], [], [], 0
+    for p in parts:
+        n = len(p["V"])
+        sl = slice(off, off + n)
+        off += n
+        if p.get("FIBRES") is None or not len(p["FIBRES"]):
+            out.append(p)
+            if ao is not None:
+                ao_out.append(ao[sl])
+            if aspect is not None:
+                asp_out.append(aspect[sl])
+            continue
+        F_ = np.asarray(p["FIBRES"], np.int64)
+        rng = np.random.default_rng(7)
+        always = F_[:, 4] > 0 if F_.shape[1] > 4 else np.zeros(len(F_), bool)
+        pick = F_[(rng.random(len(F_)) < keep) | always] if keep < 1 else F_
+        Vs, Ns, Cs, Hs, Fs, Ao, As, base = [], [], [], [], [], [], [], 0
+        a3 = np.linspace(0, 2 * np.pi, 3, endpoint=False)
+        for v0, rings, sides, *_ in pick:
+            idx = v0 + np.arange(rings * sides).reshape(rings, sides)
+            r_sel = np.unique(np.linspace(0, rings - 1, min(FIBRE_RINGS, rings)).round().astype(int))
+            idx = idx[r_sel]
+            if len(idx) < 2:
+                continue
+            ring = p["V"][idx]                       # (m, sides, 3)
+            c = ring.mean(axis=1)
+            rad = np.linalg.norm(ring - c[:, None, :], axis=2).mean(axis=1) * widen
+            T = np.gradient(c, axis=0)
+            T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+            ref = np.where(np.abs(T[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
+            e1 = np.cross(T, ref)
+            e1 /= np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-9)
+            e2 = np.cross(T, e1)
+            dirs = np.cos(a3)[None, :, None] * e1[:, None, :] + np.sin(a3)[None, :, None] * e2[:, None, :]
+            m = len(c)
+            Vs.append((c[:, None, :] + rad[:, None, None] * dirs).reshape(-1, 3))
+            nrm = p["N"][idx].mean(axis=1)
+            nrm = 0.5 * dirs + 0.5 * (nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9))[:, None, :]
+            Ns.append((nrm / np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-9)).reshape(-1, 3))
+            Cs.append(np.repeat(p["C"][idx].mean(axis=1), 3, axis=0))
+            Hs.append(np.repeat(np.asarray(p["H"])[idx].mean(axis=1), 3))
+            if ao is not None:
+                Ao.append(np.repeat(ao[sl][idx].mean(axis=1), 3))
+            if aspect is not None:
+                As.append(np.repeat(aspect[sl][idx].mean(axis=1), 3))
+            i = np.arange(m - 1)[:, None] * 3
+            j = np.arange(3)[None, :]
+            a0, a1 = i + j, i + (j + 1) % 3
+            Fs.append(np.concatenate([np.stack([a0, a1 + 3, a0 + 3], -1).reshape(-1, 3),
+                                      np.stack([a0, a1, a1 + 3], -1).reshape(-1, 3)]) + base)
+            base += m * 3
+        if not Vs:
+            continue
+        q = {k: v for k, v in p.items() if k not in ("V", "N", "C", "H", "F", "UV", "FIBRES", "AMP", "NB", "ROFF")}
+        q.update(V=np.vstack(Vs), N=np.vstack(Ns), C=np.vstack(Cs), H=np.concatenate(Hs), F=np.vstack(Fs),
+                 UV=np.zeros((base, 2)))
+        out.append(q)
+        if ao is not None:
+            ao_out.append(np.concatenate(Ao))
+        if aspect is not None:
+            asp_out.append(np.concatenate(As))
+    if ao is not None:
+        ao_out.append(ao[off:])                       # Renderer.AO's floor vertices after the last part
+    if aspect is not None:
+        asp_out.append(aspect[off:])
+    return (out, None if ao is None else np.concatenate(ao_out),
+            None if aspect is None else np.concatenate(asp_out))
+
+
 def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
     scene = trimesh.Scene()
     kinds = {}
@@ -149,6 +236,7 @@ def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, s
     Pass Renderer.ASP to include yarn coordinates for the optional interactive shader.
     site_srgb requests the amikit-model/1 web viewer's legacy colour and picking convention.
     """
+    parts, ao, stitch_aspect = light_fibres(parts, ao, stitch_aspect)
     if high_quality:
         return _quality_glb(parts, path, ao, stitch_aspect, site_srgb)
     scene = trimesh.Scene()
