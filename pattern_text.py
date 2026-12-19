@@ -1541,9 +1541,11 @@ def pattern_model(toy):
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
                   "white_mm", "white_at", "glints",
-                  "edge"):
+                  "edge", "brushed"):
             if k in f:
                 it[k] = f[k]
+        if f["type"] == "felt" and "at" in f:
+            it["under_eye"] = _felt_under_eye(face, f, host)
         if f["type"] == "satin" and "nose" in (str(f.get("role") or "") + str(f.get("id") or "")).lower():
             # an embroidered nose is built as a padded cushion in its soft form (toy._satin): the pattern says so
             it["role"] = "nose"
@@ -3584,8 +3586,15 @@ def _pair_note(it, lang, count=True):
 
 
 def _curl_ref(it, lang):
-    """Short pointer in a curled fringe item to the curling instructions given once at the end of 'Face'."""
+    """Short pointer in a curled fringe item to the curling instructions given once at the end of 'Face'; a
+    brushed fringe says how to brush it."""
     curl = float(it.get("curl", 0) or 0)
+    if float(it.get("brushed", 0) or 0) > 0:
+        if lang == "ru":
+            return (" Затем раскрутите каждую прядь на отдельные нити и расчешите щёткой-пуходёркой (для шерсти "
+                    "питомцев) от узла к кончикам, пока пряди не станут пушистыми; подровняйте ножницами по форме.")
+        return (" Then untwist each strand into its plies and brush it with a slicker (pet) brush from the knot to "
+                "the tips until it is fluffy; trim to shape with scissors.")
     if curl <= 0:
         return ""
     if lang == "ru":
@@ -3685,6 +3694,9 @@ def _face_extra(it, lang, hexes=None):
         if "doubled" in it:
             b.append(("пряди сложены вдвое" if it["doubled"] else "одиночные пряди") if ru else
                      ("doubled" if it["doubled"] else "single strands"))
+        if it.get("brushed"):
+            b.append(f"расчёсано {int(round(100 * float(it['brushed'])))} %" if ru else
+                     f"brushed {int(round(100 * float(it['brushed'])))} %")
         if it.get("edge"):
             b.append("в свободный край детали" if ru else "on the free edge")
     if not b:
@@ -3696,11 +3708,30 @@ def _face_extra(it, lang, hexes=None):
     return vis + _exact(b, lang, "Exact")
 
 
+def _felt_under_eye(face, f, host):
+    """A felt shape that an eye sits on (a mask or eye patch): the maker fixes the eye through it."""
+    try:
+        P0 = np.asarray(host.point(float(f["at"]["round"]), float(f["at"].get("az", 0.0)))[0], float)
+    except Exception:       # noqa: BLE001 - a note, not geometry the pattern depends on
+        return False
+    sz = f.get("size_mm", [10, 7])
+    reach = max(sz) / 2.0 if not np.isscalar(sz) else float(sz) / 2.0
+    for e, hosts, _ in face:
+        if e.get("type") not in ("safety_eye", "eye") or "at" not in e or host not in hosts:
+            continue
+        for az in {float(e["at"].get("az", 0.0)), -float(e["at"].get("az", 0.0))}:
+            P = np.asarray(host.point(float(e["at"]["round"]), az)[0], float)
+            if np.linalg.norm(P - P0) < reach:
+                return True
+    return False
+
+
 def _face(model, lang):
     ru = lang == "ru"
     L = []
     cow = "cow" in (model.get("name", "") + " " + model.get("title", "")).lower()
-    curled = [it for it in model["face"] if it["type"] == "fringe" and float(it.get("curl", 0) or 0) > 0]
+    curled = [it for it in model["face"] if it["type"] == "fringe" and float(it.get("curl", 0) or 0) > 0
+              and not float(it.get("brushed", 0) or 0) > 0]
     marks = []
     for it in model["face"]:
         marks.append((len(L), it))
@@ -3910,15 +3941,26 @@ def _face(model, lang):
                 rtxt = ((f", наклон {_num(abs(rot), lang, 0)}° " + ("по часовой стрелке" if rot > 0 else
                                                                        "против часовой стрелки")) if ru else
                         (f", tilted {_num(abs(rot), lang, 0)}° " + ("clockwise" if rot > 0 else "anticlockwise")))
+            drop = it.get("shape") == "teardrop"
             if ru:
-                what = (f"2 овала {_num(s[0], lang)}×{_num(s[1], lang)} мм" if it["pair"] else
-                        f"овал {_num(s[0], lang)}×{_num(s[1], lang)} мм")
-                L.append(f"- **Фетр** ({col}), {what}{rtxt} ({host}){pair}, приклейте или пришейте: "
+                one, two = ("капля", "2 капли") if drop else ("овал", "2 овала")
+                what = (f"{two} {_num(s[0], lang)}×{_num(s[1], lang)} мм" if it["pair"] else
+                        f"{one} {_num(s[0], lang)}×{_num(s[1], lang)} мм")
+                if drop:
+                    what += ", острым концом вниз"
+                eye = (" — сначала прорежьте в фетре дырочку под ножку глазка и вставьте глазок через фетр"
+                       if it.get("under_eye") else "")
+                L.append(f"- **Фетр** ({col}), {what}{rtxt} ({host}){pair}{eye}, приклейте или пришейте: "
                          f"{pos_text(it['at'], lang)}.")
             else:
-                what = (f"2 ovals {_num(s[0], lang)}×{_num(s[1], lang)} mm" if it["pair"] else
-                        f"oval {_num(s[0], lang)}×{_num(s[1], lang)} mm")
-                L.append(f"- **Felt** ({col}), {what}{rtxt} ({host}){pair}, glue or sew on: "
+                one, two = ("teardrop", "2 teardrops") if drop else ("oval", "2 ovals")
+                what = (f"{two} {_num(s[0], lang)}×{_num(s[1], lang)} mm" if it["pair"] else
+                        f"{one} {_num(s[0], lang)}×{_num(s[1], lang)} mm")
+                if drop:
+                    what += ", point down"
+                eye = (" - put it on before the eye: snip a small hole for the eye's post and fix the eye through "
+                       "the felt" if it.get("under_eye") else "")
+                L.append(f"- **Felt** ({col}), {what}{rtxt} ({host}){pair}{eye}, glue or sew on: "
                          f"{pos_text(it['at'], lang)}.")
     for k in range(len(marks) - 1, -1, -1):
         i0, it = marks[k]
@@ -4089,10 +4131,13 @@ def render_markdown(model, lang):
         def _fz(h):
             s = h.get("size_mm") or [10, 7]
             return f"{_num(s[0], lang)}×{_num(s[1], lang)}"
-        L.append("- Фетр: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} "
-                                        f"{_plural_ru(h['count'], 'овал', 'овала', 'овалов')} {_fz(h)} мм)"
+        def _fw(h):
+            if h.get("shape") == "teardrop":
+                return _plural_ru(h["count"], "капля", "капли", "капель") if ru else "teardrop"
+            return _plural_ru(h["count"], "овал", "овала", "овалов") if ru else "oval"
+        L.append("- Фетр: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} {_fw(h)} {_fz(h)} мм)"
                                         for h in felts) if ru else
-                 "- Felt: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} × {_fz(h)} mm oval)"
+                 "- Felt: " + ", ".join(f"{colour_word(h['colour'], lang)} ({h['count']} × {_fz(h)} mm {_fw(h)})"
                                         for h in felts))
     if blush:
         hx = model.get("hex", {})
