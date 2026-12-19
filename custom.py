@@ -967,12 +967,16 @@ EAR_PLACE = {   # kind -> (round as a share of the head's rounds, az, dir, extra
 }
 
 
+BUTTON_SUBJECTS = ("dog", "puppy", "fox", "wolf", "pig", "cow", "horse", "goat", "sheep")
+
+
 def ear_kind(spec, pid):
     """The construction kind of an existing ear: round | pointed | long | floppy | folded (None if unclear)."""
     from .rounds import counts
     p = _part(spec, pid)
     if p.get("preset") == "ear":
-        return p.get("kind", "round")
+        k = p.get("kind", "round")
+        return "button" if k == "flop_triangle" else k
     if p.get("dish"):
         return "round"
     es = _entries(spec, pid)
@@ -1006,15 +1010,42 @@ def op_ears(spec, op):
         one_piece = True
     hp = _part(spec, head)
     hN = len(counts(hp["rounds"])) if "rounds" in hp else 20
+    from .presets import BREED_EARS
     for pid in rs["ear"]:
         p = _part(spec, pid)
         kind = op.get("kind")
         if kind and kind == ear_kind(spec, pid):
             kind = None                       # already that kind: keep the ear, only resize / recolour
+        if kind == "folded":
+            # a cat's folded ear is the flat cap fold (Scottish Fold); a dog's is the button triangle that flops
+            # down to the cheek (pug, terrier). The old pointed ear bent at 150 deg rolled into a tube
+            kind = "button" if str(spec.get("subject", "")).lower() in BUTTON_SUBJECTS else "fold"
+        if kind in BREED_EARS or kind == "button":
+            shape = "flop_triangle" if kind == "button" else kind
+            size = float(op.get("size", 1.0))
+            colour = p.get("colour")
+            keep = {k: p[k] for k in ("id", "name_en", "name_ru", "layer", "group") if k in p}
+            inner = next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None)
+            old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
+            # (on a one-piece toy the ear keeps the style's size and its seam's place: the head's crown shares do
+            #  not apply to a body worked bottom up)
+            M = size * float(old_max) if (one_piece and old_max) else size * EAR_MAX_REL[shape] * _head_max(spec)
+            p.clear()
+            p.update(keep, colour=colour, preset="ear", kind=shape, max=max(10, round(M)))
+            if inner and shape != "fold":
+                p["inner"] = inner
+            for e in _entries(spec, pid):
+                for key in list(e):
+                    if key not in ("part", "on", "mirror", "name", "name_r") and not (one_piece and key == "at"):
+                        e.pop(key)
+            if op.get("colour"):
+                p["colour"] = colour_name(spec, op["colour"])
+            continue
         if kind:
             kk = "pointed" if kind == "folded" else kind
             if kk not in EAR_PRESS:
-                raise ValueError(f"ear kind: pointed, round, floppy, long, folded (got {kind!r})")
+                raise ValueError(f"ear kind: pointed, round, floppy, long, folded, button, rose, curl, side, petal "
+                                 f"(got {kind!r})")
             size = float(op.get("size", 1.0)) * (1.2 if kind == "folded" else 1.0)
             old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
             if one_piece and old_max:
