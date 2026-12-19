@@ -65,11 +65,17 @@ def _num(v, default=1.0):
 
 
 def face_host(spec):
-    """The piece that carries the eyes (the head, or the body of a one-piece toy)."""
-    from .custom import _eyes
+    """The piece that carries the eyes (the head, or the body of a one-piece toy); eyes on a frog's bump or an eye
+    stalk count as on the piece the bump is sewn to."""
+    from .custom import _eyes, role_of
     e = _eyes(spec)
     if e and e[0].get("on"):
-        return e[0]["on"]
+        h = e[0]["on"]
+        if role_of(h) not in ("head", "body") and h != spec["parts"][0]["id"]:
+            seat = next((x for x in spec.get("assembly", []) if x["part"] == h and x.get("on")), None)
+            if seat is not None and _part(spec, seat["on"]):
+                return seat["on"]
+        return h
     return "head" if _part(spec, "head") else "body"
 
 
