@@ -35,10 +35,9 @@ class Breeds(unittest.TestCase):
             self.assertIn(b["species"], starter.SPECIES_WORDS, bid)
             self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
             for op in b["ops"]:
-                # core custom ops, or site service V1 ops (engine/service: starter skips them, pet.make applies them)
-                self.assertIn(op["op"], ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose",
-                                         "fur", "crown", "bands", "coat_pattern", "yarn", "muzzle", "saddle",
-                                         "expression", "bow", "collar"), bid)
+                self.assertIn(op["op"], starter.CUSTOM_OPS, bid)
+            for op in b.get("site_ops", []):
+                self.assertNotIn(op["op"], starter.CUSTOM_OPS, bid)   # site-only constructions go apart
 
     def test_aliases_find_the_breed(self):
         self.assertEqual(starter.find_breed("наш корги Бублик"), "corgi")
