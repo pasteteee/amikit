@@ -220,6 +220,19 @@ class SharedNames(unittest.TestCase):
                     except ValueError as ex:          # the reptile op may need a reptile head: never our message
                         self.assertNotIn("goat, cow", str(ex))
 
+    def test_unknown_kinds_list_every_kind_either_module_takes(self):
+        spec = _make("goat", "chibi")
+        with self.assertRaises(ValueError) as cm:
+            anatomy.op_horns(spec, {"kind": "no-such-horn"})
+        _, reptile = anatomy._reptile_op("horns")
+        for kind in anatomy.HORN_KINDS + reptile:
+            self.assertIn(kind, str(cm.exception))
+        with self.assertRaises(ValueError) as cm:
+            anatomy.op_spines(spec, {"kind": "no-such-spine"})
+        _, reptile = anatomy._reptile_op("spines")
+        for kind in anatomy.QUILL_KINDS + reptile:
+            self.assertIn(kind, str(cm.exception))
+
     def test_hedgehog_spines_need_no_kind_and_refuse_reptile_kinds_by_name(self):
         spec = _apply(_make("hedgehog", "chibi"), {"op": "spines"})
         self.assertTrue(any(i.startswith("spines_") for i in _face_ids(spec)))

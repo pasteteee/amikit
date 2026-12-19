@@ -1174,6 +1174,9 @@ def op_horns(spec, op):
     """horns: the mammal kinds here (HORN_KINDS), the reptile kinds in reptiles.py."""
     other, kinds = _reptile_op("horns")
     kind = op.get("kind")
+    if kind is not None and kind not in HORN_KINDS and not (other and kind in kinds):
+        every = HORN_KINDS + tuple(k for k in (kinds if other else ()) if k not in HORN_KINDS)
+        raise ValueError(f"horns kind: {', '.join(every)} (got {kind!r})")
     if other and (kind in kinds and kind not in HORN_KINDS or kind is None and _says(spec, SCALY_WORDS)):
         return other(spec, op)
     return _horns_mammal(spec, op)
@@ -1184,9 +1187,10 @@ def op_spines(spec, op):
     spikes, plates and sails in reptiles.py."""
     other, kinds = _reptile_op("spines")
     kind = op.get("kind")
+    if kind is not None and kind not in QUILL_KINDS and not (other and kind in kinds):
+        every = QUILL_KINDS + tuple(k for k in (kinds if other else ()) if k not in QUILL_KINDS)
+        raise ValueError(f"spines kind: {', '.join(every)} (got {kind!r})")
     if kind in QUILL_KINDS or not other or kind is None and not _says(spec, SCALY_WORDS):
-        if kind is not None and kind not in QUILL_KINDS:
-            raise ValueError(f"spines kind: {', '.join(QUILL_KINDS)} (got {kind!r})")
         return _spines_quills(spec, {k: v for k, v in op.items() if k != "kind"})
     return other(spec, op)
 
