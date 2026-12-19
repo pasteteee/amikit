@@ -1011,6 +1011,8 @@ def _cat_marking(spec, k, op, c, amt, d):
             w = sep + d * (1.0 + 0.9 * s)
             h = min(0.8 * w, sep + d * 0.9)
             centre = er + 0.55 * (nr - er) + 0.5
+            if role_of(host) != "head":     # one-piece toys (loaf, mochi): the face is a small part of the front
+                w, h = 0.8 * w, 0.75 * h
             _spot(spec, {"on": host, "at": {"round": round(centre, 2), "az": 0}, "colour": c,
                          "size_mm": [round(w, 1), round(h, 1)], "wobble": 0.04, "seed": 5,
                          "parts": [host] + list(rs.get("muzzle", []))})
