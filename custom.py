@@ -38,7 +38,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         cone pointing a little down (collie, greyhound), very_long = a horse's snout. A name sets a width to go
         with it; `width` overrides. `shape` with target muzzle and length / width does the same.
 
-Birds: beak, bird (wings / tail / feet), crest, comb, wattle, tufts and eye_discs live in birds.py (its module doc).
+Birds: beak, bird (wings / tail / feet), crest, comb, wattle, tufts and eye_discs live in birds.py (its module doc);
+fish in fish.py; shell, spines, frill, horns and snout in reptiles.py.
 
 Sides: L / R are the TOY's (and the dog's own) left / right - the toy's left eye is on the viewer's RIGHT in a
 front photo. Colours: a name already in the spec, a common name (brown, cream, ...) or "#rrggbb"; new hex colours get
@@ -131,6 +132,7 @@ ROLE_RULES = [  # (role, substrings) - first match wins
     ("hind_leg", ("hind_leg", "hind_foot", "hind_paw", "back_leg", "leg", "foot", "feet", "paw")),
     ("wing", ("wing",)),                   # a bird's wings (birds.py); a beak has no role: `colour all` keeps it
     ("body", ("tube",)),        # a finger puppet's head-and-body tube takes the coat
+    ("fin", ("caudal", "dorsal", "pectoral")),   # a fish's fins (fish.py)
 ]
 TARGETS = {
     "ears": ["ear"], "ear": ["ear"], "inner_ears": ["inner_ear"], "head": ["head"], "body": ["body"],
@@ -1684,6 +1686,10 @@ OPS = {"colour": op_colour, "spot": _spot, "marking": op_marking, "ears": op_ear
        "shape": op_shape, "eyes": op_eyes, "nose": op_nose, "muzzle": op_muzzle}
 from .birds import OPS as _BIRD_OPS  # noqa: E402 - beak, bird (wings / tail / feet), crest, comb, wattle, tufts
 OPS.update(_BIRD_OPS)
+from .fish import OPS as _FISH_OPS  # noqa: E402 - fish (fins, round fish body, mouth, gills)
+OPS.update(_FISH_OPS)
+from .reptiles import OPS as _REPTILE_OPS  # noqa: E402 - shell, spines, frill, horns, snout
+OPS.update(_REPTILE_OPS)
 
 
 def apply_op(spec, op):

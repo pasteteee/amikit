@@ -742,3 +742,30 @@ the module doc.
   in the body colour, three bead toes.
 - Comb (lobed motif) and wattles go on a chicken; tufts = narrow flattened cones far out on the crown; eye discs =
   felt ovals 1.75 x the eye listed before the eyes (the eye goes through the felt).
+
+### Fish and reptiles (`amikit/fish.py`, `amikit/reptiles.py`)
+
+Same idea as the bird ops: plain pieces sized from the toy's face piece and body. Full key lists in the module docs.
+```json
+{"op": "fish", "tail": "fan" | "heart" | "veil" | "double" | "crescent" | "none", "dorsal": "sail" | "shark" | "long" | "none",
+               "fins": "small" | "long" | "none", "colour": C, "tip": C, "mouth": "o" | "smile" | "none", "gills": true}
+{"op": "shell", "colour": C, "scute": C, "rim": C, "flippers": true}
+{"op": "spines", "kind": "spikes" | "plates" | "sail" | "ridge" | "none", "colour": C, "count": 5}
+{"op": "frill", "colour": C}   {"op": "horns", "kind": "three" | "brow" | "nose"}   {"op": "snout", "kind": "croc" | "lizard", "teeth": true}
+```
+- Fish: ears, paws, legs, the animal's tail, a muzzle / bill and back spikes go. A toy with a separate head keeps
+  only the head, which becomes the root piece (`axis [0, -1, 0]`: worked from the crown, the face stays upright)
+  and the whole round fish. Fins have the role `fin` (ids `caudal`, `dorsal`, `pectoral`; never `tail_...`, which
+  would read as the tail role). Fans and the dorsal are `half_circle` motifs sewn by their straight edge, sewn high
+  enough up the back that the lower half stays off the floor; `heart` = a heart motif sewn by its point (two
+  lobes); `crescent` = two flattened cones in a V, the upper one longer; side fins = `leaf` motifs. Mouth `o` = a
+  small dark satin oval where the bill / nose was; `gills` = three stitched slits behind each eye.
+- Eyes on a frog's bumps count as on the piece the bumps are sewn to (`birds.face_host`); an op that removes the
+  bumps moves the eyes onto that piece.
+- Shell: a worn dome (`wear`, `pad` 2) on the back (a one-piece toy: on its upper back), a centre plate and a ring of
+  six plates as colour zones, a BLO rim round. Plates: flattened kites (front `[1, 0, 0]`: flat across the toy) in
+  two staggered rows down the back and onto the tail; spikes: small firm cones in one row; ridge: low bumps in two
+  rows in the body colour; sail: a half-circle motif with points. Spikes on the tail are separate entries along the
+  tail's top (a RUN entry only works for presets).
+- Croc snout: worked from the tip on a chain, wide and flattened (0.45), two dark satin nostrils; `teeth` = a white
+  zigzag stitch along each side. A nose horn goes on the snout when there is one.
