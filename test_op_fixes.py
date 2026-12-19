@@ -73,6 +73,17 @@ class TestTailsNosesCoat(unittest.TestCase):
             kept = [f for f in base["face"] if not str(f.get("id", "")).startswith("spot")]
             self.assertEqual(sorted(f.get("type") for f in face), sorted(f.get("type") for f in kept))
 
+    def test_clean_coat_keeps_the_ear_lining(self):
+        # a pig mini's ear lining is a zone on the ear, not an inner_ear piece: `colour all` (the Large White
+        # preset's first op) used to drop it with the markings
+        s = starter.make("pig", "mini", breed=None)["spec"]
+        ear = next(p for p in s["parts"] if custom.role_of(p["id"]) == "ear")
+        ear.setdefault("colours", []).append({"inner": True, "colour": "main", "from": 2, "width": 0.5})
+        ear["colours"].append({"rounds": [1, 2], "colour": "main", "id": "marking_tip"})
+        custom.apply_op(s, {"op": "colour", "target": "all", "colour": "grey"})
+        self.assertEqual([z.get("inner") for z in ear.get("colours", [])], [True] * len(ear.get("colours", [])))
+        self.assertTrue(ear.get("colours"))
+
 
 if __name__ == "__main__":
     unittest.main()
