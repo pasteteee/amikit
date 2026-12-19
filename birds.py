@@ -172,6 +172,16 @@ def _drop(spec, pid):
     spec["parts"] = [p for p in spec["parts"] if p["id"] != pid]
     spec["assembly"] = [e for e in spec.get("assembly", []) if e["part"] != pid]
     spec["face"] = [f for f in spec.get("face", []) if f.get("on") not in names]
+    # colour zones anchored on the piece (a spot patch on the muzzle is copied onto every piece it may reach)
+    for p in spec["parts"]:
+        if p.get("colours"):
+            keep = [z for z in p["colours"] if not (isinstance(z, dict) and (
+                (isinstance(z.get("patch"), dict) and z["patch"].get("on") in names) or z.get("on") in names))]
+            if len(keep) != len(p["colours"]):
+                if keep:
+                    p["colours"] = keep
+                else:
+                    p.pop("colours")
     for k in kids:
         if not any(e.get("on") not in names for e in _entries(spec, k)):
             _drop(spec, k)

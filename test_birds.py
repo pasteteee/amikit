@@ -122,6 +122,20 @@ class TestBeak(unittest.TestCase):
                          custom.PALETTE["orange"][0].lower())
 
 
+    def test_beak_drops_spots_anchored_on_the_old_muzzle(self):
+        # a spot patch on the muzzle is copied as a zone onto every piece, anchored "on": "muzzle"; the beak
+        # removes the muzzle, so those zones go too (they used to crash the build: parent 'muzzle' not placed)
+        spec = starter.make("duck", "chibi")["spec"]
+        custom.apply_op(spec, {"op": "spot", "on": "muzzle", "colour": "white"})
+        custom.apply_op(spec, {"op": "beak", "kind": "duck"})
+        for p in spec["parts"]:
+            for z in p.get("colours", []):
+                self.assertNotEqual((z.get("patch") or {}).get("on"), "muzzle", p["id"])
+        toy = Toy(spec)
+        toy.build(ku=3, kv=2)
+        self.assertTrue(_part(spec, "beak"))
+
+
 class TestHeadOps(unittest.TestCase):
     def test_crests(self):
         for kind in birds.CREST_KINDS:
