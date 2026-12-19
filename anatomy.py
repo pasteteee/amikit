@@ -1,0 +1,1236 @@
+"""Body parts any animal can have: hooves, manes, horns and antlers, hair and tufted tails, tail shapes, leg and
+body proportions. Every op rewrites the spec in the engine's own terms (rounds, colour zones, fringe items, parts
+and assembly entries), so the toy is still exactly what its written pattern makes and no new spec keys appear.
+
+Ops (customisation ops, registered into custom.OPS / edit.CUSTOM_OPS on import):
+
+    {"op": "hooves", "colour": C, "feathers": C, "cloven": bool, "size": 1.0}
+        every leg starts with a hoof: rounds in the hoof colour, a back-loop round that gives a flat sole with a
+        crisp edge, a slight flare; a paw's toe bulb and toe stitches go. `cloven` (cows, goats, sheep, pigs, deer;
+        default from the animal) embroiders the split at the front. `feathers` = Clydesdale / Shire hair over the
+        hoof (brushed strands round the fetlock).
+    {"op": "mane", "colour": C, "length": 1.0, "curl": 0, "forelock": true, "neck": true}
+    {"op": "horns", "kind": "goat" | "cow" | "longhorn" | "ram" | "nubs", "colour": C, "size": 1.0}
+    {"op": "tail_fringe", "colour": C, "length": 1.0, "curl": 15}
+        a yarn-strand tail (horse, Lionhead pom) in place of a crocheted tail.
+
+The op names and arguments of hooves / mane / horns / tail_fringe are the ones farm.py introduced (farm breed
+presets use them); farm.py imports them from here.
+"""
+from __future__ import annotations
+
+import re
+
+from . import custom
+from .custom import _entries, _part, colour_name, roles, surface_place
+from .rounds import counts
+
+
+# ------------------------------------------------------------------------------------------------ helpers
+def _names(spec):
+    return {e.get("name", e["part"]): e["part"] for e in spec.get("assembly", [])}
+
+
+def face_host(spec) -> str:
+    """The piece that carries the face: what the eyes (else the ears) are sewn on."""
+    named = _names(spec)
+    for f in spec.get("face", []):
+        if f.get("type") in ("safety_eye", "eye", "felt") and f.get("on"):
+            on = named.get(f["on"], f["on"])
+            if on in {p["id"] for p in spec["parts"]}:
+                if custom.role_of(on) in ("head", "body"):
+                    return on
+                for e in spec.get("assembly", []):
+                    if e["part"] == on and e.get("on"):
+                        return named.get(e["on"], e["on"])
+                return on
+    rs = roles(spec)
+    if rs.get("ear"):
+        for e in _entries(spec, rs["ear"][0]):
+            if e.get("on"):
+                return named.get(e["on"], e["on"])
+    return (rs.get("head") or rs.get("body") or [spec["parts"][0]["id"]])[0]
+
+
+def body_of(spec) -> str | None:
+    b = [p for p in roles(spec).get("body", []) if not p.startswith("baby")]
+    return b[0] if b else None
+
+
+def n_rounds(spec, pid) -> int:
+    p = _part(spec, pid)
+    return len(counts(p["rounds"])) if "rounds" in p else 20
+
+
+def _max(spec, pid) -> int:
+    p = _part(spec, pid)
+    return max(counts(p["rounds"])) if "rounds" in p else 36
+
+
+def _place(spec, pid, where):
+    at = surface_place(spec, pid, where)
+    return float(at["round"]), float(at["az"])
+
+
+def _mm(spec) -> float:
+    return float(spec.get("yarn", {}).get("round_mm", 3.6))
+
+
+def _remove_part(spec, pid):
+    from .edit import apply
+    new, _ = apply(spec, [{"op": "remove", "path": f"parts.{pid}"}], validate=False)
+    spec.clear()
+    spec.update(new)
+
+
+def _order_assembly(spec):
+    """Parents before children (stable): entries whose parent is placed later move after it."""
+    todo = list(spec.get("assembly", []))
+    placed, out = set(), []
+    while todo:
+        rest = []
+        for e in todo:
+            if not e.get("on") or e["on"] in placed:
+                out.append(e)
+                placed.add(e.get("name", e["part"]))
+                placed.add(e["part"])
+            else:
+                rest.append(e)
+        if len(rest) == len(todo):          # an unknown parent: leave the rest as it was (the build reports it)
+            out += rest
+            break
+        todo = rest
+    spec["assembly"] = out
+
+
+def _add_part(spec, part, entry):
+    if part["id"] in {p["id"] for p in spec["parts"]}:
+        _remove_part(spec, part["id"])
+    spec["parts"].append(part)
+    spec.setdefault("assembly", []).append(entry)
+
+
+# brushed-out yarn (a fan of soft fibres; the pattern says to brush the strands) per kind of fringe, by id prefix
+BRUSHED = {"mane": 0.7, "forelock": 0.7, "coat_": 0.85, "knot_": 0.8, "wool": 0.65, "beard": 0.6, "tail": 0.6,
+           "feather": 0.8}
+
+
+def _fringe(spec, on, points, *, count, length_mm, colour, droop, curl=0, spread=0.3, thick=None, seed=1, fid,
+            brushed=None):
+    spec["face"] = [f for f in spec.get("face", []) if f.get("id") != fid]
+    item = {"type": "fringe", "on": on, "points": [[round(r, 2), round(a, 1)] for r, a in points],
+            "count": int(count), "length_mm": round(length_mm, 1), "colours": [colour], "droop": droop,
+            "curl": curl, "spread": spread, "seed": seed, "id": fid}
+    if thick:
+        item["thickness_mm"] = thick
+    if brushed is None:
+        brushed = next((v for k, v in BRUSHED.items() if fid.startswith(k)), 0)
+    if brushed:
+        item["brushed"] = brushed
+    spec["face"].append(item)
+
+
+def _crown_at_start(spec, host) -> bool:
+    r_top, _ = _place(spec, host, "top")
+    return r_top < 0.5 * n_rounds(spec, host)
+
+
+def _size_k(spec, host) -> float:
+    """Feature scale: 1.0 on a 60-st chibi head in DK."""
+    return (_max(spec, host) / 60.0) * (_mm(spec) / 3.6)
+
+
+def _ru_name(part, ru, en):
+    part["name_ru"], part["name_en"] = ru, en
+    return part
+
+
+def _words(spec) -> str:
+    st = spec.get("starter") or {}
+    return " ".join(str(x) for x in (spec.get("subject"), spec.get("name"), spec.get("title"), st.get("species"),
+                                     st.get("breed")) if x).lower().replace("_", " ")
+
+
+def _is_dark(spec, cname) -> bool:
+    hx = PALETTE_HEX.get(cname) or spec.get("colours", {}).get(cname)
+    if isinstance(hx, dict):
+        hx = hx.get("hex")
+    if not (isinstance(hx, str) and hx.startswith("#")):
+        return cname in ("black", "charcoal", "chocolate", "dark")
+    return custom._lab(hx)[0] < 38
+
+
+PALETTE_HEX = {k: v[0] for k, v in custom.PALETTE.items()}
+
+
+def _steps(c, blo=()):
+    """Counts (round 1 = a magic ring) -> steps; runs of equal rounds become "even k"; `blo` = round indices
+    (from 0) worked in back loops only."""
+    out, i = [f"mr {c[0]}"], 1
+    while i < len(c):
+        if i in blo:
+            out.append(f"blo {c[i]}")
+            i += 1
+        elif c[i] == c[i - 1]:
+            k = 1
+            while i + k < len(c) and c[i + k] == c[i] and (i + k) not in blo:
+                k += 1
+            out.append(f"even {k}")
+            i += k
+        else:
+            out.append(str(c[i]))
+            i += 1
+    assert counts(out) == list(c), (out, c)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ manes, horns, hair tails
+def _neck(spec):
+    return "neck" if "neck" in {p["id"] for p in spec["parts"]} else None
+
+
+def op_mane(spec, op):
+    """A mane. kind `horse` (default): a forelock and a crest of strands from the crown down the back of the neck,
+    falling to the sides; `upright` (Fjord, zebra, Przewalski, a hogged mane): a short stiff brush standing up
+    along the crest, no forelock; `lion`: a thick brushed ring framing the face, over the crown, the cheeks and
+    under the chin, with a ruff on the chest."""
+    kind = op.get("kind", "upright" if op.get("upright") else "horse")
+    if kind not in ("horse", "upright", "lion"):
+        raise ValueError(f"mane kind: horse, upright, lion (got {kind!r})")
+    host = face_host(spec)
+    c = colour_name(spec, op.get("colour", "brown"))
+    N = n_rounds(spec, host)
+    k = _size_k(spec, host) * float(op.get("length", 1.0))
+    thick = 3.6 * min(1.3, max(0.7, k))
+    rt, _ = _place(spec, host, "top")
+    rf, _ = _place(spec, host, "forehead")
+    rn, _ = _place(spec, host, "nape")
+    curl = float(op.get("curl", 0))
+    down = 1 if rt < N / 2 else -1
+    for fid in ("forelock", "mane", "mane_neck", "mane_ruff"):
+        spec["face"] = [f for f in spec.get("face", []) if f.get("id") != fid]
+    if kind == "lion":
+        _lion_mane(spec, host, c, k, rt, down, curl)
+        return
+    upright = kind == "upright"
+    # the crest: from the forehead over the crown to the nape along the midline
+    pts = []
+    r0 = rf - down * 0.5
+    r1 = rn + down * 2.5
+    steps = 6
+    for i in range(steps + 1):
+        t = i / steps
+        if t < 0.5:
+            pts.append((r0 + (rt - r0) * (t / 0.5), 0.0))
+        else:
+            pts.append((rt + (r1 - rt) * ((t - 0.5) / 0.5), 180.0))
+    # forehead -> crown at az 0, crown -> nape at az 180 (two lines: a line cannot jump the pole)
+    if not upright and op.get("forelock", True) is not False:
+        _fringe(spec, host, [p for p in pts if p[1] == 0.0] + [(rt, 0.0)], count=int(10 * k + 4),
+                length_mm=12 * k, colour=c, droop=0.75, curl=curl, spread=0.2, thick=thick, seed=3, fid="forelock")
+    head_pts = [(rt, 180.0)] + [p for p in pts if p[1] == 180.0]
+    if upright:
+        # a hogged / upright mane: short strands brushed straight up from the crest (no gravity)
+        _fringe(spec, host, head_pts, count=int(30 * k + 8), length_mm=11 * k, colour=c, droop=0.0, curl=0,
+                spread=0.08, thick=thick * 1.15, seed=4, fid="mane", brushed=0.35)
+    else:
+        _fringe(spec, host, head_pts, count=int(34 * k + 8), length_mm=26 * k, colour=c, droop=0.95, curl=curl,
+                spread=0.15, thick=thick, seed=4, fid="mane")
+    if op.get("neck", True) is False:
+        return
+    neck = _neck(spec)
+    body = body_of(spec)
+    if neck:
+        # a standing toy: the crest runs down the back of the neck to the withers
+        nN = n_rounds(spec, neck)
+        line = [(1.3 + (nN - 2.0) * i / 6, 180.0) for i in range(7)]
+        if upright:
+            _fringe(spec, neck, line, count=int(34 * k + 8), length_mm=12 * k, colour=c, droop=0.0, curl=0,
+                    spread=0.08, thick=thick * 1.15, seed=5, fid="mane_neck", brushed=0.35)
+        else:
+            _fringe(spec, neck, line, count=int(40 * k + 10), length_mm=24 * k, colour=c, droop=0.9, curl=curl,
+                    spread=0.25, thick=thick, seed=5, fid="mane_neck")
+    elif body and body != host:
+        bN = n_rounds(spec, body)
+        rb, _ = _place(spec, body, "back")
+        top = bN - 1.0 if not _crown_at_start(spec, body) else 1.0
+        _fringe(spec, body, [(top, 180.0), ((top + rb) / 2, 180.0)], count=int(8 * k + 3),
+                length_mm=(12 if upright else 24) * k, colour=c, droop=0.0 if upright else 0.85, curl=curl,
+                spread=0.3, thick=thick, seed=5, fid="mane_neck", brushed=0.35 if upright else None)
+
+
+def _lion_mane(spec, host, c, k, rt, down, curl):
+    """A lion's mane: two brushed rings round the face (over the crown, down the cheeks, under the chin) and a
+    ruff on the chest. Strands stand out from the head (low droop), the face stays clear."""
+    rl, _ = _place(spec, host, "left")
+    rc, _ = _place(spec, host, "chin")
+    thick = 3.8 * min(1.3, max(0.7, k))
+    for i, (az, length, seed) in enumerate(((96.0, 20.0, 61), (128.0, 24.0, 62))):
+        # a line over the crown from one side to the other: crown -> cheek -> under the chin, both sides
+        r_low = rc + down * 0.5
+        line = [(rt + (r_low - rt) * t, az) for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        for sgn, side in ((1, "L"), (-1, "R")):
+            pts = [(r, sgn * a) for r, a in line]
+            _fringe(spec, host, pts, count=int(30 * k + 8), length_mm=length * k, colour=c, droop=0.25,
+                    curl=curl or 30, spread=0.55, thick=thick, seed=seed + (0 if side == "L" else 7),
+                    fid=f"mane_{'ring' if i == 0 else 'back'}_{side}", brushed=0.95)
+    # the crown tuft joining the two sides
+    _fringe(spec, host, [(rt + down * 0.6, 150.0), (rt + down * 0.6, 180.0), (rt + down * 0.6, 210.0)],
+            count=int(14 * k + 4), length_mm=20 * k, colour=c, droop=0.25, curl=curl or 30, spread=0.55,
+            thick=thick, seed=69, fid="mane", brushed=0.95)
+    body = body_of(spec)
+    neck = _neck(spec)
+    if neck:
+        nN = n_rounds(spec, neck)
+        _fringe(spec, neck, [(1.5 + (nN - 2.5) * t, a) for t in (0.0, 0.5, 1.0) for a in (150.0, 180.0, 210.0)],
+                count=int(30 * k + 8), length_mm=22 * k, colour=c, droop=0.4, curl=curl or 30, spread=0.55,
+                thick=thick, seed=70, fid="mane_neck", brushed=0.95)
+        _fringe(spec, neck, [(nN - 1.5, a) for a in (-40.0, 0.0, 40.0)], count=int(16 * k + 4), length_mm=18 * k,
+                colour=c, droop=0.5, curl=curl or 30, spread=0.55, thick=thick, seed=71, fid="mane_ruff",
+                brushed=0.95)
+    elif body and body != host:
+        bN = n_rounds(spec, body)
+        top = bN - 1.5 if not _crown_at_start(spec, body) else 1.5
+        _fringe(spec, body, [(top, a) for a in (-50.0, -15.0, 15.0, 50.0)], count=int(18 * k + 4),
+                length_mm=18 * k, colour=c, droop=0.55, curl=curl or 30, spread=0.55, thick=thick, seed=71,
+                fid="mane_ruff", brushed=0.95)
+
+
+def op_tail_fringe(spec, op):
+    """A yarn-strand tail (horse, Lionhead pom) in place of a crocheted tail."""
+    rs = roles(spec)
+    body = body_of(spec) or face_host(spec)
+    c = colour_name(spec, op.get("colour", "brown"))
+    at = None
+    for t in rs.get("tail", []):
+        es = _entries(spec, t)
+        if es and es[0].get("on") and isinstance(es[0].get("at", {}).get("round"), (int, float)):
+            at = (float(es[0]["at"]["round"]), float(es[0]["at"].get("az", 180)), _names(spec).get(es[0]["on"], es[0]["on"]))
+        _remove_part(spec, t)
+    if at is None:
+        r, a = _place(spec, body, "rump")
+        at = (r, a, body)
+    r, a, on = at
+    k = _size_k(spec, face_host(spec)) * float(op.get("length", 1.0))
+    _fringe(spec, on, [(r - 0.6, a), (r + 0.6, a)], count=int(10 * k + 4), length_mm=46 * k, colour=c,
+            droop=0.9, curl=float(op.get("curl", 15)), spread=0.12, thick=3.2 * min(1.3, max(0.7, k)), seed=7,
+            fid="tail_strands")
+
+
+
+HORN_KINDS = ("goat", "cow", "longhorn", "ram", "nubs", "spiral", "buffalo", "unicorn", "antlers", "reindeer",
+              "moose", "ossicones")
+
+
+def _horn_counts(L, base, tip=4):
+    """A horn worked from its tip (round 1) to the open base: a smooth taper (the curve of a real horn), never more
+    than +6 a round."""
+    L = max(3, int(L))
+    c = [tip]
+    for i in range(1, L):
+        want = tip + (base - tip) * (i / (L - 1)) ** 0.75
+        c.append(int(max(c[-1], min(c[-1] + 6, 2 * c[-1], round(want)))))
+    return c
+
+
+def _horn_steps(c, ribbed=False):
+    out = [f"mr {c[0]}"]
+    for i, n in enumerate(c[1:], start=1):
+        out.append(f"blo {n}" if ribbed and i % 2 == 0 else str(n))
+    assert counts(out) == list(c)
+    return out
+
+
+def _horns_mammal(spec, op):
+    """Horns or antlers on the head. kind:
+      goat (back-swept), cow (short, out and up), longhorn (wide, out to the sides, tips up), buffalo (a crescent
+      sweeping back), nubs (calves), ram (thick ribbed horns coiled round the ear), spiral (long corkscrew horns:
+      Jacob / Racka sheep, markhor, kudu), unicorn (one ribbed horn on the forehead), ossicones (giraffe: short
+      knobbed stalks), antlers (deer: a beam with tines), reindeer (long beams curving forward, more tines),
+      moose (a flat palm with points). `size` scales, `colour`, `tip` (tip colour; longhorns and buffalo get
+      dark tips unless `tip` is false)."""
+    host = face_host(spec)
+    kind = op.get("kind", "goat")
+    if kind not in HORN_KINDS:
+        raise ValueError(f"horns kind: {', '.join(HORN_KINDS)} (got {kind!r})")
+    default = {"antlers": "tan", "reindeer": "tan", "moose": "sand", "ossicones": None}.get(kind, "cream")
+    c = colour_name(spec, op.get("colour") or default or _part(spec, host).get("colour", "main"))
+    k = _size_k(spec, host) * float(op.get("size", 1.0))
+    rt, _ = _place(spec, host, "top")
+    rf, _ = _place(spec, host, "forehead")
+    rl, _ = _place(spec, host, "left")
+    down = 1 if rt < n_rounds(spec, host) / 2 else -1
+    for pid in [p["id"] for p in spec["parts"] if p["id"].startswith(("horn", "antler", "ossicone"))]:
+        if pid in {p["id"] for p in spec["parts"]}:
+            _remove_part(spec, pid)
+    r_h = rt + down * 0.35 * abs(rf - rt)
+    if kind in ("antlers", "reindeer", "moose"):
+        _antlers(spec, host, kind, c, k, rt, rl, down)
+        return
+    if kind == "ossicones":
+        L = max(4, int(round(6 * k)))
+        w = max(6, int(round(8 * k / 2)) * 2)
+        knob = max(w + 2, int(round(w * 1.5)))
+        cc = [6, knob, knob, w] + [w] * max(1, L - 4)
+        tipc = colour_name(spec, op.get("tip", "chocolate"))
+        part = {"id": "ossicone", "rounds": _steps([6, knob, knob, w] + [w] * max(1, L - 4)), "colour": c,
+                "colours": [{"rounds": [1, 3], "colour": tipc, "id": "knob"}], "end": "open", "stuff": "firm"}
+        _ru_name(part, "оссиконы", "ossicone")
+        _add_part(spec, part, {"part": "ossicone", "on": host, "at": {"round": round(r_h, 1), "az": 26},
+                               "dir": [0.28, 1, -0.2], "mirror": True})
+        return
+    y = spec.get("yarn", {})
+    kl = (_max(spec, host) * float(y.get("stitch_mm", 4.0)) / 3.14159 / float(y.get("round_mm", 3.6)) / 21.2
+          * float(op.get("size", 1.0)))                     # lengths in rounds follow the head's size in rounds
+    L = max(3, int(round({"goat": 8, "cow": 7, "longhorn": 24, "ram": 15, "nubs": 2, "spiral": 22, "buffalo": 15,
+                          "unicorn": 10}[kind] * kl)))
+    mx = max(6, int(round({"goat": 9, "cow": 11, "longhorn": 11, "ram": 16, "nubs": 9, "spiral": 9, "buffalo": 16,
+                           "unicorn": 11}[kind] * k)))
+    if kind == "nubs":
+        steps = ["mr 4"]
+        n = 4
+        while n < mx:
+            n = min(mx, n + 2)
+            steps.append(str(n))
+    else:
+        steps = _horn_steps(_horn_counts(L, mx, tip=4 if kind != "ram" else 5),
+                            ribbed=op.get("ribbed", kind in ("ram", "spiral", "unicorn")))
+    part = {"id": "horn", "rounds": steps, "colour": c, "end": "open", "stuff": "firm"}
+    N = len(counts(steps))
+    tip = op.get("tip", "chocolate" if kind in ("longhorn", "buffalo") and not _is_dark(spec, c) else None)
+    if tip:                                                  # darker tips (Texas Longhorn, Watusi, buffalo)
+        part["colours"] = [{"rounds": [1, max(2, int(round(N * 0.25)))], "colour": colour_name(spec, tip),
+                            "id": "horn_tip"}]
+    if kind == "goat":
+        part["bend"] = {"deg": 60, "at": max(2, round(N * 0.55)), "over": round(N * 0.5), "toward": [0, -0.2, -1]}
+        entry = {"part": "horn", "on": host, "at": {"round": round(r_h, 1), "az": 22}, "dir": [0.25, 1, -0.15],
+                 "mirror": True}
+    elif kind == "nubs":
+        entry = {"part": "horn", "on": host, "at": {"round": round(r_h, 1), "az": 24}, "dir": [0.3, 1, 0.1],
+                 "mirror": True}
+    elif kind == "cow":
+        part["bend"] = {"deg": 65, "at": max(2, round(N * 0.6)), "over": round(N * 0.5), "toward": [0, 1, 0.1]}
+        entry = {"part": "horn", "on": host, "at": {"round": round(r_h, 1), "az": 45},
+                 "dir": [1, 0.4, 0.05], "mirror": True}
+    elif kind == "longhorn":
+        part["bend"] = {"deg": 55, "at": max(3, round(N * 0.4)), "over": round(N * 0.35), "toward": [0, 1, 0.2]}
+        entry = {"part": "horn", "on": host, "at": {"round": round(r_h + down * 0.5, 1), "az": 52},
+                 "dir": [1, 0.08, 0.0], "mirror": True}
+    elif kind == "buffalo":
+        part["bend"] = {"deg": 110, "at": max(3, round(N * 0.75)), "over": round(N * 0.7), "toward": [0, 0.35, -1]}
+        entry = {"part": "horn", "on": host, "at": {"round": round(r_h + down * 0.5, 1), "az": 50},
+                 "dir": [1, 0.15, 0.1], "mirror": True}
+    elif kind == "ram":
+        # thick ribbed horns that grow back from the crown and coil down and forward round the ear
+        part["bend"] = {"deg": 380, "at": N - 1.5, "over": N - 2.5, "toward": [0, -1, 0.35], "coil": 2.0,
+                        "pitch_mm": round(5.5 * k, 1)}
+        entry = {"part": "horn", "on": host, "at": {"round": round(rt + down * 0.55 * abs(rl - rt), 1), "az": 72},
+                 "dir": [0.85, 0.55, -0.35], "mirror": True}
+    elif kind == "spiral":
+        # long corkscrew horns standing up and out (Jacob, Racka, markhor)
+        part["bend"] = {"deg": 330, "at": N - 2.5, "over": N - 3, "toward": [1, 0, 0], "coil": 1.05,
+                        "pitch_mm": round(26 * k, 1)}
+        entry = {"part": "horn", "on": host, "at": {"round": round(rt + down * 0.4 * abs(rl - rt), 1), "az": 50},
+                 "dir": [0.6, 1, -0.2], "mirror": True}
+    else:  # unicorn: one horn on the forehead
+        part["colours"] = [{"rounds": [1, N], "colour": c, "id": "horn"}]
+        entry = {"part": "horn", "on": host, "at": {"round": round(rt + down * 0.6 * abs(rf - rt), 1), "az": 0},
+                 "dir": [0, 1, 0.5]}
+    _ru_name(part, "рожки" if kind not in ("unicorn",) else "рог", "horn")
+    _add_part(spec, part, entry)
+
+
+def _antlers(spec, host, kind, c, k, rt, rl, down):
+    """Antlers: a main beam (a thin firm tube) with tines sewn on along it; moose: a flat palm with points."""
+    r_h = rt + down * 0.3 * abs(rl - rt)
+    w = max(6, int(round(8 * k / 2)) * 2)
+    if kind == "moose":
+        beam = {"id": "antler", "rounds": _steps([6, w] + [w] * max(2, int(round(3 * k)))), "colour": c,
+                "end": "open", "stuff": "firm"}
+        _add_part(spec, _ru_name(beam, "рога", "antler"), {
+            "part": "antler", "on": host, "at": {"round": round(r_h, 1), "az": 55}, "dir": [1, 0.35, -0.1],
+            "mirror": True})
+        P = max(24, int(round(42 * k / 6)) * 6)
+        palm = {"id": "antler_palm", "rounds": ["mr 6", f"inc 6 to {P}", f"even {max(2, int(round(3 * k)))}",
+                                                  f"{P - 6}"],
+                "colour": c, "end": "open", "stuff": "light", "flatten": 0.85}
+        _add_part(spec, _ru_name(palm, "лопата рогов", "antler palm"), {
+            "part": "antler_palm", "on": "antler", "at": {"round": 1.5, "az": 0}, "dir": [0.7, 0.8, -0.1],
+            "front": [0, 0.2, 1], "mirror": True})
+        tine = {"id": "antler_tine", "rounds": ["mr 6", f"even {max(2, int(round(3 * k)))}"], "colour": c,
+                "end": "open", "stuff": "firm"}
+        _add_part(spec, _ru_name(tine, "отросток рогов", "antler tine"), {
+            "part": "antler_tine", "on": "antler_palm", "at": {"round": 2.0, "az": 90}, "dir": [0.2, 1, 0.2],
+            "mirror": True})
+        return
+    L = max(6, int(round((16 if kind == "reindeer" else 12) * k)))
+    beam = {"id": "antler", "rounds": _steps([6] + [w] * (L - 1)), "colour": c, "end": "open", "stuff": "firm",
+            "bend": {"deg": 55 if kind == "reindeer" else 35, "at": round(0.55 * L, 1), "over": round(0.5 * L, 1),
+                     "toward": [0, 0.4, 1] if kind == "reindeer" else [0, 0.6, -1]}}
+    _add_part(spec, _ru_name(beam, "рога", "antler"), {
+        "part": "antler", "on": host, "at": {"round": round(r_h, 1), "az": 38},
+        "dir": [0.55, 1, -0.35] if kind == "reindeer" else [0.5, 1, -0.15], "mirror": True})
+    tl = max(2, int(round(4 * k)))
+    tine = {"id": "antler_tine", "rounds": ["mr 6", f"even {tl}"], "colour": c, "end": "open", "stuff": "firm"}
+    _ru_name(tine, "отросток рогов", "antler tine")
+    spec["parts"].append(tine)
+    spots = ((0.62, 0, [0.2, 0.8, 1]), (0.32, 20, [0.3, 1, 0.6])) if kind == "antlers" else (
+        (0.8, 0, [0.1, 0.4, 1]), (0.5, 10, [0.2, 1, 0.8]), (0.25, 30, [0.4, 1, 0.3]))
+    for i, (t, az, d) in enumerate(spots):
+        spec["assembly"].append({"part": "antler_tine", "name": f"antler_tine{i}", "on": "antler",
+                                 "at": {"round": round(t * L, 1), "az": az}, "dir": d, "mirror": True})
+
+
+# ------------------------------------------------------------------------------------------------ hooves
+HORSE_WORDS = ("horse", "pony", "donkey", "zebra", "mule", "foal", "unicorn")
+CLOVEN_WORDS = ("cow", "calf", "bull", "ox", "cattle", "goat", "sheep", "lamb", "ram", "pig", "piglet", "deer",
+                "fawn", "reindeer", "moose", "elk", "bison", "buffalo", "yak", "antelope", "gazelle", "giraffe",
+                "camel", "llama", "alpaca", "boar")
+
+
+def _cloven_default(spec) -> bool:
+    w = " " + _words(spec) + " "
+    if any(f" {k}" in w for k in HORSE_WORDS):
+        return False
+    return any(f" {k}" in w for k in CLOVEN_WORDS)
+
+
+def _legs(spec):
+    rs = roles(spec)
+    return [pid for pid in rs.get("front_leg", []) + rs.get("hind_leg", [])
+            if "rounds" in _part(spec, pid) and str(_part(spec, pid)["rounds"][0]).startswith("mr")]
+
+
+def hoof_counts(c, size=1.0):
+    """A leg's counts (round 1 = the tip of the foot) -> (new counts, index of the back-loop sole round, hoof
+    rounds). The paw (a wide toe bulb narrowing to the leg) becomes a hoof as wide as the leg plus a slight flare;
+    the leg above keeps its rounds; the piece keeps its length where the foot allows."""
+    n = len(c)
+    look = max(2, int(0.7 * n))
+    w = max(range(look), key=lambda i: (c[i], -i))
+    # a toe bulb: the count drops clearly after the widest round and the leg runs on above it
+    j = next((k for k in range(w + 1, n) if c[k] <= 0.85 * c[w]), None)
+    if j is not None and n - j >= 2:
+        s = c[j]
+        rest = c[j + 1:]
+        foot = j + 1
+    else:
+        s = c[w]
+        rest = c[w + 1:]
+        foot = w + 1
+    b = min(max(c[w], s), max(s, int(round(s * 1.18)))) if s >= 9 else s
+    g = [c[0]]
+    while g[-1] < b:
+        g.append(min(b, g[-1] + 6, 2 * g[-1]))
+    even = (0 if n <= 6 else 1 if n <= 10 else 2)
+    even = max(0, int(round(even * size)))
+    hoof = g + [b] + [b] * even + ([s] if b > s else [])
+    sole = len(g)
+    extra = len(hoof) - foot
+    rest = list(rest)
+    while extra > 0 and len(rest) > 1 and rest[0] == s:
+        rest.pop(0)
+        extra -= 1
+    h = len(g) + 1 + even                     # hoof colour rounds (the narrowing round is leg colour)
+    return hoof + rest, sole, h
+
+
+def op_hooves(spec, op):
+    """Hooves on every leg: hoof-coloured rounds with a flat back-loop sole and a slight flare (no toe bulb,
+    no toe stitches); `cloven` splits them at the front; `feathers` = Clydesdale hair round the fetlock."""
+    c_hoof = colour_name(spec, op.get("colour", "charcoal"))
+    legs = _legs(spec)
+    if not legs:
+        raise ValueError("this toy has no legs for hooves")
+    cloven = op.get("cloven")
+    cloven = _cloven_default(spec) if cloven is None else bool(cloven)
+    size = float(op.get("size", 1.0))
+    mm = _mm(spec)
+    for pid in legs:
+        p = _part(spec, pid)
+        done = (any(z.get("id") == "hoof" for z in p.get("colours", []))
+                and any(str(x).startswith("blo") for x in p["rounds"][1:5]))
+        if done:            # already a hoof (the animal op made it; a breed preset adds feathers or a colour)
+            h = max(z["rounds"][1] for z in p["colours"] if z.get("id") == "hoof")
+        else:
+            old = counts(p["rounds"])
+            new, sole, h = hoof_counts(old, size)
+            p["rounds"] = _steps(new, blo={sole})
+            custom.remap_rounds(spec, pid, lambda r, a=len(old), b=len(new): max(1.0, r * b / a))
+        zones = [z for z in p.get("colours", []) if z.get("id") not in ("hoof",) and not z.get("pad")]
+        zones.append({"rounds": [1, h], "colour": c_hoof, "id": "hoof"})
+        p["colours"] = zones
+        # a hoof has no toes or paw pads
+        spec["face"] = [f for f in spec.get("face", []) if not (
+            f.get("on") == pid and (str(f.get("id", "")).startswith(("toe", "pad", "claw", "paw"))))]
+        spec["face"] = [f for f in spec["face"] if f.get("id") not in (f"cloven_{pid}", f"feather_{pid}")]
+        if cloven:
+            dark = _is_dark(spec, c_hoof)
+            line = colour_name(spec, "#1d1a19" if dark else "#5b4a3f")
+            spec["face"].append({"type": "stitch", "on": pid, "points": [[0.6, 0], [h + 0.3, 0]], "colour": line,
+                                 "thickness_mm": round(0.32 * mm, 2), "id": f"cloven_{pid}"})
+        if op.get("feathers"):
+            fc = colour_name(spec, op["feathers"])
+            r = h + 0.8
+            spec["face"].append({
+                "type": "fringe", "on": pid, "points": [[r, a] for a in (20, 80, 140, 200, 260, 320, 380)],
+                "count": 16, "length_mm": round(2.6 * mm * size, 1), "colours": [fc], "droop": 0.85, "curl": 0,
+                "spread": 0.45, "seed": 11, "brushed": 0.9, "id": f"feather_{pid}"})
+
+
+# ------------------------------------------------------------------------------------------------ standing body
+# Proportions of a standing four-legged toy, per animal: body length and leg length as multiples of the body's
+# diameter, leg width as a share of the body's stitches, neck length (x body diameter) and its angle above the
+# horizontal, body girth factor, and how the feet are made (hoof / paw).
+STANCES = {
+    "horse":     dict(body=1.75, legs=1.05, leg_w=0.30, neck=1.0, neck_deg=56, girth=1.0, feet="hoof", neck_w=0.6),
+    "pony":      dict(body=1.55, legs=0.72, leg_w=0.33, neck=0.8, neck_deg=54, girth=1.05, feet="hoof", neck_w=0.62),
+    "donkey":    dict(body=1.6, legs=0.8, leg_w=0.31, neck=0.6, neck_deg=48, girth=1.0, feet="hoof"),
+    "zebra":     dict(body=1.7, legs=0.95, leg_w=0.30, neck=0.75, neck_deg=55, girth=1.0, feet="hoof"),
+    "cow":       dict(body=1.55, legs=0.6, leg_w=0.34, neck=0.4, neck_deg=30, girth=1.0, feet="hoof", neck_w=0.62),
+    "bull":      dict(body=1.6, legs=0.6, leg_w=0.36, neck=0.32, neck_deg=25, girth=1.2, feet="hoof"),
+    "sheep":     dict(body=1.4, legs=0.55, leg_w=0.27, neck=0.3, neck_deg=40, girth=1.05, feet="hoof"),
+    "goat":      dict(body=1.45, legs=0.78, leg_w=0.26, neck=0.45, neck_deg=55, girth=0.95, feet="hoof"),
+    "pig":       dict(body=1.5, legs=0.4, leg_w=0.30, neck=0.0, neck_deg=20, girth=1.1, feet="hoof"),
+    "deer":      dict(body=1.5, legs=1.15, leg_w=0.24, neck=0.75, neck_deg=62, girth=0.9, feet="hoof"),
+    "giraffe":   dict(body=1.35, legs=1.45, leg_w=0.24, neck=2.0, neck_deg=72, girth=0.95, feet="hoof"),
+    "llama":     dict(body=1.4, legs=1.1, leg_w=0.27, neck=1.35, neck_deg=82, girth=0.95, feet="hoof"),
+    "camel":     dict(body=1.55, legs=1.25, leg_w=0.26, neck=1.0, neck_deg=38, girth=1.0, feet="paw"),
+    "dog":       dict(body=1.5, legs=0.7, leg_w=0.30, neck=0.35, neck_deg=55, girth=1.0, feet="paw"),
+    "dachshund": dict(body=2.5, legs=0.3, leg_w=0.31, neck=0.35, neck_deg=48, girth=0.95, feet="paw"),
+    "corgi":     dict(body=2.0, legs=0.3, leg_w=0.32, neck=0.3, neck_deg=50, girth=1.0, feet="paw"),
+    "basset":    dict(body=2.1, legs=0.3, leg_w=0.34, neck=0.3, neck_deg=40, girth=1.05, feet="paw"),
+    "greyhound": dict(body=1.55, legs=1.2, leg_w=0.23, neck=0.65, neck_deg=55, girth=0.85, feet="paw"),
+    "cat":       dict(body=1.55, legs=0.72, leg_w=0.27, neck=0.3, neck_deg=50, girth=0.9, feet="paw"),
+    "fox":       dict(body=1.6, legs=0.7, leg_w=0.26, neck=0.35, neck_deg=50, girth=0.9, feet="paw"),
+    "lion":      dict(body=1.6, legs=0.78, leg_w=0.32, neck=0.3, neck_deg=45, girth=1.05, feet="paw"),
+    "elephant":  dict(body=1.4, legs=0.55, leg_w=0.38, neck=0.0, neck_deg=20, girth=1.15, feet="paw"),
+}
+LEG_WORDS = {"very_short": 0.45, "short": 0.7, "medium": 1.0, "long": 1.3, "very_long": 1.6}
+BODY_WORDS = {"short": 0.8, "medium": 1.0, "long": 1.3, "very_long": 1.6}
+BUILD_GIRTH = {"slender": 0.85, "athletic": 0.95, "square": 1.0, "compact": 1.05, "cobby": 1.1, "heavy": 1.15,
+               "barrel": 1.2, "lanky": 0.85}
+LIMB_ROLES = ("front_leg", "hind_leg", "haunch")
+
+
+def _factor(v, words, default=1.0):
+    if v is None:
+        return default
+    if isinstance(v, str):
+        if v not in words:
+            raise ValueError(f"one of {', '.join(words)} or a factor (got {v!r})")
+        return words[v]
+    return max(0.25, min(3.0, float(v)))
+
+
+def _six(x, lo=12):
+    return max(lo, int(round(x / 6.0)) * 6)
+
+
+def _even(x, lo=8):
+    return max(lo, int(round(x / 2.0)) * 2)
+
+
+def _tube(width, length_rounds, start=6, closed_tip=True):
+    """Counts of a closed-tip tube: magic ring, +6 a round to `width`, then even rounds to `length_rounds`."""
+    c = [start]
+    while c[-1] < width:
+        c.append(min(width, c[-1] + 6, 2 * c[-1]))
+    while len(c) < length_rounds:
+        c.append(width)
+    return c
+
+
+def _paw(width, length_rounds):
+    """A leg with a paw: a toe bulb a few stitches wider than the leg, then the leg (a short leg gets a small
+    bulb, so the paw does not read as a wheel)."""
+    bulb = width + max(2, int(round(width * (0.25 if length_rounds >= 9 else 0.15))))
+    c = [6]
+    while c[-1] < bulb:
+        c.append(min(bulb, c[-1] + 6, 2 * c[-1]))
+    c += [bulb] * (2 if length_rounds >= 9 else 1) + [width]
+    while len(c) < length_rounds:
+        c.append(width)
+    return c
+
+
+SPOT_IDS = ("spot", "patch", "mark", "blotch", "dapple")
+
+
+def _carry_spots(spec, body, spots, old_N, inc, even):
+    """Coat spots of the sitting body (Holstein, Appaloosa, Dalmatian) moved onto the standing body's flanks and
+    back, a little bigger for the longer body."""
+    if not spots:
+        return
+    lo, hi = inc + 1, inc + 1 + even
+    for f in spots:
+        a = float(f["at"].get("az", 0))
+        a = ((a + 180) % 360) - 180
+        r = float(f["at"].get("round", 1))
+        frac = min(1.0, max(0.0, r / max(1, old_N)))
+        side = 1 if a >= 0 else -1
+        if abs(a) < 15 or abs(a) > 165:                  # spots on the front or the back: alternate the sides
+            side = 1 if (len(f.get("id", "")) + int(r)) % 2 else -1
+        # around the sitting body (front .. back) becomes along the standing one (chest .. rump);
+        # up the sitting body (belly .. shoulders) becomes up the flank (low flank .. back)
+        f["on"] = body
+        f["at"] = {"round": round(lo + (hi - lo) * (1 - abs(a) / 180), 2), "az": round(side * (125 - 90 * frac), 1)}
+        for key in ("width_mm", "height_mm"):
+            if key in f:
+                f[key] = round(float(f[key]) * 1.6, 2)
+        spec["face"].append(f)
+
+
+def op_stance(spec, op):
+    """Stand the toy on four legs: a horizontal body (worked from the rump to the chest) of the animal's length and
+    girth, four legs of its leg length under it, a neck carrying the head, the tail on the rump. The head and
+    everything on it stay as they are; sitting limbs (arms, feet, haunches) and the old body's accessories go,
+    coat spots move onto the new body (other markings: apply them after the stance)."""
+    kind = op.get("kind", "dog")
+    if kind not in STANCES:
+        raise ValueError(f"stance kind: {', '.join(STANCES)} (got {kind!r})")
+    P = dict(STANCES[kind])
+    head = face_host(spec)
+    body = body_of(spec)
+    if not body or head == body or custom.role_of(head) != "head":
+        raise ValueError("a standing body needs a separate head and body")
+    yarn = spec.get("yarn", {})
+    smm, rmm = float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
+    H, B0 = _max(spec, head), _max(spec, body)
+    girth = P["girth"] * BUILD_GIRTH.get(op.get("build"), 1.0) * float(op.get("girth", 1.0))
+    B = _six(min(max(B0, 0.7 * H), 1.05 * H) * girth, 24)
+    D = B * smm / 3.14159                                    # body diameter, mm
+    body_len = P["body"] * _factor(op.get("body"), BODY_WORDS)
+    leg_len = P["legs"] * _factor(op.get("legs"), LEG_WORDS)
+    neck_len = P["neck"] * _factor(op.get("neck"), LEG_WORDS)
+    rs = roles(spec)
+    bp = _part(spec, body)
+    colour = bp.get("colour", "main")
+    old_legs = [pid for r in ("front_leg", "hind_leg") for pid in rs.get(r, []) if pid in {p["id"] for p in spec["parts"]}]
+    leg_colour = next((_part(spec, pid).get("colour") for pid in old_legs if _part(spec, pid).get("colour")), colour)
+    hoof = next((z.get("colour") for pid in old_legs for z in _part(spec, pid).get("colours", []) if z.get("id") == "hoof"),
+                None)
+    feathers = next((f["colours"][0] for f in spec.get("face", []) if str(f.get("id", "")).startswith("feather_")),
+                    None)
+    old_mane = next((f for f in spec.get("face", []) if f.get("id") == "mane"), None)
+    mane_kind = ("lion" if any(str(f.get("id", "")).startswith("mane_ring") for f in spec.get("face", [])) else
+                 "upright" if old_mane and not old_mane.get("droop") else "horse")
+    no_forelock = old_mane is not None and not any(f.get("id") == "forelock" for f in spec.get("face", []))
+    old_tail = next((f for f in spec.get("face", []) if f.get("id") == "tail_strands"), None)
+
+    # 1. drop the sitting limbs, the old body's accessories and markings; keep the head and the tail pieces
+    keep_on_body = {head} | set(rs.get("tail", []))
+    names = _names(spec)
+    for e in list(spec.get("assembly", [])):
+        if names.get(e.get("on"), e.get("on")) == body and e["part"] not in keep_on_body:
+            if e["part"] in {p["id"] for p in spec["parts"]}:
+                _remove_part(spec, e["part"])
+    for pid in [p["id"] for p in spec["parts"] if custom.role_of(p["id"]) in LIMB_ROLES]:
+        _remove_part(spec, pid)
+    old_N = n_rounds(spec, body)
+    spots = [dict(f) for f in spec.get("face", []) if names.get(f.get("on"), f.get("on")) == body
+             and f.get("type") == "satin" and isinstance(f.get("at"), dict) and str(f.get("id", "")).startswith(SPOT_IDS)]
+    spec["face"] = [f for f in spec.get("face", []) if names.get(f.get("on"), f.get("on")) != body]
+
+    # 2. the body, worked from the rump (round 1) to the chest
+    bp = _part(spec, body)                  # (removing parts rebuilt the spec: fetch it again)
+    # domed ends: the last third of the increases (and the first third of the decreases) every other round
+    B1 = _six(0.62 * B, 12)
+    rounds = ["mr 6", f"inc 6 to {B1}", f"inc 6 to {B} every 2"]
+    inc = len(counts(rounds)) - 1                             # rounds after the ring up to the full girth
+    even = max(2, int(round((body_len * D - 1.25 * inc * rmm) / rmm)))
+    rounds += [f"even {even}", f"dec 6 to {B1} every 2", "dec 6 to 6"]
+    bp.clear()
+    bp.update({"id": body, "rounds": rounds, "colour": colour, "stuff": "firm", "name_ru": "туловище",
+               "name_en": "body"})
+    N = len(counts(rounds))
+    root = next(e for e in spec["assembly"] if e["part"] == body)
+    for k in list(root):
+        if k not in ("part", "name"):
+            root.pop(k)
+    root["axis"] = [0, 0, 1]
+    r_hind = inc + 1 + max(1.0, 0.12 * even)
+    r_front = inc + 1 + even - max(1.0, 0.12 * even)
+
+    # 3. four legs under the body
+    Lw = _even(B * P["leg_w"] * min(1.15, max(0.85, 1.0 / girth ** 0.5)), 8)
+    L_rounds = max(4 if P["feet"] == "hoof" else 7, int(round(leg_len * D / rmm)))
+    if P["feet"] == "hoof":
+        c = _tube(Lw, L_rounds)
+    else:
+        c = _paw(Lw, L_rounds)
+    leg_steps = _steps(c)
+    az = 148 if girth >= 1.05 else 152
+    for pid, r, name_ru, name_en in (("front_leg", r_front, "передняя нога", "front leg"),
+                                     ("hind_leg", r_hind, "задняя нога", "hind leg")):
+        part = {"id": pid, "rounds": list(leg_steps), "colour": leg_colour, "end": "open", "stuff": "firm",
+                "name_ru": name_ru, "name_en": name_en}
+        _add_part(spec, part, {"part": pid, "on": body, "at": {"round": round(r * 2) / 2, "az": az},
+                               "dir": [0.1, -1, 0.0], "mirror": True})
+    if P["feet"] == "hoof" and op.get("hooves", True) is not False:
+        op_hooves(spec, {"colour": op.get("hooves") if isinstance(op.get("hooves"), str) else (hoof or "charcoal"),
+                         **({"feathers": feathers} if feathers else {}),
+                         **({"cloven": op["cloven"]} if "cloven" in op else {})})
+
+    # 4. the neck and the head on it
+    he = next(e for e in spec["assembly"] if e["part"] == head)
+    for k in list(he):
+        if k not in ("part", "name"):
+            he.pop(k)
+    a = 3.14159 * P["neck_deg"] / 180
+    import math
+    if neck_len > 0.05:
+        Nw = _six(P.get("neck_w", 0.55 if kind not in ("giraffe", "llama", "deer") else 0.45) * B, 12)
+        n_rounds_neck = max(3, int(round(neck_len * D / rmm)))
+        neck = {"id": "neck", "rounds": _steps(_tube(Nw, n_rounds_neck)), "colour": colour, "end": "open",
+                "stuff": "firm", "name_ru": "шея", "name_en": "neck"}
+        _add_part(spec, neck, {"part": "neck", "on": body, "at": {"round": round(N - 0.45 * inc - 1, 1), "az": 0},
+                               "dir": [0, round(math.sin(a), 3), round(math.cos(a), 3)]})
+        he.update({"on": "neck", "at": {"round": "start"}, "attach": "end",
+                   "dir": [0, 1, round(0.35 if kind not in ("giraffe", "llama") else 0.15, 2)],
+                   "sink": round(0.27 * H * smm / 3.14159, 1), "sink_dir": "axis"})
+    else:
+        he.update({"on": body, "at": {"round": "end"}, "attach": "end", "dir": [0, 0.75, 0.66],
+                   "sink": round(0.3 * H * smm / 3.14159, 1), "sink_dir": "axis"})
+
+    _order_assembly(spec)
+    _carry_spots(spec, body, spots, old_N, inc, even)
+
+    # 5. the tail on the rump
+    for t in roles(spec).get("tail", []):
+        for e in _entries(spec, t):
+            for k in list(e):
+                if k not in ("part", "name"):
+                    e.pop(k)
+            hang = P["feet"] == "hoof" and kind not in ("deer", "goat")      # cattle and horses: the tail hangs
+            e.update({"on": body, "at": {"round": round((0.45 if hang else 0.7) * inc + 1, 1), "az": 0},
+                      "dir": [0, -0.9, -0.45] if hang else [0, 0.45, -1]})
+    if old_tail:
+        op_tail_fringe(spec, {"colour": old_tail["colours"][0]})
+    if old_mane:
+        op_mane(spec, {"colour": old_mane["colours"][0], "kind": mane_kind,
+                       **({"forelock": False} if no_forelock else {})})
+    _order_assembly(spec)
+    spec.setdefault("starter", {})["stance"] = kind
+
+
+# ------------------------------------------------------------------------------------------------ tail shapes
+# New tail kinds (the existing ones - curled, straight, up, stub, long, and the cat kinds - stay in custom.op_tail):
+#   bushy      fox / Maine Coon / husky brush: a wide tapered stuffed tail, its tip rising; `tip` colour; fluffy
+#   tuft       cow / lion / donkey: a thin unstuffed tail ending in a brushed tassel (`tuft` colour)
+#   whip       greyhound / whippet / Siamese / rat: long, thin and tapering to a fine tip, hanging and lifting at the end
+#   corkscrew  pug / pig: a short tube rolled into a tight spiral on the rump
+#   docked     boxer / Dobermann / corgi: a short stub standing up
+#   spitz      Shiba / Akita / Pomeranian / Samoyed: a thick tail curled over the back, brushed
+# Any kind takes `fluffy` (true or 0..1): brushed strands along the tail (a plume); `tip` = the tip's colour.
+TAIL_KINDS = ("bushy", "tuft", "whip", "corkscrew", "docked", "spitz")
+
+
+def _tail_scale(spec):
+    """(body stitches, mm per stitch, mm per round) of the piece the tail is sewn on."""
+    yarn = spec.get("yarn", {})
+    host = body_of(spec) or face_host(spec)
+    return _max(spec, host), float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
+
+
+def _standing(spec) -> bool:
+    return bool((spec.get("starter") or {}).get("stance"))
+
+
+def _tail_fur(spec, pid, amount, colour=None, seed=31):
+    """Brushed strands along a tail: three lines from tip to base (a plume / a brushed brush); a tip colour zone
+    gets its own strands in that colour."""
+    p = _part(spec, pid)
+    n = len(counts(p["rounds"]))
+    c = colour or p.get("colour", "main")
+    tip = next((z for z in p.get("colours", []) if z.get("id") == "tail_tip"), None)
+    w = max(counts(p["rounds"]))
+    smm = float(spec.get("yarn", {}).get("stitch_mm", 4.0))
+    L = max(6.0, 0.42 * w * smm / 3.14159) * (0.6 + 0.6 * amount)
+    spec["face"] = [f for f in spec.get("face", []) if not str(f.get("id", "")).startswith(f"tail_fur_{pid}")]
+    r0 = 1.2
+    if tip:
+        t1 = float(tip["rounds"][1]) + 0.4
+        for i, az in enumerate((0.0, 120.0, 240.0)):
+            _fringe(spec, pid, [(1.0, az), (t1, az + 10)], count=int(max(4, 1.6 * t1) * (0.6 + 0.6 * amount)),
+                    length_mm=L, colour=tip["colour"], droop=0.15, curl=20, spread=0.6, thick=3.4,
+                    seed=seed + 7 + i, fid=f"tail_fur_{pid}_tip{i}", brushed=round(0.75 + 0.25 * amount, 2))
+        r0 = t1 + 0.6
+    for i, az in enumerate((0.0, 120.0, 240.0)):
+        pts = [(r0 + (n - 1.0 - r0) * t / 4, az + 20 * t) for t in range(5)]
+        _fringe(spec, pid, pts, count=int(max(6, 1.6 * (n - r0)) * (0.6 + 0.6 * amount)), length_mm=L, colour=c,
+                droop=0.15, curl=20, spread=0.6, thick=3.4, seed=seed + i, fid=f"tail_fur_{pid}_{i}",
+                brushed=round(0.75 + 0.25 * amount, 2))
+
+
+def _tail_piece_for_hair(spec):
+    """A horse-hair tail is only strands on the rump: give a standing toy a real tail piece in their place (a
+    donkey's or zebra's tassel tail). Returns the new piece id, or None when there is nothing to replace."""
+    body = body_of(spec)
+    hair = [f for f in spec.get("face", []) if f.get("id") == "tail_strands"]
+    if not body or not hair or not _standing(spec):
+        return None
+    c = counts(_part(spec, body)["rounds"])
+    inc = c.index(max(c))
+    spec["face"] = [f for f in spec.get("face", []) if f.get("id") != "tail_strands"]
+    _add_part(spec, {"id": "tail", "rounds": ["mr 6", "even 6"], "colour": _part(spec, body).get("colour", "main"),
+                     "end": "open", "name_ru": "хвост", "name_en": "tail"},
+              {"part": "tail", "on": body, "at": {"round": round(0.45 * inc + 1, 1), "az": 0},
+               "dir": [0, -0.9, -0.45]})
+    return "tail"
+
+
+def op_tail_shape(spec, op):
+    kind = op.get("kind")
+    pids = roles(spec).get("tail")
+    if not pids and _tail_piece_for_hair(spec):
+        pids = ["tail"]
+    if not pids:
+        raise ValueError("this toy has no tail")
+    B, smm, rmm = _tail_scale(spec)
+    D = B * smm / 3.14159
+    k = float(op.get("length", 1.0))
+    stand = _standing(spec)
+    for pid in pids:
+        p = _part(spec, pid)
+        colour = colour_name(spec, op["colour"]) if op.get("colour") else p.get("colour", "main")
+        keep = {key: p[key] for key in ("id", "name_ru", "name_en") if key in p}
+        p.clear()
+        p.update(keep)
+        p.update({"colour": colour, "end": "open"})
+        entry = (_entries(spec, pid) or [None])[0]
+        spec["face"] = [f for f in spec.get("face", []) if not (f.get("on") == pid or
+                                                                 str(f.get("id", "")).startswith(f"tail_fur_{pid}"))]
+        if kind == "bushy":
+            wm = _even((0.6 if B <= 44 else 0.5) * B, 12)
+            wb = _even(0.34 * B, 8)
+            c = [6]
+            while c[-1] < wm:
+                c.append(min(wm, c[-1] + 4))
+            c += [wm] * max(1, int(round(3 * k)))
+            while c[-1] > wb:
+                c.append(max(wb, c[-1] - 2))
+            p.update({"rounds": _steps(c), "stuff": "medium"})
+            n = len(c)
+            p["bend"] = {"deg": 55, "at": round(0.55 * n, 1), "over": round(0.5 * n, 1), "toward": [0, 1, 0]}
+            d = [0, 0.15, -1] if stand else [0, 0.35, -1]
+            fluffy = op.get("fluffy", 0.8)
+        elif kind == "tuft":
+            w = 8 if B >= 48 else 6
+            L = max(6, int(round(0.95 * D * k / rmm)))
+            p.update({"rounds": _steps([6] + [w] * L) if w > 6 else ["mr 6", f"even {L}"], "stuff": "none"})
+            n = L + 1
+            if stand:
+                d = [0, -0.92, -0.38]
+            else:
+                d = [0.3, -0.25, -1]
+                p["bend"] = {"deg": 50, "at": round(0.6 * n, 1), "over": round(0.4 * n, 1), "toward": [0.4, -1, 0]}
+            tc = colour_name(spec, op.get("tuft") or op.get("tip") or ("black" if _is_dark(spec, colour) else colour))
+            _fringe(spec, pid, [(1.0, 0.0), (1.0, 120.0), (1.0, 240.0)], count=16, length_mm=round(0.38 * D, 1),
+                    colour=tc, droop=0.9, curl=10, spread=0.35, thick=3.4, seed=17, fid=f"tail_tuft_{pid}",
+                    brushed=0.9)
+            fluffy = op.get("fluffy", 0)
+        elif kind == "whip":
+            wb = _even(0.22 * B, 8)
+            L = max(10, int(round(1.25 * D * k / rmm)))
+            c = [4]
+            while c[-1] < wb:
+                c += [c[-1] + 2, c[-1] + 2]
+            c = c[:max(2, int(0.75 * L))]
+            c = c + [wb] * max(1, L - len(c))
+            p["rounds"] = [f"mr 4"] + _steps(c)[1:] if c[0] == 4 else _steps(c)
+            p["stuff"] = "light"
+            n = len(c)
+            if stand:
+                d = [0, -0.75, -0.66]
+                p["bend"] = {"deg": 70, "at": round(0.35 * n, 1), "over": round(0.35 * n, 1), "toward": [0, 1, -0.3]}
+            else:
+                d = [0.35, -0.3, -1]
+                p["bend"] = {"deg": 80, "at": round(0.55 * n, 1), "over": round(0.5 * n, 1), "toward": [1, 0, 0.4]}
+            fluffy = op.get("fluffy", 0)
+        elif kind == "corkscrew":
+            w = _even(0.22 * B, 8)
+            L = max(8, int(round(0.7 * D * k / rmm)))
+            p.update({"rounds": _steps([6] + [w] * L), "stuff": "light"})
+            n = L + 1
+            p["bend"] = {"deg": 420, "at": round(0.85 * n, 1), "over": round(0.8 * n, 1), "toward": [0, 1, 0.3],
+                         "coil": 2.5}
+            d = [0, 0.55, -1]
+            fluffy = op.get("fluffy", 0)
+        elif kind == "docked":
+            w = _even(0.24 * B, 8)
+            p.update({"rounds": _steps([6, w, w, w]), "stuff": "light"})
+            d = [0, 0.85, -0.5]
+            fluffy = op.get("fluffy", 0)
+        elif kind == "spitz":
+            wm = _even(0.42 * B, 10)
+            c = [6]
+            while c[-1] < wm:
+                c.append(min(wm, c[-1] + 4))
+            L = max(len(c) + 4, int(round(1.05 * D * k / rmm)))
+            c += [wm] * (L - len(c))
+            p.update({"rounds": _steps(c), "stuff": "medium"})
+            n = len(c)
+            p["bend"] = {"deg": 240, "at": round(0.8 * n, 1), "over": round(0.75 * n, 1), "toward": [0, 1, 0.8]}
+            d = [0, 1, -0.35] if not stand else [0, 1, -0.2]
+            fluffy = op.get("fluffy", 0.9)
+        else:
+            raise ValueError(f"tail kind: {', '.join(TAIL_KINDS)} (got {kind!r})")
+        if op.get("tip") and kind != "tuft":
+            n = len(counts(p["rounds"]))
+            p["colours"] = [{"rounds": [1, max(1, int(round(0.22 * n)))], "colour": colour_name(spec, op["tip"]),
+                             "id": "tail_tip"}]
+        if entry is not None:
+            for key in ("dir", "bend_toward", "seam", "seam_line", "pinch", "front", "avoid", "roll"):
+                entry.pop(key, None)
+            entry["dir"] = d
+        if fluffy:
+            _tail_fur(spec, pid, 0.8 if fluffy is True else float(fluffy),
+                      colour=colour_name(spec, op["fur"]) if op.get("fur") else None)
+
+
+_BASE_TAIL = None
+
+
+def _tail_dispatch(spec, op):
+    """custom.OPS["tail"]: the new kinds here, every other kind in the engine's op_tail; `fluffy` on any kind."""
+    if op.get("kind") in TAIL_KINDS:
+        return op_tail_shape(spec, op)
+    extra = {k: op[k] for k in ("fluffy", "fur", "tip") if k in op}
+    base = {k: v for k, v in op.items() if k not in extra}
+    _BASE_TAIL(spec, base)
+    if extra.get("fluffy"):
+        for pid in roles(spec).get("tail", []):
+            if "rounds" in _part(spec, pid):
+                f = extra["fluffy"]
+                _tail_fur(spec, pid, 0.8 if f is True else float(f),
+                          colour=colour_name(spec, extra["fur"]) if extra.get("fur") else None)
+    if extra.get("tip"):
+        for pid in roles(spec).get("tail", []):
+            p = _part(spec, pid)
+            if "rounds" in p:
+                n = len(counts(p["rounds"]))
+                p["colours"] = [z for z in p.get("colours", []) if z.get("id") != "tail_tip"] + [
+                    {"rounds": [1, max(1, int(round(0.22 * n)))], "colour": colour_name(spec, extra["tip"]),
+                     "id": "tail_tip"}]
+
+
+# ------------------------------------------------------------------------------------------------ trunk, tusks, spines
+def op_trunk(spec, op):
+    """An elephant's trunk in place of the muzzle: a tube tapering from the face to a narrow tip whose end curls
+    up (`curl` up | down | straight), two nostrils at the tip, a small smile under it. `length` scales."""
+    host = face_host(spec)
+    rs = roles(spec)
+    muz = next(iter(rs.get("muzzle", [])), None)
+    H = _max(spec, host)
+    yarn = spec.get("yarn", {})
+    smm, rmm = float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
+    Dh = H * smm / 3.14159
+    L = max(8, int(round(0.95 * Dh * float(op.get("length", 1.0)) / rmm)))
+    base = _even(0.34 * H, 14)
+    tip = 8 if base < 24 else 10
+    c = [tip, tip, tip]
+    while len(c) < L:
+        t = len(c) / (L - 1)
+        c.append(int(max(c[-1], min(c[-1] + 3, round(tip + (base - tip) * t ** 1.6)))))
+    c[-1] = max(c[-1], base)
+    colour = colour_name(spec, op["colour"]) if op.get("colour") else _part(spec, host).get("colour", "main")
+    at = {"round": 0.6 * n_rounds(spec, host), "az": 0}
+    if muz:
+        es = _entries(spec, muz)
+        if es and isinstance(es[0].get("at", {}).get("round"), (int, float)):
+            at = dict(es[0]["at"])
+        _remove_part(spec, muz)
+    part = _ru_name({"id": "trunk", "rounds": _fix_steps(c), "colour": colour, "end": "open", "stuff": "medium"},
+                    "хобот", "trunk")
+    n = len(c)
+    curl = op.get("curl", "up")
+    if curl != "straight":
+        part["bend"] = {"deg": 75 if curl == "up" else 45, "at": round(0.5 * n, 1), "over": round(0.45 * n, 1),
+                        "toward": [0, 1, 0.4] if curl == "up" else [0, -1, -0.2]}
+    _add_part(spec, part, {"part": "trunk", "on": host, "at": {"round": round(float(at["round"]), 1), "az": 0},
+                           "dir": [0, -0.55, 1]})
+    dark = colour_name(spec, "#3a302c")
+    spec["face"] = [f for f in spec.get("face", []) if f.get("id") not in ("trunk_nostril", "trunk_smile")]
+    spec["face"].append({"type": "satin", "on": "trunk", "at": {"round": 1.0, "az": 28}, "width_mm": 2.6,
+                         "height_mm": 3.4, "shape": "oval", "colour": dark, "mirror": True, "id": "trunk_nostril"})
+
+
+def _fix_steps(c):
+    """Counts starting at a magic ring of c[0] -> steps, the second round in front loops (a rim at the tip)."""
+    out = _steps(c)
+    if len(c) > 1 and c[1] == c[0]:
+        # "mr 8", "even k" -> "mr 8", "flo 8", "even k-1"
+        m = re.fullmatch(r"even (\d+)", out[1])
+        k = int(m.group(1)) if m else 1
+        out = [out[0], f"flo {c[0]}"] + ([f"even {k - 1}"] if k > 1 else []) + out[2:]
+    assert counts(out) == list(c)
+    return out
+
+
+def op_tusks(spec, op):
+    """Tusks (elephant, walrus, boar, mammoth): short white cones beside the trunk or snout, curving up."""
+    host = face_host(spec)
+    k = _size_k(spec, host) * float(op.get("size", 1.0))
+    c = colour_name(spec, op.get("colour", "white"))
+    anchor = next((pid for pid in ("trunk",) if pid in {p["id"] for p in spec["parts"]}), None) or \
+        next(iter(roles(spec).get("muzzle", [])), None)
+    for pid in [p["id"] for p in spec["parts"] if p["id"].startswith("tusk")]:
+        _remove_part(spec, pid)
+    L = max(4, int(round(7 * k)))
+    part = _ru_name({"id": "tusk", "rounds": _horn_steps(_horn_counts(L, max(6, int(round(8 * k))), tip=4)),
+                     "colour": c, "end": "open", "stuff": "firm"}, "бивни", "tusk")
+    N = len(counts(part["rounds"]))
+    part["bend"] = {"deg": 50, "at": round(0.6 * N, 1), "over": round(0.5 * N, 1), "toward": [0, 1, 0.2]}
+    if anchor:
+        nN = n_rounds(spec, anchor)
+        entry = {"part": "tusk", "on": anchor, "at": {"round": round(nN - 1.5, 1), "az": 125},
+                 "dir": [0.35, -0.6, 0.75], "mirror": True}
+    else:
+        r, _ = _place(spec, host, "chin")
+        entry = {"part": "tusk", "on": host, "at": {"round": round(r, 1), "az": 30}, "dir": [0.3, -0.5, 0.8],
+                 "mirror": True}
+    _add_part(spec, part, entry)
+
+
+def _spines_quills(spec, op):
+    """Hedgehog / porcupine spines: rows of stiff short strands (plied, not brushed) standing out over the back of
+    the head and the whole back; the face and the belly stay smooth. `length` scales, `colour`, `mix` (pale tips)."""
+    host = face_host(spec)
+    c = colour_name(spec, op.get("colour", "brown"))
+    k = _size_k(spec, host) * float(op.get("length", 1.0))
+    thick = 3.6 * min(1.3, max(0.7, k))
+    spec["face"] = [f for f in spec.get("face", []) if not str(f.get("id", "")).startswith("spines_")]
+    N = n_rounds(spec, host)
+    rt, _ = _place(spec, host, "top")
+    rf, _ = _place(spec, host, "forehead")
+    rn, _ = _place(spec, host, "nape")
+    down = 1 if rt < N / 2 else -1
+    body = body_of(spec)
+    one_piece = host == body or not body
+    kb = k if one_piece else (_max(spec, body) / 60.0) * (_mm(spec) / 3.6) * float(op.get("length", 1.0))
+    k = max(k, 0.85 * kb)                                   # a small head on a big body: spines match the body
+    # head: from just behind the forehead over the crown to the nape, sides behind the ears
+    rows = [rf - down * 0.3, rt, rt + down * 0.35 * abs(rn - rt), rt + down * 0.7 * abs(rn - rt), rn + down * 1.0]
+    if one_piece:
+        rows = [rt + down * f * (N - 2) for f in (0.05, 0.2, 0.35, 0.5, 0.65, 0.8)]
+    mix = colour_name(spec, op["mix"]) if op.get("mix") else None
+    # rows close together, each row's points offset from the last, so the strands cover the back as one coat
+    n = len(rows)
+    dense = []
+    for i in range(n - 1):
+        dense += [rows[i], rows[i] + 0.5 * (rows[i + 1] - rows[i])]
+    dense.append(rows[-1])
+    for i, r in enumerate(dense):
+        f = i / max(1, len(dense) - 1)
+        span = (45 + 90 * f) if not one_piece else (70 + 40 * f)
+        m = 5 if span < 80 else 7
+        off = (span / (m - 1)) * 0.5 * (i % 2)
+        azs = [180 - span + j * 2 * span / (m - 1) + off for j in range(m)]
+        if i == 0 and not one_piece:
+            azs = [-35, -12, 12, 35]
+        _fringe(spec, host, [(r, a) for a in azs], count=int((26 + 40 * f) * k + 10), length_mm=12 * k,
+                colour=c, droop=0.2, curl=0, spread=0.3, thick=thick, seed=80 + i, fid=f"spines_h{i}", brushed=0.15)
+        if mix:
+            spec["face"][-1]["colours"] = [c, c, mix]
+    if not one_piece and body:
+        bN = n_rounds(spec, body)
+        stand = _standing(spec)
+        for i in range(11):
+            r = (0.08 + 0.84 * i / 10) * bN
+            off = 12 * (i % 2)
+            azs = ([a + off for a in (-90, -60, -30, 0, 30, 60, 90)] if stand
+                   else [a + off for a in (90, 120, 150, 180, 210, 240, 270)])
+            _fringe(spec, body, [(r, a) for a in azs], count=int(34 * max(k, kb) + 8), length_mm=13 * max(k, kb), colour=c,
+                    droop=0.3, curl=0, spread=0.3, thick=thick, seed=90 + i, fid=f"spines_b{i}", brushed=0.15)
+            if mix:
+                spec["face"][-1]["colours"] = [c, c, mix]
+
+
+# ------------------------------------------------------------------------------------------------ shared op names
+# "horns" and "spines" are also reptile ops (reptiles.py: triceratops horns, dinosaur spikes and plates). Each
+# public op sends a request to the module whose kinds it names; with no kind the toy's species decides.
+QUILL_KINDS = ("quills", "hedgehog", "porcupine")
+SCALY_WORDS = ("reptile", "lizard", "iguana", "chameleon", "gecko", "dragon", "dino", "triceratops", "stegosaur",
+               "ankylosaur", "crocodile", "alligator", "croc", "turtle", "tortoise", "snake", "moloch", "ящер",
+               "дракон", "динозавр")
+
+
+def _reptile_op(name):
+    try:
+        from . import reptiles
+    except ImportError:
+        return None, ()
+    kinds = {"horns": "HORN_KINDS", "spines": "SPINE_KINDS"}[name]
+    return reptiles.OPS.get(name), tuple(getattr(reptiles, kinds, ()))
+
+
+def _says(spec, words) -> bool:
+    text = _words(spec).casefold()
+    return any(w in text for w in words)
+
+
+def op_horns(spec, op):
+    """horns: the mammal kinds here (HORN_KINDS), the reptile kinds in reptiles.py."""
+    other, kinds = _reptile_op("horns")
+    kind = op.get("kind")
+    if other and (kind in kinds and kind not in HORN_KINDS or kind is None and _says(spec, SCALY_WORDS)):
+        return other(spec, op)
+    return _horns_mammal(spec, op)
+
+
+def op_spines(spec, op):
+    """spines: hedgehog / porcupine quills here (kind quills, or no kind on a toy that is not a reptile), reptile
+    spikes, plates and sails in reptiles.py."""
+    other, kinds = _reptile_op("spines")
+    kind = op.get("kind")
+    if kind in QUILL_KINDS or not other or kind is None and not _says(spec, SCALY_WORDS):
+        if kind is not None and kind not in QUILL_KINDS:
+            raise ValueError(f"spines kind: {', '.join(QUILL_KINDS)} (got {kind!r})")
+        return _spines_quills(spec, {k: v for k, v in op.items() if k != "kind"})
+    return other(spec, op)
+
+
+# ------------------------------------------------------------------------------------------------ registration
+REFERENCE = """
+Body-part ops (amikit/anatomy.py):
+  {"op": "stance", "kind": horse|pony|donkey|zebra|cow|bull|sheep|goat|pig|deer|giraffe|llama|camel|dog|dachshund|
+        corgi|basset|greyhound|cat|fox|lion|elephant, "legs": short|long|f, "body": long|short|f, "neck": f,
+        "build": slender|athletic|compact|cobby|heavy|barrel, "cloven": true}
+        stand the toy on four legs under a horizontal body with a neck (horses, cattle, deer, a long dachshund).
+        Use it first, before colours and markings; hooves, mane, tail and coat spots are carried over.
+  {"op": "hooves", "colour": C, "cloven": true, "feathers": C}   hard hoof with a sole rim; cloven = split
+        (cattle, sheep, goats, pigs, deer); feathers = long hair over the hoof (Clydesdale, Shire).
+  {"op": "mane", "kind": horse|upright|lion, "colour": C, "forelock": false}   upright = short standing mane
+        (Fjord, zebra, Przewalski); lion = a full ring around the face.
+  {"op": "horns", "kind": goat|cow|longhorn|ram|nubs|spiral|buffalo|unicorn|antlers|reindeer|moose|ossicones,
+        "colour": C, "size": f}   ram = coiled by the ears; spiral = long twisted (Jacob, Racka, markhor).
+  {"op": "tail", "kind": bushy|tuft|whip|corkscrew|docked|spitz, "tip": C, "tuft": C, "fluffy": true}
+        bushy = fox / Maine Coon brush; tuft = cow / lion tassel; whip = greyhound; corkscrew = pug / pig;
+        docked = short stub; spitz = thick curl over the back (Shiba, Pomeranian). fluffy and tip work on any kind.
+  {"op": "trunk", "curl": up|down|straight, "length": f}   an elephant trunk in place of the muzzle.
+  {"op": "tusks", "colour": C}
+  {"op": "spines", "kind": "quills", "colour": C, "mix": C, "length": f}   hedgehog / porcupine quills over
+        the back (reptile spikes and plates are other spines kinds).
+"""
+
+OPS = {"hooves": op_hooves, "mane": op_mane, "horns": op_horns, "tail_fringe": op_tail_fringe,
+       "stance": op_stance, "trunk": op_trunk, "tusks": op_tusks, "spines": op_spines}
+
+
+def register():
+    """Make the ops known to custom.apply_op and edit.apply (called on import; append-only on the shared tables)."""
+    from . import edit
+    global _BASE_TAIL
+    custom.OPS.update(OPS)
+    if custom.OPS.get("tail") is not _tail_dispatch:
+        _BASE_TAIL = custom.OPS.get("tail")
+        custom.OPS["tail"] = _tail_dispatch
+    if "Body-part ops (amikit/anatomy.py)" not in (custom.__doc__ or ""):
+        custom.__doc__ = (custom.__doc__ or "") + REFERENCE       # the ops reference the text editor reads
+    missing = tuple(k for k in OPS if k not in edit.CUSTOM_OPS)
+    if missing:
+        edit.CUSTOM_OPS = tuple(edit.CUSTOM_OPS) + missing
+
+
+register()
