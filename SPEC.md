@@ -691,6 +691,12 @@ and changes its side rounds (`SNOUT_GROW` 4 more per unit of length past 1: `lon
 deep that sticks out). `shape` with target `muzzle` and `length` / `width` goes the same way (a length
 below 1 widens the pad unless `width` is given). `width` (0.6..1.6) changes the chain, 2 stitches a round per
 chain stitch; a chain is never under 3 (a chibi's ch 3 muzzle asked narrower loses the 2 a round off its rounds).
+A face without a muzzle piece (fox, cat on chibi / mochi / classic) asked `medium` or longer gets one
+(`custom.add_muzzle`): the chibi dog's chain oval, about 0.3 of the host's widest round (ch 3, 12, 18, even 1 on a
+60-stitch head), in the face's `light` colour, sewn one eye diameter below the eyes (whichever way the host's rounds
+run: a one-piece body is worked from the bottom); the nose moves onto its tip, the head's mouth becomes the dog's
+line and smile on it, and eyes nearer the middle than az 28 move out to it. `flat` / `short` there stay flat
+(an error: nothing to regrow).
 Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
 bloodhound. Worked from the free end: a broad round end (+6 a round), a long flat leaf, narrowing to a seam about
 0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging
