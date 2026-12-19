@@ -25,6 +25,10 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "spot", "on": "body", "where": "back", "colour": "black", "size_mm": [30, 24]}
     {"op": "marking", "kind": "blaze"|"mask"|"eye_patch"|"eyebrows"|"tan_points"|"socks"|"tail_tip"|"ear_tips"|
                       "chest"|"belly"|"saddle"|"spots"|"stripes"|"muzzle"|"inner_ears"|"half_face"|"collar", "colour": C}
+    {"op": "marking", "kind": "bib"|"cap"|"cheek_patch"|"wrinkles", "colour": C}                       (coats.py)
+    {"op": "marking", "kind": "merle"|"brindle"|"roan"|"leopard"|"cheetah", "colour": C, "amount": 0.5}
+    {"op": "marking", "kind": "tortie", "colours": [C, C]}           a breed's coat pattern, worked as a maker would
+    {"op": "coat", "kind": "brushed"|"boucle"|"silky", "amount": 0.8}   brushed halo / boucle curls / long silky coat
     {"op": "ears", "kind": "pointed"|"round"|"floppy"|"long"|"folded", "size": 1.1, "inner": "pink"}
     {"op": "tail", "kind": "curled"|"straight"|"up"|"stub"|"long", "length": 1.2}
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors
@@ -42,8 +46,10 @@ class EditError(ValueError):
 
 # customisation ops in the words of a pet's owner (amikit/custom.py): colour, spot, marking, ears, tail, shape,
 # eyes, nose, muzzle
-CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle",
-              "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs")   # birds.py
+CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat",
+              "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs",   # birds.py
+              "fish",                                                            # fish.py
+              "shell", "spines", "frill", "horns", "snout")                      # reptiles.py
 
 
 def _ensure_ids(spec):
