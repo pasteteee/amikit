@@ -39,6 +39,19 @@ class TestMuzzleCounts(unittest.TestCase):
         self.assertEqual(c[-1], c[-2])
         self.assertTrue(all(b - a <= 8 for a, b in zip(c[1:], c[2:])))
 
+    def test_narrow_never_drops_the_chain_under_three(self):
+        # a chibi's ch 3 muzzle asked narrower: the chain stays 3 (rounds.py's least) and the rounds lose 2 instead
+        for w in (0.6, 0.7, 0.8):
+            for L in (1.0, 1.6, 2.0):
+                with self.subTest(width=w, length=L):
+                    c = custom.muzzle_counts([6, 12, 18, 18], L, w)
+                    self.assertEqual(c[0], 6)
+                    self.assertLess(max(c), 18)
+                    self.assertGreater(c[1], c[0])
+        c = custom.muzzle_counts([8, 14, 20, 20], 1.0, 0.6)        # ch 4 -> ch 3, the rest off the rounds
+        self.assertEqual(c[0], 6)
+        self.assertEqual(max(c), 16)
+
 
 class TestMuzzleOp(unittest.TestCase):
     def test_every_length_builds_clean_with_the_nose_at_the_tip(self):
@@ -90,6 +103,18 @@ class TestMuzzleOp(unittest.TestCase):
         steps = _muzzle(s)["rounds"]
         self.assertTrue(any(str(x).startswith("blo ") for x in steps))
         self.assertGreater(len(counts(steps)), len(counts(_muzzle(base)["rounds"])))
+        # "long" is a short cylinder that sticks out: 3-4 rounds of wall after the back-loop face, not one more
+        wall = len(counts(steps)) - 1 - max(i for i, x in enumerate(steps) if str(x).startswith("blo "))
+        self.assertGreaterEqual(wall, 3)
+
+    def test_narrow_long_muzzle_on_a_chibi_builds(self):
+        # (was "a chain oval needs at least 3 chains" for any width under ~0.9 on a ch 3 muzzle)
+        for sp in ("bear", "dog"):
+            with self.subTest(sp=sp):
+                r = starter.make(sp, "chibi", ops=[{"op": "muzzle", "length": "very_long", "width": 0.7}])
+                self.assertFalse(r["skipped"], r["skipped"])
+                wide = starter.make(sp, "chibi", ops=[{"op": "muzzle", "length": "very_long"}])["spec"]
+                self.assertLess(max(counts(_muzzle(r["spec"])["rounds"])), max(counts(_muzzle(wide)["rounds"])))
 
     def test_errors(self):
         s = starter.make("dog", "chibi")["spec"]

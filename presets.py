@@ -49,12 +49,14 @@ PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "han
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
                "flop_triangle": 0.30,
                # breed ears (BREED_EARS): a folded ear is small (it shows half its length), a side ear a leaf
-               "fold": 0.27, "rose": 0.26, "curl": 0.31, "side": 0.24, "petal": 0.25}
+               "fold": 0.27, "rose": 0.26, "curl": 0.31, "side": 0.24, "petal": 0.25,
+               # a spaniel / basset ear: broad at its round end, narrower at the seam
+               "pendant": 0.36}
 # how far each ear construction is pressed (spoon / dish amount)
 # a lop ear is pressed only lightly (0.2): lightly stuffed it stays a plump soft ear seen from the front AND the side,
 # not a thin stick in front view and a flat pancake in profile (blind look 2026-12-07, 0.35-0.42 did both)
 EAR_PRESS = {"round": ("dish", 0.5), "pointed": ("spoon", 0.35), "upright": ("spoon", 0.36), "long": ("spoon", 0.3), "floppy": ("spoon", 0.35), "lop": ("spoon", 0.22),
-             "flop_triangle": ("spoon", 0.55)}
+             "flop_triangle": ("spoon", 0.55), "pendant": ("flatten", 0.7)}
 # spoon depth of an ear with a coloured inside: deep enough that the inside sits in a visible hollow
 INNER_SPOON = {"pointed": 0.55, "upright": 0.5, "long": 0.45, "floppy": 0.42, "lop": 0.24, "flop_triangle": 0.55}
 # a small triangular ear folded down against the upper cheek (pug, puppy, terrier: `kind: "flop_triangle"`): sewn
@@ -106,6 +108,10 @@ LOP_REACH = 0.95          # a lop ear has at least this share of the head's roun
                           # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
 LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
 LOP_INNER_TWIST = 0.5      # a lop ear with a coloured inside turns half way below the seam
+LOP_AT = (0.18, 50)        # a lop ear written without a seat: sewn at this share of the head's rounds (at least
+                           # round 2.5), this far round from the front - high on the side of the crown, as the
+                           # designers' lop rabbits (stylegen species "lop"). Without it the seat fell back to the
+                           # head's last round and the ears hung from the neck to the floor
 
 
 def _mult(x, k, lo):
@@ -665,6 +671,8 @@ def ear_rounds(kind, M, length=None, min_len=0):
         L = int(length or 5)
         k = max(1, M // 6)
         return ["mr 6", f"inc 6 to {M}", f"even {L}", str(M - k), "even 1", str(M - 2 * k), "even 1"]
+    if kind == "pendant":
+        return pendant_ear_rounds(M, length or min_len or None)
     if kind == "flop_triangle":
         # a small triangle: a ring of 4, +2 every round (two increases: the cone stays a narrow wedge, pressed
         # flat it is a triangle with a softly rounded tip), a straight round at the base
@@ -677,6 +685,40 @@ def ear_rounds(kind, M, length=None, min_len=0):
         return steps
     raise ValueError(f"ear preset: unknown kind {kind!r} (round, pointed, upright, long, floppy, lop, "
                      f"flop_triangle, folded)")
+
+
+PENDANT_SEAM = 0.6      # a pendant ear's seam is this share of its widest round
+PENDANT_REACH = 0.62    # ... and it has this share of the head's rounds by default (from its seam to about the jaw)
+PENDANT_TAPER = 0.45    # ... and it narrows to the seam over this share of its length after the round end
+
+
+def pendant_ear_rounds(M, length=None):
+    """A spaniel / basset / bloodhound ear, worked from its free end: a broad round end (+6 a round, flat circle
+    rounds), a long straight flap, then narrowing to a seam about 0.6 as wide (`length` = all its rounds, default
+    12). Pressed flat it is a long leaf, widest low down, as the breed's ear hangs."""
+    M = _mult(M, 6, 12)
+    L = max(int(length or 12), M // 6 + 4)
+    lo = max(8, int(round(PENDANT_SEAM * M / 2.0)) * 2)
+    step = max(2, M // 8)
+    decs = []
+    n = M
+    while n - step >= lo:
+        n -= step
+        decs.append(n)
+    if n > lo:
+        decs.append(lo)
+    steps = ["mr 6", f"inc 6 to {M}"]
+    left = L - 1 - (M // 6 - 1)                 # rounds after the round end
+    taper = max(len(decs), int(round(PENDANT_TAPER * left)))
+    flat = max(1, left - taper)
+    steps.append(f"even {flat}")
+    gaps = taper - len(decs)
+    for i, k in enumerate(decs):
+        steps.append(str(k))
+        g = gaps // len(decs) + (1 if i < gaps % len(decs) else 0)
+        if g:
+            steps.append(f"even {g}")
+    return steps
 
 
 MUZZLE_KINDS = ("snout", "short_jowl", "cat_cheeks")
@@ -2902,7 +2944,8 @@ def held_prop_preset(p, entry, spec):
     return steps, zones, extra, face
 
 
-EAR_KINDS = ("round", "pointed", "upright", "long", "floppy", "lop", "flop_triangle", "folded") + tuple(BREED_EARS)
+EAR_KINDS = ("round", "pointed", "upright", "long", "floppy", "lop", "flop_triangle", "folded",
+             "pendant") + tuple(BREED_EARS)
 # what this engine builds beyond v6, for the service's engine_caps(): a key here is read by expand() / Toy
 CAPS = {"garments": GARMENT_KINDS, "collar_charm": CHARM_KINDS, "ear_kinds": EAR_KINDS, "ear_inner_rounds": True,
         "muzzle_kinds": MUZZLE_KINDS, "colour_stripes": True, "colour_spots": True, "open_front": True,
@@ -3074,12 +3117,15 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             ek = p.get("kind", "round")
             M = p.get("max") or EAR_MAX_REL.get(ek, 0.33) * _head_max(out)
             p.setdefault("rounds", ear_rounds(ek, float(M), p.get("length"),
-                                              int(np.ceil(LOP_REACH * _head_rounds(out))) if ek == "lop" else 0))
+                                              int(np.ceil(LOP_REACH * _head_rounds(out))) if ek == "lop" else
+                                              max(8, int(round(PENDANT_REACH * _head_rounds(out))))
+                                              if ek == "pendant" else 0))
             p.setdefault("end", "open")
             # hanging lop/floppy ears get soft light stuffing (piece.py SPOON_PUFF["light"]) so they have cozy
             # rounded plush thickness instead of razor-thin flat ribbons, while staying soft in toy.py is_soft()
-            is_hang = ek in ("lop", "flop_triangle") or (ek in ("long", "floppy") and bool(p.get("hang")))
-            p.setdefault("stuff", "light" if ((is_hang and ek != "flop_triangle") or ek == "upright") else "none")
+            is_hang = ek in ("lop", "flop_triangle", "pendant") or (ek in ("long", "floppy") and bool(p.get("hang")))
+            p.setdefault("stuff", "light" if ((is_hang and ek not in ("flop_triangle", "pendant")) or ek == "upright")
+                         else "none")
             key, amount = EAR_PRESS[ek]
             if "spoon" not in p and "dish" not in p:
                 p[key] = amount
@@ -3122,7 +3168,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                         b = dict(FLOP_BEND, toward=list(FLOP_BEND["toward"]))
                         b["at"] = len(_exp(p["rounds"]))
                         flop_parts.add(p["id"])
-                    if ek == "lop":
+                    if ek in ("lop", "pendant"):
                         # falls along the skull from the seam (no coat-hanger arch); with a coloured inside the ear
                         # turns half way below the seam: the inside still shows in front, but its width no longer
                         # stands across the head (which held a fully untwisted ear a half-width off the cheek)
@@ -3551,6 +3597,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                     sx = 1.0 if float(dv[0]) >= 0 else -1.0
                     e["dir"] = [sx * hd[0], hd[1], hd[2]]
             e.setdefault("dir", list(LOP_DIR if e.get("part") in lop_parts else HANG_DIR))
+            if e.get("part") in lop_parts and (not isinstance(e.get("at"), dict) or "round" not in e["at"]):
+                e["at"] = {"round": round(max(2.5, LOP_AT[0] * _head_rounds(out)), 1), "az": LOP_AT[1],
+                           **(e.get("at") or {})}
             e.setdefault("front", [0, -1, 0.45])
             e.setdefault("sink", 1.5)
         if e.get("part") in dish_parts and not e.get("applique"):

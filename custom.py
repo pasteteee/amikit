@@ -412,6 +412,76 @@ def _sewn_spot(spec, pz, op, w, h, method):
     return made[0]
 
 
+MASK_TILT = -25.0
+
+
+def _dog_mask(spec, op, c, a, d):
+    """A dog's mask (pug, mastiff, boxer, Malinois, Akita): the muzzle in the mask colour and a soft oval round
+    each eye that leans in and down towards it, with the coat showing between the two - not one band across the
+    face. `amount` 0..1 = patch size; 0.85 and up lets them meet over the bridge of the nose (a full mask).
+    Patches only a few stitches wide are felt teardrops, put on under the eyes (a colour change that narrow turns
+    into steps); `method` yarn | felt overrides. A dark mask round dark eyes puts a white felt rim under each eye so the eyes still read
+    (`eye_rim: false` keeps them plain)."""
+    eyes = [f for f in _eyes(spec) if "at" in f and f.get("type") in ("safety_eye", "eye")]
+    if not eyes:
+        raise ValueError("this toy has no eyes to place the mask by")
+    if not 0 <= a <= 1:
+        raise ValueError("mask amount is 0..1")
+    cname = colour_name(spec, c)
+    for pid in roles(spec).get("muzzle", []):
+        _part(spec, pid)["colour"] = cname
+    if a == 0:
+        return None
+    host = eyes[0]["on"]
+    er, eaz = _eye_rounds(spec)
+    try:
+        sep = float(np.linalg.norm(_world(spec, host, {"round": er, "az": eaz})
+                                   - _world(spec, host, {"round": er, "az": -eaz})))
+    except Exception:       # noqa: BLE001 - geometry is a refinement; fall back to the eye size
+        sep = 3.0 * d
+    w, h = d * (1.3 + 0.7 * a), d * (1.45 + 0.6 * a)
+    lean_in, lean_down = 0.12 * d, 0.22 * d
+    join = a >= 0.85
+    if not join:            # a strip of coat between the patches (the patch leans in by lean_in each side)
+        w = max(1.2 * d, min(w, sep - 2 * lean_in - 0.3 * d))
+    stitch = float(spec.get("yarn", {}).get("stitch_mm", 4.0))
+    method = op.get("method") or ("yarn" if w / stitch >= 9 else "felt")
+    if method not in ("yarn", "felt"):
+        raise ValueError(f"mask method: yarn or felt (got {method!r})")
+    spot = {"near": "eyes", "place": "around", "colour": c, "size_mm": [round(w, 1), round(h, 1)],
+            "offset_mm": [round(-lean_in, 1), round(-lean_down, 1)], "method": method}
+    if method == "felt":
+        spot["rotate"] = MASK_TILT               # the drop's point leans down and in, towards the muzzle
+    else:
+        spot.update(wobble=0.08, seed=5)
+    made = _spot(spec, spot)
+    if method == "felt":
+        for f in spec["face"]:
+            if f.get("id") == made:
+                f["shape"] = "teardrop"
+    if op.get("eye_rim", True) and _low_contrast(spec, cname, eyes):
+        for f in eyes:
+            if not f.get("white_mm") and f.get("type") == "safety_eye":
+                ed = float(f.get("size_mm", d) if np.isscalar(f.get("size_mm", d)) else f["size_mm"][0])
+                f["white_mm"] = round(ed + max(1.6, 0.2 * ed), 1)
+    return made
+
+
+def _low_contrast(spec, cname, eyes):
+    """A dark mask round dark eyes: the bead would vanish into the patch."""
+    hexes = dict(spec.get("colours", {}), black="#151313", white="#f6f3ec")
+    try:
+        mask_l = _lab(hexes.get(cname, cname if str(cname).startswith("#") else "#808080"))[0]
+    except (ValueError, TypeError):
+        return False
+    for f in eyes:
+        eye = f.get("iris") or f.get("colour") or "black"
+        eye_hex = hexes.get(eye) or PALETTE.get(eye, (eye if str(eye).startswith("#") else "#151313",))[0]
+        if mask_l < 40 and abs(_lab(eye_hex)[0] - mask_l) < 25:
+            return True
+    return False
+
+
 def _nose(spec):
     for f in spec.get("face", []):
         if "at" in f and (f.get("type") == "safety_nose" or f.get("id") == "nose" or f.get("role") == "nose"):
@@ -717,6 +787,7 @@ MUZZLE_RISE = 0.8
 # (~0.37 of the head), a cute style's short (~0.11-0.17), so `long` on a realistic toy stays near its own length
 MUZZLE_CAP = {"long": 0.42, "very_long": 0.55}
 MUZZLE_CAP_ANY = 0.6
+SNOUT_GROW = 4            # a pig's snout (flat back-loop face): wall rounds added per unit of length past 1
 
 
 def _half_up(x):
@@ -737,15 +808,20 @@ def muzzle_counts(c, length=1.0, width=1.0, ring=False):
     n = len(body)
     flare = body[-1] - body[-2] if n >= 3 and body[-1] > body[-2] == body[-3] else 0
     core = body[:-1] if flare else body
-    dch = 0 if ring else max(2 - chain, _half_up(chain * (width - 1.0)))
+    want = 0 if ring else _half_up(chain * (width - 1.0))
+    dch = 0 if ring else max(3 - chain, want)         # (a chain oval needs at least 3 chains)
+    # a narrower muzzle than its chain allows (ch 3 already): the rest comes off every round instead (2 a chain
+    # stitch, as a chain stitch would have taken), the first round still growing from the chain
+    cut = 2 * min(0, want - dch)
+    cut = max(cut, 2 * (chain + dch) + 2 - (core[0] + 2 * dch))
     most = 6 if ring else 8
-    r1, W = core[0] + 2 * dch, max(core) + 2 * dch
+    r1, W = core[0] + 2 * dch + cut, max(core) + 2 * dch + cut
     n2 = max(min(3, n), _half_up(n * length))
     m = n2 - (1 if flare else 0)                      # rounds before the flare
     if length < 1.3:
         # the style's own profile: straight rounds dropped from the end (then increases merged, at most 8 a
         # round) or added
-        out = [x + 2 * dch for x in core]
+        out = [x + 2 * dch + cut for x in core]
         while len(out) > m and len(out) > 1 and out[-1] == out[-2]:
             out.pop()
         while len(out) > max(m, 1):
@@ -813,7 +889,7 @@ def regrow_muzzle(spec, pid, length=1.0, width=1.0, droop=None):
     rs = expand(steps)
     if any(r.loop not in ("both", None, "") for r in rs):
         # a pig's snout: the back-loop round is its flat face; the rounds after it are its side
-        dch = 0 if ring else max(2 - old[0] // 2, _half_up(old[0] // 2 * (width - 1.0)))
+        dch = 0 if ring else max(3 - old[0] // 2, _half_up(old[0] // 2 * (width - 1.0)))
         new_steps = []
         for s in steps:
             m = re.fullmatch(r"(ch|blo|flo)?\s*(\d+)", s.strip())
@@ -825,7 +901,10 @@ def regrow_muzzle(spec, pid, length=1.0, width=1.0, droop=None):
                 new_steps.append(s)
         j = max(i for i, r in enumerate(rs) if r.loop not in ("both", None, ""))
         side = len(old) - 1 - j
-        add = _half_up(side * length) - side if side else _half_up(length - 1.0)
+        # (a snout's wall is only a round or two: a factor of it hardly shows, so a longer snout also gets
+        #  SNOUT_GROW rounds per unit of length past 1 - "long" makes a short cylinder 3-4 rounds deep)
+        add = max(_half_up(side * length) - side if side else _half_up(length - 1.0),
+                  _half_up((length - 1.0) * SNOUT_GROW))
         if add > 0:
             m_last = re.fullmatch(r"even (\d+)", new_steps[-1])
             if m_last:
@@ -1000,12 +1079,7 @@ def op_marking(spec, op):
                 _part(spec, pid)["colour"] = cname
         return
     if k == "mask":
-        for pid in roles(spec).get("muzzle", []):
-            _part(spec, pid)["colour"] = colour_name(spec, c)
-        a = float(amt or 0.5)
-        _spot(spec, {"near": "eyes", "place": "around", "colour": c, "size_mm": [d * (2.2 + a), d * (2.0 + a)],
-                     "offset_mm": [0, -0.15 * d], "wobble": 0.12})
-        return
+        return _dog_mask(spec, op, c, 0.5 if amt is None else float(amt), d)
     if k in ("eye_patch", "patch"):
         a = float(amt or 0.5)
         for s in sides:
@@ -1164,6 +1238,7 @@ EAR_PLACE = {   # kind -> (round as a share of the head's rounds, az, dir, extra
     # button / rose ears (terriers, rottweiler): a pointed ear whose top half folds forward and down
     "folded": (0.24, 62, [0.45, 1, 0.15], {}),
 }
+PENDANT_AT = (0.36, 84)  # a spaniel / basset ear's seam: this share of the head's rounds, this far round from the front
 
 
 BUTTON_SUBJECTS = ("dog", "puppy", "fox", "wolf", "pig", "cow", "horse", "goat", "sheep")
@@ -1227,7 +1302,7 @@ def op_ears(spec, op):
             kind = "lop"
             if ear_kind(spec, pid) == "lop" and not op.get("length"):
                 kind = None
-        if kind in BREED_EARS or kind in ("button", "lop"):
+        if kind in BREED_EARS or kind in ("button", "lop", "pendant"):
             shape = "flop_triangle" if kind == "button" else kind
             size = float(op.get("size", 1.0))
             colour = p.get("colour")
@@ -1242,20 +1317,27 @@ def op_ears(spec, op):
             if shape == "lop" and op.get("length"):
                 L = float(op["length"])
                 p["length"] = int(round(18 * L)) if L < 3 else int(L)     # (a factor of the default 18 rounds)
+            if shape == "pendant" and op.get("length"):
+                # (a factor of the default: from the seam to about the jaw, PENDANT_REACH of the head's rounds)
+                from .presets import PENDANT_REACH
+                L = float(op["length"])
+                p["length"] = max(8, int(round(PENDANT_REACH * hN * L))) if L < 3 else int(L)
             if inner and shape != "fold":
                 p["inner"] = inner
             for e in _entries(spec, pid):
                 for key in list(e):
                     if key not in ("part", "on", "mirror", "name", "name_r") and not (one_piece and key == "at"):
                         e.pop(key)
+                if shape == "pendant" and not one_piece:
+                    e["at"] = {"round": round(PENDANT_AT[0] * hN * 2) / 2, "az": PENDANT_AT[1]}
             if op.get("colour"):
                 p["colour"] = colour_name(spec, op["colour"])
             continue
         if kind:
             kk = "pointed" if kind == "folded" else kind
             if kk not in EAR_PRESS:
-                raise ValueError(f"ear kind: pointed, round, floppy, long, folded, button, rose, curl, side, petal "
-                                 f"(got {kind!r})")
+                raise ValueError(f"ear kind: pointed, round, floppy, long, folded, pendant, button, rose, curl, side, "
+                                 f"petal (got {kind!r})")
             size = float(op.get("size", 1.0)) * (1.2 if kind == "folded" else 1.0)
             old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
             if (one_piece or same_kind) and old_max:
