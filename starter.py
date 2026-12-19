@@ -193,7 +193,12 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
 # ------------------------------------------------------------------------------------------------ breeds
 @lru_cache(maxsize=1)
 def breeds() -> dict[str, dict]:
-    return json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"]
+    """skill/breeds.json merged with every skill/breeds_<group>.json (breeds_cat.json, breeds_dog.json, ...): one
+    file per species group so the groups are edited apart. A later file's entry replaces an earlier one's."""
+    out = dict(json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"])
+    for f in sorted(BREEDS.parent.glob("breeds_*.json")):
+        out.update(json.loads(f.read_text(encoding="utf-8"))["breeds"])
+    return out
 
 
 def find_breed(text: str, species: str | None = None) -> str | None:
