@@ -142,10 +142,14 @@ TARGETS = {
 }
 
 
+# "ear" only as a word of the id (ear, ear2, ear_L, left_ear): a pocket toy's heart, a farm beard or a pear is no ear
+_EAR_WORD = re.compile(r"(?<![a-z])ears?[lr]?(?![a-z])")
+
+
 def role_of(pid):
     s = pid.lower()
     for role, keys in ROLE_RULES:
-        if any(k in s for k in keys):
+        if any(k in s for k in keys) and (role != "ear" or _EAR_WORD.search(s)):
             return role
     return None
 
