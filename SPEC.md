@@ -268,7 +268,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   0.30 of the head's rounds, az 70) standing out, a little up and forward (`dir` [0.74, 0.40, 0.36]), it folds
   over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
   toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
-  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
+  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed; an entry with no
+  `at` is sewn high on the side of the crown (`presets.LOP_AT`: 0.18 of the head's rounds, at least round 2.5,
+  az 50), as `ears` kind `floppy` on a rabbit writes it;
   Breed ears (`presets.BREED_EARS`): a plain ear pressed and bent once where the breed's ear folds; `fold` (share
   of the rounds from the tip where it bends) and `fold_deg` override the bend, entry keys as usual.
   `{"preset": "ear", "kind": "fold"}` — Scottish Fold: pointed rounds (0.27 of the head), pressed FLAT
@@ -686,7 +688,8 @@ drops a little (dir) and moves up between the eyes; `very_long` (horse, borzoi) 
 the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's muzzle is already long). The nose
 and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
 and changes its side rounds. `shape` with target `muzzle` and `length` / `width` goes the same way (a length
-below 1 widens the pad unless `width` is given).
+below 1 widens the pad unless `width` is given). `width` (0.6..1.6) changes the chain, 2 stitches a round per
+chain stitch; a chain is never under 3 (a chibi's ch 3 muzzle asked narrower loses the 2 a round off its rounds).
 Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
 bloodhound. Worked from the free end: a broad round end (+6 a round), a long flat leaf, narrowing to a seam about
 0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging

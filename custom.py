@@ -807,15 +807,20 @@ def muzzle_counts(c, length=1.0, width=1.0, ring=False):
     n = len(body)
     flare = body[-1] - body[-2] if n >= 3 and body[-1] > body[-2] == body[-3] else 0
     core = body[:-1] if flare else body
-    dch = 0 if ring else max(2 - chain, _half_up(chain * (width - 1.0)))
+    want = 0 if ring else _half_up(chain * (width - 1.0))
+    dch = 0 if ring else max(3 - chain, want)         # (a chain oval needs at least 3 chains)
+    # a narrower muzzle than its chain allows (ch 3 already): the rest comes off every round instead (2 a chain
+    # stitch, as a chain stitch would have taken), the first round still growing from the chain
+    cut = 2 * min(0, want - dch)
+    cut = max(cut, 2 * (chain + dch) + 2 - (core[0] + 2 * dch))
     most = 6 if ring else 8
-    r1, W = core[0] + 2 * dch, max(core) + 2 * dch
+    r1, W = core[0] + 2 * dch + cut, max(core) + 2 * dch + cut
     n2 = max(min(3, n), _half_up(n * length))
     m = n2 - (1 if flare else 0)                      # rounds before the flare
     if length < 1.3:
         # the style's own profile: straight rounds dropped from the end (then increases merged, at most 8 a
         # round) or added
-        out = [x + 2 * dch for x in core]
+        out = [x + 2 * dch + cut for x in core]
         while len(out) > m and len(out) > 1 and out[-1] == out[-2]:
             out.pop()
         while len(out) > max(m, 1):
@@ -883,7 +888,7 @@ def regrow_muzzle(spec, pid, length=1.0, width=1.0, droop=None):
     rs = expand(steps)
     if any(r.loop not in ("both", None, "") for r in rs):
         # a pig's snout: the back-loop round is its flat face; the rounds after it are its side
-        dch = 0 if ring else max(2 - old[0] // 2, _half_up(old[0] // 2 * (width - 1.0)))
+        dch = 0 if ring else max(3 - old[0] // 2, _half_up(old[0] // 2 * (width - 1.0)))
         new_steps = []
         for s in steps:
             m = re.fullmatch(r"(ch|blo|flo)?\s*(\d+)", s.strip())
