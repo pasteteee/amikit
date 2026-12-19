@@ -133,10 +133,15 @@ TARGETS = {
 }
 
 
+def _has_key(s, k):
+    """k as a word of a piece id: ear in ear / ear_L / left_ears / earL, never in heart, bear, pearl, charm."""
+    return re.search(r"(?:^|[^a-z])" + re.escape(k) + r"(?:s|l|r)?(?:[^a-z]|$)", s) is not None
+
+
 def role_of(pid):
     s = pid.lower()
     for role, keys in ROLE_RULES:
-        if any(k in s for k in keys):
+        if any(_has_key(s, k) for k in keys):
             return role
     return None
 
@@ -1029,6 +1034,13 @@ def _cat_marking(spec, k, op, c, amt, d):
                 op_marking(spec, {"kind": "socks", "colour": c, "amount": op.get("paws_amount", 0.5)})
             except ValueError:
                 pass
+            limbs = {pid for r in ("arm", "leg", "front_leg", "hind_leg", "paw", "foot", "hind_foot", "front_paw",
+                                   "hind_paw") for pid in rs.get(r, [])}
+            for p in spec["parts"]:          # a held heart / toy is not a paw (pocket style)
+                if p["id"] not in limbs and p.get("colours"):
+                    p["colours"] = [z for z in p["colours"] if z.get("id") != "socks"] or None
+                    if p["colours"] is None:
+                        del p["colours"]
         return
     if k == "van":
         host, er, eaz, sep, nr = _face_frame(spec)
