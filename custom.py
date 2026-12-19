@@ -25,10 +25,11 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
             under the eye spreads onto the muzzle), only on the side it is on; `mirror: true` = on both sides.
   {"op": "marking", "kind": K, "colour": C, "amount": 0..1, "side": "L"|"R"|"both"}
         K = blaze | mask | eye_patch | eyebrows | tan_points | socks | front_socks | hind_socks | tail_tip | stripes |
-            ear_tips | chest | belly | saddle | spots | muzzle | inner_ears | half_face | collar
+            ear_tips | chest | belly | saddle | spots | muzzle | inner_ears | half_face | collar |
+            points | van | bicolor | ticked | marble | rosettes (cat coats, see _cat_marking)
         (`amount` = how big / how far up, default per kind; spots take `count`, `seed`, `on`.)
   {"op": "ears",    "kind": pointed|round|floppy|long|folded, "size": 1.0, "colour": C, "inner": C}
-  {"op": "tail",    "kind": curled|straight|up|stub|long, "length": 1.0, "colour": C}
+  {"op": "tail",    "kind": curled|straight|up|stub|long|bob|plume|none, "length": 1.0, "colour": C}
   {"op": "shape",   "target": T, "size": f, "length": f, "width": f}       f = factor (1.2 = 20 % more)
   {"op": "eyes",    "size": f | "size_mm": mm, "colour": C, "side": "L" | "R", "highlight": true}
         `side`: only that eye's colour (odd eyes: one op per eye).
@@ -269,6 +270,7 @@ def _add_patch(spec, pz, colour, parts=None):
 def prune(spec):
     """Drop patch zones (added by spot/marking ops) from the pieces where they take no stitch."""
     ids = set(spec.pop("_pending_prune", []))
+    optional = set(spec.pop("_optional_prune", []))     # scattered coat spots: one that misses is just dropped
     if not ids:
         return spec
     from .presets import expand
@@ -294,7 +296,7 @@ def prune(spec):
             p["colours"] = [z for z in p["colours"] if z.get("id") not in ids or p["id"] in used.get(z["id"], ())]
             if not p["colours"]:
                 del p["colours"]
-    missing = ids - set(used)
+    missing = ids - set(used) - optional
     if missing:
         raise ValueError(f"the spot(s) {sorted(missing)} land on no piece: move them onto the toy")
     return spec
@@ -400,6 +402,8 @@ def _sewn_spot(spec, pz, op, w, h, method):
             item.update(size_mm=[round(w, 1), round(h, 1)])
         if op.get("rotate"):
             item["rotate"] = float(op["rotate"])
+        if op.get("lift_mm"):           # stitched over another spot (a rosette's centre)
+            item["lift_mm"] = float(op["lift_mm"])
         if pz.get("mirror"):
             item["mirror"] = True
         spec.setdefault("face", []).append(item)
@@ -807,6 +811,8 @@ def op_marking(spec, op):
         _spot(spec, {"near": "eyes", "place": "around", "colour": c, "size_mm": [d * (2.2 + a), d * (2.0 + a)],
                      "offset_mm": [0, -0.15 * d], "wobble": 0.12})
         return
+    if k in CAT_MARKINGS:
+        return _cat_marking(spec, k, op, c, amt, d)
     if k in ("eye_patch", "patch"):
         a = float(amt or 0.5)
         for s in sides:
@@ -878,8 +884,10 @@ def op_marking(spec, op):
                   "az": round(base["az"] + float(rng.normal(0, 35)), 1)}
             s = sz * float(rng.uniform(0.7, 1.3))
             try:
-                _spot(spec, {"on": pid, "at": at, "colour": c, "size_mm": [s, s * float(rng.uniform(0.75, 1.0))],
-                             "wobble": 0.2, "seed": int(rng.integers(1, 999)), "method": op.get("method", "auto")})
+                z = _spot(spec, {"on": pid, "at": at, "colour": c, "size_mm": [s, s * float(rng.uniform(0.75, 1.0))],
+                                 "wobble": 0.2, "seed": int(rng.integers(1, 999)), "method": op.get("method", "auto")})
+                if isinstance(z, str):
+                    spec.setdefault("_optional_prune", []).append(z)
                 made += 1
             except ValueError:
                 pass
@@ -955,7 +963,223 @@ def op_marking(spec, op):
     raise ValueError(f"unknown marking {k!r}")
 
 
-EAR_PLACE = {   # kind -> (round as a share of the head's rounds, az, dir, extra entry keys)
+# ------------------------------------------------------------------------------------- cat coat patterns
+CAT_MARKINGS = ("points", "van", "bicolor", "ticked", "marble", "rosettes")
+
+
+def _face_frame(spec):
+    """(face piece id, eye round, eye az, eye spacing mm, nose round) of the toy's main pair of eyes."""
+    eyes = [f for f in _eyes(spec) if "at" in f]
+    if not eyes:
+        raise ValueError("this toy has no eyes to place the marking by")
+    host = eyes[0]["on"]
+    er, eaz = _eye_rounds(spec)
+    try:
+        sep = float(np.linalg.norm(_world(spec, host, {"round": er, "az": eaz})
+                                   - _world(spec, host, {"round": er, "az": -eaz})))
+    except Exception:       # noqa: BLE001 - geometry is a refinement; fall back to the eye size
+        sep = 3.0 * _eye_d(spec)
+    nose = [f for f in spec.get("face", []) if f.get("id") == "nose" and f.get("on") == host and "at" in f]
+    nr = float(nose[0]["at"]["round"]) if nose else er + 1.5
+    return host, er, eaz, sep, nr
+
+
+def _cat_marking(spec, k, op, c, amt, d):
+    """Cat coats as the colour changes a maker would crochet (patch zones on the pieces, so the pattern says
+    where each colour starts):
+      points   - Siamese / Ragdoll / Birman / Himalayan: one oval mask centred on the nose that holds both eyes,
+                 dark ears, paws and tail (`amount` = mask size; `mask: false` = only ears / paws / tail;
+                 `paws: false` keeps white "gloves" for Birman / Ragdoll mitted)
+      van      - Turkish Van: white coat, colour only on the head between the ears and on the tail
+      bicolor  - colour on the back, top of the head and tail; white muzzle, inverted-V blaze, chest, belly and
+                 paws (`amount` = how much white, 0.3 .. 0.8)
+      ticked   - Abyssinian / Somali / Singapura: no stripes; darker ear tips, tail tip and spine line, a pale chin
+                 (`light` = the pale colour, default cream)
+      marble   - classic (blotched) tabby: a bull's-eye on each flank (a dark ring round a coat-coloured centre),
+                 rings on the legs and tail, an M on the forehead
+      rosettes - Bengal / Ocicat / Savannah / Egyptian Mau: open spots, each a dark ring round a warm centre
+                 (`centre` colour, default the coat lightened; `count`, `seed`)."""
+    rs = roles(spec)
+    cname = colour_name(spec, c)
+    a = float(amt) if amt is not None else None
+    if k == "points":
+        if op.get("mask", True):
+            host, er, eaz, sep, nr = _face_frame(spec)
+            s = 0.5 if a is None else a
+            # the mask holds both eyes and the nose: as wide as the eyes' outer edges (+ a margin that grows with
+            # amount), as tall as eye top to a little under the nose - never the whole front of a one-piece body
+            w = sep + d * (1.0 + 0.9 * s)
+            h = min(0.8 * w, sep + d * 0.9)
+            centre = er + 0.55 * (nr - er) + 0.5
+            _spot(spec, {"on": host, "at": {"round": round(centre, 2), "az": 0}, "colour": c,
+                         "size_mm": [round(w, 1), round(h, 1)], "wobble": 0.04, "seed": 5,
+                         "parts": [host] + list(rs.get("muzzle", []))})
+            for pid in rs.get("muzzle", []):
+                _part(spec, pid)["colour"] = cname
+        for pid in rs.get("ear", []):
+            _part(spec, pid)["colour"] = cname
+            _part(spec, pid)["colours"] = [z for z in _part(spec, pid).get("colours", []) if not z.get("inner")]
+        for pid in rs.get("tail", []):
+            _part(spec, pid)["colour"] = cname
+            _part(spec, pid).pop("colours", None)
+        if op.get("paws", True):
+            try:
+                op_marking(spec, {"kind": "socks", "colour": c, "amount": op.get("paws_amount", 0.5)})
+            except ValueError:
+                pass
+        return
+    if k == "van":
+        host, er, eaz, sep, nr = _face_frame(spec)
+        for s in ("L", "R"):
+            sgn = 1 if s == "L" else -1
+            _spot(spec, {"on": host, "at": {"round": round(max(1.5, er * 0.42), 2), "az": sgn * 38},
+                         "colour": c, "size_mm": [round(sep * 0.75, 1), round(sep * 0.6, 1)], "wobble": 0.25,
+                         "seed": 3 if s == "L" else 9, "parts": [host]})
+        for pid in rs.get("ear", []):
+            _part(spec, pid)["colour"] = cname
+        for pid in rs.get("tail", []):
+            _part(spec, pid)["colour"] = cname
+            _part(spec, pid).pop("colours", None)
+        return
+    if k == "bicolor":
+        white = op.get("white") or c or "white"
+        s = 0.5 if a is None else max(0.2, min(0.9, a))
+        for pid in rs.get("muzzle", []):
+            _part(spec, pid)["colour"] = colour_name(spec, white)
+        for sub in ({"kind": "blaze", "colour": white, "amount": 0.35 + 0.5 * s},
+                    {"kind": "chest", "colour": white, "amount": 0.4 + 0.5 * s},
+                    {"kind": "belly", "colour": white, "amount": 0.4 + 0.5 * s},
+                    {"kind": "socks", "colour": white, "amount": 0.3 + 0.5 * s}):
+            try:
+                op_marking(spec, sub)
+            except (ValueError, KeyError, IndexError):
+                pass
+        if not rs.get("muzzle"):
+            try:
+                host, er, eaz, sep, nr = _face_frame(spec)
+                _spot(spec, {"on": host, "at": {"round": round(nr + 1.0, 2), "az": 0}, "colour": white,
+                             "size_mm": [round(sep * (0.7 + 0.4 * s), 1), round(sep * 0.6, 1)], "wobble": 0.08,
+                             "parts": [host]})
+            except ValueError:
+                pass
+        return
+    if k == "ticked":
+        light = op.get("light", "cream")
+        for sub in ({"kind": "ear_tips", "colour": c, "amount": 0.3}, {"kind": "tail_tip", "colour": c, "amount": 0.3}):
+            try:
+                op_marking(spec, sub)
+            except (ValueError, KeyError, IndexError):
+                pass
+        body = (rs.get("body") or [None])[0]
+        if body and body not in [e.get("on") for e in _eyes(spec)]:
+            W, L = _size_of(spec, body)
+            _spot(spec, {"on": body, "where": "back", "colour": c, "size_mm": [round(0.18 * W, 1), round(0.8 * L, 1)],
+                         "wobble": 0.05, "parts": [body]})
+        if rs.get("muzzle"):
+            for pid in rs["muzzle"]:
+                _part(spec, pid)["colour"] = colour_name(spec, light)
+        else:
+            try:
+                host, er, eaz, sep, nr = _face_frame(spec)
+                _spot(spec, {"on": host, "at": {"round": round(nr + 1.5, 2), "az": 0}, "colour": light,
+                             "size_mm": [round(sep * 0.7, 1), round(sep * 0.45, 1)], "wobble": 0.05, "parts": [host]})
+            except ValueError:
+                pass
+        return
+    if k == "marble":
+        body = (rs.get("body") or [None])[0]
+        base = op.get("centre") or (_part(spec, body)["colour"] if body else None)
+        if body and body not in [e.get("on") for e in _eyes(spec)]:
+            W, L = _size_of(spec, body)
+            r = 0.55 if a is None else 0.35 + 0.4 * a
+            for side in ("L", "R"):
+                _spot(spec, {"on": body, "where": "left", "side": side, "colour": c, "wobble": 0.15,
+                             "size_mm": [round(r * W, 1), round(r * W * 0.9, 1)], "seed": 4, "parts": [body]})
+                _spot(spec, {"on": body, "where": "left", "side": side, "colour": base, "wobble": 0.1,
+                             "size_mm": [round(0.45 * r * W, 1), round(0.4 * r * W, 1)], "seed": 6, "parts": [body]})
+        op_marking(spec, {"kind": "stripes", "colour": c, "on": ["tail", "legs"], "every": int(op.get("every", 3))})
+        if op.get("m"):         # the embroidered M reads as a scribble at toy size: off unless asked for
+            try:
+                host, er, eaz, sep, nr = _face_frame(spec)
+                _forehead_m(spec, host, er, eaz, cname)
+            except ValueError:
+                pass
+        return
+    if k == "rosettes":
+        rng = np.random.default_rng(int(op.get("seed", 5)))
+        centre = op.get("centre")
+        if not centre:
+            base = _part(spec, (rs.get("body") or rs.get("head"))[0])["colour"]
+            hx = spec.get("colours", {}).get(base) or PALETTE.get(base, ("#c9a06a",))[0]
+            rgb = np.array([int(hx[i:i + 2], 16) for i in (1, 3, 5)], float)
+            warm = np.clip(rgb * 0.85 + np.array([30, 12, -10]), 0, 255).astype(int)
+            centre = "#%02x%02x%02x" % tuple(warm)
+        on = op.get("on", ["body", "head"])
+        on = [on] if isinstance(on, str) else on
+        n = int(op.get("count", 14))
+        sz = float(op.get("size_mm", 1.25 * d))
+        regions = ["left", "right", "back", "rump", "top", "left", "right", "back"]
+        hosts = []
+        for t in on:
+            try:
+                hosts.append(_parts(spec, t)[0])
+            except ValueError:
+                pass
+        if not hosts:
+            raise ValueError("rosettes: no body or head to put them on")
+        made = tries = 0
+        placed = []
+        while made < n and tries < 8 * n:
+            tries += 1
+            pid = hosts[int(rng.integers(len(hosts)))]
+            from .rounds import counts as _counts
+            nr = len(_counts(_part(spec, pid)["rounds"]))
+            eyes_here = any(e.get("on") == pid for e in _eyes(spec))
+            if role_of(pid) == "head" or eyes_here:
+                # crown and sides of the head, clear of the face: above the eyes or behind the cheeks
+                er_ = _eye_rounds(spec)[0] if eyes_here else nr * 0.5
+                if rng.uniform() < 0.6:     # crown, above the eyes: any direction
+                    lo, hi = 0.12 * nr, max(0.15 * nr, er_ - 2.5)
+                    az = float(rng.uniform(10, 160))
+                else:                       # side of the head behind the cheeks
+                    lo, hi = 0.3 * nr, 0.7 * nr
+                    az = float(rng.uniform(75, 165))
+            else:
+                lo, hi = 0.25 * nr, 0.8 * nr
+                az = float(rng.uniform(45, 160))
+            az = az if rng.uniform() < 0.5 else -az
+            at = {"round": round(float(rng.uniform(lo, hi)), 1), "az": round(az, 1)}
+            s = sz * float(rng.uniform(0.8, 1.2))
+            if any(q == pid and abs(r0 - at["round"]) < 3 and abs((a0 - at["az"] + 180) % 360 - 180) < 38
+                   for q, r0, a0 in placed):
+                continue                    # keep the spots apart: a coat, not a cluster
+            try:
+                # embroidered (satin) open spots: a dark oval with a warm centre stitched over it - smooth round
+                # edges at toy size, where a colour-change patch this small turns into a stepped blob
+                meth = op.get("method", "satin")
+                z1 = _spot(spec, {"on": pid, "at": at, "colour": c, "size_mm": [s, 0.8 * s], "wobble": 0.25,
+                                  "seed": int(rng.integers(1, 999)), "method": meth, "parts": [pid],
+                                  "rotate": float(rng.uniform(-40, 40))})
+                z2 = _spot(spec, {"on": pid, "at": at, "colour": centre, "size_mm": [0.5 * s, 0.38 * s], "wobble": 0.2,
+                                  "seed": int(rng.integers(1, 999)), "method": meth, "parts": [pid], "lift_mm": 0.4})
+                if meth == "yarn":
+                    spec.setdefault("_optional_prune", []).extend([z for z in (z1, z2) if isinstance(z, str)])
+                made += 1
+                placed.append((pid, at["round"], at["az"]))
+            except ValueError:
+                pass
+        return
+
+
+def _forehead_m(spec, host, er, eaz, cname):
+    """The tabby 'M': three short embroidered strokes rising from between the eyes (backstitch, one strand)."""
+    top = max(1.5, er - 4.5)
+    pts = [[er - 1.2, -eaz * 0.55], [top, -eaz * 0.35], [er - 2.2, 0], [top, eaz * 0.35], [er - 1.2, eaz * 0.55]]
+    spec.setdefault("face", []).append({"type": "stitch", "on": host, "points": [[round(r, 2), round(z, 1)] for r, z in pts],
+                                        "colour": cname, "thickness_mm": 1.6, "id": "tabby_m"})
+
+
+EAR_PLACE = {   # kind ->(round as a share of the head's rounds, az, dir, extra entry keys)
     "pointed": (0.24, 58, [0.5, 1, 0.05], {}),
     "round": (0.26, 62, [0.6, 1, 0.0], {}),
     "long": (0.16, 30, [0.25, 1, -0.05], {}),
@@ -967,12 +1191,16 @@ EAR_PLACE = {   # kind -> (round as a share of the head's rounds, az, dir, extra
 }
 
 
+BUTTON_SUBJECTS = ("dog", "puppy", "fox", "wolf", "pig", "cow", "horse", "goat", "sheep")
+
+
 def ear_kind(spec, pid):
     """The construction kind of an existing ear: round | pointed | long | floppy | folded (None if unclear)."""
     from .rounds import counts
     p = _part(spec, pid)
     if p.get("preset") == "ear":
-        return p.get("kind", "round")
+        k = p.get("kind", "round")
+        return "button" if k == "flop_triangle" else k
     if p.get("dish"):
         return "round"
     es = _entries(spec, pid)
@@ -1006,15 +1234,42 @@ def op_ears(spec, op):
         one_piece = True
     hp = _part(spec, head)
     hN = len(counts(hp["rounds"])) if "rounds" in hp else 20
+    from .presets import BREED_EARS
     for pid in rs["ear"]:
         p = _part(spec, pid)
         kind = op.get("kind")
         if kind and kind == ear_kind(spec, pid):
             kind = None                       # already that kind: keep the ear, only resize / recolour
+        if kind == "folded":
+            # a cat's folded ear is the flat cap fold (Scottish Fold); a dog's is the button triangle that flops
+            # down to the cheek (pug, terrier). The old pointed ear bent at 150 deg rolled into a tube
+            kind = "button" if str(spec.get("subject", "")).lower() in BUTTON_SUBJECTS else "fold"
+        if kind in BREED_EARS or kind == "button":
+            shape = "flop_triangle" if kind == "button" else kind
+            size = float(op.get("size", 1.0))
+            colour = p.get("colour")
+            keep = {k: p[k] for k in ("id", "name_en", "name_ru", "layer", "group") if k in p}
+            inner = next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None)
+            old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
+            # (on a one-piece toy the ear keeps the style's size and its seam's place: the head's crown shares do
+            #  not apply to a body worked bottom up)
+            M = size * float(old_max) if (one_piece and old_max) else size * EAR_MAX_REL[shape] * _head_max(spec)
+            p.clear()
+            p.update(keep, colour=colour, preset="ear", kind=shape, max=max(10, round(M)))
+            if inner and shape != "fold":
+                p["inner"] = inner
+            for e in _entries(spec, pid):
+                for key in list(e):
+                    if key not in ("part", "on", "mirror", "name", "name_r") and not (one_piece and key == "at"):
+                        e.pop(key)
+            if op.get("colour"):
+                p["colour"] = colour_name(spec, op["colour"])
+            continue
         if kind:
             kk = "pointed" if kind == "folded" else kind
             if kk not in EAR_PRESS:
-                raise ValueError(f"ear kind: pointed, round, floppy, long, folded (got {kind!r})")
+                raise ValueError(f"ear kind: pointed, round, floppy, long, folded, button, rose, curl, side, petal "
+                                 f"(got {kind!r})")
             size = float(op.get("size", 1.0)) * (1.2 if kind == "folded" else 1.0)
             old_max = max(counts(p["rounds"])) if "rounds" in p else p.get("max")
             if one_piece and old_max:
@@ -1080,16 +1335,34 @@ def op_tail(spec, op):
     pids = roles(spec).get("tail")
     if not pids:
         raise ValueError("this toy has no tail")
+    if op.get("kind") == "none":            # Manx / Cymric: no tail piece at all
+        from .edit import apply
+        for pid in pids:
+            new, _ = apply(spec, [{"op": "remove", "path": f"parts.{pid}"}], validate=False)
+            spec.clear(); spec.update(new)
+        return
     for pid in pids:
         p = _part(spec, pid)
         kind = op.get("kind")
-        if kind == "stub":
+        if kind == "bob":                   # Japanese / American / Kurilian bobtail, Pixie-bob: a round pompom
+            p["rounds"] = ["mr 6", "12", "18", "even 2", "12", "6"]
+            p["end"] = "closed"
+            p["stuff"] = "medium"
+            for key in ("bend", "colours", "flatten", "taper"):
+                p.pop(key, None)
+        elif kind == "plume":               # Maine Coon / Norwegian / Persian: long and full
+            change_length(spec, pid, float(op.get("length", 1.25)))
+            try:
+                change_width(spec, pid, float(op.get("width", 1.45)))
+            except ValueError:
+                pass
+        elif kind == "stub":
             p["rounds"] = ["mr 6", "12", "even 2", "10"]
             p.pop("bend", None)
             p.pop("colours", None)
         elif kind == "long":
             change_length(spec, pid, 1.5)
-        if op.get("length"):
+        if op.get("length") and kind != "plume":
             change_length(spec, pid, float(op["length"]))
         p = _part(spec, pid)
         N = len(counts(p["rounds"]))
@@ -1106,13 +1379,19 @@ def op_tail(spec, op):
             elif kind == "up":
                 p.pop("bend", None); e.pop("bend_toward", None)
                 e["dir"] = [0, 1, -0.7]
+            elif kind == "bob":
+                p.pop("bend", None); e.pop("bend_toward", None)
+                e["dir"] = [0, 0.2, -1]
+            elif kind == "plume":
+                p.pop("bend", None); e.pop("bend_toward", None)
+                e["dir"] = [0, 0.55, -1]
             elif kind in ("straight", "long"):
                 p.pop("bend", None); e.pop("bend_toward", None)
                 e["dir"] = [0, 0.25, -1]
             elif kind == "stub":
                 e["dir"] = [0, 0.3, -1]; e.pop("bend_toward", None)
             elif kind:
-                raise ValueError(f"tail kind: curled, straight, up, stub, long (got {kind!r})")
+                raise ValueError(f"tail kind: curled, straight, up, stub, long, bob, plume, none (got {kind!r})")
         if op.get("colour"):
             p["colour"] = colour_name(spec, op["colour"])
 
