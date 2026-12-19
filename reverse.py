@@ -1872,6 +1872,8 @@ def parse_our_face(lines):
             mr_ = re.search(r"tilted ([\d.]+)° (clockwise|anticlockwise)", rest)
             if mr_:
                 it["rotate"] = float(mr_.group(1)) * (1 if mr_.group(2) == "clockwise" else -1)
+            if re.search(r"\bteardrops?\b", rest):
+                it["shape"] = "teardrop"
             it["pos"] = parse_pos(rest.split("glue or sew on:")[-1])
         elif tl.startswith("pompom"):
             it["type"] = "pompom"

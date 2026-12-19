@@ -618,7 +618,7 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
-`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
+`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg) and `shape: "teardrop"` (an egg drawn out to a soft point at the bottom before the tilt); a felt shape that reaches an eye on the same piece is drawn with a hole for the bead (the eye goes on through the felt).
 A `safety_nose` with `shape: "triangle"` is a flat-topped rounded triangle pointing down.
 
 ## The designers' library (use it for every part)
@@ -672,8 +672,8 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "blaze" | "mask" | "eye_patch" | "eyebrows" | "tan_points" | "socks" | "tail_tip" |
                   "ear_tips" | "chest" | "belly" | "saddle" | "spots" | "stripes" | "muzzle" | "inner_ears" | "half_face" |
                   "collar", "colour": "white", "amount": 0.5, "side": "L" | "R" | "both"}
-{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "button" | "rose" | "curl" | "side" |
-                "petal", "size": 1.2, "inner": "pink"}
+{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "pendant" | "button" | "rose" | "curl" |
+                "side" | "petal", "size": 1.2, "inner": "pink", "length": 1.5}
 {"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long"}
 {"op": "shape", "target": "legs", "length": 0.7}                         // size / length / width factors
 {"op": "eyes", "colour": "amber"}  {"op": "nose", "colour": "pink"}
@@ -687,6 +687,18 @@ the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's m
 and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
 and changes its side rounds. `shape` with target `muzzle` and `length` / `width` goes the same way (a length
 below 1 widens the pad unless `width` is given).
+Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
+bloodhound. Worked from the free end: a broad round end (+6 a round), a long flat leaf, narrowing to a seam about
+0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging
+snug along the cheek like a lop ear. Default length `PENDANT_REACH` of the head's rounds (seam to about the jaw);
+`length` below 3 is a factor (1.5 = a basset's, past the chin), 3 and up counts rounds.
+Dog mask (`marking` kind `mask`, `custom._dog_mask`): the muzzle in the mask colour and a soft patch round each eye
+that leans down and in towards it, with the coat between the two (pug, mastiff, boxer, Malinois). `amount` 0..1 =
+patch size (0 = only the muzzle; 0.85+ lets the patches meet over the nose). A patch fewer than 9 stitches wide is
+a felt teardrop (`shape: "teardrop"`, tilted by `MASK_TILT`) put on under the eye: the pattern says to snip a hole
+for the eye's post, and the felt is drawn with the bead's hole. Wider patches, or `method: "yarn"`, are a colour
+change. A dark mask round dark eyes gives each safety eye a white felt rim (`white_mm`); `eye_rim: false` keeps
+them plain. Cats use `points` instead (one oval centred on the nose).
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.
