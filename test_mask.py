@@ -81,6 +81,25 @@ class TestDogMask(unittest.TestCase):
         felt = [f for f in back["face"] if f.get("type") == "felt"]
         self.assertEqual([f.get("shape") for f in felt], ["teardrop"])
 
+    def test_a_felt_only_colour_keeps_its_hex(self):
+        # a felt colour no yarn uses (owl eye discs, a fawn patch) was read back as the palette shade
+        spec = starter.make("dog", "chibi")["spec"]
+        spec.pop("starter", None)
+        spec["colours"]["fawn"] = "#c8a070"
+        eye = _eyes(spec)[0]
+        spec["face"].append({"type": "felt", "on": eye["on"], "at": {"round": eye["at"]["round"] - 3, "az": 0},
+                             "size_mm": [10, 7], "colour": "fawn", "id": "patch"})
+        toy = Toy(spec)
+        toy.build(ku=3, kv=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            write_patterns(toy, tmp)
+            en = (Path(tmp) / "PATTERN_EN.md").read_text(encoding="utf8")
+            ru = (Path(tmp) / "PATTERN_RU.md").read_text(encoding="utf8")
+            self.assertIn("- Felt: fawn `#c8a070`", en)
+            self.assertIn("`#c8a070`", ru)
+            back, _ = to_spec(en)
+        self.assertEqual(back["colours"].get("fawn"), "#c8a070")
+
     def test_wide_patch_on_a_big_head_is_a_colour_change(self):
         spec = _masked("classic", method="yarn")
         self.assertFalse([f for f in _patches(spec) if f["type"] == "felt"])

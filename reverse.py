@@ -884,6 +884,11 @@ def parse_materials(doc):
                 nm = mm.group(1).strip().lower().replace(" ", "_")
                 if mm.group(2):
                     thread_hex[nm] = mm.group(2).lower()
+    m = re.search(r"^\s*-\s*Felt:\s*(.+)$", text, re.M)
+    if m:
+        # felt colours with their hex (a felt colour no yarn uses is in no other list)
+        for mm in re.finditer(r"(?:^|\),\s*)([a-z][\w ]*?)\s*`(#[0-9a-fA-F]{6})`", m.group(1)):
+            thread_hex[mm.group(1).strip().lower().replace(" ", "_")] = mm.group(2).lower()
     m = re.search(r"Dry pastel or blush for the cheeks \(shade: (.+)\)", text)
     if m:
         for it in m.group(1).split(","):
