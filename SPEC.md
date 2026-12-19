@@ -713,3 +713,32 @@ Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amik
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.
 
+
+### Birds (`amikit/birds.py`)
+
+Ops that turn a furry starter into a bird; they write plain pieces (rounds, `flatten`, `bend`, motifs, felt, zones)
+sized from the toy's own face piece and body, so one op fits a keychain, a chibi and a mochi ball. Full key list in
+the module doc.
+```json
+{"op": "beak", "kind": "small" | "cone" | "pointed" | "hooked" | "owl" | "duck" | "long" | "toucan" | "flamingo",
+               "colour": "orange", "tip": "black", "lower": "charcoal", "size": 1.0}
+{"op": "bird", "wings": "folded" | "long" | "flipper" | "stub" | "spread" | "none", "colour": C, "tip": C, "bar": C,
+               "tail": "fan" | "feathers" | "long" | "duck" | "penguin" | "none", "tail_colour": C, "tail_tip": C,
+               "feet": "toes" | "webbed", "feet_colour": C}
+{"op": "crest", "kind": "cockatiel" | "cockatoo" | "tuft" | "punk"}   {"op": "comb", "lobes": 4}   {"op": "wattle"}
+{"op": "tufts", "tip": "chocolate"}   {"op": "eye_discs", "colour": "white"}
+```
+- Beak: replaces the muzzle / bill (or a flat face's embroidered nose and mouth) at the same height. A hooked beak
+  is a slow cone bent 120 deg down at 0.62 of its length; a duck bill starts on a chain (a wide oval) and is
+  pressed flat; owl = a small hook between the eyes. A beak has no colour role, so `colour all` keeps it.
+- Wings: the paw arms go (role `front_leg`) and a flattened unstuffed teardrop is sewn flat at the shoulder (just
+  under the head; half way up a one-piece toy, bent in along the round side), tip down and back. `long` = longer
+  and more swept back; `flipper` hugs the side; `spread` = a half-circle motif with a feather edging, sewn by its
+  edge. Wing role: `wing`.
+- Tail: `fan` = an upright half-circle motif (profile); others are flattened tubes sewn flat at the rump. A long tail
+  is capped by the body's height so it reaches the floor behind without lifting the toy.
+- Feet: a short-legged toy's paws become flat three-toed `lobed` motifs sewn under the front (webbed = one more
+  round fills the webs); a long-legged doll keeps its legs: bare shins in the feet colour, the top third feathered
+  in the body colour, three bead toes.
+- Comb (lobed motif) and wattles go on a chicken; tufts = narrow flattened cones far out on the crown; eye discs =
+  felt ovals 1.75 x the eye listed before the eyes (the eye goes through the felt).
