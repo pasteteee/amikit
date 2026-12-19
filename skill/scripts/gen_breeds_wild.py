@@ -80,7 +80,7 @@ OPS = {
  "grey_wolf": [{"op":"colour","target":"all","colour":"grey"},{"op":"spot","on":"head","where":"chin","colour":W,"size_mm":[55,30],"wobble":0},{"op":"marking","kind":"chest","colour":W},{"op":"marking","kind":"saddle","colour":"charcoal"},{"op":"ears","kind":"pointed","inner":"cream"},{"op":"tail","kind":"long"},{"op":"eyes","colour":"amber"},{"op":"nose","colour":B},{"op":"muzzle","length":"long"}],
  "arctic_wolf": [{"op":"colour","target":"all","colour":W},{"op":"muzzle","length":"long"},{"op":"spot","near":"nose","place":"under","colour":W,"size":"large"},{"op":"ears","kind":"pointed","inner":"cream"},{"op":"tail","kind":"long"},{"op":"nose","colour":B}],
  # big cats
- "lion": [{"op":"colour","target":"all","colour":"golden"},{"op":"spot","near":"nose","place":"under","colour":"cream","size":"large"},{"op":"ears","kind":"round","size":0.55,"inner":"cream"},{"op":"marking","kind":"tail_tip","colour":"brown"},{"op":"nose","colour":"#8a4a3a"}],
+ "lion": [{"op":"colour","target":"all","colour":"golden"},{"op":"spot","near":"nose","place":"under","colour":"cream","size":"large"},{"op":"ears","kind":"round","size":0.55,"inner":"cream"},{"op":"nose","colour":"#8a4a3a"},{"op":"mane","kind":"lion"},{"op":"tail","kind":"tuft"}],
  "tiger": [{"op":"colour","target":"all","colour":"orange"},{"op":"marking","kind":"stripes","colour":B},{"op":"spot","near":"nose","place":"under","colour":W,"size":"large"},{"op":"marking","kind":"chest","colour":W},{"op":"ears","kind":"round","size":0.5,"inner":W},{"op":"nose","colour":"pink"}],
  "white_tiger": [{"op":"colour","target":"all","colour":W},{"op":"marking","kind":"stripes","colour":"charcoal"},{"op":"ears","kind":"round","size":0.5,"inner":"pink"},{"op":"eyes","colour":"eye_blue"},{"op":"nose","colour":"pink"}],
  "snow_leopard": [{"op":"colour","target":"all","colour":"silver"},{"op":"marking","kind":"spots","colour":"charcoal","count":14},{"op":"marking","kind":"belly","colour":W},{"op":"ears","kind":"round","size":0.8},{"op":"tail","kind":"long","length":1.3}],
@@ -91,14 +91,14 @@ OPS = {
  # others
  "raccoon": [{"op":"colour","target":"all","colour":"grey"},{"op":"marking","kind":"mask","colour":"charcoal","amount":0.6},{"op":"spot","near":"nose","place":"under","colour":W,"size":"large"},{"op":"marking","kind":"stripes","colour":"charcoal","on":"tail"},{"op":"ears","kind":"round","inner":W},{"op":"tail","kind":"long"}],
  "otter": [{"op":"colour","target":"all","colour":"brown"},{"op":"spot","near":"nose","place":"under","colour":"sand","size":"large"},{"op":"marking","kind":"chest","colour":"sand"},{"op":"ears","kind":"round","size":0.6},{"op":"tail","kind":"long"}],
- "hedgehog": [{"op":"colour","target":"all","colour":"chocolate"},{"op":"spot","on":"head","where":"chin","colour":"sand","size_mm":[55,30],"wobble":0},{"op":"marking","kind":"belly","colour":"sand"},{"op":"ears","kind":"round","size":0.6,"inner":"sand"},{"op":"nose","colour":B}],
- "red_squirrel": [{"op":"colour","target":"all","colour":"rust"},{"op":"marking","kind":"chest","colour":"cream"},{"op":"ears","kind":"pointed","size":1.1},{"op":"tail","kind":"up","length":1.6}],
+ "hedgehog": [{"op":"colour","target":"all","colour":"chocolate"},{"op":"spot","on":"head","where":"chin","colour":"sand","size_mm":[55,30],"wobble":0},{"op":"marking","kind":"belly","colour":"sand"},{"op":"ears","kind":"round","size":0.6,"inner":"sand"},{"op":"nose","colour":B},{"op":"spines"}],
+ "red_squirrel": [{"op":"colour","target":"all","colour":"rust"},{"op":"marking","kind":"chest","colour":"cream"},{"op":"ears","kind":"pointed","size":1.1},{"op":"tail","kind":"bushy"}],
  "deer": [{"op":"colour","target":"all","colour":"caramel"},{"op":"marking","kind":"spots","colour":W,"count":10,"on":"body"},{"op":"spot","on":"head","where":"chin","colour":"cream","size_mm":[55,30],"wobble":0},{"op":"ears","kind":"pointed","size":1.3,"inner":"cream"},{"op":"tail","kind":"stub"},{"op":"nose","colour":B}],
- "elephant": [{"op":"colour","target":"all","colour":"#9ea3ad"},{"op":"ears","kind":"side","size":2.4,"inner":"pink"},{"op":"muzzle","length":"very_long"}],
+ "elephant": [{"op":"colour","target":"all","colour":"#9ea3ad"},{"op":"trunk"},{"op":"ears","kind":"round","size":1.6,"inner":"pink"}],
  "monkey": [{"op":"colour","target":"all","colour":"brown"},{"op":"marking","kind":"half_face","colour":"sand"},{"op":"ears","kind":"round","inner":"sand"},{"op":"tail","kind":"long","length":1.4}],
  "sloth": [{"op":"colour","target":"all","colour":"#a08a70"},{"op":"spot","on":"head","where":"chin","colour":"cream","size_mm":[55,30],"wobble":0},{"op":"marking","kind":"eye_patch","colour":"chocolate","amount":0.2}],
  "capybara": [],
- "giraffe": [{"op":"colour","target":"all","colour":"#e7b45a"},{"op":"marking","kind":"spots","colour":"#9a5a2a","count":24},{"op":"ears","kind":"pointed","size":0.9,"inner":"cream"},{"op":"nose","colour":"brown"}],
+ "giraffe": [{"op":"colour","target":"all","colour":"#e7b45a"},{"op":"marking","kind":"spots","colour":"#9a5a2a","count":24},{"op":"ears","kind":"pointed","size":0.9,"inner":"cream"},{"op":"nose","colour":"brown"},{"op":"horns","kind":"ossicones"}],
  "mallard": [{"op": "colour", "target": "all", "colour": "#9a7b5a"}, {"op": "colour", "target": "head", "colour": "#1f6b45"}, {"op": "marking", "kind": "collar", "colour": "white"}, {"op": "colour", "target": "muzzle", "colour": "yellow"}],
 }
 

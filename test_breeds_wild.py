@@ -17,10 +17,11 @@ def presets():
 
 
 def test_presets_shape():
+    base = json.loads((WILD.parent / "breeds.json").read_text(encoding="utf-8"))["breeds"]
     for bid, b in presets().items():
         assert b["name"] and b["name_ru"] and b["aliases"], bid
         assert b["group"] in ("birds", "wild"), bid
-        assert bid not in starter.breeds(), f"{bid} also in breeds.json"
+        assert bid not in base, f"{bid} also in breeds.json"
 
 
 def test_every_preset_builds_on_chibi():

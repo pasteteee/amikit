@@ -1962,13 +1962,16 @@
      "inner": "cream"
     },
     {
-     "op": "marking",
-     "kind": "tail_tip",
-     "colour": "brown"
-    },
-    {
      "op": "nose",
      "colour": "#8a4a3a"
+    },
+    {
+     "op": "mane",
+     "kind": "lion"
+    },
+    {
+     "op": "tail",
+     "kind": "tuft"
     }
    ]
   },
@@ -2364,6 +2367,9 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "spines"
     }
    ]
   },
@@ -2396,8 +2402,7 @@
     },
     {
      "op": "tail",
-     "kind": "up",
-     "length": 1.6
+     "kind": "bushy"
     }
    ]
   },
@@ -2470,14 +2475,13 @@
      "colour": "#9ea3ad"
     },
     {
-     "op": "ears",
-     "kind": "side",
-     "size": 2.4,
-     "inner": "pink"
+     "op": "trunk"
     },
     {
-     "op": "muzzle",
-     "length": "very_long"
+     "op": "ears",
+     "kind": "round",
+     "size": 1.6,
+     "inner": "pink"
     }
    ]
   },
@@ -2588,6 +2592,10 @@
     {
      "op": "nose",
      "colour": "brown"
+    },
+    {
+     "op": "horns",
+     "kind": "ossicones"
     }
    ]
   }
