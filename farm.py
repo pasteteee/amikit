@@ -99,13 +99,22 @@ def _add_part(spec, part, entry):
     spec.setdefault("assembly", []).append(entry)
 
 
-def _fringe(spec, on, points, *, count, length_mm, colour, droop, curl=0, spread=0.3, thick=None, seed=1, fid):
+# brushed-out yarn (a fan of soft fibres; the pattern says to brush the strands) per kind of fringe
+BRUSHED = {"mane": 0.7, "forelock": 0.7, "coat_": 0.85, "knot_": 0.8, "wool": 0.65, "beard": 0.6, "tail": 0.6, "feather": 0.8}
+
+
+def _fringe(spec, on, points, *, count, length_mm, colour, droop, curl=0, spread=0.3, thick=None, seed=1, fid,
+            brushed=None):
     spec["face"] = [f for f in spec.get("face", []) if f.get("id") != fid]
     item = {"type": "fringe", "on": on, "points": [[round(r, 2), round(a, 1)] for r, a in points],
             "count": int(count), "length_mm": round(length_mm, 1), "colours": [colour], "droop": droop,
             "curl": curl, "spread": spread, "seed": seed, "id": fid}
     if thick:
         item["thickness_mm"] = thick
+    if brushed is None:
+        brushed = next((v for k, v in BRUSHED.items() if fid.startswith(k)), 0)
+    if brushed:
+        item["brushed"] = brushed
     spec["face"].append(item)
 
 
@@ -875,7 +884,8 @@ def register():
     """Make the farm ops known to custom.apply_op and edit.apply (called on import)."""
     from . import edit
     custom.OPS.update(OPS)
-    missing = tuple(k for k in OPS if k not in edit.CUSTOM_OPS)
+    # engine ops that breed presets use but edit.apply does not list yet (muzzle length)
+    missing = tuple(k for k in list(OPS) + [k for k in ("muzzle",) if k in custom.OPS] if k not in edit.CUSTOM_OPS)
     if missing:
         edit.CUSTOM_OPS = tuple(edit.CUSTOM_OPS) + missing
 
