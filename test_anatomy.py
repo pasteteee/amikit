@@ -209,12 +209,14 @@ class DogThreadCases(unittest.TestCase):
         self.assertEqual(strands(_apply(spec, {"op": "tail", "fluffy": 0})), 0)
 
     def test_bushy_on_a_sitting_dog_is_a_long_brush_beside_the_haunch(self):
+        lengths = {}
         for style in ("realistic", "chibi"):
             with self.subTest(style=style):
                 spec = _apply(_make("dog", style, "german_shepherd"), {"op": "tail", "kind": "bushy"})
                 tail = custom.roles(spec)["tail"][0]
                 c = counts(_part(spec, tail)["rounds"])
-                self.assertGreaterEqual(len(c), 15)
+                lengths[style] = len(c)
+                self.assertGreaterEqual(len(c), 12)
                 self.assertLess(max(c) / len(c), 2.2)           # longer than wide, not a disc
                 e = next(e for e in spec["assembly"] if e["part"] == tail)
                 self.assertEqual(abs(e["at"]["az"]), 155)
@@ -222,6 +224,8 @@ class DogThreadCases(unittest.TestCase):
                 toy = Toy(spec)
                 meshes = {m["name"]: m["V"] for m in toy.build(ku=3, kv=2)}
                 self.assertGreaterEqual(meshes[tail][:, 1].min(), meshes["body"][:, 1].min() - 1.0)
+        self.assertGreaterEqual(lengths["realistic"], 17)
+        self.assertLess(lengths["chibi"], lengths["realistic"])     # the short chibi body gets a shorter brush
 
     def test_stance_only_in_styles_it_suits(self):
         for style in ("jumbo", "pocket"):

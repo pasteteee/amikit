@@ -965,6 +965,7 @@ def op_tail_shape(spec, op):
                 # sitting: a long tapered brush sweeping out beside the haunch (German Shepherd, collie, fox)
                 _, base, rows, sign = seat
                 f = min(1.25, max(0.75, B / 46.0))
+                k = k * min(1.15, max(0.55, rows / 24.0))    # as long as the body is tall (a chibi's is short)
                 prof = [6, 10, 14, 18, 22, 25, 27, 28, 28, 28, 27, 26, 24, 22, 20, 18, 16]
                 prof = prof[:9] + [28] * max(0, int(round((k - 1) * 6))) + prof[9:] if k >= 1 else \
                     prof[:max(5, int(round(9 * k)))] + prof[9:]
