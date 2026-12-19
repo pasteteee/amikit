@@ -183,6 +183,60 @@ class Tails(unittest.TestCase):
             custom.OPS["tail"](_make("dog", "chibi"), {"kind": "no-such-tail"})
 
 
+class DogThreadCases(unittest.TestCase):
+    """Cases found on sitting dogs (realistic and chibi) by the dog breed thread."""
+
+    def test_tail_extras_leave_the_tail_where_it_is(self):
+        spec = _make("dog", "realistic")
+        tail = custom.roles(spec)["tail"][0]
+        before = [dict(e) for e in spec["assembly"] if e["part"] == tail]
+        rounds = list(_part(spec, tail)["rounds"])
+        anatomy.tail_extras(spec, {"tip": "cream"})
+        self.assertEqual([e for e in spec["assembly"] if e["part"] == tail], before)
+        self.assertEqual(_part(spec, tail)["rounds"], rounds)
+        self.assertTrue(any(z.get("id") == "tail_tip" for z in _part(spec, tail)["colours"]))
+
+    def test_low_fluffy_thins_the_fur_and_zero_drops_it(self):
+        def strands(spec):
+            return sum(f["count"] for f in spec["face"] if str(f.get("id", "")).startswith("tail_fur_"))
+        full = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.9}))
+        thin = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.35}))
+        none = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0}))
+        self.assertLess(thin, 0.5 * full)
+        self.assertEqual(none, 0)
+        spec = _apply(_make("dog", "chibi"), {"op": "tail", "kind": "curled", "fluffy": True})
+        self.assertGreater(strands(spec), 0)
+        self.assertEqual(strands(_apply(spec, {"op": "tail", "fluffy": 0})), 0)
+
+    def test_bushy_on_a_sitting_dog_is_a_long_brush_beside_the_haunch(self):
+        for style in ("realistic", "chibi"):
+            with self.subTest(style=style):
+                spec = _apply(_make("dog", style, "german_shepherd"), {"op": "tail", "kind": "bushy"})
+                tail = custom.roles(spec)["tail"][0]
+                c = counts(_part(spec, tail)["rounds"])
+                self.assertGreaterEqual(len(c), 15)
+                self.assertLess(max(c) / len(c), 2.2)           # longer than wide, not a disc
+                e = next(e for e in spec["assembly"] if e["part"] == tail)
+                self.assertEqual(abs(e["at"]["az"]), 155)
+                self.assertGreater(abs(e["dir"][0]), 1.0)       # sweeps out to the side
+                toy = Toy(spec)
+                meshes = {m["name"]: m["V"] for m in toy.build(ku=3, kv=2)}
+                self.assertGreaterEqual(meshes[tail][:, 1].min(), meshes["body"][:, 1].min() - 1.0)
+
+    def test_stance_only_in_styles_it_suits(self):
+        for style in ("jumbo", "pocket"):
+            with self.subTest(style=style):
+                spec = _make("dog", style, "dachshund")
+                with self.assertRaises(ValueError):
+                    anatomy.op_stance(spec, {"kind": "dachshund"})
+        spec = _make("dog", "jumbo", "dachshund")
+        anatomy.op_stance(spec, {"kind": "dachshund", "any_style": True})
+        self.assertEqual(spec["starter"]["stance"], "dachshund")
+        for style in anatomy.STANCE_STYLES:
+            with self.subTest(style=style):
+                _apply(_make("dog", style, "dachshund"), {"op": "stance", "kind": "dachshund"})
+
+
 class Horns(unittest.TestCase):
     def test_every_kind_builds_on_a_goat_and_a_deer(self):
         for kind in anatomy.HORN_KINDS:
