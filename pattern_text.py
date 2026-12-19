@@ -1541,7 +1541,7 @@ def pattern_model(toy):
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
                   "white_mm", "white_at", "glints",
-                  "edge"):
+                  "edge", "brushed"):
             if k in f:
                 it[k] = f[k]
         if f["type"] == "satin" and "nose" in (str(f.get("role") or "") + str(f.get("id") or "")).lower():
@@ -3584,8 +3584,15 @@ def _pair_note(it, lang, count=True):
 
 
 def _curl_ref(it, lang):
-    """Short pointer in a curled fringe item to the curling instructions given once at the end of 'Face'."""
+    """Short pointer in a curled fringe item to the curling instructions given once at the end of 'Face'; a
+    brushed fringe says how to brush it."""
     curl = float(it.get("curl", 0) or 0)
+    if float(it.get("brushed", 0) or 0) > 0:
+        if lang == "ru":
+            return (" Затем раскрутите каждую прядь на отдельные нити и расчешите щёткой-пуходёркой (для шерсти "
+                    "питомцев) от узла к кончикам, пока пряди не станут пушистыми; подровняйте ножницами по форме.")
+        return (" Then untwist each strand into its plies and brush it with a slicker (pet) brush from the knot to "
+                "the tips until it is fluffy; trim to shape with scissors.")
     if curl <= 0:
         return ""
     if lang == "ru":
@@ -3685,6 +3692,9 @@ def _face_extra(it, lang, hexes=None):
         if "doubled" in it:
             b.append(("пряди сложены вдвое" if it["doubled"] else "одиночные пряди") if ru else
                      ("doubled" if it["doubled"] else "single strands"))
+        if it.get("brushed"):
+            b.append(f"расчёсано {int(round(100 * float(it['brushed'])))} %" if ru else
+                     f"brushed {int(round(100 * float(it['brushed'])))} %")
         if it.get("edge"):
             b.append("в свободный край детали" if ru else "on the free edge")
     if not b:
@@ -3700,7 +3710,8 @@ def _face(model, lang):
     ru = lang == "ru"
     L = []
     cow = "cow" in (model.get("name", "") + " " + model.get("title", "")).lower()
-    curled = [it for it in model["face"] if it["type"] == "fringe" and float(it.get("curl", 0) or 0) > 0]
+    curled = [it for it in model["face"] if it["type"] == "fringe" and float(it.get("curl", 0) or 0) > 0
+              and not float(it.get("brushed", 0) or 0) > 0]
     marks = []
     for it in model["face"]:
         marks.append((len(L), it))

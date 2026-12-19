@@ -1741,6 +1741,7 @@ def parse_face_exact(rest):
                            (r"^(\d+) strands$", "strands", None), (r"^raised ([\d.]+) mm$", "lift_mm", 1),
                            (r"^strength (\d+) %$", "strength", 0.01), (r"^droop (\d+) %$", "droop", 0.01),
                            (r"^spread (\d+) %$", "spread", 0.01), (r"^curl ([\d.]+)°$", "curl", 1),
+                           (r"^brushed (\d+) %$", "brushed", 0.01),
                            (r"^seed (\d+)$", "seed", None)):
             mm = re.match(rx, bit)
             if mm:
@@ -2299,7 +2300,7 @@ def _our_face(spec, doc, by_name, log):
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
-                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
+                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":
