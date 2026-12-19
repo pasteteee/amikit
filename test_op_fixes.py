@@ -69,7 +69,9 @@ class TestTailsNosesCoat(unittest.TestCase):
                                         {"op": "colour", "target": "all", "colour": "grey"}])
             face = r["spec"]["face"]
             self.assertFalse([f for f in face if str(f.get("id", "")).startswith("spot")])
-            self.assertEqual(len(face), len(base["face"]))
+            # (a preset's own coat spots go with the coat too - a farm cow starts spotted)
+            kept = [f for f in base["face"] if not str(f.get("id", "")).startswith("spot")]
+            self.assertEqual(sorted(f.get("type") for f in face), sorted(f.get("type") for f in kept))
 
 
 if __name__ == "__main__":
