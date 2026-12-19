@@ -17,16 +17,6 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
-    },
-    {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
-    },
-    {
      "op": "marking",
      "kind": "spots",
      "colour": "charcoal",
@@ -36,6 +26,22 @@
     {
      "op": "eyes",
      "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "white"
     }
    ]
   },
@@ -66,14 +72,16 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "owl",
      "colour": "cream"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "cream"
     }
    ]
   },
@@ -107,18 +115,29 @@
      "every": 4
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "eyes",
+     "colour": "orange"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tip": "chocolate",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "chocolate"
     },
     {
-     "op": "eyes",
-     "colour": "orange"
+     "op": "tufts",
+     "tip": "chocolate"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "fawn"
     }
    ]
   },
@@ -149,18 +168,24 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "eyes",
+     "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
      "colour": "#c9b98a"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#c9b98a"
     },
     {
-     "op": "eyes",
-     "colour": "yellow"
+     "op": "eye_discs",
+     "colour": "cream"
     }
    ]
   },
@@ -195,14 +220,19 @@
      "on": "head"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "#e8c49a"
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "#e8c49a",
+     "size": 0.75
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "long",
+     "tip": "black",
+     "tail": "long",
+     "tail_colour": "#2f6fc0",
+     "feet": "toes",
+     "feet_colour": "#9a8a9a"
     }
    ]
   },
@@ -236,14 +266,23 @@
      "mirror": true
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "grey"
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "silver",
+     "size": 0.8
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "bar": "white",
+     "tail": "long",
+     "feet": "toes",
+     "feet_colour": "silver"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatiel",
+     "colour": "yellow"
     }
    ]
   },
@@ -280,14 +319,21 @@
      "colour": "#2f6fc0"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "hooked",
      "colour": "cream"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.8
+     "op": "bird",
+     "wings": "long",
+     "colour": "#2f6fc0",
+     "tip": "#2f6fc0",
+     "bar": "yellow",
+     "tail": "long",
+     "tail_colour": "red",
+     "tail_tip": "#2f6fc0",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -320,14 +366,19 @@
      "amount": 0.6
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "hooked",
      "colour": "black"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.8
+     "op": "bird",
+     "wings": "long",
+     "colour": "#2f8fd8",
+     "tip": "#1f5fa8",
+     "tail": "long",
+     "tail_colour": "#2f8fd8",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -358,14 +409,18 @@
      "colour": "red"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "hooked",
      "colour": "black"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "folded",
+     "tip": "grey",
+     "tail": "long",
+     "tail_colour": "red",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -386,14 +441,21 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "hooked",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#7a7a7a"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatoo",
+     "colour": "yellow"
     }
    ]
   },
@@ -419,14 +481,17 @@
      "colour": "#f08a3c"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "hooked",
      "colour": "red"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "tail_colour": "#3b6fb6",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -470,9 +535,16 @@
      "size": "medium"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -509,9 +581,16 @@
      "amount": 0.9
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "pointed",
      "colour": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -544,14 +623,21 @@
      "amount": 1.0
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
-    },
-    {
      "op": "marking",
      "kind": "eyebrows",
      "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
     }
    ]
   },
@@ -588,13 +674,25 @@
      "colour": "yellow"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "eyes",
+     "colour": "red"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
      "colour": "#d0542b"
     },
     {
-     "op": "eyes",
-     "colour": "red"
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
+    },
+    {
+     "op": "crest",
+     "kind": "punk",
+     "colour": "yellow"
     }
    ]
   },
@@ -637,9 +735,16 @@
      "amount": 1.0
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "pointed",
      "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
     }
    ]
   },
@@ -670,9 +775,17 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "duck",
      "colour": "yellow"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "bar": "#3b5fb6",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
     }
    ]
   },
@@ -692,9 +805,20 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "duck",
      "colour": "orange"
+    },
+    {
+     "op": "bird",
+     "wings": "stub",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    },
+    {
+     "op": "crest",
+     "kind": "tuft"
     }
    ]
   },
@@ -724,9 +848,23 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "duck",
      "colour": "red"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "colour": "#b0672e",
+     "bar": "#3a5f8a",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    },
+    {
+     "op": "crest",
+     "kind": "tuft",
+     "colour": "#e2722e"
     }
    ]
   },
@@ -748,14 +886,17 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "orange"
+     "op": "beak",
+     "kind": "duck",
+     "colour": "orange",
+     "size": 1.2
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "length": 1.3
+     "op": "bird",
+     "wings": "folded",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
     }
    ]
   },
@@ -776,16 +917,17 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "#e8692e"
+     "op": "beak",
+     "kind": "duck",
+     "colour": "#e8692e",
+     "tip": "black"
     },
     {
-     "op": "spot",
-     "on": "muzzle",
-     "where": "base",
-     "colour": "black",
-     "size": "small"
+     "op": "bird",
+     "wings": "folded",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -811,14 +953,24 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "golden"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "tail_colour": "black",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 4
+    },
+    {
+     "op": "wattle"
     }
    ]
   },
@@ -839,14 +991,24 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "golden"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 5,
+     "size": 1.2
+    },
+    {
+     "op": "wattle"
     }
    ]
   },
@@ -867,14 +1029,21 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.5
+     "op": "bird",
+     "wings": "stub",
+     "tail": "fan",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatoo",
+     "colour": "white"
     }
    ]
   },
@@ -923,14 +1092,24 @@
      "size": "small"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "golden"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "tail_colour": "#1f4f3a",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 4
+    },
+    {
+     "op": "wattle"
     }
    ]
   },
@@ -951,9 +1130,18 @@
      "colour": "pink"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "beak",
+     "kind": "flamingo",
+     "colour": "cream",
+     "tip": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tip": "black",
+     "tail": "feathers",
+     "feet": "webbed",
+     "feet_colour": "pink"
     }
    ]
   },
@@ -979,15 +1167,17 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "orange"
+     "op": "beak",
+     "kind": "toucan",
+     "colour": "orange",
+     "tip": "black"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "length": 1.8,
-     "size": 1.2
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#4f6fb6"
     }
    ]
   },
@@ -1025,14 +1215,16 @@
      "amount": 0.9
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "small",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -1053,20 +1245,20 @@
      "colour": "red"
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "black",
-     "amount": 0.3
-    },
-    {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "orange"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#b9867a"
+    },
+    {
+     "op": "crest",
+     "kind": "punk"
     }
    ]
   },
@@ -1098,14 +1290,16 @@
      "amount": 0.4
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "small",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -1143,14 +1337,19 @@
      "every": 4
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "cone",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "tip": "chocolate",
+     "bar": "white",
+     "tail": "feathers",
+     "tail_colour": "brown",
+     "feet": "toes",
+     "feet_colour": "tan"
     }
    ]
   },
@@ -1208,14 +1407,19 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "beak",
+     "kind": "cone",
+     "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.6
+     "op": "bird",
+     "wings": "folded",
+     "colour": "black",
+     "bar": "white",
+     "tail": "feathers",
+     "tail_colour": "black",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
@@ -1259,9 +1463,17 @@
      "amount": 1.0
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "orange"
+     "op": "beak",
+     "kind": "cone",
+     "colour": "orange",
+     "size": 1.2
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "orange"
     }
    ]
   },
@@ -1292,18 +1504,21 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "yellow"
-    },
-    {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.8
-    },
-    {
      "op": "eyes",
      "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "yellow"
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "tail": "feathers",
+     "tail_colour": "white",
+     "feet": "toes",
+     "feet_colour": "yellow"
     }
    ]
   },
@@ -1324,14 +1539,16 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
+     "op": "beak",
+     "kind": "pointed",
      "colour": "charcoal"
     },
     {
-     "op": "shape",
-     "target": "muzzle",
-     "size": 0.7
+     "op": "bird",
+     "wings": "long",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
     }
    ]
   },
