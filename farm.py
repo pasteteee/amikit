@@ -24,6 +24,7 @@ The site's starter applies `animal` for the asked animal (starter.FARM) and then
 from __future__ import annotations
 
 import copy
+import re
 
 from . import custom
 from .custom import _entries, _part, colour_name, roles, surface_place
@@ -116,6 +117,11 @@ def _fringe(spec, on, points, *, count, length_mm, colour, droop, curl=0, spread
     if brushed:
         item["brushed"] = brushed
     spec["face"].append(item)
+
+
+def _ears(spec):
+    """The ear pieces only: roles() also counts a pocket style's "heart" as an ear (h-EAR-t)."""
+    return [pid for pid in roles(spec).get("ear", []) if re.search(r"(^|_)ears?(_|$)", pid)]
 
 
 def _crown_at_start(spec, host) -> bool:
@@ -302,11 +308,11 @@ def op_side_ears(spec, op):
         steps.append(str(n))
     steps.append(f"even {max(1, int(round((5 if op.get('long') else 2) * size * M / 60)))}")
     steps += [str(w - 2), str(max(6, w - 4))]
-    for pid in roles(spec)["ear"]:
+    for pid in _ears(spec):
         _part(spec, pid)["rounds"] = list(steps)
     re_, _ = _place(spec, host, "left")
     rt, _ = _place(spec, host, "top")
-    for pid in roles(spec)["ear"]:
+    for pid in _ears(spec):
         p = _part(spec, pid)
         n = len(counts(p["rounds"]))
         p.pop("spoon", None); p.pop("bend", None); p.pop("hang", None)
@@ -348,7 +354,7 @@ def op_wool(spec, op):
         hp = _part(spec, host)
         hp["colour"] = fc
         dark = custom._lab(spec.get("colours", {}).get(fc, "#151313") if fc != "black" else "#151313")[0] < 35
-        for pid in roles(spec).get("ear", []):
+        for pid in _ears(spec):
             _part(spec, pid)["colour"] = fc
             if dark:   # black-faced breeds (Suffolk, Valais) have black ears inside too
                 for z in _part(spec, pid).get("colours", []):
@@ -578,7 +584,7 @@ def op_animal(spec, op):
             steps += [f"even {max(1, int(round(2 * M * ek * ek / 60)))}", str(w - 2)]
             rt, _ = _place(spec, host, "top")
             rl, _ = _place(spec, host, "left")
-            for pid in roles(spec)["ear"]:
+            for pid in _ears(spec):
                 p = _part(spec, pid)
                 p["rounds"] = steps
                 for key in ("spoon", "dish", "cup", "bend"):
@@ -642,7 +648,7 @@ def op_animal(spec, op):
             w = max(8, int(round(0.2 * M / 2)) * 2)
             rt, _ = _place(spec, host, "top")
             rl, _ = _place(spec, host, "left")
-            for pid in roles(spec)["ear"]:
+            for pid in _ears(spec):
                 p = _part(spec, pid)
                 for key in ("preset", "kind", "max", "dish", "spoon", "hang", "bend", "colours"):
                     p.pop(key, None)
@@ -857,7 +863,7 @@ def op_lop_ears(spec, op):
     rs = roles(spec)
     if not rs.get("ear"):
         raise ValueError("this toy has no ears")
-    for pid in rs["ear"]:
+    for pid in _ears(spec):
         p = _part(spec, pid)
         inner = op.get("inner") or next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None)
         keep = {k: p[k] for k in ("id", "colour", "name_ru", "name_en") if k in p}
