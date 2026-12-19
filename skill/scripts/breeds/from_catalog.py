@@ -10,13 +10,15 @@ import json
 import sys
 from pathlib import Path
 
-MUZZLE = {"flat": {"kind": "short", "depth": 0.8}, "short": {"kind": "short"}, "long": {"kind": "long", "depth": 0.85},
-          "very_long": {"kind": "long", "depth": 0.95}}
+# the engine's muzzle lengths (custom.op_muzzle, 2026-12-19): medium = the style's own muzzle, left alone
+MUZZLE = {"flat": {"length": "flat"}, "short": {"length": "short"}, "long": {"length": "long"},
+          "very_long": {"length": "very_long"}}
 FUR = {
     "beard_moustache": {"op": "fur", "region": "beard", "length": "medium", "density": "dense"},
     "eyebrow_tufts": {"op": "fur", "region": "brows", "length": "short"},
-    # chest_ruff left out: on toy heads it hangs as a fringe of strings under the chin (a beard on a mochi
-    # samoyed); the spitz breeds wait for the engine's fluffy coat
+    "ruff": {"op": "fur", "region": "chest_ruff", "length": "long", "density": "dense"},
+    "mane": {"op": "fur", "region": "chest_ruff", "length": "long", "density": "dense"},
+    "coat_fluffy": {"op": "fur", "region": "chest_ruff", "length": "medium", "density": "dense"},
     "tail_plume": {"op": "fur", "region": "tail", "length": "long"},
     "tail_bushy": {"op": "fur", "region": "tail", "length": "long", "density": "dense"},
 }
@@ -94,8 +96,6 @@ def augment(b):
     ops = sanitize(ops, gaps)
     has_muzzle_shape = any(o["op"] == "shape" and o.get("target") == "muzzle" for o in ops)
     m = dict(MUZZLE.get(toy.get("muzzle"), {}))
-    if "jowls" in gaps and toy.get("muzzle") in ("medium", "long", "short"):
-        m = {"kind": "jowls"}
     if m:
         # the muzzle construction replaces the generic length factor (two ways of saying the same)
         ops = [o for o in ops if not (o["op"] == "shape" and o.get("target") == "muzzle")] if has_muzzle_shape else ops
@@ -117,6 +117,10 @@ def augment(b):
     if main in ("black", "charcoal", "liver", "chocolate") and not any(o["op"] == "eyes" and o.get("colour")
                                                                       for o in ops):
         ops.append({"op": "eyes", "colour": "#7a4a22"})   # a brown iris: black safety eyes vanish in dark yarn
+    mz = next((o.get("colour") for o in ops if o["op"] == "colour" and o.get("target") == "muzzle"), None)
+    for o in ops:
+        if o["op"] == "marking" and o.get("kind") == "blaze" and mz and mz != o.get("colour"):
+            o["muzzle"] = False        # a white blaze stops at a dark muzzle (boxer, saint bernard)
     texture = (toy.get("coat") or {}).get("texture", "")
     if "curly" in texture or "corded" in texture or "coat_curly" in gaps:
         ops.append({"op": "yarn", "kind": "chenille"})
@@ -144,9 +148,10 @@ def main():
         e["ops"] += o.get("extra", [])
         if o.get("drop"):
             e["ops"] = [op for op in e["ops"] if op["op"] not in o["drop"]]
-        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose")
-        site = [op for op in e["ops"] if op["op"] not in custom]
-        e["ops"] = [op for op in e["ops"] if op["op"] in custom]
+        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle")
+        is_site = lambda op: op["op"] not in custom or (op["op"] == "muzzle" and "kind" in op)
+        site = [op for op in e["ops"] if is_site(op)]
+        e["ops"] = [op for op in e["ops"] if not is_site(op)]
         if site:
             e["site_ops"] = site
         key = LEGACY.get(b["id"], b["id"])

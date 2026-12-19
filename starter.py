@@ -216,7 +216,7 @@ def find_breed(text: str, species: str | None = None) -> str | None:
 
 # a breed's `site_ops` are the site engine's extra constructions (engine/service V1: muzzle, fur, coat_pattern,
 # yarn, ...): the site applies them after `ops`; amikit alone has no handler for them and leaves them out
-CUSTOM_OPS = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose")
+CUSTOM_OPS = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle")
 
 
 def breed_ops(breed: str, site: bool = True) -> list[dict]:

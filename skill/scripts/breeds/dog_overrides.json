@@ -37,8 +37,7 @@
    },
    {
     "op": "muzzle",
-    "kind": "short",
-    "depth": 0.8
+    "length": "flat"
    },
    {
     "op": "shape",
@@ -66,6 +65,12 @@
    },
    {
     "op": "marking",
+    "kind": "blaze",
+    "colour": "white",
+    "muzzle": false
+   },
+   {
+    "op": "marking",
     "kind": "chest",
     "colour": "white"
    },
@@ -84,7 +89,7 @@
    },
    {
     "op": "muzzle",
-    "kind": "short"
+    "length": "short"
    },
    {
     "op": "colour",
@@ -115,8 +120,7 @@
    },
    {
     "op": "muzzle",
-    "kind": "long",
-    "depth": 0.85
+    "length": "long"
    },
    {
     "op": "shape",
@@ -150,10 +154,6 @@
    {
     "op": "tail",
     "kind": "long"
-   },
-   {
-    "op": "muzzle",
-    "kind": "jowls"
    },
    {
     "op": "eyes",
@@ -200,8 +200,7 @@
    },
    {
     "op": "muzzle",
-    "kind": "long",
-    "depth": 0.85
+    "length": "long"
    }
   ]
  },
@@ -220,10 +219,6 @@
    {
     "op": "tail",
     "kind": "stub"
-   },
-   {
-    "op": "muzzle",
-    "kind": "round"
    },
    {
     "op": "fur",
@@ -255,7 +250,7 @@
    },
    {
     "op": "muzzle",
-    "kind": "short"
+    "length": "short"
    },
    {
     "op": "eyes",
