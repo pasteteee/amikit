@@ -47,6 +47,11 @@
     {
      "op": "muzzle",
      "length": "flat"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -238,6 +243,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -252,12 +261,6 @@
     "red",
     "brown",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "poodle": {
@@ -290,6 +293,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -304,12 +311,6 @@
     "red",
     "brown",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "standard_poodle": {
@@ -350,6 +351,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -364,12 +369,6 @@
     "red",
     "brown",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "toy_poodle": {
@@ -408,6 +407,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -422,12 +425,6 @@
     "red",
     "brown",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "dachshund_miniature_long": {
@@ -480,6 +477,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -601,6 +602,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -932,6 +937,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -994,6 +1005,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -1075,6 +1090,11 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -1093,15 +1113,6 @@
      "region": "chest_ruff",
      "length": "long",
      "density": "dense"
-    },
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
     }
    ]
   },
@@ -1641,6 +1652,10 @@
     {
      "op": "muzzle",
      "length": "flat"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -1866,6 +1881,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -2000,6 +2019,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -2019,12 +2042,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -2158,6 +2175,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -2345,6 +2366,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -2412,6 +2437,11 @@
     {
      "op": "muzzle",
      "length": "flat"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -2500,6 +2530,11 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -2629,20 +2664,16 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
     "coat_fluffy",
     "head_round_trim",
     "coat_wire"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    }
    ]
   },
   "samoyed": {
@@ -2678,6 +2709,10 @@
      "op": "shape",
      "target": "body",
      "width": 1.1
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -2695,12 +2730,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -2814,6 +2843,10 @@
      "op": "shape",
      "target": "head",
      "width": 1.1
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -2831,12 +2864,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -3016,6 +3043,15 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -3033,12 +3069,6 @@
     "cinnamon"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -3154,6 +3184,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -3164,12 +3198,6 @@
     "red",
     "blenheim",
     "tricolour"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "chihuahua": {
@@ -3258,6 +3286,10 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -3269,12 +3301,6 @@
     "chocolate",
     "cream",
     "parti"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "goldendoodle": {
@@ -3303,6 +3329,10 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -3320,10 +3350,6 @@
      "region": "beard",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -3354,6 +3380,10 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -3372,10 +3402,6 @@
      "region": "beard",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -3645,6 +3671,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -4179,6 +4209,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -4263,6 +4298,11 @@
      "op": "shape",
      "target": "head",
      "size": 1.1
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -4272,17 +4312,6 @@
    "colourways": [
     "black tricolour",
     "red merle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "weimaraner": {
@@ -4473,6 +4502,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -4485,12 +4518,6 @@
     "white and black (Landseer)"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -4762,6 +4789,11 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -4827,6 +4859,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -4980,6 +5017,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -5070,6 +5112,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -5080,12 +5126,6 @@
    "colourways": [
     "brown",
     "black and white"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "scottish_terrier": {
@@ -5333,6 +5373,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -5344,12 +5388,6 @@
     "white with badger markings"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -5413,6 +5451,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -5667,6 +5711,11 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -5748,6 +5797,11 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -5765,15 +5819,6 @@
      "region": "tail",
      "length": "long",
      "density": "dense"
-    },
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
     }
    ]
   },
@@ -5834,6 +5879,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -5896,6 +5946,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -5950,6 +6006,10 @@
      "kind": "spots",
      "colour": "brown",
      "amount": 0.3
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -5966,10 +6026,6 @@
      "region": "beard",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -6374,20 +6430,16 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
     "coat_long",
     "coat_fluffy",
     "fringe_over_eyes"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    }
    ]
   },
   "griffon_bruxellois": {
@@ -6550,6 +6602,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -6562,12 +6618,6 @@
     "sand with mask"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -6734,6 +6784,15 @@
     {
      "op": "muzzle",
      "length": "flat"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -6750,12 +6809,6 @@
     "black"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -6864,6 +6917,11 @@
      "op": "shape",
      "target": "legs",
      "length": 1.15
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -6972,6 +7030,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -6985,12 +7047,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -7159,6 +7215,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -7281,6 +7342,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -7341,6 +7408,10 @@
      "op": "shape",
      "target": "legs",
      "length": 0.8
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -7679,6 +7750,10 @@
     {
      "op": "tail",
      "kind": "stub"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -7689,12 +7764,6 @@
     "black",
     "white",
     "parti"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "welsh_terrier": {
@@ -8024,6 +8093,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -8039,12 +8112,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -8583,6 +8650,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -8596,12 +8667,6 @@
     "black"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -8711,6 +8776,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -8729,10 +8798,6 @@
      "op": "fur",
      "region": "brows",
      "length": "short"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -9022,6 +9087,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -9034,12 +9103,6 @@
    "colourways": [
     "liver",
     "sandy"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "biewer_terrier": {
@@ -9094,6 +9157,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -9349,6 +9416,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -9359,12 +9430,6 @@
     "white",
     "fawn with black mask",
     "grey"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "ibizan_podenco": {
@@ -9494,6 +9559,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -9511,12 +9580,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -9848,17 +9911,15 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_corded",
     "fringe_over_eyes"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "dandie_dinmont_terrier": {
@@ -9974,6 +10035,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -10030,6 +10095,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -10360,6 +10429,15 @@
     {
      "op": "eyes",
      "colour": "eye_blue"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -10369,21 +10447,6 @@
    "colourways": [
     "red merle",
     "black tricolour"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "grey",
-      "charcoal"
-     ],
-     "seed": 7
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "australian_kelpie": {
@@ -10492,6 +10555,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -10500,12 +10567,6 @@
    "colourways": [
     "black and white",
     "sable"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "bichon": {
@@ -10544,6 +10605,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -10562,10 +10627,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -10693,6 +10754,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -10761,6 +10826,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -10774,12 +10843,6 @@
     "white with patches"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -11010,6 +11073,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -11212,6 +11279,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -11229,12 +11300,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -11278,6 +11343,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -11295,12 +11364,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -11460,6 +11523,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -11472,12 +11539,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -11608,6 +11669,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -11733,6 +11798,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -11750,10 +11819,6 @@
      "region": "chest_ruff",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -11787,6 +11852,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -11801,12 +11870,6 @@
     "red",
     "brown",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "morkie": {
@@ -11845,6 +11908,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -11907,6 +11974,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -11986,6 +12057,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -12003,12 +12078,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -12065,6 +12134,12 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -12074,17 +12149,6 @@
    "colourways": [
     "fawn",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "puggle": {
@@ -12128,6 +12192,11 @@
      "op": "shape",
      "target": "muzzle",
      "length": 0.8
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -12363,6 +12432,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -12387,10 +12460,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -12563,6 +12632,10 @@
     {
      "op": "tail",
      "kind": "up"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -12586,10 +12659,6 @@
      "op": "fur",
      "region": "brows",
      "length": "short"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -12636,6 +12705,10 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -12651,10 +12724,6 @@
      "op": "fur",
      "region": "brows",
      "length": "short"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -12689,6 +12758,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -12706,10 +12779,6 @@
      "region": "chest_ruff",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -12750,6 +12819,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -12760,14 +12833,6 @@
    "colourways": [
     "white and grey",
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    }
    ]
   },
   "thai_ridgeback": {
@@ -12795,6 +12860,11 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -12834,6 +12904,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -12850,12 +12924,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -13003,6 +13071,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -13011,12 +13083,6 @@
    "colourways": [
     "apricot",
     "silver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "smooth_collie": {
@@ -13445,6 +13511,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -13884,6 +13956,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -13894,12 +13970,6 @@
     "black",
     "fawn",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "barbet": {
@@ -13927,6 +13997,10 @@
     {
      "op": "tail",
      "kind": "up"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -13951,10 +14025,6 @@
      "region": "chest_ruff",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -14088,16 +14158,14 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_curly"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "irish_water_spaniel": {
@@ -14132,18 +14200,16 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_curly",
     "topknot",
     "tail_whip"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "plott_hound": {
@@ -14180,21 +14246,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "brown",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "wirehaired_vizsla": {
@@ -14389,16 +14450,14 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_curly"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "curly_coated_retriever": {
@@ -14430,6 +14489,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -14437,12 +14500,6 @@
    ],
    "colourways": [
     "liver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "glen_of_imaal_terrier": {
@@ -14710,6 +14767,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -14718,12 +14779,6 @@
    ],
    "colourways": [
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "american_english_coonhound": {
@@ -14786,6 +14841,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "rust",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -14877,6 +14938,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -14885,12 +14950,6 @@
    "colourways": [
     "blue merle",
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "portuguese_podengo": {
@@ -15059,6 +15118,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -15600,6 +15665,12 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -15608,17 +15679,6 @@
    ],
    "colourways": [
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "alapaha_blue_blood_bulldog": {
@@ -16488,6 +16548,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -16786,6 +16852,12 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -16880,6 +16952,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -16898,10 +16974,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -17257,6 +17329,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -17379,6 +17457,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "fawn",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -17593,6 +17677,12 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -17601,17 +17691,6 @@
    ],
    "colourways": [
     "white with patches"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "bully_kutta": {
@@ -17705,6 +17784,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -17716,12 +17799,6 @@
     "black"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -17771,6 +17848,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -17786,12 +17867,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -17890,17 +17965,15 @@
     {
      "op": "tail",
      "kind": "stub"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_curly",
     "coat_corded"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "carolina_dog": {
@@ -17991,21 +18064,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "grey",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "catahoula_leopard_dog": {
@@ -18058,6 +18126,11 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -18066,17 +18139,6 @@
    "colourways": [
     "red leopard",
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "catalan_sheepdog": {
@@ -18171,6 +18233,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -18188,10 +18254,6 @@
      "region": "chest_ruff",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -18329,6 +18391,10 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -18431,6 +18497,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -18438,17 +18510,6 @@
    ],
    "colourways": [
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "continental_bulldog": {
@@ -18501,6 +18562,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -18544,16 +18610,14 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
     "coat_curly"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "danish_swedish_farmdog": {
@@ -18738,6 +18802,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -18958,6 +19028,11 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -18965,17 +19040,6 @@
    ],
    "colourways": [
     "black and tan with white"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "tan",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "dutch_schapendoes": {
@@ -19067,6 +19131,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -19074,17 +19144,6 @@
    ],
    "colourways": [
     "silver brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "golden",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "dutch_smoushond": {
@@ -19425,6 +19484,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -19437,12 +19500,6 @@
     "brindle"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -19488,6 +19545,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -19497,17 +19560,6 @@
    "colourways": [
     "fawn",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "finnish_hound": {
@@ -20023,6 +20075,12 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -20066,6 +20124,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -20082,12 +20144,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -20125,6 +20181,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -20142,12 +20202,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -20476,6 +20530,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -20492,12 +20550,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -20546,6 +20598,12 @@
     {
      "op": "tail",
      "kind": "up"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -20811,22 +20869,22 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
     "brindle",
     "wrinkles"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "rust",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "hellenic_hound": {
@@ -21181,6 +21239,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -21193,12 +21255,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -21350,6 +21406,10 @@
     {
      "op": "muzzle",
      "length": "flat"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -21522,6 +21582,12 @@
      "kind": "curled"
     },
     {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "grey",
+     "shade": 0.4
+    },
+    {
      "op": "eyes",
      "colour": "#7a4a22"
     }
@@ -21538,15 +21604,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "black",
-      "grey"
-     ],
-     "seed": 7
     }
    ]
   },
@@ -21655,6 +21712,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -21665,12 +21726,6 @@
     "black with white"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -21788,6 +21843,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -21795,12 +21854,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -22011,6 +22064,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -22027,12 +22084,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -22134,6 +22185,11 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -22142,17 +22198,6 @@
    "colourways": [
     "red merle",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "kromfohrlander": {
@@ -22323,6 +22368,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -22330,12 +22379,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -22448,6 +22491,12 @@
     {
      "op": "tail",
      "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -22622,6 +22671,12 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -22632,17 +22687,6 @@
    "colourways": [
     "fawn",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "majorca_shepherd": {
@@ -22730,6 +22774,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -22738,12 +22786,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -22956,6 +22998,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -22963,12 +23009,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -23504,6 +23544,17 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
+    },
+    {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
     }
    ],
    "gaps": [
@@ -23514,17 +23565,6 @@
    "colourways": [
     "fawn",
     "white with patches"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "pachon_navarro": {
@@ -23691,6 +23731,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -23731,6 +23777,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -23797,6 +23847,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -23958,6 +24014,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -24001,6 +24061,12 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -24010,17 +24076,6 @@
    "colourways": [
     "black",
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "brown",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "picardy_spaniel": {
@@ -24074,6 +24129,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -24382,6 +24443,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -24390,12 +24455,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -24455,6 +24514,16 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -24463,12 +24532,6 @@
     "roan",
     "topknot",
     "coat_curly"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "porcelaine": {
@@ -24838,6 +24901,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -24846,12 +24913,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -25094,6 +25155,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -25101,12 +25166,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -25219,6 +25278,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -25228,14 +25291,6 @@
    "colourways": [
     "pale grey",
     "white with grey patches"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    }
    ]
   },
   "russian_piebald_hound": {
@@ -25327,6 +25382,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -25504,6 +25563,12 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -25512,17 +25577,6 @@
    ],
    "colourways": [
     "grey brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "saint_usuge_spaniel": {
@@ -25985,6 +26039,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -25995,12 +26053,6 @@
     "sable"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -26052,6 +26104,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "coat",
+     "kind": "silky"
     }
    ],
    "gaps": [
@@ -26163,6 +26219,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -26171,12 +26231,6 @@
     "tail_bushy"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -26286,6 +26340,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "grey",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -26368,6 +26428,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -26535,6 +26601,12 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
@@ -26547,17 +26619,6 @@
     "black",
     "fawn",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "fawn",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "spanish_hound": {
@@ -26818,6 +26879,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -26833,12 +26898,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -26943,6 +27002,11 @@
      "length": "long"
     },
     {
+     "op": "marking",
+     "kind": "wrinkles",
+     "count": 3
+    },
+    {
      "op": "eyes",
      "colour": "#7a4a22"
     }
@@ -27004,6 +27068,12 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "black",
+     "amount": 0.35
     }
    ],
    "gaps": [
@@ -27331,6 +27401,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -27343,12 +27417,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -27498,6 +27566,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -27505,12 +27577,6 @@
     "tail_plume"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -27636,6 +27702,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "marking",
+     "kind": "merle",
+     "colour": "charcoal"
     }
    ],
    "gaps": [
@@ -27644,17 +27715,6 @@
    ],
    "colourways": [
     "black tricolour"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "merle",
-     "colours": [
-      "silver",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "transmontano_mastiff": {
@@ -27795,21 +27855,16 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "brindle",
+     "colour": "charcoal",
+     "shade": 0.4
     }
    ],
    "gaps": [
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "coat_pattern",
-     "kind": "brindle",
-     "colours": [
-      "brown",
-      "charcoal"
-     ],
-     "seed": 7
-    }
    ]
   },
   "tyrolean_hound": {
@@ -27957,6 +28012,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -27964,12 +28023,6 @@
    ],
    "colourways": [
     "liver"
-   ],
-   "site_ops": [
-    {
-     "op": "yarn",
-     "kind": "chenille"
-    }
    ]
   },
   "yakutian_laika": {
@@ -28019,6 +28072,10 @@
     {
      "op": "tail",
      "kind": "curled"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -28034,12 +28091,6 @@
      "op": "fur",
      "region": "tail",
      "length": "long"
-    },
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "long",
-     "density": "dense"
     }
    ]
   },
@@ -28086,6 +28137,10 @@
     {
      "op": "nose",
      "colour": "black"
+    },
+    {
+     "op": "coat",
+     "kind": "brushed"
     }
    ],
    "gaps": [
@@ -28096,12 +28151,6 @@
     "fawn"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "chest_ruff",
-     "length": "medium",
-     "density": "dense"
-    },
     {
      "op": "fur",
      "region": "tail",
@@ -28149,6 +28198,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "coat",
+     "kind": "boucle"
     }
    ],
    "gaps": [
@@ -28165,10 +28218,6 @@
      "region": "chest_ruff",
      "length": "medium",
      "density": "dense"
-    },
-    {
-     "op": "yarn",
-     "kind": "chenille"
     }
    ]
   },
@@ -28227,6 +28276,12 @@
     {
      "op": "nose",
      "colour": "liver"
+    },
+    {
+     "op": "marking",
+     "kind": "roan",
+     "colour": "liver",
+     "amount": 0.35
     }
    ],
    "gaps": [

@@ -113,11 +113,17 @@ def augment(b):
     main = next((o["colour"] for o in ops if o["op"] == "colour" and o.get("target") == "all"), None)
     first = " ".join(((toy.get("colourways") or [{}])[0].get("markings") or []) +
                      [(toy.get("colourways") or [{}])[0].get("name", "")]).lower()
-    for g in PATTERN_GAPS:
-        if g in gaps and main and g in first:     # only when the breed's default colourway IS merle / brindle
-            second = "charcoal" if main not in ("black", "charcoal") else "grey"
-            ops.append({"op": "coat_pattern", "kind": g, "colours": [main, second], "seed": 7})
-            break
+    second = "charcoal" if main not in ("black", "charcoal") else "grey"
+    # the engine's coat markings (2026-12-19): merle / brindle only when the breed's default colourway is one
+    if "merle" in gaps and "merle" in first and main:
+        ops.append({"op": "marking", "kind": "merle", "colour": second})
+    elif "brindle" in gaps and "brindle" in first and main:
+        ops.append({"op": "marking", "kind": "brindle", "colour": second, "shade": 0.4})
+    if "roan" in gaps and main:
+        tick = next((o.get("colour") for o in ops if o["op"] == "marking" and o.get("kind") == "spots"), None)
+        ops.append({"op": "marking", "kind": "roan", "colour": tick or second, "amount": 0.35})
+    if "wrinkles" in gaps:
+        ops.append({"op": "marking", "kind": "wrinkles", "count": 3})
     if main in ("black", "charcoal", "liver", "chocolate") and not any(o["op"] == "eyes" and o.get("colour")
                                                                       for o in ops):
         ops.append({"op": "eyes", "colour": "#7a4a22"})   # a brown iris: black safety eyes vanish in dark yarn
@@ -125,9 +131,19 @@ def augment(b):
     for o in ops:
         if o["op"] == "marking" and o.get("kind") == "blaze" and mz and mz != o.get("colour"):
             o["muzzle"] = False        # a white blaze stops at a dark muzzle (boxer, saint bernard)
-    texture = (toy.get("coat") or {}).get("texture", "")
+    coat = toy.get("coat") or {}
+    texture, length = coat.get("texture", ""), coat.get("length", "")
+    fur = None
     if "curly" in texture or "corded" in texture or "coat_curly" in gaps:
-        ops.append({"op": "yarn", "kind": "chenille"})
+        fur = "boucle"           # poodle, bichon, doodles: boucle loops
+    elif "silky" in texture and length == "long" or "coat_long" in gaps and "silky" in texture:
+        fur = "silky"            # maltese, yorkie, shih tzu, afghan: long coat combed down
+    elif "fluffy" in texture or "coat_fluffy" in gaps:
+        fur = "brushed"          # spitz: a brushed halo
+    if fur:
+        ops.append({"op": "coat", "kind": fur})
+        if fur == "brushed":     # the halo is the ruff now; a fringe on top reads as a beard
+            ops = [o for o in ops if not (o["op"] == "fur" and o.get("region") == "chest_ruff")]
     return ops
 
 
@@ -152,7 +168,7 @@ def main():
         e["ops"] += o.get("extra", [])
         if o.get("drop"):
             e["ops"] = [op for op in e["ops"] if op["op"] not in o["drop"]]
-        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle")
+        custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat")
         is_site = lambda op: op["op"] not in custom or (op["op"] == "muzzle" and "kind" in op)
         site = [op for op in e["ops"] if is_site(op)]
         e["ops"] = [op for op in e["ops"] if not is_site(op)]
