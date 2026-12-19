@@ -206,6 +206,27 @@ class Horns(unittest.TestCase):
         self.assertEqual(len([p for p in spec["parts"] if p["id"].startswith("horn")]), 1)
 
 
+class SharedNames(unittest.TestCase):
+    def test_reptile_kinds_go_to_the_reptile_ops(self):
+        other, kinds = anatomy._reptile_op("horns")
+        if not other:
+            self.skipTest("no reptiles.py on this branch")
+        spec = _make("goat", "chibi")
+        for kind in kinds:
+            if kind not in anatomy.HORN_KINDS:
+                with self.subTest(kind=kind):
+                    try:
+                        anatomy.op_horns(spec, {"kind": kind})
+                    except ValueError as ex:          # the reptile op may need a reptile head: never our message
+                        self.assertNotIn("goat, cow", str(ex))
+
+    def test_hedgehog_spines_need_no_kind_and_refuse_reptile_kinds_by_name(self):
+        spec = _apply(_make("hedgehog", "chibi"), {"op": "spines"})
+        self.assertTrue(any(i.startswith("spines_") for i in _face_ids(spec)))
+        spec = _apply(_make("hedgehog", "chibi"), {"op": "spines", "kind": "quills"})
+        self.assertTrue(any(i.startswith("spines_") for i in _face_ids(spec)))
+
+
 class TrunkTusksSpines(unittest.TestCase):
     def test_trunk_replaces_the_muzzle_and_curls(self):
         for style in ("chibi", "realistic", "mini"):

@@ -341,7 +341,7 @@ def _horn_steps(c, ribbed=False):
     return out
 
 
-def op_horns(spec, op):
+def _horns_mammal(spec, op):
     """Horns or antlers on the head. kind:
       goat (back-swept), cow (short, out and up), longhorn (wide, out to the sides, tips up), buffalo (a crescent
       sweeping back), nubs (calves), ram (thick ribbed horns coiled round the ear), spiral (long corkscrew horns:
@@ -1093,7 +1093,7 @@ def op_tusks(spec, op):
     _add_part(spec, part, entry)
 
 
-def op_spines(spec, op):
+def _spines_quills(spec, op):
     """Hedgehog / porcupine spines: rows of stiff short strands (plied, not brushed) standing out over the back of
     the head and the whole back; the face and the belly stay smooth. `length` scales, `colour`, `mix` (pale tips)."""
     host = face_host(spec)
@@ -1147,6 +1147,50 @@ def op_spines(spec, op):
                 spec["face"][-1]["colours"] = [c, c, mix]
 
 
+# ------------------------------------------------------------------------------------------------ shared op names
+# "horns" and "spines" are also reptile ops (reptiles.py: triceratops horns, dinosaur spikes and plates). Each
+# public op sends a request to the module whose kinds it names; with no kind the toy's species decides.
+QUILL_KINDS = ("quills", "hedgehog", "porcupine")
+SCALY_WORDS = ("reptile", "lizard", "iguana", "chameleon", "gecko", "dragon", "dino", "triceratops", "stegosaur",
+               "ankylosaur", "crocodile", "alligator", "croc", "turtle", "tortoise", "snake", "moloch", "ящер",
+               "дракон", "динозавр")
+
+
+def _reptile_op(name):
+    try:
+        from . import reptiles
+    except ImportError:
+        return None, ()
+    kinds = {"horns": "HORN_KINDS", "spines": "SPINE_KINDS"}[name]
+    return reptiles.OPS.get(name), tuple(getattr(reptiles, kinds, ()))
+
+
+def _says(spec, words) -> bool:
+    text = _words(spec).casefold()
+    return any(w in text for w in words)
+
+
+def op_horns(spec, op):
+    """horns: the mammal kinds here (HORN_KINDS), the reptile kinds in reptiles.py."""
+    other, kinds = _reptile_op("horns")
+    kind = op.get("kind")
+    if other and (kind in kinds and kind not in HORN_KINDS or kind is None and _says(spec, SCALY_WORDS)):
+        return other(spec, op)
+    return _horns_mammal(spec, op)
+
+
+def op_spines(spec, op):
+    """spines: hedgehog / porcupine quills here (kind quills, or no kind on a toy that is not a reptile), reptile
+    spikes, plates and sails in reptiles.py."""
+    other, kinds = _reptile_op("spines")
+    kind = op.get("kind")
+    if kind in QUILL_KINDS or not other or kind is None and not _says(spec, SCALY_WORDS):
+        if kind is not None and kind not in QUILL_KINDS:
+            raise ValueError(f"spines kind: {', '.join(QUILL_KINDS)} (got {kind!r})")
+        return _spines_quills(spec, {k: v for k, v in op.items() if k != "kind"})
+    return other(spec, op)
+
+
 # ------------------------------------------------------------------------------------------------ registration
 REFERENCE = """
 Body-part ops (amikit/anatomy.py):
@@ -1166,7 +1210,8 @@ Body-part ops (amikit/anatomy.py):
         docked = short stub; spitz = thick curl over the back (Shiba, Pomeranian). fluffy and tip work on any kind.
   {"op": "trunk", "curl": up|down|straight, "length": f}   an elephant trunk in place of the muzzle.
   {"op": "tusks", "colour": C}
-  {"op": "spines", "colour": C, "mix": C, "length": f}   hedgehog / porcupine spines over the back.
+  {"op": "spines", "kind": "quills", "colour": C, "mix": C, "length": f}   hedgehog / porcupine quills over
+        the back (reptile spikes and plates are other spines kinds).
 """
 
 OPS = {"hooves": op_hooves, "mane": op_mane, "horns": op_horns, "tail_fringe": op_tail_fringe,
