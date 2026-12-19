@@ -131,6 +131,36 @@ def augment(b):
     for o in ops:
         if o["op"] == "marking" and o.get("kind") == "blaze" and mz and mz != o.get("colour"):
             o["muzzle"] = False        # a white blaze stops at a dark muzzle (boxer, saint bernard)
+    # the engine's tail shapes (body parts, 2026-12-19): whip, spitz (curled over the back, light tip), bushy, corkscrew
+    tl = toy.get("tail") or {}
+    notes = (str(tl.get("notes", "")) + " " + str(tl.get("kind", ""))).lower()
+    group = str(b.get("group", ""))
+    tk = None
+    if "whip" in notes or "Sighthound" in group and "long" in notes:
+        tk = "whip"
+    elif "corkscrew" in notes or "screw" in notes:
+        tk = "corkscrew"
+    elif "Spitz" in group and ("curl" in notes or "over the back" in notes or "plume" in notes or "sickle" in notes):
+        tk = "spitz"
+    # (bushy is left out for now: on a sitting toy it curls into a fringed disc behind the rump; long + fur reads better)
+    if tk:
+        old = next((o for o in ops if o["op"] == "tail"), None)
+        new = {"op": "tail", "kind": tk}
+        if old and old.get("length"):
+            new["length"] = old["length"]
+        if tk == "spitz":
+            light = mz or next((o.get("colour") for o in ops if o["op"] == "marking"
+                                and o.get("kind") in ("chest", "bib", "belly")), None)
+            if light and light != main:
+                new["tip"] = light
+            fl = str((toy.get("coat") or {}).get("texture", "")) + " " + " ".join(gaps)
+            if "fluffy" not in fl:
+                new = {"op": "tail", "kind": "curled"}   # smooth spitz (husky, shiba): the plume's fringe reads as
+                # a mop, and a tip on the base kinds hangs the tail under the body (reported to the engine thread)
+        ops = [o for o in ops if o["op"] != "tail"]
+        ops.append(new)
+        if tk == "spitz":   # the shape carries the fluff; a fur fringe on it doubles it
+            ops = [o for o in ops if not (o["op"] == "fur" and o.get("region") == "tail")]
     coat = toy.get("coat") or {}
     texture, length = coat.get("texture", ""), coat.get("length", "")
     fur = None
@@ -166,6 +196,9 @@ def main():
         if "ops" in o:
             e["ops"] = o["ops"]
         e["ops"] += o.get("extra", [])
+        for so in o.get("set", []):    # replace the generated op of that name (and target) with this one
+            e["ops"] = [op for op in e["ops"] if not (op["op"] == so["op"] and op.get("target") == so.get("target"))]
+            e["ops"].append(so)
         if o.get("drop"):
             e["ops"] = [op for op in e["ops"] if op["op"] not in o["drop"]]
         custom = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat")

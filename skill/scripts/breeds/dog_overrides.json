@@ -296,10 +296,6 @@
     "size": 0.9
    },
    {
-    "op": "tail",
-    "kind": "curled"
-   },
-   {
     "op": "eyes",
     "size": 0.9
    },
@@ -308,9 +304,8 @@
     "length": "short"
    },
    {
-    "op": "fur",
-    "region": "tail",
-    "length": "long"
+    "op": "tail",
+    "kind": "curled"
    }
   ]
  },
@@ -342,10 +337,6 @@
     "size": 0.85
    },
    {
-    "op": "tail",
-    "kind": "curled"
-   },
-   {
     "op": "eyes",
     "size": 0.9
    },
@@ -355,9 +346,17 @@
     "width": 1.1
    },
    {
-    "op": "fur",
-    "region": "tail",
-    "length": "long"
+    "op": "tail",
+    "kind": "curled"
+   }
+  ]
+ },
+ "pomeranian": {
+  "set": [
+   {
+    "op": "tail",
+    "kind": "spitz",
+    "tip": "cream"
    }
   ]
  }

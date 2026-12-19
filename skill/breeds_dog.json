@@ -36,10 +36,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "stub"
-    },
-    {
      "op": "shape",
      "target": "head",
      "size": 1.15
@@ -52,6 +48,10 @@
      "op": "marking",
      "kind": "wrinkles",
      "count": 3
+    },
+    {
+     "op": "tail",
+     "kind": "corkscrew"
     }
    ],
    "gaps": [
@@ -1819,12 +1819,12 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "eye_blue"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -1836,14 +1836,6 @@
     "red and white",
     "agouti",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "cocker_spaniel": {
@@ -1949,10 +1941,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "stub"
-    },
-    {
      "op": "eyes",
      "size": 1.15
     },
@@ -1963,6 +1951,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "corkscrew"
     }
    ],
    "gaps": [
@@ -2003,10 +1995,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 0.65
@@ -2023,6 +2011,11 @@
     {
      "op": "coat",
      "kind": "brushed"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz",
+     "tip": "cream"
     }
    ],
    "gaps": [
@@ -2036,13 +2029,6 @@
     "black",
     "black and tan",
     "parti"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "shetland_sheepdog": {
@@ -2591,16 +2577,16 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "size": 0.9
     },
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -2612,13 +2598,6 @@
     "black and tan",
     "sesame",
     "cream"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "west_highland_white_terrier": {
@@ -2702,13 +2681,13 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "body",
      "width": 1.1
+    },
+    {
+     "op": "tail",
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -2724,13 +2703,6 @@
    "colourways": [
     "cream",
     "biscuit"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "dalmatian": {
@@ -2831,10 +2803,6 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "body",
      "width": 1.15
@@ -2843,6 +2811,11 @@
      "op": "shape",
      "target": "head",
      "width": 1.1
+    },
+    {
+     "op": "tail",
+     "kind": "spitz",
+     "tip": "white"
     },
     {
      "op": "coat",
@@ -2858,13 +2831,6 @@
    "colourways": [
     "black and white",
     "red and white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "staffordshire_bull_terrier": {
@@ -3023,10 +2989,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "head",
      "size": 1.15
@@ -3050,6 +3012,10 @@
      "count": 3
     },
     {
+     "op": "tail",
+     "kind": "spitz"
+    },
+    {
      "op": "coat",
      "kind": "brushed"
     }
@@ -3067,13 +3033,6 @@
     "cream",
     "blue",
     "cinnamon"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "akita": {
@@ -3119,10 +3078,6 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "size": 0.9
     },
@@ -3130,6 +3085,10 @@
      "op": "shape",
      "target": "body",
      "width": 1.1
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -3141,13 +3100,6 @@
     "white",
     "brindle",
     "sesame"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "cavapoo": {
@@ -4665,10 +4617,6 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "head",
      "width": 1.25
@@ -4676,6 +4624,10 @@
     {
      "op": "eyes",
      "size": 0.9
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -4687,13 +4639,6 @@
     "brindle",
     "red with black mask",
     "white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "chesapeake_bay_retriever": {
@@ -4910,10 +4855,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -4931,6 +4872,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -5301,10 +5246,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -5322,6 +5263,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -6910,10 +6855,6 @@
      "size": 1.15
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.15
@@ -6922,6 +6863,10 @@
      "op": "marking",
      "kind": "wrinkles",
      "count": 3
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -7019,10 +6964,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "body",
      "width": 1.1
@@ -7030,6 +6971,11 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz",
+     "tip": "black"
     },
     {
      "op": "coat",
@@ -7041,13 +6987,6 @@
     "ruff",
     "coat_fluffy",
     "spectacles"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "schnauzer": {
@@ -7285,11 +7224,6 @@
     "ruff"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -8092,7 +8026,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -8106,13 +8040,6 @@
    ],
    "colourways": [
     "biscuit cream"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "belgian_groenendael": {
@@ -9233,11 +9160,6 @@
    "site_ops": [
     {
      "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
-    {
-     "op": "fur",
      "region": "chest_ruff",
      "length": "long",
      "density": "dense"
@@ -9479,10 +9401,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "nose_pink"
     },
@@ -9498,6 +9416,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -9549,16 +9471,17 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "muzzle",
      "length": "short"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz",
+     "tip": "tan"
     },
     {
      "op": "coat",
@@ -9574,13 +9497,6 @@
    "colourways": [
     "brown",
     "sable"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "sealyham_terrier": {
@@ -9689,10 +9605,6 @@
      "size": 1.05
     },
     {
-     "op": "tail",
-     "kind": "stub"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 0.65
@@ -9701,6 +9613,10 @@
      "op": "shape",
      "target": "body",
      "length": 1.15
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -9746,10 +9662,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "nose_pink"
     },
@@ -9765,6 +9677,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -9811,13 +9727,6 @@
    ],
    "colourways": [
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "finnish_spitz": {
@@ -9864,11 +9773,6 @@
     "ruff"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -10167,13 +10071,13 @@
      "size": 1.2
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "eye_blue",
      "size": 1.1
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -10183,13 +10087,6 @@
    "colourways": [
     "grey and white",
     "red and white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "american_bulldog": {
@@ -10738,10 +10635,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -10754,6 +10647,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     },
     {
      "op": "coat",
@@ -11278,7 +11175,8 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz",
+     "tip": "black"
     },
     {
      "op": "coat",
@@ -11294,13 +11192,6 @@
     "red",
     "black",
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "german_spitz_miniature": {
@@ -11332,10 +11223,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 0.85
@@ -11343,6 +11230,10 @@
     {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -11358,13 +11249,6 @@
     "black",
     "white",
     "cream"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "greyhound": {
@@ -11397,10 +11281,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -11422,6 +11302,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -11465,10 +11349,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -11476,6 +11356,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -11522,7 +11406,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -11533,13 +11417,6 @@
     "tail_plume",
     "ruff",
     "coat_fluffy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "kangal": {
@@ -11625,13 +11502,6 @@
     "fawn (hwang)",
     "black and tan",
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "lhasa_apso": {
@@ -11663,12 +11533,12 @@
      "size": 1.26
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "corkscrew"
     },
     {
      "op": "coat",
@@ -12509,12 +12379,12 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -12525,11 +12395,6 @@
     "black"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -12563,10 +12428,6 @@
      "kind": "pendant"
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -12584,6 +12445,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -12858,13 +12723,13 @@
      "size": 1.15
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "marking",
      "kind": "wrinkles",
      "count": 3
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -12903,7 +12768,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -12918,13 +12783,6 @@
    "colourways": [
     "red",
     "champagne"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "west_siberian_laika": {
@@ -12964,11 +12822,6 @@
     "piebald"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -14896,14 +14749,6 @@
    "colourways": [
     "white with patches",
     "black"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long",
-     "density": "dense"
-    }
    ]
   },
   "mudi": {
@@ -15418,13 +15263,6 @@
    ],
    "gaps": [
     "tail_plume"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "grand_basset_griffon_vendeen": {
@@ -16383,10 +16221,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -16404,6 +16238,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -17847,7 +17685,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -17861,13 +17699,6 @@
    ],
    "colourways": [
     "black and white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "canarian_warren_hound": {
@@ -17915,10 +17746,6 @@
      "size": 1.4
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "nose",
      "colour": "nose_pink"
     },
@@ -17934,6 +17761,10 @@
     {
      "op": "muzzle",
      "length": "long"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -18427,10 +18258,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -18448,6 +18275,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -18704,10 +18535,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -18725,6 +18552,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -19233,12 +19064,12 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -19250,11 +19081,6 @@
     "red"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -20118,12 +19944,12 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -20138,13 +19964,6 @@
    "colourways": [
     "black",
     "brown"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "german_spitz_medium": {
@@ -20175,12 +19994,12 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "muzzle",
      "length": "short"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -20196,13 +20015,6 @@
     "black",
     "white",
     "grey shaded"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "grand_anglo_francais_blanc_et_noir": {
@@ -20524,12 +20336,13 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz",
+     "tip": "white"
     },
     {
      "op": "coat",
@@ -20544,13 +20357,6 @@
    "colourways": [
     "grey",
     "red and white"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "griffon_bleu_de_gascogne": {
@@ -20968,12 +20774,12 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "size": 0.9
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -20985,13 +20791,6 @@
     "white",
     "red",
     "brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "hortaya_borzaya": {
@@ -21025,10 +20824,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -21046,6 +20841,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -21141,10 +20940,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -21162,6 +20957,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -21238,7 +21037,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -21249,13 +21048,6 @@
     "tail_plume",
     "ruff",
     "coat_fluffy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "istrian_coarse_haired_hound": {
@@ -21534,11 +21326,6 @@
    "site_ops": [
     {
      "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
-    {
-     "op": "fur",
      "region": "chest_ruff",
      "length": "long",
      "density": "dense"
@@ -21578,10 +21365,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "marking",
      "kind": "brindle",
      "colour": "grey",
@@ -21590,6 +21373,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -21598,13 +21385,6 @@
    ],
    "colourways": [
     "red brindle"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "kanni": {
@@ -21634,10 +21414,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -21659,6 +21435,10 @@
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -21782,12 +21562,12 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -21795,11 +21575,6 @@
     "ruff"
    ],
    "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
     {
      "op": "fur",
      "region": "chest_ruff",
@@ -22063,7 +21838,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -22078,13 +21853,6 @@
    "colourways": [
     "black",
     "fawn"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "kishu": {
@@ -22112,12 +21880,12 @@
      "size": 0.85
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "size": 0.9
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -22127,13 +21895,6 @@
    "colourways": [
     "red",
     "sesame"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "koolie": {
@@ -22529,10 +22290,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -22550,6 +22307,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -23041,10 +22802,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -23062,6 +22819,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -23239,13 +23000,6 @@
    ],
    "gaps": [
     "tail_plume"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "northern_inuit_dog": {
@@ -23345,23 +23099,16 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
     "tail_plume"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "old_danish_pointer": {
@@ -24059,14 +23806,14 @@
      "size": 1.1
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
      "shade": 0.4
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "gaps": [
@@ -24287,10 +24034,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -24308,6 +24051,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -25036,10 +24783,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -25057,6 +24800,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -25664,11 +25411,6 @@
    "site_ops": [
     {
      "op": "fur",
-     "region": "tail",
-     "length": "long"
-    },
-    {
-     "op": "fur",
      "region": "chest_ruff",
      "length": "long",
      "density": "dense"
@@ -25981,13 +25723,6 @@
    "colourways": [
     "red",
     "black and tan"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "shiloh_shepherd": {
@@ -26083,10 +25818,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -26104,6 +25835,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     },
     {
      "op": "coat",
@@ -26156,10 +25891,6 @@
      "size": 0.9
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -26177,6 +25908,10 @@
     {
      "op": "muzzle",
      "length": "very_long"
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -26580,10 +26315,6 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "long"
-    },
-    {
      "op": "shape",
      "target": "legs",
      "length": 1.3
@@ -26607,6 +26338,10 @@
      "kind": "brindle",
      "colour": "charcoal",
      "shade": 0.4
+    },
+    {
+     "op": "tail",
+     "kind": "whip"
     }
    ],
    "gaps": [
@@ -26869,16 +26604,16 @@
      "size": 0.8
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "muzzle",
      "length": "short"
     },
     {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -26892,13 +26627,6 @@
    ],
    "colourways": [
     "liver"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "swiss_hound_bernese": {
@@ -27203,12 +26931,12 @@
      "kind": "pointed"
     },
     {
-     "op": "tail",
-     "kind": "curled"
-    },
-    {
      "op": "eyes",
      "colour": "#7a4a22"
+    },
+    {
+     "op": "tail",
+     "kind": "curled"
     }
    ],
    "colourways": [
@@ -27400,7 +27128,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -27411,13 +27139,6 @@
     "tail_plume",
     "ruff",
     "coat_fluffy"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "tibetan_spaniel": {
@@ -28071,7 +27792,7 @@
     },
     {
      "op": "tail",
-     "kind": "curled"
+     "kind": "spitz"
     },
     {
      "op": "coat",
@@ -28085,13 +27806,6 @@
    ],
    "colourways": [
     "tricolour"
-   ],
-   "site_ops": [
-    {
-     "op": "fur",
-     "region": "tail",
-     "length": "long"
-    }
    ]
   },
   "sarplaninac": {
