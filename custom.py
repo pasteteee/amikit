@@ -1718,8 +1718,7 @@ def op_tail(spec, op):
                 p.pop("bend", None); e.pop("bend_toward", None)
                 e["dir"] = [0, 0.2, -1]
             elif kind == "plume":
-                p.pop("bend", None); e.pop("bend_toward", None)
-                e["dir"] = [0, 0.55, -1]
+                pass                        # a long full tail keeps the style's own pose (wrapped round or curved)
             elif kind in ("straight", "long"):
                 p.pop("bend", None); e.pop("bend_toward", None)
                 e["dir"] = [0, 0.25, -1]
