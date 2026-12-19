@@ -267,5 +267,98 @@
     "width": 1.1
    }
   ]
+ },
+ "shiba": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "ginger"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "cream"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "cream"
+   },
+   {
+    "op": "marking",
+    "kind": "belly",
+    "colour": "cream"
+   },
+   {
+    "op": "ears",
+    "kind": "pointed",
+    "size": 0.9
+   },
+   {
+    "op": "tail",
+    "kind": "curled"
+   },
+   {
+    "op": "eyes",
+    "size": 0.9
+   },
+   {
+    "op": "muzzle",
+    "length": "short"
+   },
+   {
+    "op": "fur",
+    "region": "tail",
+    "length": "long"
+   }
+  ]
+ },
+ "akita": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "ginger"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "belly",
+    "colour": "white"
+   },
+   {
+    "op": "ears",
+    "kind": "pointed",
+    "size": 0.85
+   },
+   {
+    "op": "tail",
+    "kind": "curled"
+   },
+   {
+    "op": "eyes",
+    "size": 0.9
+   },
+   {
+    "op": "shape",
+    "target": "body",
+    "width": 1.1
+   },
+   {
+    "op": "fur",
+    "region": "tail",
+    "length": "long"
+   }
+  ]
  }
 }

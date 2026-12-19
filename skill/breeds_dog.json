@@ -24,9 +24,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -161,9 +162,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -459,8 +461,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.04
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -524,8 +525,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.04
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -582,8 +582,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -645,8 +644,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -728,8 +726,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     }
    ],
    "colourways": [
@@ -1135,15 +1132,15 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.7
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "spot",
@@ -1159,8 +1156,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.38
+     "kind": "pendant",
+     "length": 1.38
     },
     {
      "op": "tail",
@@ -1618,15 +1615,15 @@
      "colour": "golden"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "golden"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "golden",
+     "amount": 0.6
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "ears",
@@ -1783,6 +1780,12 @@
     },
     {
      "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
+    },
+    {
+     "op": "marking",
      "kind": "chest",
      "colour": "white"
     },
@@ -1854,8 +1857,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "eyes",
@@ -2379,9 +2381,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -2486,8 +2489,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.5
     },
     {
      "op": "shape",
@@ -2771,6 +2774,12 @@
      "op": "colour",
      "target": "muzzle",
      "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -3132,8 +3141,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.32
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -3244,8 +3252,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.38
+     "kind": "pendant",
+     "length": 1.38
     },
     {
      "op": "tail",
@@ -3543,8 +3551,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 0.9
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -3619,8 +3626,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.04
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -3683,8 +3689,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.04
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -3754,8 +3759,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 0.9
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -3837,8 +3841,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 0.9
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -4011,8 +4014,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     }
    ],
    "gaps": [
@@ -4046,9 +4048,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -4136,9 +4139,10 @@
      "colour": "apricot"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -4617,6 +4621,12 @@
      "colour": "black"
     },
     {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
+    },
+    {
      "op": "spot",
      "where": "top",
      "colour": "brown",
@@ -4737,8 +4747,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.45
     },
     {
      "op": "shape",
@@ -4782,9 +4792,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -4929,9 +4940,10 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.4
     },
     {
      "op": "colour",
@@ -4941,8 +4953,7 @@
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "ears",
@@ -5173,9 +5184,10 @@
      "colour": "grey"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.6
     },
     {
      "op": "marking",
@@ -5786,9 +5798,10 @@
      "colour": "caramel"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "rust"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "rust",
+     "amount": 0.6
     },
     {
      "op": "spot",
@@ -6096,8 +6109,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.12
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -6512,9 +6524,10 @@
      "colour": "golden"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -6696,9 +6709,10 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -6770,9 +6784,10 @@
      "colour": "sand"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -7257,8 +7272,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.12
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -7354,9 +7368,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -7431,8 +7446,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.12
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -7599,9 +7613,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -8846,9 +8861,10 @@
      "colour": "tan"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "tan"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "tan",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -8858,8 +8874,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -8983,8 +8998,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 0.95
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -9874,8 +9888,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 0.9
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -9995,14 +10008,15 @@
      "colour": "cream"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.6
     },
     {
      "op": "tail",
@@ -10056,6 +10070,12 @@
      "op": "colour",
      "target": "muzzle",
      "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -10710,9 +10730,10 @@
      "colour": "grey"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -11112,9 +11133,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -11480,9 +11502,10 @@
      "colour": "sand"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -11860,15 +11883,15 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "rust"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "rust",
+     "amount": 0.6
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "marking",
@@ -11925,6 +11948,12 @@
      "op": "colour",
      "target": "muzzle",
      "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -12004,9 +12033,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -12076,9 +12106,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -12206,8 +12237,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.12
+     "kind": "pendant"
     }
    ],
    "gaps": [
@@ -12461,8 +12491,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.32
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -13167,8 +13196,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -13212,9 +13240,10 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -13224,8 +13253,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -13358,8 +13386,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.07
+     "kind": "pendant"
     }
    ],
    "gaps": [
@@ -13391,9 +13418,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -13412,8 +13440,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "muzzle",
@@ -13534,8 +13561,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "nose",
@@ -13578,9 +13604,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -13595,8 +13622,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -13711,8 +13737,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "muzzle",
@@ -13811,8 +13836,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "muzzle",
@@ -14011,8 +14036,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -14099,8 +14123,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "nose",
@@ -14148,8 +14171,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -14320,8 +14342,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.12
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -14515,8 +14536,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.25
+     "kind": "pendant"
     },
     {
      "op": "shape",
@@ -14566,8 +14586,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -14758,8 +14777,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15008,9 +15026,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -15029,8 +15048,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.45
     },
     {
      "op": "shape",
@@ -15098,8 +15117,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15278,8 +15296,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15368,9 +15385,10 @@
      "colour": "tan"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "tan"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "tan",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -15380,8 +15398,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15472,8 +15489,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "muzzle",
@@ -15553,9 +15569,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -15691,6 +15708,12 @@
      "colour": "white"
     },
     {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.6
+    },
+    {
      "op": "ears",
      "kind": "pointed"
     },
@@ -15728,8 +15751,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15767,9 +15789,10 @@
      "colour": "apricot"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -15854,8 +15877,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -15959,9 +15981,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -15976,8 +15999,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -16018,9 +16041,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -16132,9 +16156,10 @@
      "colour": "grey"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -16191,8 +16216,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -16288,9 +16312,10 @@
      "colour": "white"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -16378,8 +16403,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -16427,9 +16451,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -16444,8 +16469,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -16499,8 +16523,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.05
+     "kind": "pendant"
     },
     {
      "op": "shape",
@@ -16536,17 +16559,17 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
      "kind": "long"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "brown"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "brown",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -16603,8 +16626,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -16691,8 +16713,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -16903,8 +16925,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -17435,8 +17456,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -17484,9 +17504,10 @@
      "colour": "sand"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -17940,9 +17961,10 @@
      "colour": "grey"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -18129,14 +18151,14 @@
      "colour": "apricot"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "apricot"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "apricot",
+     "amount": 0.5
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -18222,8 +18244,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -18394,9 +18415,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -18448,9 +18470,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -18857,8 +18880,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -18923,8 +18945,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -19025,9 +19046,10 @@
      "amount": 0.5
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -19350,8 +19372,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -19383,9 +19404,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -19449,9 +19471,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -19536,8 +19559,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -19572,9 +19594,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -19589,8 +19612,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -19633,9 +19656,10 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -19645,8 +19669,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -19710,8 +19734,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -19848,8 +19872,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -19995,8 +20018,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20152,9 +20174,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -20169,8 +20192,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20205,9 +20227,10 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -20217,8 +20240,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20279,8 +20301,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20316,9 +20337,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -20333,8 +20355,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -20374,8 +20396,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20502,9 +20523,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -20519,8 +20541,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20566,8 +20587,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20611,8 +20631,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20664,9 +20683,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -20681,8 +20701,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20743,8 +20762,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20781,14 +20799,14 @@
      "amount": 0.4
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -20841,8 +20859,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -21125,8 +21142,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -21216,8 +21232,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -21273,8 +21288,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -21310,15 +21324,15 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.7
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "ears",
@@ -21427,6 +21441,12 @@
      "op": "colour",
      "target": "muzzle",
      "colour": "cream"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "cream",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -21752,9 +21772,10 @@
      "colour": "grey"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -21818,8 +21839,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -21867,8 +21887,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.38
+     "kind": "pendant",
+     "length": 1.38
     },
     {
      "op": "tail",
@@ -21919,9 +21939,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -22157,15 +22178,15 @@
      "colour": "tan"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "tan"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "tan",
+     "amount": 0.6
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "marking",
@@ -22575,9 +22596,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -22854,8 +22876,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -22900,15 +22921,15 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "colour",
@@ -23211,6 +23232,12 @@
     },
     {
      "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
+    },
+    {
+     "op": "marking",
      "kind": "chest",
      "colour": "cream"
     },
@@ -23392,9 +23419,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -23654,8 +23682,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "nose",
@@ -23737,9 +23764,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -23754,8 +23782,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -23796,9 +23824,10 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -23847,9 +23876,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -23864,8 +23894,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -23910,15 +23940,15 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "rust"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "rust",
+     "amount": 0.6
     },
     {
      "op": "marking",
      "kind": "blaze",
-     "colour": "white",
-     "muzzle": false
+     "colour": "white"
     },
     {
      "op": "ears",
@@ -24143,8 +24173,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -24185,9 +24215,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -24253,8 +24284,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -24298,8 +24328,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -24473,8 +24502,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "tail",
@@ -24613,8 +24642,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -24852,9 +24880,10 @@
      "colour": "fawn"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -25616,8 +25645,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -25654,8 +25682,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.35
+     "kind": "pendant",
+     "length": 1.35
     },
     {
      "op": "muzzle",
@@ -25685,8 +25713,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -25734,8 +25761,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -25775,8 +25801,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -25837,8 +25862,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -25935,9 +25959,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "ears",
@@ -26059,9 +26084,10 @@
      "colour": "sand"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "colour",
@@ -26189,8 +26215,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -26374,9 +26399,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -26391,8 +26417,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.3
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -26446,8 +26471,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -26559,9 +26583,10 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -26575,8 +26600,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "muzzle",
@@ -26733,8 +26758,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.15
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -26843,9 +26867,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -26860,8 +26885,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "tail",
@@ -26906,8 +26931,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "tail",
@@ -26951,9 +26976,10 @@
      "colour": "black"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "black"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "black",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -26968,8 +26994,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "tail",
@@ -27009,9 +27035,10 @@
      "colour": "ginger"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "ginger"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "ginger",
+     "amount": 0.5
     },
     {
      "op": "marking",
@@ -27021,8 +27048,8 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.4
+     "kind": "pendant",
+     "length": 1.4
     },
     {
      "op": "tail",
@@ -27512,9 +27539,10 @@
      "colour": "rust"
     },
     {
-     "op": "colour",
-     "target": "muzzle",
-     "colour": "charcoal"
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.4
     },
     {
      "op": "ears",
@@ -27718,8 +27746,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -27759,8 +27786,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -27811,8 +27837,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.2
+     "kind": "pendant"
     },
     {
      "op": "tail",
@@ -27889,8 +27914,7 @@
     },
     {
      "op": "ears",
-     "kind": "floppy",
-     "size": 1.1
+     "kind": "pendant"
     },
     {
      "op": "muzzle",

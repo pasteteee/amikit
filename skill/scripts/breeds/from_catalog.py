@@ -61,8 +61,15 @@ def sanitize(ops, gaps):
             k = o.get("kind")
             if "ears_rose" in gaps or k == "rose":
                 o["kind"], lo, hi = "rose", 0.8, 1.2
-            elif k in ("long", "floppy", "side"):
-                o["kind"], lo, hi = "floppy", 0.9, 1.4      # hound ears hang flat at the side of the head
+            elif k in ("long", "side"):
+                # long hanging ears (spaniels, setters, hounds): the engine's pendant leaf; basset-long via length
+                o["kind"] = "pendant"
+                if size >= 1.35:
+                    o["length"] = round(min(1.6, size), 2)
+                out.append(o)
+                continue
+            elif k == "floppy":
+                lo, hi = 0.9, 1.4
             elif k == "folded":
                 lo, hi = 0.8, 1.2
             else:
@@ -80,11 +87,8 @@ def sanitize(ops, gaps):
                 if len(o) == 1:
                     continue
         elif o["op"] == "marking" and o.get("kind") == "mask":
-            # the mask marking is a stair-stepped band through the eyes on toy heads (eyes vanish in it):
-            # a dark-masked breed (pug, boxer, shepherd) reads from a dark muzzle
-            if not any(x["op"] == "colour" and x.get("target") == "muzzle" for x in out):
-                out.append({"op": "colour", "target": "muzzle", "colour": o["colour"]})
-            continue
+            # the engine's soft mask (2026-12-19): dark muzzle + a felt teardrop round each eye
+            o.setdefault("amount", 0.5)
         out.append(o)
     return out
 
