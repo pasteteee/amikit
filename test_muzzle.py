@@ -116,6 +116,52 @@ class TestMuzzleOp(unittest.TestCase):
                 wide = starter.make(sp, "chibi", ops=[{"op": "muzzle", "length": "very_long"}])["spec"]
                 self.assertLess(max(counts(_muzzle(r["spec"])["rounds"])), max(counts(_muzzle(wide)["rounds"])))
 
+    def test_a_flat_face_gets_a_muzzle(self):
+        # fox / cat heads without a muzzle piece (was "no piece for 'muzzle'", the op skipped)
+        for sp, style in (("fox", "chibi"), ("fox", "mochi"), ("cat", "jellycat")):
+            for name in ("medium", "long"):
+                with self.subTest(sp=sp, style=style, length=name):
+                    s = starter.make(sp, style)["spec"]
+                    s.pop("starter", None)
+                    host = next(f for f in s["face"] if f.get("type") in ("safety_eye", "eye"))["on"]
+                    custom.apply_op(s, {"op": "muzzle", "length": name})
+                    m = _muzzle(s)
+                    self.assertTrue(m["rounds"][0].startswith("ch "))
+                    nose = [f for f in s["face"] if str(f.get("id", "")).startswith("nose")]
+                    if nose:
+                        self.assertEqual([f["on"] for f in nose], ["muzzle"] * len(nose))
+                    self.assertFalse([f for f in s["face"] if f.get("on") == host
+                                      and str(f.get("id", "")).startswith(custom.MOUTH_IDS)])
+                    toy = Toy(s)
+                    toy.build(ku=3, kv=2)
+                    self.assertFalse(_bad(toy), toy.flags)
+                    # sewn below the eyes, whichever way the host's rounds run
+                    eye = next(f for f in s["face"] if f.get("type") in ("safety_eye", "eye"))
+                    eye_y = custom._world(s, eye["on"], eye["at"])[1]
+                    seam_y = custom._world(s, host, _seam(s)["at"])[1]
+                    self.assertLess(seam_y, eye_y)
+        # a flat or short face asked flat stays as it is
+        s = starter.make("fox", "chibi")["spec"]
+        with self.assertRaises(ValueError):
+            custom.apply_op(s, {"op": "muzzle", "length": "short"})
+
+    def test_a_muzzle_patch_becomes_the_new_muzzle(self):
+        # `colour muzzle` on a flat face draws a patch (coats.muzzle_patch); a later `muzzle long` adds a piece:
+        # the piece takes the patch's colour and the hidden patch goes
+        s = starter.make("fox", "chibi")["spec"]
+        s.pop("starter", None)
+        host = next(f for f in s["face"] if f.get("type") in ("safety_eye", "eye"))["on"]
+        custom.apply_op(s, {"op": "colour", "target": "muzzle", "colour": "#f4e9dc"})
+        zone = next(z for z in custom._part(s, host).get("colours", []) if z.get("id") == "muzzle")
+        custom.apply_op(s, {"op": "muzzle", "length": "long"})
+        self.assertEqual(_muzzle(s)["colour"], zone["colour"])
+        self.assertFalse([z for z in custom._part(s, host).get("colours", []) if z.get("id") == "muzzle"])
+        # and the other way round: the piece is there, the colour goes on it
+        s = starter.make("fox", "chibi")["spec"]
+        custom.apply_op(s, {"op": "muzzle", "length": "long"})
+        custom.apply_op(s, {"op": "colour", "target": "muzzle", "colour": "#f4e9dc"})
+        self.assertEqual(_muzzle(s)["colour"], custom.colour_name(s, "#f4e9dc"))
+
     def test_errors(self):
         s = starter.make("dog", "chibi")["spec"]
         with self.assertRaises(ValueError):

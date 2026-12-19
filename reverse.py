@@ -884,6 +884,11 @@ def parse_materials(doc):
                 nm = mm.group(1).strip().lower().replace(" ", "_")
                 if mm.group(2):
                     thread_hex[nm] = mm.group(2).lower()
+    m = re.search(r"^\s*-\s*Felt:\s*(.+)$", text, re.M)
+    if m:
+        # felt colours with their hex (a felt colour no yarn uses is in no other list)
+        for mm in re.finditer(r"(?:^|\),\s*)([a-z][\w ]*?)\s*`(#[0-9a-fA-F]{6})`", m.group(1)):
+            thread_hex[mm.group(1).strip().lower().replace(" ", "_")] = mm.group(2).lower()
     m = re.search(r"Dry pastel or blush for the cheeks \(shade: (.+)\)", text)
     if m:
         for it in m.group(1).split(","):
@@ -1611,6 +1616,9 @@ def parse_our_assembly(lines, by_name, parts):
             mr = re.search(r"lies along round ([\d.]+) of the", rest)
             st["ring_round"] = float(mr.group(1)) if mr else None
             st["fall"] = "hangs from the ring" in rest
+            mu_ = re.search(r"Put it on before you sew on the ([\w ]+?): sew (?:it|them) on over the band\.", rest)
+            if mu_:
+                st["under"] = [_lookup(x.strip(), by_name) for x in mu_.group(1).split(" and the ")]
             mo_ = re.search(r"Put the [\w ]+? around the ((?:left |right )?[\w ]+?):", rest)
             if mo_ and not st.get("on_part"):
                 st["on_part"] = _lookup(mo_.group(1), by_name)
@@ -2077,6 +2085,8 @@ def _our_assembly(spec, doc, by_name, log):
             _apply_exact(e, ex, ("dir", "front", "shift"))
             if st.get("fall"):
                 e["fall"] = True
+            if st.get("under"):
+                e["under"] = [u for u in st["under"] if u]
             entries.append(e)
             toy = None
             continue

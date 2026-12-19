@@ -86,6 +86,26 @@ class Starters(unittest.TestCase):
         self.assertEqual(r["applied"], [{"op": "colour", "target": "all", "colour": "ginger"}])
         Toy(r["spec"])
 
+    def test_an_op_that_breaks_the_build_any_way_is_skipped_not_fatal(self):
+        # a spot on the muzzle, then a beak that replaces the muzzle: building raised a KeyError (not an
+        # EditError), which used to crash starter.make
+        from unittest import mock
+        r = starter.make("duck", "chibi", ops=[
+            {"op": "spot", "on": "muzzle", "where": "base", "colour": "black", "size": "small"},
+            {"op": "beak", "kind": "duck", "colour": "orange"}])
+        self.assertIsInstance(r["spec"], dict)
+        real = starter.edit.apply
+
+        def boom(spec, ops, validate=True):
+            if any(o.get("op") == "eyes" for o in ops):
+                raise KeyError("parent 'muzzle' is not placed yet")
+            return real(spec, ops, validate=validate)
+        with mock.patch.object(starter.edit, "apply", side_effect=boom):
+            r = starter.make("dog", "chibi", ops=[{"op": "eyes", "colour": "blue"},
+                                                  {"op": "colour", "target": "all", "colour": "grey"}])
+        self.assertEqual([o["op"] for o in r["applied"]], ["colour"])
+        self.assertEqual([x["op"]["op"] for x in r["skipped"]], ["eyes"])
+
     def test_height_changes_the_yarn(self):
         small = starter.make("bear", "chibi", cm=6)["spec"]
         big = starter.make("bear", "chibi", cm=35)["spec"]

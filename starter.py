@@ -229,32 +229,34 @@ def breeds_for(species: str) -> list[str]:
 # ------------------------------------------------------------------------------------------------ applying ops
 def apply_safely(spec: dict, ops: list[dict]) -> tuple[dict, list[dict], list[dict]]:
     """Apply ops; an op this toy cannot take is skipped, not fatal. Returns (spec, applied, skipped) where skipped
-    items are {"op", "error"}. The result always builds (else the input comes back with every op skipped)."""
+    items are {"op", "error"}. The result always builds (else the input comes back with every op skipped).
+    Any failure counts, not only EditError: an op can leave the toy so that building it raises (a KeyError when a
+    patch is anchored on a piece another op replaced) - that op is skipped, never the whole starter."""
     ops = [o for o in ops or [] if isinstance(o, dict)]
     if not ops:
         return copy.deepcopy(spec), [], []
     try:
         new, _ = edit.apply(spec, ops)
         return new, ops, []
-    except edit.EditError:
+    except Exception:  # noqa: BLE001 - any failure: try the ops one by one
         pass
     cur, applied, skipped = spec, [], []
     for op in ops:
         try:
             cur, _ = edit.apply(cur, [op], validate=False)
             applied.append(op)
-        except edit.EditError as ex:
+        except Exception as ex:  # noqa: BLE001
             skipped.append({"op": op, "error": str(ex)})
     try:
         edit.apply(cur, [])
-    except edit.EditError as ex:
+    except Exception as ex:  # noqa: BLE001
         # one op broke the build without failing on its own: keep the longest prefix that builds
         cur2, ok = spec, []
         for op in applied:
             try:
                 cur2, _ = edit.apply(cur2, [op])
                 ok.append(op)
-            except edit.EditError as ex2:
+            except Exception as ex2:  # noqa: BLE001
                 skipped.append({"op": op, "error": str(ex2)})
         if not ok and applied:
             skipped.append({"op": None, "error": f"the edited toy does not build: {ex}"})
