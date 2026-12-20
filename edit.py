@@ -25,6 +25,10 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "spot", "on": "body", "where": "back", "colour": "black", "size_mm": [30, 24]}
     {"op": "marking", "kind": "blaze"|"mask"|"eye_patch"|"eyebrows"|"tan_points"|"socks"|"tail_tip"|"ear_tips"|
                       "chest"|"belly"|"saddle"|"spots"|"stripes"|"muzzle"|"inner_ears"|"half_face"|"collar", "colour": C}
+    {"op": "marking", "kind": "bib"|"cap"|"cheek_patch"|"wrinkles", "colour": C}                       (coats.py)
+    {"op": "marking", "kind": "merle"|"brindle"|"roan"|"leopard"|"cheetah", "colour": C, "amount": 0.5}
+    {"op": "marking", "kind": "tortie", "colours": [C, C]}           a breed's coat pattern, worked as a maker would
+    {"op": "coat", "kind": "brushed"|"boucle"|"silky", "amount": 0.8}   brushed halo / boucle curls / long silky coat
     {"op": "ears", "kind": "pointed"|"round"|"floppy"|"long"|"folded", "size": 1.1, "inner": "pink"}
     {"op": "tail", "kind": "curled"|"straight"|"up"|"stub"|"long", "length": 1.2}
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors
@@ -41,8 +45,11 @@ class EditError(ValueError):
 
 
 # customisation ops in the words of a pet's owner (amikit/custom.py): colour, spot, marking, ears, tail, shape,
-# eyes, nose
-CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose")
+# eyes, nose, muzzle
+CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat",
+              "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs",   # birds.py
+              "fish",                                                            # fish.py
+              "shell", "spines", "frill", "horns", "snout")                      # reptiles.py
 
 
 def _ensure_ids(spec):
@@ -118,8 +125,12 @@ def scale_steps(steps, factor):
         step = int(np.median(incs)) if incs else start
         prof = np.array(c, float) / max(c)
         n_new = max(2, int(round(len(c) * factor)))
-        M = max(start + step, int(round(max(c) * factor / step)) * step)
-        new = synthesize(prof, n_new, M, start=start, step=max(2, step))
+        # the widest round must be reachable from the start in whole steps (a 5-stitch ring growing by 3 reaches
+        # 8, 11, 14 - never 12): an unreachable width made synthesize pad the piece with straight rounds, a small
+        # ear scaled x0.8 came out 16 rounds long
+        step = max(2, step)
+        M = start + max(1, int(round((max(c) * factor - start) / step))) * step
+        new = synthesize(prof, n_new, M, start=start, step=step)
         out = counts_to_steps(new)
     expand(out)
     return out

@@ -78,7 +78,7 @@ NEAREST = {
     "capybara": ("bear", "pig"), "cow": ("pig", "bear"), "pig": ("bear",), "fox": ("cat", "dog"),
     "penguin": ("duck", "chick"), "duck": ("chick", "penguin"), "chick": ("duck",), "bird": ("chick", "duck"),
     "owl": ("chick", "bird"), "parrot": ("chick", "bird"), "elephant": ("bear",), "whale": ("blob",),
-    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "giraffe": ("dog",),
+    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "pony": ("dog",), "goat": ("dog", "bear"), "giraffe": ("dog",),
     "turtle": ("frog",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
     "mouse": ("bear",), "dino": ("frog",),
 }
@@ -90,7 +90,8 @@ EXTRA_WORDS = {
     "tiger": ("tiger", "тигр", "тигрёнок"), "leopard": ("leopard", "леопард"), "lynx": ("lynx", "рысь"),
     "wolf": ("wolf", "волк", "волчонок"), "raccoon": ("raccoon", "енот"), "red panda": ("red panda", "малая панда"),
     "otter": ("otter", "выдра"), "sloth": ("sloth", "ленивец"), "monkey": ("monkey", "обезьянка", "обезьяна"),
-    "sheep": ("sheep", "овечка", "овца"), "lamb": ("lamb", "ягнёнок"), "alpaca": ("alpaca", "альпака", "лама"),
+    "sheep": ("sheep", "овечка", "овца", "барашек", "баран"), "lamb": ("lamb", "ягнёнок", "ягненок"),
+    "goat": ("goat", "kid goat", "коза", "козочка", "козлёнок", "козленок", "козёл", "козел"), "alpaca": ("alpaca", "альпака", "лама"),
     "deer": ("deer", "олень", "оленёнок"), "hedgehog": ("hedgehog", "ёжик", "ежик", "ёж"),
     "squirrel": ("squirrel", "белка", "бельчонок"), "unicorn": ("unicorn", "единорог"), "horse": ("horse", "pony",
     "лошадка", "пони"), "giraffe": ("giraffe", "жираф"), "turtle": ("turtle", "черепаха"), "seal": ("seal",
@@ -193,7 +194,13 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
 # ------------------------------------------------------------------------------------------------ breeds
 @lru_cache(maxsize=1)
 def breeds() -> dict[str, dict]:
-    return json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"]
+    """Breed presets: skill/breeds.json, then every other skill/breeds*.json (farm, cats, ...); first id wins."""
+    out = dict(json.loads(BREEDS.read_text(encoding="utf-8"))["breeds"])
+    for f in sorted(BREEDS.parent.glob("breeds*.json")):
+        if f != BREEDS:
+            for k, v in json.loads(f.read_text(encoding="utf-8")).get("breeds", {}).items():
+                out.setdefault(k, v)
+    return out
 
 
 def find_breed(text: str, species: str | None = None) -> str | None:
@@ -209,10 +216,17 @@ def find_breed(text: str, species: str | None = None) -> str | None:
     return best[1] if best else None
 
 
-def breed_ops(breed: str) -> list[dict]:
+# a breed's `site_ops` are the site engine's extra constructions (engine/service V1: muzzle, fur, coat_pattern,
+# yarn, ...): the site applies them after `ops`; amikit alone has no handler for them and leaves them out
+CUSTOM_OPS = ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat", "stance")
+
+
+def breed_ops(breed: str, site: bool = True) -> list[dict]:
+    """The breed's ops; with site (default, what engine/service/pet.make takes) its site_ops follow."""
     if breed not in breeds():
         raise KeyError(f"unknown breed {breed!r}; known: {', '.join(breeds())}")
-    return copy.deepcopy(breeds()[breed]["ops"])
+    b = breeds()[breed]
+    return copy.deepcopy(b["ops"] + (b.get("site_ops", []) if site else []))
 
 
 def breeds_for(species: str) -> list[str]:
@@ -222,32 +236,34 @@ def breeds_for(species: str) -> list[str]:
 # ------------------------------------------------------------------------------------------------ applying ops
 def apply_safely(spec: dict, ops: list[dict]) -> tuple[dict, list[dict], list[dict]]:
     """Apply ops; an op this toy cannot take is skipped, not fatal. Returns (spec, applied, skipped) where skipped
-    items are {"op", "error"}. The result always builds (else the input comes back with every op skipped)."""
+    items are {"op", "error"}. The result always builds (else the input comes back with every op skipped).
+    Any failure counts, not only EditError: an op can leave the toy so that building it raises (a KeyError when a
+    patch is anchored on a piece another op replaced) - that op is skipped, never the whole starter."""
     ops = [o for o in ops or [] if isinstance(o, dict)]
     if not ops:
         return copy.deepcopy(spec), [], []
     try:
         new, _ = edit.apply(spec, ops)
         return new, ops, []
-    except edit.EditError:
+    except Exception:  # noqa: BLE001 - any failure: try the ops one by one
         pass
     cur, applied, skipped = spec, [], []
     for op in ops:
         try:
             cur, _ = edit.apply(cur, [op], validate=False)
             applied.append(op)
-        except edit.EditError as ex:
+        except Exception as ex:  # noqa: BLE001
             skipped.append({"op": op, "error": str(ex)})
     try:
         edit.apply(cur, [])
-    except edit.EditError as ex:
+    except Exception as ex:  # noqa: BLE001
         # one op broke the build without failing on its own: keep the longest prefix that builds
         cur2, ok = spec, []
         for op in applied:
             try:
                 cur2, _ = edit.apply(cur2, [op])
                 ok.append(op)
-            except edit.EditError as ex2:
+            except Exception as ex2:  # noqa: BLE001
                 skipped.append({"op": op, "error": str(ex2)})
         if not ok and applied:
             skipped.append({"op": None, "error": f"the edited toy does not build: {ex}"})
@@ -313,13 +329,29 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
         from . import posture
         spec, _ = posture.stand(spec)
     asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
-    if breed and breeds()[breed]["species"] not in (sp, asked):
+    if breed and FARM.get(breeds()[breed]["species"], breeds()[breed]["species"]) not in (
+            sp, asked, FARM.get(asked or "", asked)):
         breed = None    # a cat breed asked on a dog: ignored
-    want = (breed_ops(breed) if breed else []) + list(ops or [])
+    want = (breed_ops(breed, site=False) if breed else []) + list(ops or [])
+    from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
+    farm_kind = _farm_animal(asked)
+    if farm_kind and sp != farm_kind:
+        # an animal without a style class (horse, sheep, goat, guinea pig, hamster): farm.py turns the nearest base
+        # into it before the breed preset
+        if not any(o.get("op") == "animal" for o in want):
+            want = [{"op": "animal", "kind": farm_kind}] + want
     spec, applied, skipped = apply_safely(spec, want)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
+
+
+FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat",
+        "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
+
+
+def _farm_animal(asked: str | None) -> str | None:
+    return FARM.get(asked or "")
 
 
 def _base_species(model: str | None) -> str | None:

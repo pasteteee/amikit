@@ -260,7 +260,7 @@ class RealToyPatternTests(unittest.TestCase):
         self.assertIn("Внутренняя часть ушка (правая) → правое ушко", self.ru["sage_bunny"])
         self.assertIn("(2 шт. — по одной на каждое ушко)", self.ru["teddy"])
         self.assertIn("2 овала 14×12 мм", self.ru["crow"])
-        self.assertIn("Фетр: белый (2 овала 14×12 мм)", self.ru["crow"])
+        self.assertRegex(self.ru["crow"], r"Фетр: белый `#[0-9a-f]{6}` \(2 овала 14×12 мм\)")
         self.assertRegex(self.ru["capybara"], r"\*\*Вышивка\*\* .*\(2 шт\., симметрично")
 
     def test_4_curls(self):
