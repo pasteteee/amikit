@@ -51,6 +51,16 @@ class TestZonesFollowTheFace(unittest.TestCase):
         self.assertTrue(any("black" in r for r in toy.chart(toy.inst["ear_R"])))
 
 
+class TestRoles(unittest.TestCase):
+    def test_ear_is_a_word_of_the_id(self):
+        # a pocket toy's heart, a farm beard and a pear used to count as ears ("h-EAR-t")
+        for pid in ("ear", "ear2", "ear_L", "left_ear", "ears", "earL"):
+            self.assertEqual(custom.role_of(pid), "ear", pid)
+        for pid in ("heart", "heart_lobe", "beard", "pear", "earring"):
+            self.assertNotEqual(custom.role_of(pid), "ear", pid)
+        self.assertEqual(custom.role_of("inner_ear"), "inner_ear")
+
+
 class TestInnerEar(unittest.TestCase):
     def test_inner_zone_follows_the_ear_and_keeps_a_rim(self):
         toy = Toy(CAT)

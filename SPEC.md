@@ -268,7 +268,20 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   0.30 of the head's rounds, az 70) standing out, a little up and forward (`dir` [0.74, 0.40, 0.36]), it folds
   over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
   toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
-  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed;
+  paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed; an entry with no
+  `at` is sewn high on the side of the crown (`presets.LOP_AT`: 0.18 of the head's rounds, at least round 2.5,
+  az 50), as `ears` kind `floppy` on a rabbit writes it;
+  Breed ears (`presets.BREED_EARS`): a plain ear pressed and bent once where the breed's ear folds; `fold` (share
+  of the rounds from the tip where it bends) and `fold_deg` override the bend, entry keys as usual.
+  `{"preset": "ear", "kind": "fold"}` — Scottish Fold: pointed rounds (0.27 of the head), pressed FLAT
+  (`flatten` 0.9: a spoon cannot fold flat, bent across its hollow it rolls into a tube), its upper half folded
+  forward and down onto its own front (`bend` 165 deg over 1 round toward the front), the ear leaning forward
+  (`dir` [0.5, 0.75, 0.42], at 0.24 of the head's rounds, az 60): the pair reads as a cap on a round head; no
+  coloured inside (the flap covers it). `rose` — greyhound, whippet, bulldog: a small flat triangle laid back
+  with its tip folded out. `curl` — American Curl: a cupped pointed ear whose upper 40 % arcs back. `side` —
+  sheep, goat, calf: a flat teardrop sewn on the side of the head (0.32, az 84) sticking out sideways, its outer
+  half drooping. `petal` — guinea pig, piglet: a small thin round ear sticking out from the top of the head and
+  drooping. A dog's button ear (pug, terrier) is `flop_triangle`;
   `{"preset": "ear", "kind": "folded", "inner": "pink"}` — a folded leaf ear, motif `folded_leaf`: a flat pointed
   leaf round a chain (`chain` / `length` mm, `tall`), `border` rounds of dense sc with a picot at the tip, TWO
   layers (the front in `inner`, the back in the ear's colour) joined by the border round - a plump double rim -
@@ -607,7 +620,7 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
-`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg).
+`safety_eye` also takes `white_mm` (the diameter of a white felt disc on the eye's post under the bead, bigger than `size_mm`: an eye white showing round the bead) with `white_at` `[out, up]` mm (the disc's shift, out = away from the toy's middle line: a crescent on that side) and `glints` (2 = a second small catchlight); the pattern lists the felt and names all three. type aliases `eye` (= safety_eye) and `embroidery` / `line` (= stitch). Undefined colour names are flagged. `blush` takes `strength` (0..1, default 0.55); `felt` takes `rotate` (deg) and `shape: "teardrop"` (an egg drawn out to a soft point at the bottom before the tilt); a felt shape that reaches an eye on the same piece is drawn with a hole for the bead (the eye goes on through the felt).
 A `safety_nose` with `shape: "triangle"` is a flat-topped rounded triangle pointing down.
 
 ## The designers' library (use it for every part)
@@ -661,12 +674,98 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "blaze" | "mask" | "eye_patch" | "eyebrows" | "tan_points" | "socks" | "tail_tip" |
                   "ear_tips" | "chest" | "belly" | "saddle" | "spots" | "stripes" | "muzzle" | "inner_ears" | "half_face" |
                   "collar", "colour": "white", "amount": 0.5, "side": "L" | "R" | "both"}
-{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded", "size": 1.2, "inner": "pink"}
+{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "pendant" | "button" | "rose" | "curl" |
+                "side" | "petal", "size": 1.2, "inner": "pink", "length": 1.5}
 {"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long"}
 {"op": "shape", "target": "legs", "length": 0.7}                         // size / length / width factors
 {"op": "eyes", "colour": "amber"}  {"op": "nose", "colour": "pink"}
+{"op": "muzzle", "length": "flat" | "short" | "medium" | "long" | "very_long", "width": 1.0}
 ```
+Muzzle length (`custom.op_muzzle`): the toy's own sewn muzzle (a chain oval or a magic ring worked from the tip)
+regrown in place. `flat` (pug, Persian, French bulldog) = the style's rounds kept (at least 3) on a longer chain:
+a wider, shallower pad; `long` (collie, shepherd) grows 4 a round to a taper and goes on straight, and the seam
+drops a little (dir) and moves up between the eyes; `very_long` (horse, borzoi) more so. Lengths are relative to
+the style's own muzzle and capped by the head (`MUZZLE_CAP`: a realistic toy's muzzle is already long). The nose
+and mouth stay at the tip; zones and stitches further back are renumbered. A pig's snout keeps its back-loop face
+and changes its side rounds (`SNOUT_GROW` 4 more per unit of length past 1: `long` is a short cylinder 3-4 rounds
+deep that sticks out). `shape` with target `muzzle` and `length` / `width` goes the same way (a length
+below 1 widens the pad unless `width` is given). `width` (0.6..1.6) changes the chain, 2 stitches a round per
+chain stitch; a chain is never under 3 (a chibi's ch 3 muzzle asked narrower loses the 2 a round off its rounds).
+A face without a muzzle piece (fox, cat on chibi / mochi / classic) asked `medium` or longer gets one
+(`custom.add_muzzle`): the chibi dog's chain oval, about 0.3 of the host's widest round (ch 3, 12, 18, even 1 on a
+60-stitch head), in the face's `light` colour, sewn one eye diameter below the eyes (whichever way the host's rounds
+run: a one-piece body is worked from the bottom); the nose moves onto its tip, the head's mouth becomes the dog's
+line and smile on it, and eyes nearer the middle than az 28 move out to it. `flat` / `short` there stay flat
+(an error: nothing to regrow).
+Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
+bloodhound. Worked from the free end: a broad round end (+6 a round), a long flat leaf, narrowing to a seam about
+0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging
+snug along the cheek like a lop ear. Default length `PENDANT_REACH` of the head's rounds (seam to about the jaw);
+`length` below 3 is a factor (1.5 = a basset's, past the chin), 3 and up counts rounds.
+Dog mask (`marking` kind `mask`, `custom._dog_mask`): the muzzle in the mask colour and a soft patch round each eye
+that leans down and in towards it, with the coat between the two (pug, mastiff, boxer, Malinois). `amount` 0..1 =
+patch size (0 = only the muzzle; 0.85+ lets the patches meet over the nose). A patch fewer than 9 stitches wide is
+a felt teardrop (`shape: "teardrop"`, tilted by `MASK_TILT`) put on under the eye: the pattern says to snip a hole
+for the eye's post, and the felt is drawn with the bead's hole. Wider patches, or `method: "yarn"`, are a colour
+change. A dark mask round dark eyes gives each safety eye a white felt rim (`white_mm`); `eye_rim: false` keeps
+them plain. Cats use `points` instead (one oval centred on the nose).
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.
 
+
+### Birds (`amikit/birds.py`)
+
+Ops that turn a furry starter into a bird; they write plain pieces (rounds, `flatten`, `bend`, motifs, felt, zones)
+sized from the toy's own face piece and body, so one op fits a keychain, a chibi and a mochi ball. Full key list in
+the module doc.
+```json
+{"op": "beak", "kind": "small" | "cone" | "pointed" | "hooked" | "owl" | "duck" | "long" | "toucan" | "flamingo",
+               "colour": "orange", "tip": "black", "lower": "charcoal", "size": 1.0}
+{"op": "bird", "wings": "folded" | "long" | "flipper" | "stub" | "spread" | "none", "colour": C, "tip": C, "bar": C,
+               "tail": "fan" | "feathers" | "long" | "duck" | "penguin" | "none", "tail_colour": C, "tail_tip": C,
+               "feet": "toes" | "webbed", "feet_colour": C}
+{"op": "crest", "kind": "cockatiel" | "cockatoo" | "tuft" | "punk"}   {"op": "comb", "lobes": 4}   {"op": "wattle"}
+{"op": "tufts", "tip": "chocolate"}   {"op": "eye_discs", "colour": "white"}
+```
+- Beak: replaces the muzzle / bill (or a flat face's embroidered nose and mouth) at the same height. A hooked beak
+  is a slow cone bent 120 deg down at 0.62 of its length; a duck bill starts on a chain (a wide oval) and is
+  pressed flat; owl = a small hook between the eyes. A beak has no colour role, so `colour all` keeps it.
+- Wings: the paw arms go (role `front_leg`) and a flattened unstuffed teardrop is sewn flat at the shoulder (just
+  under the head; half way up a one-piece toy, bent in along the round side), tip down and back. `long` = longer
+  and more swept back; `flipper` hugs the side; `spread` = a half-circle motif with a feather edging, sewn by its
+  edge. Wing role: `wing`.
+- Tail: `fan` = an upright half-circle motif (profile); others are flattened tubes sewn flat at the rump. A long tail
+  is capped by the body's height so it reaches the floor behind without lifting the toy.
+- Feet: a short-legged toy's paws become flat three-toed `lobed` motifs sewn under the front (webbed = one more
+  round fills the webs); a long-legged doll keeps its legs: bare shins in the feet colour, the top third feathered
+  in the body colour, three bead toes.
+- Comb (lobed motif) and wattles go on a chicken; tufts = narrow flattened cones far out on the crown; eye discs =
+  felt ovals 1.75 x the eye listed before the eyes (the eye goes through the felt).
+
+### Fish and reptiles (`amikit/fish.py`, `amikit/reptiles.py`)
+
+Same idea as the bird ops: plain pieces sized from the toy's face piece and body. Full key lists in the module docs.
+```json
+{"op": "fish", "tail": "fan" | "heart" | "veil" | "double" | "crescent" | "none", "dorsal": "sail" | "shark" | "long" | "none",
+               "fins": "small" | "long" | "none", "colour": C, "tip": C, "mouth": "o" | "smile" | "none", "gills": true}
+{"op": "shell", "colour": C, "scute": C, "rim": C, "flippers": true}
+{"op": "spines", "kind": "spikes" | "plates" | "sail" | "ridge" | "none", "colour": C, "count": 5}
+{"op": "frill", "colour": C}   {"op": "horns", "kind": "three" | "brow" | "nose"}   {"op": "snout", "kind": "croc" | "lizard", "teeth": true}
+```
+- Fish: ears, paws, legs, the animal's tail, a muzzle / bill and back spikes go. A toy with a separate head keeps
+  only the head, which becomes the root piece (`axis [0, -1, 0]`: worked from the crown, the face stays upright)
+  and the whole round fish. Fins have the role `fin` (ids `caudal`, `dorsal`, `pectoral`; never `tail_...`, which
+  would read as the tail role). Fans and the dorsal are `half_circle` motifs sewn by their straight edge, sewn high
+  enough up the back that the lower half stays off the floor; `heart` = a heart motif sewn by its point (two
+  lobes); `crescent` = two flattened cones in a V, the upper one longer; side fins = `leaf` motifs. Mouth `o` = a
+  small dark satin oval where the bill / nose was; `gills` = three stitched slits behind each eye.
+- Eyes on a frog's bumps count as on the piece the bumps are sewn to (`birds.face_host`); an op that removes the
+  bumps moves the eyes onto that piece.
+- Shell: a worn dome (`wear`, `pad` 2) on the back (a one-piece toy: on its upper back), a centre plate and a ring of
+  six plates as colour zones, a BLO rim round. Plates: flattened kites (front `[1, 0, 0]`: flat across the toy) in
+  two staggered rows down the back and onto the tail; spikes: small firm cones in one row; ridge: low bumps in two
+  rows in the body colour; sail: a half-circle motif with points. Spikes on the tail are separate entries along the
+  tail's top (a RUN entry only works for presets).
+- Croc snout: worked from the tip on a chain, wide and flattened (0.45), two dark satin nostrils; `teeth` = a white
+  zigzag stitch along each side. A nose horn goes on the snout when there is one.

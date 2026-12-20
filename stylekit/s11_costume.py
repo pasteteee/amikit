@@ -57,9 +57,12 @@ class Costume(Style):
         info = animal(sp, sp_, L, pal=WEARER.get(sp_) or None)
         cm = sp.colour("costume", C["main"])
         cl = sp.colour("costume_light", C["light"])
-        # the onesie: body and limbs in the costume colour, a light belly; the wearer's own ears hidden by the hood
-        sp.s["parts"] = [p for p in sp.s["parts"] if p["id"] not in ("ear",)]
-        sp.s["assembly"] = [e for e in sp.s["assembly"] if e["part"] not in ("ear",)]
+        # the onesie: body and limbs in the costume colour, a light belly; the wearer's own ears hidden by the hood,
+        # unless they come out through it (a hood with no ears of its own, see _ears_through)
+        ears_out = self._ears_through(cos, opts, sp)
+        if not ears_out:
+            sp.s["parts"] = [p for p in sp.s["parts"] if p["id"] not in ("ear",)]
+            sp.s["assembly"] = [e for e in sp.s["assembly"] if e["part"] not in ("ear",)]
         for p in sp.s["parts"]:
             if p["id"] in ("body", "arm", "leg"):
                 p["colour"] = cm
@@ -109,8 +112,35 @@ class Costume(Style):
                 pts.append([round(fc - (fr + 0.20) * math.cos(t), 2), round((fa + 3.0) * math.sin(t), 1)])
             sp.face(type="strap", on="head", points=pts, colour=cm, thickness_mm=4.4)
             host, face, cue_N = "head", (fc, fr, fa), Nh
+            if ears_out:
+                self._ears_on_crown(sp, fc, fr)
         self._cue(sp, cos, C, host, face, cue_N, blo_r, cm, cl, opening_from=opening_from)
         return sp.s
+
+    @staticmethod
+    def _ears_through(cos, opts, sp=None):
+        """Whether the wearer's own ears come out through holes in a snug hood (`ears`: "through" / "hidden").
+        By default they do where the hood has no ears of its own and the crown is free (shark: the fin is at the
+        back; dino: the spikes run down the middle): with every ear hidden a cat, a dog and a bunny in the same
+        shark suit looked alike. A bear or bunny hood brings its own ears and a frog's eye bumps sit where ears
+        would, so those keep the wearer's ears hidden; a worn hood stands off the head and covers them."""
+        want = opts.get("ears")
+        if want in ("through", "hidden"):
+            return want == "through" and opts.get("hood", "snug") != "worn"
+        ear = next((p for p in (sp.s["parts"] if sp is not None else ()) if p["id"] == "ear"), None)
+        # (soft hanging ears, shortened for the chibi head, stood out sideways like a helicopter's blades)
+        upright = ear is not None and not (ear.get("bend") or {}).get("drape")
+        return cos in ("shark", "dino") and opts.get("hood", "snug") != "worn" and upright
+
+    @staticmethod
+    def _ears_on_crown(sp, fc, fr):
+        """Ears that come out through a snug hood sit on its crown, above the rim round the face (sewn inside the
+        face oval they read as part of the face, not as ears poking out of the hood)."""
+        top = fc - fr - 2.6                         # (the ear's seat is ~2 rounds across)
+        for e in sp.s["assembly"]:
+            r = (e.get("at") or {}).get("round")
+            if e["part"] == "ear" and e.get("on") == "head" and isinstance(r, (int, float)) and r > top:
+                e["at"]["round"] = round(max(1.6, top), 1)
 
     def _cue(self, sp, cos, C, host, face, N, blo_r, cm, cl, opening_from=None):
         """The costume animal's cue on the hood (host = the head for a snug hood, the worn hood otherwise)."""

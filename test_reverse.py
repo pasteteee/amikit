@@ -124,6 +124,24 @@ class ReverseTests(unittest.TestCase):
         self.assertTrue(e.get("mirror"))
         self.assertEqual(len(build_toy(spec2).inst), len(Toy(spec).inst))
 
+    def test_band_with_a_muzzle_sewn_over_it_is_written_and_read_back(self):
+        """`under`: a band round a ball toy goes on before the muzzle, which is sewn on over it. Both texts say so
+        and the reader puts the key back; the band is laid round the body but not out of the muzzle."""
+        spec = self._spec(
+            parts=[{"id": "muzzle", "rounds": ["ch 3", "8", "14", "even 1"], "colour": "dark", "end": "open",
+                    "stuff": "light", "name_en": "Muzzle", "name_ru": "Мордочка"},
+                   {"id": "band", "rounds": ["ring 48", "even 1"], "colour": "suit", "end": "open", "stuff": "none",
+                    "name_en": "Band", "name_ru": "Ободок"}],
+            assembly=[{"part": "band", "on": "body", "at": {"round": 11}, "around": True, "under": ["muzzle"]},
+                      {"part": "muzzle", "on": "body", "at": {"round": 12, "az": 0}}])
+        en, ru, spec2 = self._texts(spec)
+        self.assertIn("Put it on before you sew on the Muzzle: sew it on over the band.", en)
+        self.assertIn("их пришивают поверх ободка", ru)
+        e = next(e for e in spec2["assembly"] if e.get("around"))
+        self.assertEqual(e.get("under"), ["muzzle"])
+        toy = Toy(spec)
+        self.assertEqual(toy._sewn_over("band"), {"muzzle"})
+
     def test_numbered_copy_of_a_piece_named_with_a_bracket(self):
         """'Spike (small) (no. 2)' is copy no. 2 of the piece 'Spike (small)', not of the piece 'Spike'."""
         spike = {"colour": "main", "end": "open", "stuff": "light"}

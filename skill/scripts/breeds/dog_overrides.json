@@ -1,0 +1,367 @@
+{
+ "bulldog": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "fawn"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "blaze",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "socks",
+    "colour": "white"
+   },
+   {
+    "op": "ears",
+    "kind": "rose",
+    "size": 0.9
+   },
+   {
+    "op": "tail",
+    "kind": "stub"
+   },
+   {
+    "op": "muzzle",
+    "length": "flat"
+   },
+   {
+    "op": "shape",
+    "target": "head",
+    "size": 1.1
+   },
+   {
+    "op": "shape",
+    "target": "body",
+    "width": 1.12
+   },
+   {
+    "op": "shape",
+    "target": "legs",
+    "length": 0.8
+   }
+  ]
+ },
+ "boxer": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "#b8742a"
+   },
+   {
+    "op": "marking",
+    "kind": "blaze",
+    "colour": "white",
+    "muzzle": false
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "socks",
+    "colour": "white"
+   },
+   {
+    "op": "ears",
+    "kind": "folded"
+   },
+   {
+    "op": "tail",
+    "kind": "stub"
+   },
+   {
+    "op": "muzzle",
+    "length": "short"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "black"
+   }
+  ]
+ },
+ "great_dane": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "fawn"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "black"
+   },
+   {
+    "op": "ears",
+    "kind": "floppy"
+   },
+   {
+    "op": "tail",
+    "kind": "long"
+   },
+   {
+    "op": "muzzle",
+    "length": "long"
+   },
+   {
+    "op": "shape",
+    "target": "legs",
+    "length": 1.25,
+    "width": 0.9
+   },
+   {
+    "op": "shape",
+    "target": "head",
+    "size": 1.05
+   }
+  ]
+ },
+ "cane_corso": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "#6b6866"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "charcoal"
+   },
+   {
+    "op": "ears",
+    "kind": "folded"
+   },
+   {
+    "op": "tail",
+    "kind": "long"
+   },
+   {
+    "op": "eyes",
+    "colour": "amber"
+   },
+   {
+    "op": "shape",
+    "target": "head",
+    "size": 1.08
+   },
+   {
+    "op": "shape",
+    "target": "body",
+    "width": 1.08
+   }
+  ]
+ },
+ "dalmatian": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "spots",
+    "colour": "black",
+    "count": 16,
+    "seed": 5
+   },
+   {
+    "op": "colour",
+    "target": "ears",
+    "colour": "black"
+   },
+   {
+    "op": "ears",
+    "kind": "floppy"
+   },
+   {
+    "op": "tail",
+    "kind": "long"
+   },
+   {
+    "op": "muzzle",
+    "length": "long"
+   }
+  ]
+ },
+ "english_cocker_spaniel": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "golden"
+   },
+   {
+    "op": "ears",
+    "kind": "floppy",
+    "size": 1.35
+   },
+   {
+    "op": "tail",
+    "kind": "stub"
+   },
+   {
+    "op": "fur",
+    "region": "tail",
+    "length": "medium"
+   }
+  ]
+ },
+ "staffordshire_bull_terrier": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "#3d3a3c"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "white"
+   },
+   {
+    "op": "ears",
+    "kind": "rose",
+    "size": 0.9
+   },
+   {
+    "op": "tail",
+    "kind": "long"
+   },
+   {
+    "op": "muzzle",
+    "length": "short"
+   },
+   {
+    "op": "eyes",
+    "colour": "#7a4a22"
+   },
+   {
+    "op": "shape",
+    "target": "head",
+    "size": 1.1
+   },
+   {
+    "op": "shape",
+    "target": "body",
+    "width": 1.1
+   }
+  ]
+ },
+ "shiba": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "ginger"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "cream"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "cream"
+   },
+   {
+    "op": "marking",
+    "kind": "belly",
+    "colour": "cream"
+   },
+   {
+    "op": "ears",
+    "kind": "pointed",
+    "size": 0.9
+   },
+   {
+    "op": "eyes",
+    "size": 0.9
+   },
+   {
+    "op": "muzzle",
+    "length": "short"
+   },
+   {
+    "op": "tail",
+    "kind": "spitz",
+    "tip": "cream",
+    "fluffy": 0.35
+   }
+  ]
+ },
+ "akita": {
+  "ops": [
+   {
+    "op": "colour",
+    "target": "all",
+    "colour": "ginger"
+   },
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "chest",
+    "colour": "white"
+   },
+   {
+    "op": "marking",
+    "kind": "belly",
+    "colour": "white"
+   },
+   {
+    "op": "ears",
+    "kind": "pointed",
+    "size": 0.85
+   },
+   {
+    "op": "eyes",
+    "size": 0.9
+   },
+   {
+    "op": "shape",
+    "target": "body",
+    "width": 1.1
+   },
+   {
+    "op": "tail",
+    "kind": "spitz",
+    "tip": "white",
+    "fluffy": 0.35
+   }
+  ]
+ },
+ "pomeranian": {
+  "set": [
+   {
+    "op": "tail",
+    "kind": "spitz",
+    "tip": "cream"
+   }
+  ]
+ }
+}

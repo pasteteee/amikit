@@ -1,0 +1,75 @@
+{
+ "lamancha": {
+  "add": [
+   {
+    "op": "side_ears",
+    "size": 0.45,
+    "droop": 0.1
+   }
+  ]
+ },
+ "vietnamese_potbellied": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "#6b6461"
+   }
+  ]
+ },
+ "belted_galloway": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "body",
+    "colour": "white"
+   }
+  ]
+ },
+ "hampshire_pig": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "body",
+    "colour": "white"
+   }
+  ]
+ },
+ "berkshire_pig": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "#f0d9cf"
+   }
+  ]
+ },
+ "angus": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "#55504d"
+   }
+  ]
+ },
+ "aberdeen_angus": {
+  "add": [
+   {
+    "op": "colour",
+    "target": "muzzle",
+    "colour": "#55504d"
+   }
+  ]
+ },
+ "ankole_watusi": {
+  "add": [
+   {
+    "op": "horns",
+    "kind": "longhorn",
+    "colour": "cream",
+    "size": 1.3
+   }
+  ]
+ }
+}

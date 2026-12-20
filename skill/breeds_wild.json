@@ -1,0 +1,2603 @@
+{
+ "about": "Birds and wild animals: species (and subspecies) as customisation ops on the starter of the nearest model (owl -> duck/chick, tiger -> cat, wolf -> dog). Same format as breeds.json; species = the word the site sends (starter.words_species) so the preset applies to the substitute class.",
+ "breeds": {
+  "snowy_owl": {
+   "species": "bird",
+   "name": "Snowy Owl",
+   "name_ru": "Полярная сова",
+   "group": "birds",
+   "aliases": [
+    "snowy owl",
+    "полярная сова"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "charcoal",
+     "count": 9,
+     "on": "body"
+    },
+    {
+     "op": "eyes",
+     "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "white"
+    }
+   ]
+  },
+  "barn_owl": {
+   "species": "bird",
+   "name": "Barn Owl",
+   "name_ru": "Сипуха",
+   "group": "birds",
+   "aliases": [
+    "barn owl",
+    "сипуха"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "golden"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.9
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
+     "colour": "cream"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "cream"
+    }
+   ]
+  },
+  "eagle_owl": {
+   "species": "bird",
+   "name": "Eurasian Eagle-Owl",
+   "name_ru": "Филин",
+   "group": "birds",
+   "aliases": [
+    "eurasian eagle-owl",
+    "филин",
+    "eagle owl",
+    "eagle-owl"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "tan"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "fawn"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "chocolate",
+     "on": "body",
+     "every": 4
+    },
+    {
+     "op": "eyes",
+     "colour": "orange"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tip": "chocolate",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "chocolate"
+    },
+    {
+     "op": "tufts",
+     "tip": "chocolate"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "fawn"
+    }
+   ]
+  },
+  "little_owl": {
+   "species": "bird",
+   "name": "Little Owl",
+   "name_ru": "Домовый сыч",
+   "group": "birds",
+   "aliases": [
+    "little owl",
+    "домовый сыч"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "brown"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "white",
+     "count": 12
+    },
+    {
+     "op": "marking",
+     "kind": "eyebrows",
+     "colour": "white"
+    },
+    {
+     "op": "eyes",
+     "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "owl",
+     "colour": "#c9b98a"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#c9b98a"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "cream"
+    }
+   ]
+  },
+  "budgie": {
+   "species": "bird",
+   "name": "Budgie",
+   "name_ru": "Волнистый попугай",
+   "group": "birds",
+   "aliases": [
+    "budgie",
+    "волнистый попугай",
+    "budgie parrot",
+    "budgerigar",
+    "волнистый попугайчик",
+    "волнистик"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#7cc242"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "yellow"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "charcoal",
+     "on": "head"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "#e8c49a",
+     "size": 0.75
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "tip": "black",
+     "tail": "long",
+     "tail_colour": "#2f6fc0",
+     "feet": "toes",
+     "feet_colour": "#9a8a9a"
+    }
+   ]
+  },
+  "cockatiel": {
+   "species": "bird",
+   "name": "Cockatiel",
+   "name_ru": "Корелла",
+   "group": "birds",
+   "aliases": [
+    "cockatiel",
+    "корелла",
+    "cockatiel parrot"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "grey"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "yellow"
+    },
+    {
+     "op": "spot",
+     "colour": "orange",
+     "on": "head",
+     "where": "cheek_L",
+     "size": "medium",
+     "mirror": true
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "silver",
+     "size": 0.8
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "bar": "white",
+     "tail": "long",
+     "feet": "toes",
+     "feet_colour": "silver"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatiel",
+     "colour": "yellow"
+    }
+   ]
+  },
+  "scarlet_macaw": {
+   "species": "bird",
+   "name": "Scarlet Macaw",
+   "name_ru": "Ара красный",
+   "group": "birds",
+   "aliases": [
+    "scarlet macaw",
+    "ара красный",
+    "scarlet macaw parrot"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "red"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.6
+    },
+    {
+     "op": "colour",
+     "target": "front_legs",
+     "colour": "#2f6fc0"
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "#2f6fc0"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "cream"
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "colour": "#2f6fc0",
+     "tip": "#2f6fc0",
+     "bar": "yellow",
+     "tail": "long",
+     "tail_colour": "red",
+     "tail_tip": "#2f6fc0",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "blue_gold_macaw": {
+   "species": "bird",
+   "name": "Blue-and-Gold Macaw",
+   "name_ru": "Сине-жёлтый ара",
+   "group": "birds",
+   "aliases": [
+    "blue-and-gold macaw",
+    "сине-жёлтый ара",
+    "blue and gold macaw parrot"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#2f8fd8"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "yellow",
+     "amount": 0.8
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.6
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "colour": "#2f8fd8",
+     "tip": "#1f5fa8",
+     "tail": "long",
+     "tail_colour": "#2f8fd8",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "african_grey": {
+   "species": "bird",
+   "name": "African Grey Parrot",
+   "name_ru": "Жако",
+   "group": "birds",
+   "aliases": [
+    "african grey parrot",
+    "жако"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "silver"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.5
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "red"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tip": "grey",
+     "tail": "long",
+     "tail_colour": "red",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "cockatoo": {
+   "species": "bird",
+   "name": "Sulphur-Crested Cockatoo",
+   "name_ru": "Какаду",
+   "group": "birds",
+   "aliases": [
+    "sulphur-crested cockatoo",
+    "какаду",
+    "cockatoo parrot"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#7a7a7a"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatoo",
+     "colour": "yellow"
+    }
+   ]
+  },
+  "lovebird": {
+   "species": "bird",
+   "name": "Lovebird",
+   "name_ru": "Неразлучник",
+   "group": "birds",
+   "aliases": [
+    "lovebird",
+    "неразлучник",
+    "lovebird parrot"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#5fb648"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "#f08a3c"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "red"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "tail_colour": "#3b6fb6",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "emperor_penguin": {
+   "species": "penguin",
+   "name": "Emperor Penguin",
+   "name_ru": "Императорский пингвин",
+   "group": "birds",
+   "aliases": [
+    "emperor penguin",
+    "императорский пингвин"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#3a4150"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "spot",
+     "near": "eyes",
+     "place": "outer",
+     "colour": "#f2b13c",
+     "size": "medium"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "emperor_chick": {
+   "species": "penguin",
+   "name": "Emperor Penguin Chick",
+   "name_ru": "Птенец императорского пингвина",
+   "group": "birds",
+   "aliases": [
+    "emperor penguin chick",
+    "птенец императорского пингвина"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "silver"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.9
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "white",
+     "amount": 0.9
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "adelie_penguin": {
+   "species": "penguin",
+   "name": "Adélie Penguin",
+   "name_ru": "Пингвин Адели",
+   "group": "birds",
+   "aliases": [
+    "adélie penguin",
+    "пингвин адели",
+    "adelie penguin"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "eyebrows",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
+    }
+   ]
+  },
+  "rockhopper_penguin": {
+   "species": "penguin",
+   "name": "Rockhopper Penguin",
+   "name_ru": "Хохлатый пингвин",
+   "group": "birds",
+   "aliases": [
+    "rockhopper penguin",
+    "хохлатый пингвин"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "charcoal"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "eyebrows",
+     "colour": "yellow"
+    },
+    {
+     "op": "eyes",
+     "colour": "red"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "#d0542b"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
+    },
+    {
+     "op": "crest",
+     "kind": "punk",
+     "colour": "yellow"
+    }
+   ]
+  },
+  "little_blue_penguin": {
+   "species": "penguin",
+   "name": "Little Blue Penguin",
+   "name_ru": "Малый пингвин",
+   "group": "birds",
+   "aliases": [
+    "little blue penguin",
+    "малый пингвин"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#5b7fa6"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "white",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "pink"
+    }
+   ]
+  },
+  "mallard": {
+   "species": "duck",
+   "name": "Mallard",
+   "name_ru": "Кряква",
+   "group": "birds",
+   "aliases": [
+    "mallard",
+    "кряква",
+    "mallard duck"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#9a7b5a"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "#1f6b45"
+    },
+    {
+     "op": "marking",
+     "kind": "collar",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "duck",
+     "colour": "yellow"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "bar": "#3b5fb6",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    }
+   ]
+  },
+  "pekin_duck": {
+   "species": "duck",
+   "name": "Pekin Duck",
+   "name_ru": "Пекинская утка",
+   "group": "birds",
+   "aliases": [
+    "pekin duck",
+    "пекинская утка"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "duck",
+     "colour": "orange"
+    },
+    {
+     "op": "bird",
+     "wings": "stub",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    },
+    {
+     "op": "crest",
+     "kind": "tuft"
+    }
+   ]
+  },
+  "mandarin_duck": {
+   "species": "duck",
+   "name": "Mandarin Duck",
+   "name_ru": "Мандаринка",
+   "group": "birds",
+   "aliases": [
+    "mandarin duck",
+    "мандаринка"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#b0672e"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "#3a5f8a"
+    },
+    {
+     "op": "marking",
+     "kind": "half_face",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "duck",
+     "colour": "red"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "colour": "#b0672e",
+     "bar": "#3a5f8a",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    },
+    {
+     "op": "crest",
+     "kind": "tuft",
+     "colour": "#e2722e"
+    }
+   ]
+  },
+  "white_goose": {
+   "species": "duck",
+   "name": "Domestic Goose",
+   "name_ru": "Гусь",
+   "group": "birds",
+   "aliases": [
+    "domestic goose",
+    "гусь",
+    "goose",
+    "гусёнок"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "duck",
+     "colour": "orange",
+     "size": 1.2
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    }
+   ]
+  },
+  "swan": {
+   "species": "duck",
+   "name": "Mute Swan",
+   "name_ru": "Лебедь",
+   "group": "birds",
+   "aliases": [
+    "mute swan",
+    "лебедь",
+    "swan"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "duck",
+     "colour": "#e8692e",
+     "tip": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "duck",
+     "feet": "webbed",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "rhode_island_red": {
+   "species": "chick",
+   "name": "Rhode Island Red Hen",
+   "name_ru": "Курица род-айленд",
+   "group": "birds",
+   "aliases": [
+    "rhode island red hen",
+    "курица род-айленд",
+    "rhode island red chicken"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "rust"
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "black"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "golden"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "tail_colour": "black",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 4
+    },
+    {
+     "op": "wattle"
+    }
+   ]
+  },
+  "white_leghorn": {
+   "species": "chick",
+   "name": "White Leghorn Hen",
+   "name_ru": "Курица леггорн",
+   "group": "birds",
+   "aliases": [
+    "white leghorn hen",
+    "курица леггорн",
+    "leghorn chicken"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "golden"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 5,
+     "size": 1.2
+    },
+    {
+     "op": "wattle"
+    }
+   ]
+  },
+  "silkie": {
+   "species": "chick",
+   "name": "Silkie Chicken",
+   "name_ru": "Шёлковая курица",
+   "group": "birds",
+   "aliases": [
+    "silkie chicken",
+    "шёлковая курица",
+    "silkie"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "stub",
+     "tail": "fan",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    },
+    {
+     "op": "crest",
+     "kind": "cockatoo",
+     "colour": "white"
+    }
+   ]
+  },
+  "rooster": {
+   "species": "chick",
+   "name": "Rooster",
+   "name_ru": "Петушок",
+   "group": "birds",
+   "aliases": [
+    "rooster",
+    "петушок",
+    "петух",
+    "cockerel"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#c8501f"
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "#1f4f3a"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "orange"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "top",
+     "colour": "red",
+     "size_mm": [
+      16,
+      12
+     ]
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "red",
+     "size": "small"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "golden"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "fan",
+     "tail_colour": "#1f4f3a",
+     "feet": "toes",
+     "feet_colour": "golden"
+    },
+    {
+     "op": "comb",
+     "lobes": 4
+    },
+    {
+     "op": "wattle"
+    }
+   ]
+  },
+  "flamingo": {
+   "species": "bird",
+   "name": "Flamingo",
+   "name_ru": "Фламинго",
+   "group": "birds",
+   "aliases": [
+    "flamingo",
+    "фламинго",
+    "flamingo bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "pink"
+    },
+    {
+     "op": "beak",
+     "kind": "flamingo",
+     "colour": "cream",
+     "tip": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tip": "black",
+     "tail": "feathers",
+     "feet": "webbed",
+     "feet_colour": "pink"
+    }
+   ]
+  },
+  "toucan": {
+   "species": "bird",
+   "name": "Toco Toucan",
+   "name_ru": "Тукан",
+   "group": "birds",
+   "aliases": [
+    "toco toucan",
+    "тукан",
+    "toucan bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white"
+    },
+    {
+     "op": "beak",
+     "kind": "toucan",
+     "colour": "orange",
+     "tip": "black"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#4f6fb6"
+    }
+   ]
+  },
+  "robin": {
+   "species": "bird",
+   "name": "European Robin",
+   "name_ru": "Малиновка",
+   "group": "birds",
+   "aliases": [
+    "european robin",
+    "малиновка",
+    "robin bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#8a6a4a"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "#e2672e",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "#e2672e",
+     "amount": 0.9
+    },
+    {
+     "op": "beak",
+     "kind": "small",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "cardinal": {
+   "species": "bird",
+   "name": "Northern Cardinal",
+   "name_ru": "Кардинал",
+   "group": "birds",
+   "aliases": [
+    "northern cardinal",
+    "кардинал",
+    "cardinal bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "red"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "orange"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "#b9867a"
+    },
+    {
+     "op": "crest",
+     "kind": "punk"
+    }
+   ]
+  },
+  "bluebird": {
+   "species": "bird",
+   "name": "Eastern Bluebird",
+   "name_ru": "Сиалия",
+   "group": "birds",
+   "aliases": [
+    "eastern bluebird",
+    "сиалия",
+    "bluebird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#3b6fb6"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "#d0743a"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 0.4
+    },
+    {
+     "op": "beak",
+     "kind": "small",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "sparrow": {
+   "species": "bird",
+   "name": "House Sparrow",
+   "name_ru": "Воробей",
+   "group": "birds",
+   "aliases": [
+    "house sparrow",
+    "воробей",
+    "sparrow bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "tan"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "grey"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "cream"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "brown",
+     "on": "body",
+     "every": 4
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "tip": "chocolate",
+     "bar": "white",
+     "tail": "feathers",
+     "tail_colour": "brown",
+     "feet": "toes",
+     "feet_colour": "tan"
+    }
+   ]
+  },
+  "bullfinch": {
+   "species": "bird",
+   "name": "Eurasian Bullfinch",
+   "name_ru": "Снегирь",
+   "group": "birds",
+   "aliases": [
+    "eurasian bullfinch",
+    "снегирь",
+    "bullfinch bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "grey"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "#e05a4a",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "#e05a4a",
+     "amount": 0.9
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "top",
+     "colour": "black",
+     "size_mm": [
+      60,
+      40
+     ]
+    },
+    {
+     "op": "colour",
+     "target": "front_legs",
+     "colour": "black"
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "black"
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "folded",
+     "colour": "black",
+     "bar": "white",
+     "tail": "feathers",
+     "tail_colour": "black",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "puffin": {
+   "species": "bird",
+   "name": "Atlantic Puffin",
+   "name_ru": "Тупик",
+   "group": "birds",
+   "aliases": [
+    "atlantic puffin",
+    "тупик",
+    "puffin bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "spot",
+     "near": "eyes",
+     "place": "around",
+     "colour": "white",
+     "size_mm": [
+      26,
+      24
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white",
+     "amount": 1.0
+    },
+    {
+     "op": "beak",
+     "kind": "cone",
+     "colour": "orange",
+     "size": 1.2
+    },
+    {
+     "op": "bird",
+     "wings": "flipper",
+     "tail": "penguin",
+     "feet": "webbed",
+     "feet_colour": "orange"
+    }
+   ]
+  },
+  "bald_eagle": {
+   "species": "bird",
+   "name": "Bald Eagle",
+   "name_ru": "Белоголовый орлан",
+   "group": "birds",
+   "aliases": [
+    "bald eagle",
+    "белоголовый орлан",
+    "eagle bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "chocolate"
+    },
+    {
+     "op": "colour",
+     "target": "head",
+     "colour": "white"
+    },
+    {
+     "op": "colour",
+     "target": "tail",
+     "colour": "white"
+    },
+    {
+     "op": "eyes",
+     "colour": "yellow"
+    },
+    {
+     "op": "beak",
+     "kind": "hooked",
+     "colour": "yellow"
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "tail": "feathers",
+     "tail_colour": "white",
+     "feet": "toes",
+     "feet_colour": "yellow"
+    }
+   ]
+  },
+  "crow": {
+   "species": "bird",
+   "name": "Crow",
+   "name_ru": "Ворона",
+   "group": "birds",
+   "aliases": [
+    "crow",
+    "ворона",
+    "crow bird"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "beak",
+     "kind": "pointed",
+     "colour": "charcoal"
+    },
+    {
+     "op": "bird",
+     "wings": "long",
+     "tail": "feathers",
+     "feet": "toes",
+     "feet_colour": "charcoal"
+    }
+   ]
+  },
+  "brown_bear": {
+   "species": "bear",
+   "name": "Brown Bear",
+   "name_ru": "Бурый медведь",
+   "group": "wild",
+   "aliases": [
+    "brown bear",
+    "бурый медведь"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "brown"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "tan"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "inner": "tan"
+    }
+   ]
+  },
+  "polar_bear": {
+   "species": "bear",
+   "name": "Polar Bear",
+   "name_ru": "Белый медведь",
+   "group": "wild",
+   "aliases": [
+    "polar bear",
+    "белый медведь",
+    "умка"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "white"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.8
+    }
+   ]
+  },
+  "black_bear": {
+   "species": "bear",
+   "name": "American Black Bear",
+   "name_ru": "Барибал",
+   "group": "wild",
+   "aliases": [
+    "american black bear",
+    "барибал",
+    "black bear"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "tan"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 1.1
+    }
+   ]
+  },
+  "giant_panda": {
+   "species": "panda",
+   "name": "Giant Panda",
+   "name_ru": "Большая панда",
+   "group": "wild",
+   "aliases": [
+    "giant panda",
+    "большая панда",
+    "panda bear"
+   ],
+   "ops": []
+  },
+  "red_panda": {
+   "species": "red panda",
+   "name": "Red Panda",
+   "name_ru": "Малая панда",
+   "group": "wild",
+   "aliases": [
+    "red panda",
+    "малая панда"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "rust"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "spot",
+     "near": "eyes",
+     "place": "over",
+     "colour": "white",
+     "size": "small"
+    },
+    {
+     "op": "colour",
+     "target": "legs",
+     "colour": "chocolate"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "chocolate"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 0.9,
+     "inner": "white"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "brown",
+     "on": "tail"
+    }
+   ]
+  },
+  "koala": {
+   "species": "koala",
+   "name": "Koala",
+   "name_ru": "Коала",
+   "group": "wild",
+   "aliases": [
+    "koala",
+    "коала"
+   ],
+   "ops": []
+  },
+  "red_fox": {
+   "species": "fox",
+   "name": "Red Fox",
+   "name_ru": "Рыжая лиса",
+   "group": "wild",
+   "aliases": [
+    "red fox",
+    "рыжая лиса"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#e2722e"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "marking",
+     "kind": "socks",
+     "colour": "charcoal"
+    },
+    {
+     "op": "marking",
+     "kind": "tail_tip",
+     "colour": "white"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "inner": "charcoal"
+    },
+    {
+     "op": "muzzle",
+     "length": "long"
+    }
+   ]
+  },
+  "arctic_fox": {
+   "species": "fox",
+   "name": "Arctic Fox",
+   "name_ru": "Песец",
+   "group": "wild",
+   "aliases": [
+    "arctic fox",
+    "песец"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 0.75,
+     "inner": "cream"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    }
+   ]
+  },
+  "fennec_fox": {
+   "species": "fox",
+   "name": "Fennec Fox",
+   "name_ru": "Фенек",
+   "group": "wild",
+   "aliases": [
+    "fennec fox",
+    "фенек"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "sand"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "cream",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 1.7,
+     "inner": "cream"
+    },
+    {
+     "op": "marking",
+     "kind": "tail_tip",
+     "colour": "charcoal"
+    }
+   ]
+  },
+  "grey_wolf": {
+   "species": "wolf",
+   "name": "Grey Wolf",
+   "name_ru": "Серый волк",
+   "group": "wild",
+   "aliases": [
+    "grey wolf",
+    "серый волк"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "grey"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "white",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "saddle",
+     "colour": "charcoal"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "inner": "cream"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    },
+    {
+     "op": "eyes",
+     "colour": "amber"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    },
+    {
+     "op": "muzzle",
+     "length": "long"
+    }
+   ]
+  },
+  "arctic_wolf": {
+   "species": "wolf",
+   "name": "Arctic Wolf",
+   "name_ru": "Полярный волк",
+   "group": "wild",
+   "aliases": [
+    "arctic wolf",
+    "полярный волк"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "muzzle",
+     "length": "long"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "inner": "cream"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    }
+   ]
+  },
+  "lion": {
+   "species": "lion",
+   "name": "Lion",
+   "name_ru": "Лев",
+   "group": "wild",
+   "aliases": [
+    "lion",
+    "лев"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "golden"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "cream",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.55,
+     "inner": "cream"
+    },
+    {
+     "op": "nose",
+     "colour": "#8a4a3a"
+    },
+    {
+     "op": "mane",
+     "kind": "lion"
+    },
+    {
+     "op": "tail",
+     "kind": "tuft"
+    }
+   ]
+  },
+  "tiger": {
+   "species": "tiger",
+   "name": "Bengal Tiger",
+   "name_ru": "Бенгальский тигр",
+   "group": "wild",
+   "aliases": [
+    "bengal tiger",
+    "бенгальский тигр",
+    "tiger"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "orange"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "black"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.5,
+     "inner": "white"
+    },
+    {
+     "op": "nose",
+     "colour": "pink"
+    }
+   ]
+  },
+  "white_tiger": {
+   "species": "tiger",
+   "name": "White Tiger",
+   "name_ru": "Белый тигр",
+   "group": "wild",
+   "aliases": [
+    "white tiger",
+    "белый тигр"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "charcoal"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.5,
+     "inner": "pink"
+    },
+    {
+     "op": "eyes",
+     "colour": "eye_blue"
+    },
+    {
+     "op": "nose",
+     "colour": "pink"
+    }
+   ]
+  },
+  "snow_leopard": {
+   "species": "leopard",
+   "name": "Snow Leopard",
+   "name_ru": "Снежный барс",
+   "group": "wild",
+   "aliases": [
+    "snow leopard",
+    "снежный барс"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "silver"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "charcoal",
+     "count": 14
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "white"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.8
+    },
+    {
+     "op": "tail",
+     "kind": "long",
+     "length": 1.3
+    }
+   ]
+  },
+  "leopard": {
+   "species": "leopard",
+   "name": "Leopard",
+   "name_ru": "Леопард",
+   "group": "wild",
+   "aliases": [
+    "leopard",
+    "леопард"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "golden"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "chocolate",
+     "count": 16
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "cream",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.85
+    }
+   ]
+  },
+  "cheetah": {
+   "species": "leopard",
+   "name": "Cheetah",
+   "name_ru": "Гепард",
+   "group": "wild",
+   "aliases": [
+    "cheetah",
+    "гепард"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "sand"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "black",
+     "count": 20
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.8
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    }
+   ]
+  },
+  "black_panther": {
+   "species": "leopard",
+   "name": "Black Panther",
+   "name_ru": "Чёрная пантера",
+   "group": "wild",
+   "aliases": [
+    "black panther",
+    "чёрная пантера",
+    "пантера"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "black"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.85
+    },
+    {
+     "op": "eyes",
+     "colour": "yellow"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    }
+   ]
+  },
+  "lynx": {
+   "species": "lynx",
+   "name": "Eurasian Lynx",
+   "name_ru": "Рысь",
+   "group": "wild",
+   "aliases": [
+    "eurasian lynx",
+    "рысь",
+    "lynx"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "fawn"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "brown",
+     "count": 10
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "inner": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "ear_tips",
+     "colour": "black"
+    },
+    {
+     "op": "tail",
+     "kind": "stub"
+    }
+   ]
+  },
+  "raccoon": {
+   "species": "raccoon",
+   "name": "Raccoon",
+   "name_ru": "Енот",
+   "group": "wild",
+   "aliases": [
+    "raccoon",
+    "енот"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "grey"
+    },
+    {
+     "op": "marking",
+     "kind": "mask",
+     "colour": "charcoal",
+     "amount": 0.6
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "white",
+     "size": "large"
+    },
+    {
+     "op": "marking",
+     "kind": "stripes",
+     "colour": "charcoal",
+     "on": "tail"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "inner": "white"
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    }
+   ]
+  },
+  "otter": {
+   "species": "otter",
+   "name": "Otter",
+   "name_ru": "Выдра",
+   "group": "wild",
+   "aliases": [
+    "otter",
+    "выдра"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "brown"
+    },
+    {
+     "op": "spot",
+     "near": "nose",
+     "place": "under",
+     "colour": "sand",
+     "size": "large"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "sand"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.6
+    },
+    {
+     "op": "tail",
+     "kind": "long"
+    }
+   ]
+  },
+  "hedgehog": {
+   "species": "hedgehog",
+   "name": "Hedgehog",
+   "name_ru": "Ёжик",
+   "group": "wild",
+   "aliases": [
+    "hedgehog",
+    "ёжик"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "chocolate"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "sand",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "sand"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.6,
+     "inner": "sand"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    },
+    {
+     "op": "spines"
+    }
+   ]
+  },
+  "red_squirrel": {
+   "species": "squirrel",
+   "name": "Red Squirrel",
+   "name_ru": "Белка",
+   "group": "wild",
+   "aliases": [
+    "red squirrel",
+    "белка",
+    "squirrel",
+    "белочка"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "rust"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "cream"
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 1.1
+    },
+    {
+     "op": "tail",
+     "kind": "bushy"
+    }
+   ]
+  },
+  "deer": {
+   "species": "deer",
+   "name": "Roe Deer Fawn",
+   "name_ru": "Оленёнок",
+   "group": "wild",
+   "aliases": [
+    "roe deer fawn",
+    "оленёнок",
+    "deer",
+    "fawn",
+    "бэмби"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "caramel"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "white",
+     "count": 10,
+     "on": "body"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "cream",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 1.3,
+     "inner": "cream"
+    },
+    {
+     "op": "tail",
+     "kind": "stub"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
+    }
+   ]
+  },
+  "elephant": {
+   "species": "elephant",
+   "name": "African Elephant",
+   "name_ru": "Слонёнок",
+   "group": "wild",
+   "aliases": [
+    "african elephant",
+    "слонёнок",
+    "elephant"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#9ea3ad"
+    },
+    {
+     "op": "trunk"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 1.6,
+     "inner": "pink"
+    }
+   ]
+  },
+  "monkey": {
+   "species": "monkey",
+   "name": "Monkey",
+   "name_ru": "Обезьянка",
+   "group": "wild",
+   "aliases": [
+    "monkey",
+    "обезьянка"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "brown"
+    },
+    {
+     "op": "marking",
+     "kind": "half_face",
+     "colour": "sand"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "inner": "sand"
+    },
+    {
+     "op": "tail",
+     "kind": "long",
+     "length": 1.4
+    }
+   ]
+  },
+  "sloth": {
+   "species": "sloth",
+   "name": "Sloth",
+   "name_ru": "Ленивец",
+   "group": "wild",
+   "aliases": [
+    "sloth",
+    "ленивец"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#a08a70"
+    },
+    {
+     "op": "spot",
+     "on": "head",
+     "where": "chin",
+     "colour": "cream",
+     "size_mm": [
+      55,
+      30
+     ],
+     "wobble": 0
+    },
+    {
+     "op": "marking",
+     "kind": "eye_patch",
+     "colour": "chocolate",
+     "amount": 0.2
+    }
+   ]
+  },
+  "capybara": {
+   "species": "capybara",
+   "name": "Capybara",
+   "name_ru": "Капибара",
+   "group": "wild",
+   "aliases": [
+    "capybara",
+    "капибара"
+   ],
+   "ops": []
+  },
+  "giraffe": {
+   "species": "giraffe",
+   "name": "Giraffe",
+   "name_ru": "Жираф",
+   "group": "wild",
+   "aliases": [
+    "giraffe",
+    "жираф"
+   ],
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#e7b45a"
+    },
+    {
+     "op": "marking",
+     "kind": "spots",
+     "colour": "#9a5a2a",
+     "count": 24
+    },
+    {
+     "op": "ears",
+     "kind": "pointed",
+     "size": 0.9,
+     "inner": "cream"
+    },
+    {
+     "op": "nose",
+     "colour": "brown"
+    },
+    {
+     "op": "horns",
+     "kind": "ossicones"
+    }
+   ]
+  }
+ }
+}

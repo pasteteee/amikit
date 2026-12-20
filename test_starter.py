@@ -31,11 +31,17 @@ class Species(unittest.TestCase):
 
 class Breeds(unittest.TestCase):
     def test_every_breed_is_well_formed(self):
+        from amikit import farm   # farm-animal presets also use the farm ops (mane, horns, coat...)
         for bid, b in starter.breeds().items():
-            self.assertIn(b["species"], starter.SPECIES_WORDS, bid)
-            self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
+            if b.get("group") != "wild":   # wild species (tiger, wolf, ...) resolve by their own word: test_breeds_wild
+                self.assertIn(b["species"], set(starter.SPECIES_WORDS) | set(starter.FARM.values()) | set(starter.FARM), bid)
+            self.assertTrue(b["aliases"] and b["name_ru"], bid)
+            # a wild species with its own style class (panda, koala, capybara) needs no ops: the base is already it
+            self.assertTrue(b["ops"] or b.get("group") == "wild", bid)
             for op in b["ops"]:
-                self.assertIn(op["op"], ("colour", "marking", "spot", "ears", "tail", "shape", "eyes", "nose"), bid)
+                self.assertIn(op["op"], set(starter.CUSTOM_OPS) | set(farm.OPS) | set(custom.OPS), bid)
+            for op in b.get("site_ops", []):
+                self.assertNotIn(op["op"], starter.CUSTOM_OPS, bid)   # site-only constructions go apart
 
     def test_aliases_find_the_breed(self):
         self.assertEqual(starter.find_breed("наш корги Бублик"), "corgi")
@@ -83,6 +89,26 @@ class Starters(unittest.TestCase):
         self.assertIn("socks", json.dumps(r["skipped"][0]["op"]))
         self.assertEqual(r["applied"], [{"op": "colour", "target": "all", "colour": "ginger"}])
         Toy(r["spec"])
+
+    def test_an_op_that_breaks_the_build_any_way_is_skipped_not_fatal(self):
+        # a spot on the muzzle, then a beak that replaces the muzzle: building raised a KeyError (not an
+        # EditError), which used to crash starter.make
+        from unittest import mock
+        r = starter.make("duck", "chibi", ops=[
+            {"op": "spot", "on": "muzzle", "where": "base", "colour": "black", "size": "small"},
+            {"op": "beak", "kind": "duck", "colour": "orange"}])
+        self.assertIsInstance(r["spec"], dict)
+        real = starter.edit.apply
+
+        def boom(spec, ops, validate=True):
+            if any(o.get("op") == "eyes" for o in ops):
+                raise KeyError("parent 'muzzle' is not placed yet")
+            return real(spec, ops, validate=validate)
+        with mock.patch.object(starter.edit, "apply", side_effect=boom):
+            r = starter.make("dog", "chibi", ops=[{"op": "eyes", "colour": "blue"},
+                                                  {"op": "colour", "target": "all", "colour": "grey"}])
+        self.assertEqual([o["op"] for o in r["applied"]], ["colour"])
+        self.assertEqual([x["op"]["op"] for x in r["skipped"]], ["eyes"])
 
     def test_height_changes_the_yarn(self):
         small = starter.make("bear", "chibi", cm=6)["spec"]

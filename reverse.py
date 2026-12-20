@@ -884,6 +884,11 @@ def parse_materials(doc):
                 nm = mm.group(1).strip().lower().replace(" ", "_")
                 if mm.group(2):
                     thread_hex[nm] = mm.group(2).lower()
+    m = re.search(r"^\s*-\s*Felt:\s*(.+)$", text, re.M)
+    if m:
+        # felt colours with their hex (a felt colour no yarn uses is in no other list)
+        for mm in re.finditer(r"(?:^|\),\s*)([a-z][\w ]*?)\s*`(#[0-9a-fA-F]{6})`", m.group(1)):
+            thread_hex[mm.group(1).strip().lower().replace(" ", "_")] = mm.group(2).lower()
     m = re.search(r"Dry pastel or blush for the cheeks \(shade: (.+)\)", text)
     if m:
         for it in m.group(1).split(","):
@@ -1250,6 +1255,12 @@ def finish_part(part, p, log):
     mcurl = re.search(r"<!-- \(curl ([\d.,]+)\s*%\) -->", t)
     if mcurl:
         part["curl"] = round(float(mcurl.group(1).replace(",", ".")) / 100, 3)
+    mfl = re.search(r"<!-- fluff (\{.*?\}|[\d.]+) -->", t)
+    if mfl:
+        try:
+            part["fluff"] = json.loads(mfl.group(1))      # a brushed / boucle / silky coat (toy._fluff)
+        except ValueError:
+            pass
     msc = re.search(r"<!-- sculpt (\[.+?\]) -->", t)
     if msc:
         try:
@@ -1605,6 +1616,9 @@ def parse_our_assembly(lines, by_name, parts):
             mr = re.search(r"lies along round ([\d.]+) of the", rest)
             st["ring_round"] = float(mr.group(1)) if mr else None
             st["fall"] = "hangs from the ring" in rest
+            mu_ = re.search(r"Put it on before you sew on the ([\w ]+?): sew (?:it|them) on over the band\.", rest)
+            if mu_:
+                st["under"] = [_lookup(x.strip(), by_name) for x in mu_.group(1).split(" and the ")]
             mo_ = re.search(r"Put the [\w ]+? around the ((?:left |right )?[\w ]+?):", rest)
             if mo_ and not st.get("on_part"):
                 st["on_part"] = _lookup(mo_.group(1), by_name)
@@ -1741,6 +1755,7 @@ def parse_face_exact(rest):
                            (r"^(\d+) strands$", "strands", None), (r"^raised ([\d.]+) mm$", "lift_mm", 1),
                            (r"^strength (\d+) %$", "strength", 0.01), (r"^droop (\d+) %$", "droop", 0.01),
                            (r"^spread (\d+) %$", "spread", 0.01), (r"^curl ([\d.]+)°$", "curl", 1),
+                           (r"^brushed (\d+) %$", "brushed", 0.01),
                            (r"^seed (\d+)$", "seed", None)):
             mm = re.match(rx, bit)
             if mm:
@@ -1871,6 +1886,8 @@ def parse_our_face(lines):
             mr_ = re.search(r"tilted ([\d.]+)° (clockwise|anticlockwise)", rest)
             if mr_:
                 it["rotate"] = float(mr_.group(1)) * (1 if mr_.group(2) == "clockwise" else -1)
+            if re.search(r"\bteardrops?\b", rest):
+                it["shape"] = "teardrop"
             it["pos"] = parse_pos(rest.split("glue or sew on:")[-1])
         elif tl.startswith("pompom"):
             it["type"] = "pompom"
@@ -2068,6 +2085,8 @@ def _our_assembly(spec, doc, by_name, log):
             _apply_exact(e, ex, ("dir", "front", "shift"))
             if st.get("fall"):
                 e["fall"] = True
+            if st.get("under"):
+                e["under"] = [u for u in st["under"] if u]
             entries.append(e)
             toy = None
             continue
@@ -2299,7 +2318,7 @@ def _our_face(spec, doc, by_name, log):
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
-                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge"):
+                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":
