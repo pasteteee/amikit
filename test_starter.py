@@ -33,8 +33,11 @@ class Breeds(unittest.TestCase):
     def test_every_breed_is_well_formed(self):
         from amikit import farm   # farm-animal presets also use the farm ops (mane, horns, coat...)
         for bid, b in starter.breeds().items():
-            self.assertIn(b["species"], set(starter.SPECIES_WORDS) | set(starter.FARM.values()) | set(starter.FARM), bid)
-            self.assertTrue(b["ops"] and b["aliases"] and b["name_ru"], bid)
+            if b.get("group") != "wild":   # wild species (tiger, wolf, ...) resolve by their own word: test_breeds_wild
+                self.assertIn(b["species"], set(starter.SPECIES_WORDS) | set(starter.FARM.values()) | set(starter.FARM), bid)
+            self.assertTrue(b["aliases"] and b["name_ru"], bid)
+            # a wild species with its own style class (panda, koala, capybara) needs no ops: the base is already it
+            self.assertTrue(b["ops"] or b.get("group") == "wild", bid)
             for op in b["ops"]:
                 self.assertIn(op["op"], set(starter.CUSTOM_OPS) | set(farm.OPS) | set(custom.OPS), bid)
             for op in b.get("site_ops", []):
