@@ -34,7 +34,9 @@ class Jointed(Style):
         spec["notes"] = f"stylekit: {self.id}"
         spec["parts"] = [p for p in spec["parts"] if p["id"] != "bow"]
         spec["assembly"] = [a for a in spec["assembly"] if a["part"] != "bow"]
-        spec["colours"].setdefault("button", "#7a5a43")
+        coat = str(spec["colours"].get("main", "#a5764e")).lstrip("#")       # small buttons, a shade darker than the coat
+        spec["colours"].setdefault("button", "#" + "".join(f"{round(int(coat[i:i + 2], 16) * 0.72):02x}"
+                                                           for i in (0, 2, 4)))
         shape = {"arm": (ARM, [0.62, -0.5, 0.45]), "leg": (LEG, [0.45, -0.12, 1.0])}   # arms ~25 deg out, soles forward-out
         for p in spec["parts"]:
             if p["id"] in shape:
@@ -58,8 +60,8 @@ class Jointed(Style):
                 continue
             N = len(counts(p["rounds"]))
             spec["parts"].append({"id": f"{pid}_joint_button", "name_ru": "пуговица-шарнир", "name_en": "joint button",
-                                  "colour": "button", "rounds": ["mr 6", "inc 6 to 12"], "end": "open",
+                                  "colour": "button", "rounds": ["mr 8"], "end": "open",
                                   "stuff": "none"})
             spec["assembly"].append({"part": f"{pid}_joint_button", "on": pid, "at": {"round": N - 2.0, "az": 90},
-                                     "applique": True, "mirror": True, "pad": 1.5})
+                                     "applique": True, "mirror": True, "pad": 1.0})
         return spec

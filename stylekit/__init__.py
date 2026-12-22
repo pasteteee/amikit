@@ -20,6 +20,7 @@ import importlib
 import pkgutil
 
 from .base import REGISTRY, Style, register  # noqa: F401
+from .charm import soften
 
 for _m in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
     if _m.name.startswith("s") and _m.name[1:3].isdigit():
@@ -39,7 +40,9 @@ def get(style: str) -> Style:
 
 
 def build(style: str, species: str, **opts) -> dict:
-    return get(style).build(species, **opts)
+    st = get(style)
+    spec = st.build(species, **opts)
+    return spec if st.charm is None else soften(spec, skip=st.charm)
 
 
 def species(style: str) -> list[str]:

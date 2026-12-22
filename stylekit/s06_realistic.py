@@ -113,6 +113,7 @@ def _ear(kind: str) -> tuple[dict, dict]:
 class Realistic(Style):
     id = "realistic"
     number = 6
+    charm = ("smile", "blush")
     species = ("cat", "dog", "bunny", "bear")
 
     def build(self, species: str, palette_name: str | None = None, palette: str | None = None, **opts) -> dict:

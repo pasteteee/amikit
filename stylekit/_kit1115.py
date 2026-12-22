@@ -341,8 +341,8 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.14 * 2) / 2, "az": 34},
                      dir=[0.3, 1, -0.08], mirror=True, seam="flat", sink=2.0)
     elif species == "cat":
-        sp.part(id=P + "ear", preset="ear", kind="pointed", max=int(0.3 * M * L.ear_rel), inner=inner, colour=main)
-        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 46},
+        sp.part(id=P + "ear", preset="ear", kind="pointed", max=int(0.36 * M * L.ear_rel), inner=inner, colour=main)
+        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.24 * 2) / 2, "az": 54},
                  dir=[0.5, 1, 0.1], mirror=True)
     elif species == "dog":
         k = kind or "floppy"

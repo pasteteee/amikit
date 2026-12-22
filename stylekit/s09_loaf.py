@@ -22,7 +22,7 @@ def _ear(sp: str, on_face: str, N: int) -> tuple[dict, dict]:
         p = {"id": "ear", "rounds": ["mr 4", "8", "12", "16", "20", "22"], "colour": "main",
              "end": "open", "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]}
         if on_face == "body":
-            e = {"part": "ear", "on": "body", "at": {"round": N - 8.5, "az": 36}, "dir": [0.38, 1, 0.12], "mirror": True}
+            e = {"part": "ear", "on": "body", "at": {"round": N - 7.0, "az": 40}, "dir": [0.38, 1, 0.12], "mirror": True}
         else:
             e = {"part": "ear", "on": "head", "at": {"round": 5.8, "az": 76}, "dir": [0.60, 1, 0.05], "mirror": True}
         return p, e
@@ -42,7 +42,7 @@ def _ear(sp: str, on_face: str, N: int) -> tuple[dict, dict]:
         p = {"id": "ear", "rounds": ["mr 6", "12", "15", "even 8", "12", "even 2"], "colour": "main",
              "end": "open", "stuff": "none", "flatten": 0.65, "colours": [{"inner": True, "colour": "inner"}]}
         if on_face == "body":
-            e = {"part": "ear", "on": "body", "at": {"round": N - 8.0, "az": 34}, "dir": [0.35, 0.88, -0.72],
+            e = {"part": "ear", "on": "body", "at": {"round": N - 7.5, "az": 24}, "dir": [0.16, 0.8, -0.75],
                  "mirror": True}
         else:
             e = {"part": "ear", "on": "head", "at": {"round": 4.8, "az": 36}, "dir": [0.34, 1, -0.25], "mirror": True}
@@ -75,7 +75,7 @@ class Loaf(Style):
                        "dec 6 to 42 every 2", "dec 6 to 6"]
         N_BODY = nrounds(body_rounds)
         body = {"id": "body", "rounds": body_rounds, "colour": "main", "stuff": "firm",
-                "flatten": 0.36 if variant == "onepiece" else 0.40, "colours": []}
+                "flatten": 0.22 if variant == "onepiece" else 0.40, "colours": []}
         spec["parts"].append(body)
         spec["assembly"].append({"part": "body", "axis": [0, 0, 1]})
 
@@ -125,10 +125,10 @@ class Loaf(Style):
 
         # face: small eyes wide apart, nose below eyes, upright w-mouth BELOW nose (eye_Y > nose_Y > mouth_Y)
         if on_face == "body":
-            eye_r = round(N_BODY - 4.5, 1)
+            eye_r = round(N_BODY - 3.9, 1)
             nose_r = round(N_BODY - 1.4, 1)  # at az=180 (lower half of front dome), smaller round = LOWER Y!
             spec["face"] = [
-                {"type": "safety_eye", "on": "body", "at": {"round": eye_r, "az": 66}, "size_mm": 9, "mirror": True,
+                {"type": "safety_eye", "on": "body", "at": {"round": eye_r, "az": 72}, "size_mm": 11, "mirror": True,
                  "highlight": True, "id": "eye"},
                 {"type": "satin", "on": "body", "at": {"round": nose_r, "az": 180},
                  "width_mm": 6, "height_mm": 4, "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"},

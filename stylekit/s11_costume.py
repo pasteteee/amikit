@@ -29,6 +29,7 @@ WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten
 class Costume(Style):
     id = "costume"
     number = 11
+    charm = ("tilt",)            # worn hoods and babies are fitted to a level head
     species = ("cat", "pig", "bear", "bunny", "dog")
     costumes = tuple(COSTUMES)
 

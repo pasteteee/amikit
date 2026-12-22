@@ -27,6 +27,7 @@ SERIES = ("bear", "pig", "frog", "fox", "bunny", "panda", "cat", "mouse")
 class Blind(Style):
     id = "blind"
     number = 18
+    charm = None
     species = SERIES
 
     def build(self, species, palette=None, index=None, **opts):

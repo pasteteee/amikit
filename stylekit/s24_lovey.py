@@ -60,6 +60,8 @@ class Lovey(Style):
         if dark is None:
             dark = "eye_thread"
             spec["colours"][dark] = "#2b1d18"
+        if sp in ("panda", "sloth", "blackcat") and "light" in spec["colours"]:
+            dark = "light"                       # closed lids on a dark eye patch are stitched in the pale yarn
         for f in src["face"]:
             if f.get("on") not in keep:
                 continue
@@ -75,9 +77,13 @@ class Lovey(Style):
         # the blanket is its own soft pastel yarn: the head's colour mixed toward white
         base = spec["colours"].get(head_colour(spec), "#c8a27a").lstrip("#")
         rgb = [int(base[i:i + 2], 16) for i in (0, 2, 4)]
-        spec["colours"]["blanket"] = "#" + "".join(f"{round(c + (255 - c) * 0.62):02x}" for c in rgb)
+        pale = min(rgb) > 215                    # a white cat on a white cloth would vanish: a sky-blue cloth
+        spec["colours"]["blanket"] = "#bfdcec" if pale else "#" + "".join(
+            f"{round(c + (255 - c) * 0.62):02x}" for c in rgb)
         # a flat round blanket worked in rounds (+6 every round lies flat), the root the head is sewn onto
         spec["parts"].insert(0, {"id": "blanket", "name_ru": "одеяльце", "name_en": "blanket", "colour": "blanket",
                                  "rounds": ["mr 6", f"inc 6 to {6 * BLANKET_ROUNDS}"], "end": "open",
-                                 "stuff": "none"})
+                                 "stuff": "none", "colours": [
+                                     {"rounds": [BLANKET_ROUNDS - 3, BLANKET_ROUNDS - 3], "colour": head_colour(spec)},
+                                     {"rounds": [BLANKET_ROUNDS - 1, BLANKET_ROUNDS], "colour": head_colour(spec)}]})
         return spec

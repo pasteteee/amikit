@@ -34,6 +34,7 @@ class Style:
     id: str = ""
     number: int = 0
     species: tuple[str, ...] = ()
+    charm: tuple[str, ...] | None = ()      # steps of charm.soften this style leaves out (None = all of them)
 
     @property
     def preset(self) -> dict:

@@ -340,7 +340,9 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
             sp, asked, FARM.get(asked or "", asked)):
         breed = None    # a cat breed asked on a dog: ignored
     # a class that draws this animal itself needs no preset (its ops turn a koala into a sloth, a mouse into a hedgehog)
-    preset = breed if breed and not (breed == sp and sp in NATIVE) else None
+    if not breed and asked == "fox" and sp != "fox":
+        breed = "red_fox"      # a plain "fox" in a style that only has a cat: the cat must turn into a fox
+    preset = breed if breed and NATIVE.get(breed) != sp else None
     want = (breed_ops(preset, site=False) if preset else []) + list(ops or [])
     from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
     farm_kind = _farm_animal(asked)
@@ -355,7 +357,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
-NATIVE = ("capybara", "sloth", "hedgehog")
+NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox"}   # preset -> class
 FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat",
         "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
 

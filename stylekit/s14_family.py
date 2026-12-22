@@ -37,6 +37,7 @@ BABY = {("bear", "black"): {"main": "#6b4b3a", "light": "#e6c9a3", "pad": "#e6c9
 class Family(Style):
     id = "family"
     number = 14
+    charm = ("tilt",)            # worn hoods and babies are fitted to a level head
     species = ("bear", "bunny", "cat", "dog", "duck", "penguin")
 
     def mama_look(self, species: str) -> Look:

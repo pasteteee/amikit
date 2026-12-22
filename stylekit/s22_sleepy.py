@@ -25,9 +25,10 @@ def close_eyes(spec: dict, colour: str = "dark") -> None:
     """Safety eyes -> two sleeping arcs stitched in their place (curving down: a calm, closed lid)."""
     eyes = [f for f in spec.get("face", []) if f.get("type") == "safety_eye"]
     spec["face"] = [f for f in spec.get("face", []) if f.get("type") != "safety_eye"]
-    if colour not in spec.get("colours", {}):
-        colour = next((c for c in ("dark", "nose", "mouth") if c in spec.get("colours", {})), colour)
-        spec.setdefault("colours", {}).setdefault(colour, "#3a2a24")
+    hexv = str(spec.setdefault("colours", {}).get(colour, ""))
+    if len(hexv) != 7 or sum(int(hexv[i:i + 2], 16) for i in (1, 3, 5)) > 300:
+        colour = "lash"                          # a pale coat's "dark" is still pale: the lids need a dark thread
+        spec["colours"].setdefault(colour, "#3a2a24")
     for e in eyes:
         r, az = float(e["at"]["round"]), float(e["at"]["az"])
         w = max(3.0, e.get("size_mm", 9) * 0.55)
@@ -46,7 +47,7 @@ class Sleepy(Style):
 
     def build(self, species: str, palette: str | None = None, **opts) -> dict:
         sp = self.check_species(species_of(species))
-        spec = Loaf().build(sp, palette=palette, **opts)
+        spec = Loaf().build(sp, palette=palette, **{"variant": "headed", **opts})
         spec["name"] = spec["name"].replace("loaf_", "sleepy_", 1)
         spec["title"] = spec["title"].replace("loaf", "asleep")
         spec["notes"] = f"stylekit: {self.id}"

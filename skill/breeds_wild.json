@@ -1740,11 +1740,9 @@
      "colour": "white"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
+     "op": "marking",
+     "kind": "muzzle",
+     "colour": "white"
     },
     {
      "op": "marking",
