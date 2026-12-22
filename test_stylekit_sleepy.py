@@ -216,6 +216,19 @@ class OrnamentsStyle(unittest.TestCase):
                 self.assertNotIn("loop", {p["id"] for p in plain["parts"]})
 
 
+class HomeAndMicro(unittest.TestCase):
+    def test_every_thing_builds_clean(self):
+        from amikit.toy import Toy
+        for style in ("home", "micro"):
+            for sp in stylekit.species(style):
+                with self.subTest(style=style, sp=sp):
+                    toy = Toy(craft.simplify(stylekit.build(style, sp), sp)[0])
+                    self.assertTrue(toy.build(ku=3, kv=2))
+                    self.assertEqual([f for f in toy.flags if not f.startswith("ground:") and "soft piece" not in f], [])
+                    if style == "micro":
+                        self.assertLessEqual(len(toy.spec["parts"]), 7)
+
+
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy

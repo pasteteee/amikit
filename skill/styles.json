@@ -779,6 +779,71 @@
       "concept_look": "a small round crochet Christmas ornament with a cute face and a hanging loop",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "home": {
+      "priority": 32,
+      "name": "Home decor with a face",
+      "name_ru": "Декор для дома",
+      "refs": "32-home",
+      "size_cm": [10, 20, 60],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "2-6",
+      "plan": "a useful thing first (garland, mobile, basket, coaster), a small face makes it a friend",
+      "proportions": {
+        "pieces_max": 10,
+        "head_share": 0.3
+      },
+      "pieces": {
+        "charm": ["mr 6", "inc 6 to 30", "even 4", "dec 6 to 6"]
+      },
+      "ears": "only on the basket",
+      "eyes": {
+        "type": "safety or satin eyes",
+        "size_mm": [5, 9],
+        "round_frac": 0.5,
+        "az": [30, 34]
+      },
+      "face": "a small smile and cheeks",
+      "colours": "soft nursery colours",
+      "details": ["a cot mobile hangs out of reach of the baby"],
+      "avoid": ["small loose parts within reach"],
+      "concept_look": "soft crochet home decor with a small smiling face",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "micro": {
+      "priority": 33,
+      "name": "Micro (thread, 3 cm)",
+      "name_ru": "Микро из ниток, 3 см",
+      "refs": "33-micro",
+      "size_cm": [2.5, 3, 4],
+      "yarn": "DK",
+      "level": 3,
+      "hours": "2-3",
+      "plan": "the fewest stitches that still read as the animal: a 24-st head as big as the body, stub limbs, bead eyes, a bright scarf",
+      "proportions": {
+        "pieces_max": 7,
+        "head_share": 0.5
+      },
+      "pieces": {
+        "head": ["mr 6", "12", "18", "24", "even 4", "18", "12"],
+        "body": ["mr 6", "12", "18", "even 3", "15", "12"]
+      },
+      "ears": "8-12 st",
+      "eyes": {
+        "type": "2-3 mm beads",
+        "size_mm": [2, 3],
+        "round_frac": 0.6,
+        "az": [30, 34]
+      },
+      "face": "bead eyes low on the head, a thread nose and smile",
+      "colours": "2-4 colours of thread",
+      "details": ["embroidery thread and a 1 mm hook"],
+      "avoid": ["more than 7 pieces"],
+      "concept_look": "a tiny thread crochet animal with a big head and a bright scarf",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }
