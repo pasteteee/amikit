@@ -188,7 +188,9 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
     for n in FALLBACK_ORDER:
         if n in have:
             return n, True
-    return (have[0], True) if have else (None, False)
+    # nothing related in this style (a fox in the reversible octopus): no starter, so the site does not offer
+    # an octopus as a fox
+    return None, False
 
 
 # ------------------------------------------------------------------------------------------------ breeds
