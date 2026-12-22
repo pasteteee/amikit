@@ -201,6 +201,21 @@ class PlaySets(unittest.TestCase):
             stylekit.build("playset", "matryoshka", size="XL")
 
 
+class OrnamentsStyle(unittest.TestCase):
+    def test_every_ornament_hangs_and_keeps_its_colours(self):
+        from amikit.toy import Toy
+        for sp in stylekit.species("ornaments"):
+            with self.subTest(sp=sp):
+                spec, log = craft.simplify(stylekit.build("ornaments", sp), sp)
+                self.assertEqual(log, [])
+                toy = Toy(spec)
+                self.assertTrue(toy.build(ku=3, kv=2))
+                self.assertEqual([f for f in toy.flags if not f.startswith("ground:")], [])
+                self.assertIn("loop", {p["id"] for p in spec["parts"]})
+                plain = stylekit.build("ornaments", sp, loop=False)
+                self.assertNotIn("loop", {p["id"] for p in plain["parts"]})
+
+
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy
