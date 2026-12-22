@@ -20,7 +20,7 @@ class Species(unittest.TestCase):
         self.assertEqual(starter.resolve_species("dragon", "chibi"), ("dino", True))
         self.assertEqual(starter.resolve_species("fox", "loaf"), ("cat", True))
         self.assertEqual(starter.resolve_species("хомяк", "chibi"), ("mouse", True))
-        sp, sub = starter.resolve_species("axolotl", "mochi")
+        sp, sub = starter.resolve_species("axolotl", "sleepy")
         self.assertTrue(sub)
         self.assertIn(sp, starter.matrix()["mochi"])
 

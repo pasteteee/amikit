@@ -1,4 +1,6 @@
 """Style 22 sleepy: closed eyes, a wrapped tail, and the fox keeps its wrap after the bushy-tail preset."""
+import unittest
+
 from amikit import starter, stylekit
 
 
@@ -55,3 +57,33 @@ def test_fluffy_is_brushed_chibi():
     s = stylekit.build("fluffy", "cat")
     head = next(p for p in s["parts"] if p["id"] == "head")
     assert head.get("fluff")
+
+
+class HeroSpecies(unittest.TestCase):
+    """Animals with their own features: a sloth is not a koala, a hedgehog is not a mouse."""
+
+    HEROES = {"sloth": None, "hedgehog": "spike", "axolotl": "gill", "highland cow": "horn", "strawberry cow": "leaf",
+              "capybara": "muzzle"}
+
+    def test_native_and_clean(self):
+        from amikit import starter
+        from amikit.toy import Toy
+        for model, piece in self.HEROES.items():
+            for style in ("chibi", "mini", "mochi"):
+                r = starter.make(model, style)
+                self.assertFalse(r["substitute"], (model, style))
+                self.assertEqual(r["applied"], [], (model, style))
+                ids = {p["id"] for p in r["spec"]["parts"]}
+                if piece:
+                    self.assertIn(piece, ids, (model, style))
+            toy = Toy(starter.make(model, "chibi")["spec"])
+            self.assertTrue(toy.build(ku=3, kv=2))
+            self.assertEqual([f for f in toy.flags if "undefined" in f], [], model)
+
+    def test_sloth_stripes_are_on_both_sides(self):
+        from amikit import stylegen
+        head = next(p for p in stylegen.make("chibi", "sloth")["parts"] if p["id"] == "head")
+        az = [z["shape"][0][1] for z in head["colours"] if z.get("colour") == "dark"]
+        self.assertEqual(len(az), 2)
+        self.assertLess(min(az), 0)
+        self.assertGreater(max(az), 0)

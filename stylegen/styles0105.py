@@ -102,6 +102,11 @@ class MiniKeychain(Style):
 
 
 # ------------------------------------------------------------------------------------------ 02 longleg
+# striped shorts and socks in a colour that suits the coat, where the default caramel clashes
+LEG_ACCENT = {"sloth": "#8fb39a", "hedgehog": "#e8b04a", "axolotl": "#ee8ba6", "highland": "#f3e6d3",
+              "strawberrycow": "#7dbb6a", "capybara": "#f0a04b"}
+
+
 @register
 class LongLegged(Style):
     """02 Long-legged, 20-32 cm, Sport. Round doll head on a slim pear body; long thin striped legs and arms;
@@ -119,6 +124,8 @@ class LongLegged(Style):
         acc_hex = o["accent"]
         if acc_hex == self.options["accent"] and sp.id in ("bear", "dog", "fox"):
             acc_hex = "#f3e6d3"
+        elif acc_hex == self.options["accent"] and sp.id in LEG_ACCENT:
+            acc_hex = LEG_ACCENT[sp.id]
         acc = self.colour("accent", acc_hex)
 
         hs = head_steps(48, even=6)
@@ -171,6 +178,9 @@ class LongLegged(Style):
 
 
 # ------------------------------------------------------------------------------------------- 03 chibi
+CHIBI_BOW = {"strawberrycow": "#7dbb6a", "axolotl": "#8fc7d9"}
+
+
 @register
 class Chibi(Style):
     """03 Chibi / kawaii, 10-15 cm, DK. Huge adorable rounded head on a compact sitting body with flat BLO base,
@@ -193,10 +203,10 @@ class Chibi(Style):
         S.body_marks(self, sp, body, nb)
 
         self.part("head", rounds=hs, colour="main", stuff="firm")
-        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=14, sink_dir="axis")
+        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0.07, 1, 0.05], sink=14, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
         S.add_ears(self, sp, host, size=1.0)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=23, eye_mm=13, blush_mm=11)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=23, eye_mm=13, blush_mm=12, mouth_k=1.35)
 
         limb = "dark" if "panda" in sp.marks else "main"
         if limb == "dark":
@@ -210,9 +220,14 @@ class Chibi(Style):
         S.add_tail(self, sp, Host("body", bs, False), at_round=9.5, size=0.7)
 
         if o.get("bow"):
-            self.colour("bow", o["bow"])
-            self.part("bow", colour="bow", flat={"width_st": 6, "rows": 3}, pinch=0.85)
-            self.place("bow", on="body", at={"round": nb - 4.6, "az": 0}, lift=0.2)
+            bow = o["bow"]
+            if bow == self.options["bow"]:       # a bow that suits the coat unless one was asked for
+                bow = CHIBI_BOW.get(sp.id, bow)
+            self.colour("bow", bow)
+            # a small puffy bow tie: one tube pinched in the middle, two plump loops
+            self.part("bow", colour="bow", rounds=["mr 6", "12", "even 1", "9", "6", "9", "12", "even 1", "6"],
+                      stuff="light", flatten=0.35)
+            self.place("bow", on="body", at={"round": nb - 2.6, "az": 0}, across=True, sink=1.5)
         return spec
 
 
