@@ -1741,7 +1741,7 @@
     },
     {
      "op": "marking",
-     "kind": "muzzle",
+     "kind": "fox_face",
      "colour": "white"
     },
     {
@@ -1763,11 +1763,13 @@
     {
      "op": "ears",
      "kind": "pointed",
-     "inner": "charcoal"
+     "size": 1.15,
+     "inner": "white"
     },
     {
-     "op": "muzzle",
-     "length": "long"
+     "op": "marking",
+     "kind": "ear_tips",
+     "colour": "charcoal"
     }
    ]
   },

@@ -12,7 +12,7 @@ from ._s0610_common import species_of
 from .rounds_util import body_rounds_count
 from .s09_loaf import Loaf
 
-LEG = {"cat": ["mr 6", "10", "even 8"], "dog": ["mr 6", "10", "even 7"],
+LEG = {"cat": ["mr 6", "10", "even 8"], "dog": ["mr 6", "10", "even 7"], "fox": ["mr 6", "10", "even 8"],
        "bunny": ["mr 6", "10", "even 7"], "bear": ["mr 6", "12", "even 6"]}
 
 
@@ -29,7 +29,7 @@ class Sprawl(Style):
         spec["title"] = spec["title"].replace("loaf", "sprawled out")
         spec["notes"] = f"stylekit: {self.id}"
         spec["yarn"] = self.yarn()
-        pads = "light" if "light" in spec["colours"] else "main"
+        pads = "dark" if sp == "fox" else "light" if "light" in spec["colours"] else "main"
         spec["parts"] = [p for p in spec["parts"] if p["id"] != "paw"]
         spec["assembly"] = [a for a in spec["assembly"] if a["part"] != "paw"]
         body = next(p for p in spec["parts"] if p["id"] == "body")

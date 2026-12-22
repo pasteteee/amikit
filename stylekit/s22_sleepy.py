@@ -15,10 +15,11 @@ from .s09_loaf import Loaf
 TAILS = {
     "cat": ["mr 6", "10", "12", "even 22", "10"],
     "dog": ["mr 6", "10", "12", "even 18", "10"],
+    "fox": ["mr 6", "12", "18", "even 14", "12"],
     "bear": ["mr 6", "10", "even 2", "8"],          # a bear's stub stays a stub
     "bunny": ["mr 6", "12", "even 2", "8"],         # a pompom tail
 }
-WRAP = {"cat", "dog"}
+WRAP = {"cat", "dog", "fox"}
 
 
 def close_eyes(spec: dict, colour: str = "dark") -> None:
@@ -59,7 +60,7 @@ class Sleepy(Style):
             if sp in WRAP:
                 # bent near the seam (rounds count from the tip), round the rump and along the far side
                 n = len(TAILS[sp]) + int(TAILS[sp][3].split()[1]) - 1
-                tail["bend"] = {"deg": 220, "at": n - 3, "over": n - 7, "toward": [-1, 0, 0]}
+                tail["bend"] = {"deg": 110 if sp == "fox" else 220, "at": n - 3, "over": n - 7, "toward": [-1, 0, 0]}
                 e = next(a for a in spec["assembly"] if a["part"] == "tail")
                 e["dir"] = [0.9, -0.1, -0.4]
                 e.pop("seam", None)

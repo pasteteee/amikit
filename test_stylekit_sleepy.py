@@ -87,3 +87,33 @@ class HeroSpecies(unittest.TestCase):
         self.assertEqual(len(az), 2)
         self.assertLess(min(az), 0)
         self.assertGreater(max(az), 0)
+
+
+class Charm(unittest.TestCase):
+    """Every style's last touch: a tilted head, an open smile, a puffy bow; and a fox is a fox in every style."""
+
+    def test_soften(self):
+        spec = stylekit.build("classic", "cat")
+        head = next(a for a in spec["assembly"] if a["part"] == "head")
+        self.assertGreater(head["dir"][0], 0.03)
+        mouth = next(f for f in spec["face"] if f.get("id") == "mouth")
+        self.assertGreaterEqual(max(abs(p[1]) for p in mouth["points"]), 12)
+        self.assertNotIn("flat", next(p for p in spec["parts"] if p["id"] == "bow"))
+        import copy
+        from amikit.stylekit.charm import soften
+        self.assertEqual(soften(copy.deepcopy(spec)), spec)          # twice changes nothing
+
+    def test_hanging_ears_keep_a_level_head(self):
+        spec = stylekit.build("jellycat", "bunny")
+        self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "head")["dir"][0], 0)
+
+    def test_plain_fox_is_a_fox(self):
+        r = starter.make("fox", "classic")
+        self.assertEqual(r["breed"], "red_fox")
+        self.assertTrue(any(z.get("id") == "fox_face" for p in r["spec"]["parts"] for z in p.get("colours", [])))
+        self.assertFalse(starter.make("fox", "loaf")["substitute"])
+
+    def test_cup_handle_is_not_a_paw(self):
+        spec = starter.make("fox", "inobject")["spec"]
+        handle = next(p for p in spec["parts"] if p["id"] == "handle")
+        self.assertFalse(any(z.get("id") == "socks" for z in handle.get("colours", [])))

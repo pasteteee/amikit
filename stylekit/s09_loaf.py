@@ -13,14 +13,18 @@ The `headed` variant (refs 01, 09) presses a separate wide head upright onto the
 from __future__ import annotations
 
 from .base import Style, register
+from ..coats import fox_mask
 from ._s0610_common import colours_from, nrounds, palette, set_yarn, species_of
 
 
 def _ear(sp: str, on_face: str, N: int) -> tuple[dict, dict]:
     """Species-specific ear part + assembly entry for one-piece (`body`) or `headed` (`head`)."""
-    if sp == "cat":
+    if sp in ("cat", "fox"):
         p = {"id": "ear", "rounds": ["mr 4", "8", "12", "16", "20", "22"], "colour": "main",
              "end": "open", "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]}
+        if sp == "fox":                       # taller ears with dark tips
+            p["rounds"] = ["mr 4", "8", "12", "16", "20", "even 1", "24"]
+            p["colours"].append({"rounds": [1, 2], "colour": "dark"})
         if on_face == "body":
             e = {"part": "ear", "on": "body", "at": {"round": N - 7.0, "az": 40}, "dir": [0.38, 1, 0.12], "mirror": True}
         else:
@@ -63,7 +67,7 @@ def _ear(sp: str, on_face: str, N: int) -> tuple[dict, dict]:
 class Loaf(Style):
     id = "loaf"
     number = 9
-    species = ("cat", "dog", "bunny", "bear")
+    species = ("cat", "dog", "bunny", "bear", "fox")
 
     def build(self, species: str, palette: str | None = None, variant: str = "onepiece", yarn: str | None = None,
               **opts) -> dict:
@@ -103,6 +107,15 @@ class Loaf(Style):
                                   "bend": {"deg": 145, "at": 9, "over": 10, "toward": [0, 0, 1]}})
             spec["assembly"].append({"part": "tail", "on": "body", "at": {"round": 4.2, "az": 115},
                                      "dir": [0.75, -0.05, -0.65], "seam": "flat"})
+        elif sp == "fox":
+            # a thick brush with a white tip, laid round the side of the body
+            spec["parts"].append({"id": "tail", "rounds": ["mr 6", "12", "18", "even 9", "15", "12"],
+                                  "colour": "main", "end": "open", "stuff": "medium",
+                                  "colours": [{"rounds": [1, 5], "colour": "light",
+                                               "zigzag": {"teeth": 6, "amp": 0.9, "edge": "end"}}],
+                                  "bend": {"deg": 95, "at": 8, "over": 7, "toward": [0, 0, 1]}})
+            spec["assembly"].append({"part": "tail", "on": "body", "at": {"round": 4.2, "az": 112},
+                                     "dir": [0.8, 0, -0.6], "seam": "flat"})
         elif sp == "dog":
             spec["parts"].append({"id": "tail", "rounds": ["mr 6", "10", "even 8"],
                                   "colour": "main", "end": "open", "stuff": "light",
@@ -116,7 +129,7 @@ class Loaf(Style):
                                      "attach": "end", "dir": [0, 0.25, -1], "sink": 3})
 
         # paws: two tiny tucked nubs peeking out under the front
-        paw_col = "light" if (sp == "cat" and pname in ("tabby", "ginger", "calico", "tuxedo")) else "main"
+        paw_col = "light" if (sp == "cat" and pname in ("tabby", "ginger", "calico", "tuxedo")) else "dark" if sp == "fox" else "main"
         spec["parts"].append({"id": "paw", "rounds": ["mr 6", "9", "even 1"], "colour": paw_col,
                               "end": "open", "stuff": "light"})
         spec["assembly"].append({"part": "paw", "on": "body",
@@ -141,6 +154,9 @@ class Loaf(Style):
                    "colour": "black", "thickness_mm": 0.85, "mirror": True, "id": f"whisker{i}"}
                   for i, d in enumerate((-8, 6)) if sp == "cat"],
             ]
+            if sp == "fox":
+                next(f for f in spec["face"] if f["id"] == "nose").update(shape="oval", colour="black", width_mm=7,
+                                                                          height_mm=5)
             if sp in ("dog", "bear"):
                 body["colours"].append({"ellipse": {"center": [nose_r - 0.5, 180], "radii": [2.6, 40]},
                                         "colour": "light"})
@@ -196,6 +212,15 @@ def _coat(spec, sp, pname, N, on_face, N_FACE):
             for r in range(3, N_FACE - 6, 3):
                 hz.append({"rounds": [r, r], "az": [60, 300], "colour": "dark"})
             hz.append({"ellipse": {"center": [round(N_FACE * 0.64, 1), 0], "radii": [2.8, 30]}, "colour": "light"})
+    elif sp == "fox":
+        # white cheeks and chest: the lower front, rising to a point under each eye with an orange bridge between
+        z.append({"shape": [[N - 9, 100], [N - 4.6, 92], [N - 3.0, 100], [N - 1.6, 140], [N + 0.4, 150],
+                            [N + 0.4, 210], [N - 1.6, 220], [N - 3.0, 260], [N - 4.6, 268], [N - 9, 260]],
+                  "colour": "light"})
+        if hz is not None:
+            hz.append({"shape": fox_mask(N_FACE * 0.54, 28, 1, N_FACE), "colour": "light"})
+            next(f for f in spec["face"] if f["id"] == "nose").update(shape="oval", colour="black", width_mm=7,
+                                                                      height_mm=5)
     elif sp == "cat" and pname == "grey":
         # bicolour cat: grey saddle & cap, white belly, muzzle, and white paws
         grey_hex = spec["colours"]["main"]

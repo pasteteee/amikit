@@ -532,7 +532,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         # expressive arched eyebrows right above the cream cheek arches
         br_r = host.down(arch, -0.5)
         st.add_face(type="stitch", on=host.id,
-                    points=[[host.down(br_r, 0.4), max(8, ea - 7)], [br_r, ea], [host.down(br_r, 0.4), ea + 7]],
+                    points=[[host.down(br_r, 0.4 if host.m >= 48 else 0.05), max(8, ea - 7)], [br_r, ea],
+                            [host.down(br_r, 0.4 if host.m >= 48 else 0.6), ea + 7]],     # small heads: never a frown
                     colour="dark", thickness_mm=max(1.1, eye_mm * 0.12), mirror=True, id="brow")
     if "sloth_face" in sp.marks or "hedgehog_face" in sp.marks:
         # a pale face disc; the sloth has a dark stripe slanting from each eye to the cheek
