@@ -117,3 +117,18 @@ class Charm(unittest.TestCase):
         spec = starter.make("fox", "inobject")["spec"]
         handle = next(p for p in spec["parts"] if p["id"] == "handle")
         self.assertFalse(any(z.get("id") == "socks" for z in handle.get("colours", [])))
+
+
+class FriendsStyle(unittest.TestCase):
+    """Mushroom, jellyfish, snail: few pieces, a smile, and only the mushroom's sewn spots exceed a dozen pieces."""
+
+    def test_builds(self):
+        from amikit.toy import Toy
+        for sp in stylekit.species("friends"):
+            spec = stylekit.build("friends", sp)
+            self.assertTrue(any(f.get("id") == "mouth" for f in spec["face"]), sp)
+            self.assertLessEqual(len(spec["assembly"]), 14, sp)
+            toy = Toy(spec)
+            self.assertTrue(toy.build(ku=3, kv=2))
+            self.assertEqual([f for f in toy.flags if "unknown" in f or "undefined" in f or "floats" in f], [], sp)
+        self.assertEqual(starter.resolve_species("mushroom", "friends"), ("mushroom", False))

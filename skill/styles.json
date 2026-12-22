@@ -619,6 +619,38 @@
       "concept_look": "a fluffy brushed amigurumi kitten with a big round head and big shiny eyes, soft fur halo hiding the stitches",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "friends": {
+      "priority": 27,
+      "name": "Kawaii friends",
+      "name_ru": "Милые друзья",
+      "refs": "27-friends",
+      "size_cm": [8, 10, 13],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "3-5",
+      "plan": "one plump plain shape with the face low on it and ONE idea on top: a spotted cap, curly tentacles, a swirl shell",
+      "proportions": {
+        "pieces_max": 10,
+        "head_share": 0.6
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 48", "blo 48", "even 6", "42", "even 3", "36"]
+      },
+      "ears": "none",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [10, 12],
+        "round_frac": 0.55,
+        "az": [24, 28]
+      },
+      "face": "a smile between the eyes, rosy cheeks, no nose",
+      "colours": "2-4 colours",
+      "details": ["the cap, the frill or the shell is the only sewn-on idea"],
+      "avoid": ["a second accessory", "small eyes"],
+      "concept_look": "a small kawaii amigurumi mushroom, jellyfish or snail with a big smile and rosy cheeks",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }
