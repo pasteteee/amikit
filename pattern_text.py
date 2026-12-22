@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import yarns
+from . import cloth, yarns
 from .piece import LEAN, SPOON_CURL_DEG
 from .rounds import compress, check
 from .toy import METAL, WOOD, default_seat
@@ -505,15 +505,18 @@ def _footprint(inst, t, az, child_n=None):
     rmid = int(round((r_lo + r_hi) / 2))
     n = inst.p.counts[rmid - 1]
     around = span > 300 and (child_n is None or child_n >= 0.7 * n)
+    motif = getattr(inst.p, "motif", None) is not None
     # a small seam close to a pole spans every azimuth without going round the piece
     near_pole = None
-    if span > 300 and not around:
+    if motif and span > 300:
+        around, near_pole = False, "start"              # (a flat motif has one middle: its magic ring)
+    elif span > 300 and not around:
         near_pole = "end" if r_hi >= N - 1 else ("start" if r_lo <= 2 else None)
         if near_pole is None:
             around = True
     return {"rounds": [r_lo, r_hi], "az_centre": round(c, 1), "az_span": round(span, 1),
             "around": around, "near_pole": near_pole, "stitches_across": int(round(span / 360 * n)),
-            "count_at_mid": n}
+            "count_at_mid": n, **({"in_rows": True} if motif and inst.p.rows[0]["label"] == "row" else {})}
 
 
 def _ref_dirs(inst):
@@ -1361,6 +1364,11 @@ def pattern_model(toy):
             st["kind"] = "root"
             st["fine"] = {k: e[k] for k in ("axis", "pos", "front") if k in e}
             st["start_at"] = _dominant(-inst.R[:, 2])
+            if inst.along is not None:                       # a blanket held by its middle: it falls in folds
+                st["fine"].pop("axis", None)
+                st["fine"]["drop"] = float(e.get("drop_mm", cloth.DROP_MM))
+                turned = math.degrees(math.atan2(inst.R[0, 0], inst.R[2, 0])) % 90
+                st["falls"] = "round" if pdef.kind != "square" else "corner" if 22.5 < turned < 67.5 else "side"
             steps.append(st); continue
         parent = _inst_on(toy, e["on"])
         st["on"] = parent.p.id
@@ -1548,6 +1556,10 @@ def pattern_model(toy):
         st["fine"] = _fine(inst, e, attach, applique=bool(e.get("applique")))
         st["start_at"] = _dominant(-inst.R[:, 2])
         steps.append(st)
+    spots = {e["name"]: e["_spot"] for e in toy.entries if e.get("_spot")}
+    for st in steps:                             # (a place on a blanket the spec gives in words stays in words)
+        if st["name"] in spots:
+            st["at"]["spot"] = spots[st["name"]]
 
     # face ---------------------------------------------------------------------------------------------------
     face_steps = []
@@ -1998,8 +2010,37 @@ def _rounds_ru(n):
     return f"{n} {_plural_ru(n, 'ряд', 'ряда', 'рядов')}"
 
 
+CORNER_RU = {"front": ("переднего", "переднему"), "back": ("заднего", "заднему"), "left": ("левого", "левому"),
+             "right": ("правого", "правому")}
+
+
+def _spot_text(pos, lang):
+    """A place on a blanket in words: 'at the front left corner of the blanket, 6 mm in from the edge'."""
+    spot, name = pos["spot"], part_name(pos["piece"], lang, "gen")
+    way = (spot.get("corner") or spot.get("edge") or "").split("_")
+    if spot.get("middle"):
+        return f"в середине {name}" if lang == "ru" else f"in the middle of the {name}"
+    if spot.get("out_mm"):
+        mm = _mm(spot["out_mm"], lang)
+        if lang == "ru":
+            w = " ".join(CORNER_RU[x][1] for x in way)
+            return f"в {mm} от середины {name}, по направлению к {w} {'уголку' if spot.get('corner') else 'краю'}"
+        return f"{mm} from the middle of the {name} toward its {' '.join(way)} {'corner' if spot.get('corner') else 'edge'}"
+    if lang == "ru":
+        w = " ".join(CORNER_RU[x][0] for x in way)
+        s = f"у {w} уголка {name}" if spot.get("corner") else f"у середины {w} края {name}"
+    else:
+        s = f"at the {' '.join(way)} corner of the {name}" if spot.get("corner") else \
+            f"at the middle of the {' '.join(way)} edge of the {name}"
+    if spot.get("in_mm"):
+        s += f", в {_mm(spot['in_mm'], lang)} от края" if lang == "ru" else f", {_mm(spot['in_mm'], lang)} in from the edge"
+    return s
+
+
 def pos_text(pos, lang):
     """'between rounds 13 and 14, 3 st to the toy's left of the centre front line' (counted on round 13)."""
+    if pos.get("spot"):
+        return _spot_text(pos, lang)
     if "pole" in pos:
         if lang == "ru":
             return "в центре последнего ряда" if pos["pole"] == "end" else "в центре кольца амигуруми (ряд 1)"
@@ -2128,6 +2169,8 @@ def fine_text(st, lang):
         if "front" in f:
             # (which way the piece's az 0 faces: a sitting pet's body set up with az 0 on its back, by the pose)
             bits.append(("линия начала ряда смотрит " if ru else "round-start line faces ") + ang_text(f["front"], lang))
+        if "drop" in f:
+            bits.append(f"середина на высоте {_mm(f['drop'], lang)}" if ru else f"held {_mm(f['drop'], lang)} over the table")
         if "pos" in f:
             bits.append(("смещение " if ru else "offset ") + ", ".join(_num(round(float(x), 1), lang) for x in f["pos"])
                         + (" мм" if ru else " mm"))
@@ -3230,6 +3273,7 @@ def _finish_notes(part, lang):
 
 def _foot_text(fp, lang, of=""):
     r0, r1 = fp["rounds"]
+    row_en = "row" if fp.get("in_rows") else "round"
     if lang == "ru":
         rr = (f"{r0}-му ряду" if r0 == r1 else f"рядам {r0}–{r1}") if of.startswith("@") else (
             f"{r0}-й ряд" if r0 == r1 else f"ряды {r0}–{r1}")
@@ -3237,7 +3281,7 @@ def _foot_text(fp, lang, of=""):
         if fp.get("near_pole"):
             return rr + (" (вокруг центра последнего ряда)" if fp["near_pole"] == "end" else " (вокруг кольца амигуруми)")
         return rr + (" (по всей окружности)" if fp["around"] else f", ≈ {max(1, fp['stitches_across'])} п. в ширину")
-    rr = (f"round {r0}" if r0 == r1 else f"rounds {r0}–{r1}") + of
+    rr = (f"{row_en} {r0}" if r0 == r1 else f"{row_en}s {r0}–{r1}") + of
     if fp.get("near_pole"):
         return rr + (" (around the centre of the last round)" if fp["near_pole"] == "end" else " (around the magic ring)")
     return rr + (" (all the way round)" if fp["around"] else f", about {max(1, fp['stitches_across'])} st wide")
@@ -3371,6 +3415,19 @@ def _assembly(model, lang):
     for n, st in enumerate(model["assembly"], 1):
         part = st["part"]
         title = _step_title(st, lang, pn)
+        if st.get("falls"):
+            if ru:
+                L.append(f"{n}. **{title}** — основа сборки. Разложите деталь на столе лицом вверх"
+                         + {"round": "", "side": ", стороной к себе: это перёд игрушки",
+                            "corner": ", углом к себе: это перёд игрушки"}[st["falls"]]
+                         + ". Набивать её не нужно: пришитые детали держат середину, а края сами ложатся складками.")
+            else:
+                L.append(f"{n}. **{title}** is the base. Lay it out on the table, right side up"
+                         + {"round": "", "side": ", with a side toward you: that is the toy's front",
+                            "corner": ", with a corner toward you: that is the toy's front"}[st["falls"]]
+                         + ". It is not stuffed: the pieces sewn on it hold up its middle and the rest falls in folds.")
+            L[-1] += fine_text(st, lang)
+            continue
         if st["kind"] == "root":
             L.append(f"{n}. **{title}** — основа сборки; кольцо амигуруми {pn(part, 'gen')} — "
                      f"{WHERE2_RU[st['start_at']]}." if ru else

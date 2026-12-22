@@ -71,7 +71,8 @@ their `spec.json` too.
  piece.py    profile → local surface (stadium for chain ovals; flatten / spoon / dish / squash / bend / drape / coil),
              stitch V relief
  motif.py    shaped flat pieces (triangle, leaf, hexagon, circle, half circle, crescent, heart, star, lobed, petal,
-             two-lobed mask; shell / picot / point / feather edgings): written rows -> geometry, pattern rows
+             two-lobed mask, square; shell / picot / point / feather edgings): written rows -> geometry, pattern rows
+ cloth.py    a blanket held by its middle and let fall on the table (a comforter): folds, corners lying flat
  toy.py      placement: seam on the parent at (round, az), dir, mirror pairs, open rims follow the parent,
              appliques, worn pieces (hats, hair, hoods), collars round a neck, limb avoidance; face (safety eyes with
              dimples, noses, embroidery, blush, felt, fringe); colour charts per stitch; mesh with real stitch geometry
@@ -155,7 +156,7 @@ Tests, from the folder that contains `amikit/`:
 ```bash
 python -m unittest amikit.test_engine amikit.test_pattern_text amikit.test_reverse amikit.test_cute \
     amikit.test_shapes amikit.test_custom amikit.test_worn amikit.test_props amikit.test_look amikit.test_soft \
-    amikit.test_yarns
+    amikit.test_yarns amikit.test_blanket
 python -m amikit.roundtrip --top50                  # do our patterns rebuild the same toys?
 python -m amikit.regress --fast [--compare latest]  # build all toys, compare with an earlier run
 ```

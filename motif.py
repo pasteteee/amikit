@@ -11,6 +11,7 @@ comes from its written rows. Opt-in: a part with a "motif" key instead of "round
     {"id": "disc", "motif": {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}}}
     {"id": "mask", "motif": {"kind": "mask", "chain": 8, "rounds": 3}}
     {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}
+    {"id": "blanket", "motif": {"kind": "square", "rounds": 20}}
 
 Kinds (what a crocheter does):
   triangle     foundation chain, turned rows of sc (hdc, dc), a decrease at one or both ends of every row (`every`
@@ -31,9 +32,12 @@ Kinds (what a crocheter does):
   petal        a chain; graded stitches rising up one side, a fan of tall stitches in the last chain (a rounded tip),
                back down the other side (a broad petal, an oval wing).
   peak         a foundation row as long as the piece of the hat's edge it is sewn to, then turned rows of sc that get
-               shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim).
+               shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim);
+  square       `rounds`: from the middle out, rounds of sc with 3 sc in each of the four corners (a comforter's blanket:
+               its border is its last rounds); without it a foundation chain of `width` stitches and turned rows all
+               of the same length (`rows` of them, else as many as make it square).
 heart `rounds`: sc rounds around the heart (into the stitches only; 2 incs per lobe, 3 sc in the point).
-`edging` (circle, hexagon, half_circle, mask): a last round/row of shells ("shell": skip, k dc in one st, skip,
+`edging` (circle, hexagon, half_circle, mask, a square in rounds): a last round/row of shells ("shell": skip, k dc in one st, skip,
 sl st per `every` stitches), picots ("picot": `every` sc then a ch-3 picot), chain points ("point": ch k worked back
 with graded stitches, skip 1, sl sts: bat-wing spikes) or feather tips ("feather": sc, hdc... rising to 2 tall in one
 st, sl st).
@@ -59,18 +63,19 @@ TURN_CH = {"sc": 1, "hdc": 2, "dc": 3, "tr": 4}
 KIND_EN = {"triangle": "triangle", "leaf": "pointed leaf", "hexagon": "hexagon", "circle": "circle",
            "half_circle": "half circle", "crescent": "crescent", "heart": "heart", "mask": "two-lobed mask",
            "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal",
-           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak",
+           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak", "square": "square",
            "bat_wing": "bat wing: a fan of rows with pointed fingers and hollow arches"}
 KIND_RU = {"triangle": "треугольник", "leaf": "заострённый листик", "hexagon": "шестиугольник", "circle": "круг",
            "half_circle": "полукруг", "crescent": "полумесяц", "heart": "сердечко", "mask": "маска из двух долей",
            "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток",
-           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк",
+           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк", "square": "квадрат",
            "bat_wing": "крыло летучей мыши: веер рядов с острыми пальцами и вогнутыми арками"}
 KINDS = tuple(KIND_EN)
-EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask")
+EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask", "square")
 MOTIF_KEYS = {"kind", "width", "ends", "every", "stitch", "chain", "tall", "tip", "rounds", "rows", "edging", "sew",
               "point_up", "points", "length", "lobes", "stitches",
               "border", "fold", "cup", "layers", "fingers", "point"}
+SQUARE_ROW = 1.11            # a square of sc needs so many rows a stitch of its width (a round is 0.9 of a stitch high)
 ARCH_LADDER = ["sl", "sc", "hdc", "dc", "tr"]        # a bat wing's arches: tall at the fingers, low between them
 FOLD_RANGE = (0.4, 0.95)                             # a folded leaf's `fold` is kept within this
 LADDER = ["sc", "hdc", "dc", "tr"]
@@ -511,6 +516,26 @@ def gen_rows(m):
             end = [f"tog:sc:{off + 1}"] if off else []
             rows.append(row("row", end + ["sc"] * (n - 2 * (off + 1 if off else 0)) + end, pre=[("turn", (1,))]))
         return rows
+    if kind == "square" and m.get("rounds"):
+        for r_ in range(1, int(m["rounds"]) + 1):
+            # (a round starts in the middle of a side, so the corner stitch is always the middle one of the last 3)
+            rows.append(row("round", ["sc"] * 8, pre=[("mr", ())]) if r_ == 1 else
+                        row("round", (["sc"] * (r_ - 1) + ["inc:sc:3"] + ["sc"] * (r_ - 2)) * 4))
+        if m.get("edging"):
+            rows.append(_edging_rows(rows[-1]["n"], m["edging"], "round"))
+            rows[-1]["post"] = [("join", ())]
+        return rows
+    if kind == "square":
+        if m.get("edging"):
+            raise MotifError("square: an edging goes round a square worked in `rounds`")
+        W = int(m.get("width", 30)); st = m.get("stitch", "sc")
+        if W < 4 or st not in TURN_CH:
+            raise MotifError("square: width >= 4, stitch sc / hdc / dc / tr")
+        R = int(m["rows"]) if m.get("rows") else max(1, int(round(W * SQUARE_ROW / HT[st])))
+        for k in range(R):
+            pre = [("chain", (W + TURN_CH[st],)), ("hook", (TURN_CH[st] + 1,))] if k == 0 else [("turn", (TURN_CH[st],))]
+            rows.append(row("row", [st] * W, pre=pre))
+        return rows
     if kind == "leaf":
         N = int(m.get("chain", 9)); tall = m.get("tall", "dc"); tip = m.get("tip", "picot")
         if N < 4:
@@ -889,6 +914,12 @@ def layout(kind, m, rows, w, h):
             closed.append(False)
         half = widths[0] * w / 2
         return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * h / 2, 0.0)
+    if kind == "square" and not m.get("rounds"):
+        half, H = rows[0]["n"] * w / 2, HT[m.get("stitch", "sc")] * h
+        for k in range(len(rows) + 1):
+            curves.append(_Curve([0, 1], [[k * H, -half], [k * H, half]], False))
+            closed.append(False)
+        return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * H / 2, 0.0)
     if kind == "leaf":
         N = int(m.get("chain", 9)); r = rows[0]
         Lc = (N - 1) * w
@@ -1015,7 +1046,7 @@ def layout(kind, m, rows, w, h):
         inward = -mid / max(np.linalg.norm(mid), 1e-9)
         sew = {"base": (tuple(A0), tuple(B0), tuple(inward))}
         return curves, [False] * len(rows), sew, (0.0, 0.0)
-    if kind in ("circle", "hexagon", "mask", "half_circle", "star"):
+    if kind in ("circle", "hexagon", "square", "mask", "half_circle", "star"):
         half = kind == "half_circle"
         main = [r for r in rows if not r.get("edging") and not r.get("lobes")]
         curves.append(_Curve([0, 1], [[0, 0], [0, 0]], not half) if kind != "mask" else None)
@@ -1033,6 +1064,10 @@ def layout(kind, m, rows, w, h):
                 a0 = 0.0 if not m.get("point_up") else np.pi / 6
                 v = [[R * math.cos(a0 + k * np.pi / 3), R * math.sin(a0 + k * np.pi / 3)] for k in range(6)]
                 curves.append(_Curve(np.arange(6) / 6, v, True, linear=True))
+            elif kind == "square":                           # a round is as far out as half its side is long
+                R = i * (w + h) / 2
+                v = [[R, R], [-R, R], [-R, -R], [R, -R]]
+                curves.append(_Curve((np.arange(4) + 0.5 + 0.25 / i) / 4, v, True, linear=True))
             elif half:
                 R = n * w / np.pi
                 s = np.linspace(0, 1, 49)
@@ -1082,6 +1117,8 @@ def layout(kind, m, rows, w, h):
         ox, oy = curves[-1](np.linspace(0, 1, 200))
         k = int(np.argmin(ox))
         sew = {"base": ((ox[k], oy[k] - w), (ox[k], oy[k] + w), (1.0, 0.0))}
+        if kind == "square":                             # along its lower side
+            sew = {"base": ((-R, -R), (-R, R), (1.0, 0.0))}
         return curves, closed, sew, (0.0, 0.0)
     if kind == "crescent":
         N = int(m.get("chain", 12)); r = rows[0]
@@ -1469,6 +1506,9 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
         cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
     elif kind == "peak":
         cands.append({"kind": kind, "width": sum(op_cp(o)[1] for o in rows_ops[0]), "rows": n_rows})
+    elif kind == "square":
+        cands += [{"kind": kind, "rounds": n_rows - (1 if e else 0), **({"edging": e} if e else {})} for e in eds]
+        cands.append({"kind": kind, "width": len(rows_ops[0]), "stitch": rows_ops[0][0], "rows": n_rows})
     elif kind == "leaf":
         for tall in ("hdc", "dc", "tr", "sc"):
             for tip in ("picot", "none"):

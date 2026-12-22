@@ -431,6 +431,20 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
 - `name`: instance name (default the part id) for entries using the same part twice; a mirrored entry with a name
   makes `<name>` and `<name>_R` (`name_r` overrides the right one). Children use the entry name (or the part id) in
   `on`; a mirrored child of a mirrored parent goes on the matching side.
+- **A blanket the toy is built on** (a comforter): `drape: true` on the root entry of a flat motif lets it fall. It is
+  held only by its middle, `drop_mm` (default 40) over the table, where the head is sewn on; the rest comes down in
+  folds and its corners lie on the table (`cloth.py`: the cloth keeps its size, it does not stretch). It lies right
+  side up; `front: [1, 0, 1]` turns a corner to the front. Counts and rows are those of the flat
+  piece; the pattern says how to lay it out.
+  ```json
+  {"part": "blanket", "drape": true, "drop_mm": 34}
+  {"part": "head", "on": "blanket", "at": {"middle": true}, "dir": [0, 1, 0.05], "sink": 3, "sink_dir": "axis"}
+  {"part": "foot", "on": "blanket", "at": {"corner": "front_left", "in_mm": 6}, "dir": [0.3, 0.2, 1], "mirror": true}
+  ```
+- `at` on a flat motif may be said in words, and stays in words in the pattern: `{"middle": true}`; `{"corner": "front_left"}`
+  (`front_right`, `back_left`, `back_right`; `front`, `back`, `left`, `right` when a corner is turned to the front);
+  `{"edge": "front"}` = the middle of that side (any of the eight names on a round one). `in_mm` = how far from
+  there toward the middle, `out_mm` = how far from the middle toward there (paws beside a head). A mirrored pair is described by its left one.
 - Less common: `axis` / `pos` (root only: its axis and position), `dir_mode: "normal"` (dir = the parent's surface
   normal), `cup` (mm, edge discs: the rim comes forward), `front` (see `bend`).
 - The front reference of a piece is the toy's front, turning smoothly into "up" as the piece points forward or
@@ -521,6 +535,8 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "heart", "motif": {"kind": "heart", "rounds": 3}}                                  // + 3 sc rounds (2 incs per lobe, 3 sc in the point): ~2x
 {"id": "star", "motif": {"kind": "star", "points": 5, "length": 5}}                       // MR 10 sc; (ch 5, sc/hdc/dc back along it, skip 1, sl st) x5
 {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}                      // a cap's peak: turned sc rows, shorter at both ends
+{"id": "blanket", "motif": {"kind": "square", "rounds": 24}, "colours": [{"rounds": [22, 24], "colour": "pink"}]}  // from the middle out, 3 sc in each corner
+{"id": "blanket", "motif": {"kind": "square", "width": 40, "stitch": "hdc"}}             // a chain and turned rows, as many as make it square
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
 {"id": "pad", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2}}         // + sc rounds around the lobes: a bigger lobed disc
 {"id": "petal", "motif": {"kind": "petal", "chain": 6, "tall": "dc"}}                     // graded up one side, 6 dc fan at the tip, back down
@@ -534,8 +550,9 @@ heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the no
 lobed `lobes` (3..6), `tall` (hdc/dc/tr; the posts are ch 2/3/4), `stitches` (tall stitches per lobe, 3..9),
 `rounds` (sc rounds: sc in the chain spaces, sc/inc over the lobe, the sl st skipped; then a dec after each dent and 3
 incs per lobe — the lobes soften as it grows); petal `chain` (>= 4), `tall` (sc/hdc/dc/tr; fan of 3/4/6/7 in the
-last chain: a rounded tip, not a point);
-`edging` (circle, hexagon, half_circle, mask): `{"kind": "shell", "k": 5, "every": 4, "st": "dc"}` (skip, k st in one
+last chain: a rounded tip, not a point); square `rounds` (round r has 8r sc; its last rounds are the border: colour
+zones) or `width` with `stitch` (sc/hdc/dc/tr) and `rows` (default: square);
+`edging` (circle, hexagon, half_circle, mask, a square in rounds): `{"kind": "shell", "k": 5, "every": 4, "st": "dc"}` (skip, k st in one
 st, skip, sl st per `every` stitches: scallops) or `{"kind": "picot", "every": 3}` or `{"kind": "point", "every": 4,
 "length": 5, "st": "dc"}` (per `every` stitches one chain point worked back with graded stitches, skip 1, the rest sl
 st: bat-wing spikes) or `{"kind": "feather", "every": 5, "st": "tr"}` (sc, hdc, ... rising to 2 `st` in one st, sl

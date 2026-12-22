@@ -1386,6 +1386,25 @@ def parse_pos(s):
     return out
 
 
+_SPOT = re.compile(r": (?:in the middle of the [\w ]+|at the (?P<corner>[a-z ]+?) corner of the [\w ]+|"
+                   r"at the middle of the (?P<edge>[a-z ]+?) edge of the [\w ]+|"
+                  r"(?P<out>[\d.]+) mm from the middle of the [\w ]+? toward its (?P<to>[a-z ]+?) (?P<what>corner|edge))"
+                  r"(?:, (?P<in>[\d.]+) mm in from the edge)?")
+
+
+def parse_spot(s):
+    """A place on a blanket in words -> the entry's `at` (None when the place is given by round and stitch)."""
+    m = _SPOT.search(s)
+    if not m:
+        return None
+    if m.group("out"):
+        return {m.group("what"): m.group("to").replace(" ", "_"), "out_mm": float(m.group("out"))}
+    out = {k: m.group(k).replace(" ", "_") for k in ("corner", "edge") if m.group(k)} or {"middle": True}
+    if m.group("in"):
+        out["in_mm"] = float(m.group("in"))
+    return out
+
+
 def az_of(pos, ref, plus, n):
     """Inverse of pattern_text.position: (line, k st, side) on a piece whose az 0 is `ref` and +az is `plus`."""
     if pos.get("line") is None:
@@ -1440,7 +1459,8 @@ _EXACT_NUM = [(r"pressed in ([-\d.]+) mm", "sink"), (r"seam blends over ([\d.]+)
               (r"curls ([-\d.]+)°", "curl_deg"), (r"cord ([\d.]+) mm thick", "thickness_mm"),
               (r"links ([\d.]+) mm", "link_mm"), (r"^turned ([-\d.]+)°$", "roll"),
               (r"ring moved ([-\d.]+) mm along the piece", "shift"),
-              (r"^droops ([-\d.]+)$", "droop"), (r"^sides curl ([-\d.]+)$", "curl")]
+              (r"^droops ([-\d.]+)$", "droop"), (r"^sides curl ([-\d.]+)$", "curl"),
+              (r"^held ([\d.]+) mm over the table$", "drop_mm")]
 
 
 def parse_exact(rest):
@@ -1672,6 +1692,7 @@ def parse_our_assembly(lines, by_name, parts):
             st["on_part"] = _lookup(mo_.group(1), by_name)
         cm = re.search(r"Centre: (.+?)(?:\.\s|\s\(the one|$)", rest)
         st["pos"] = parse_pos(cm.group(1)) if cm else parse_pos(rest)
+        st["spot"] = parse_spot(rest)
         st["dir"], st["dir_exact"] = parse_dir(rest)
         st["exact"] = parse_exact(rest)
         mra = re.search(r"<!-- rim arc ([-\d.]+) ([-\d.]+) -->", rest)
@@ -2113,6 +2134,8 @@ def _our_assembly(spec, doc, by_name, log):
                 e["pos"] = ex["pos"]
             if "front" in ex:
                 e["front"] = ex["front"]
+            if "drop_mm" in ex:
+                e.update(drape=True, drop_mm=ex["drop_mm"])
             entries.append(e)
             toy = None
             continue
@@ -2153,10 +2176,12 @@ def _our_assembly(spec, doc, by_name, log):
             _apply_exact(e, ex, ("front", "sink", "sink_dir", "conform_span", "conform", "conform_parent"))
         else:
             pos = st["pos"]
-            if pos is None:
+            if pos is None and not st["spot"]:
                 log.append(f"assembly: no position for {pid} — skipped")
                 continue
-            if "pole" in pos:
+            if st["spot"]:
+                e["at"] = st["spot"]
+            elif "pole" in pos:
                 e["at"] = {"round": pos["pole"]}
             else:
                 ref, plus = _frame_words(parent)

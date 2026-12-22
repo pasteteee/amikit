@@ -296,6 +296,7 @@ SKIRT_LEG_VISIBLE = 0.40        # a skirt leaving less than this share of a stan
 SKIRT_HEM_FLOOR = 0.18          # ... or whose hem hangs lower than this share of the toy's height off the floor
 LAY_MAX_DEG = 50.0              # a laid tie end runs at most this far from straight down the surface
 LAY_LEVEL = 0.35                # a surface this close to level (|tangent part of gravity|) has no "down the surface"
+HOLD_MM = 11.0                  # a blanket's middle is held over a round of this radius (what is sewn on it there)
 HANG_LIFT_MM = 1.7              # a triangle hung from a neckband lies this far off the pieces under it
 HANG_EASE_MM = 9.0              # ... and comes down from the band's edge to that within this length
 HANG_TURN_MM = 3.0              # ... and this far above the table it starts to turn: a long tip lies in front of the toy
@@ -306,6 +307,11 @@ NECK_LOW_FRAC = 0.55            # ... its ring from this share of the piece's ro
 NECK_BRIDGE = 0.8               # a neckband's rounds stand this far out to the widest one (it bridges the crease)
 NECK_BRIDGE_OWN = 0.3           # ... a band lying on the piece's own shoulders under the head
 NECK_FIT_ST = 2                 # a neckband's ring is refitted when it is off the neck's own round by more stitches
+
+
+SPOT_KEYS = ("middle", "corner", "edge")        # `at` on a flat motif in words; which way (to the front, to the left):
+SPOTS = {"front_left": (1, 1), "front_right": (1, -1), "back_left": (-1, 1), "back_right": (-1, -1),
+         "front": (1, 0), "back": (-1, 0), "left": (0, 1), "right": (0, -1)}
 
 
 class Instance:
@@ -324,7 +330,8 @@ class Instance:
         self.app = None               # (parent, lift, pad): sewn flat onto the parent (applique)
         self.lp = {}                  # per-instance local_points options (bend direction / free end)
         self.pair_sign = None         # for the right copy of a pair: the left copy's az sign
-        self.along = None             # a flat piece sewn along a round of its parent (_Along)
+        self.along = None             # a flat piece bent along a round of its parent (_Along) or fallen (cloth.py)
+        self.lies = False             # a flat motif lying on the table, right side up
         self.dips = None              # a cup's wall lifted out of its parent (Toy._lift_dips), a grid as `push` is
 
     # frame -----------------------------------------------------------------------------------------------
@@ -385,12 +392,12 @@ class Instance:
                 x, y = self.p.flat_points(t, th)
             if getattr(self, "drape", None) is not None:
                 return self._draped(x, y, t, th, lift, pad)
-            X = self.origin + x[..., None] * self.R[:, 0] + y[..., None] * self.R[:, 1]
-            shp = X.shape
-            Xf = X.reshape(-1, 3)
-            for _ in range(2):
-                sd, Q, NQ = parent.signed_distance(Xf)
-                Xf = Xf - sd[:, None] * NQ
+            shp = x.shape + (3,)
+            if self.along is None:
+                Xf = (self.origin + x[..., None] * self.R[:, 0] + y[..., None] * self.R[:, 1]).reshape(-1, 3)
+                for _ in range(2):
+                    sd, Q, NQ = parent.signed_distance(Xf)
+                    Xf = Xf - sd[:, None] * NQ
             lift_v = lift
             if pad:
                 # a padded applique (a stuffed thigh, a puffy cheek): a dome over the parent
@@ -399,6 +406,8 @@ class Instance:
                 else:
                     sn = np.clip(self.p._arc(np.clip(t, 0, self.p.M)) / max(float(self.p._arc(self.p.M)), 1e-6), 0, 1)
                 lift_v = lift + pad * (1 - sn.reshape(-1) ** 2) ** 0.6
+            if self.along is not None:                       # (sewn on a blanket: it has fallen with it)
+                return self.to_world(np.stack([x, y, np.broadcast_to(np.reshape(lift_v, x.shape if pad else ()), x.shape)], -1))
             Xf = Xf + NQ * np.reshape(lift_v, (-1, 1))
             return Xf.reshape(shp)
         if getattr(self.p, "sculpt", None):
@@ -550,7 +559,7 @@ class Instance:
         Pt = self.base(tt + eps_t, th) - self.base(tt - eps_t, th)
         Pa = self.base(tt, th + eps_a) - self.base(tt, th - eps_a)
         n = np.cross(Pa, Pt)
-        if self.app is not None:
+        if self.app is not None or self.lies:
             n = -n                     # a flat piece's start faces away from the parent: flip to outward
         return _norm(n)
 
@@ -848,7 +857,7 @@ class Toy:
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
-                  "drape_over", "thick",
+                  "drape_over", "thick", "drop_mm",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
                   "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
                   "under", "droop", "curl"},
@@ -979,6 +988,8 @@ class Toy:
                           f"{max(ta, tb):.0f} vs {min(ta, tb):.0f} deg; a pair is sewn symmetrically)")
 
     def _place(self, e):
+        if "on" in e and any((e.get("at") or {}).get(k) for k in SPOT_KEYS):
+            e["at"] = self._spot_at(e)
         if e["part"] in self.flats:
             self.entries.append(e)
             self._place_flat(e)
@@ -995,6 +1006,8 @@ class Toy:
         if "on" not in e:
             inst.set_frame(e.get("axis", [0, 1, 0]), e.get("front"))
             inst.origin = np.array(e.get("pos", [0, 0, 0]), float)
+            if e.get("drape"):
+                self._let_fall(inst, e)
             inst.placed = True
             self.inst[inst.name] = inst
             return
@@ -1030,7 +1043,10 @@ class Toy:
         if e.get("applique"):
             # a flat piece sewn on all round: lies on the parent's surface, centred at the point
             ref = e.get("front")
-            if ref is None:
+            if parent.lies:
+                nP = WORLD_Y                      # (sewn on while the blanket lies flat, upright for who sits before it)
+                ref = -WORLD_Z if ref is None else ref
+            elif ref is None:
                 ref = WORLD_Z if abs(float(nP @ WORLD_Y)) > 0.85 else WORLD_Y
             if e.get("along") == "parent" and at.get("round") not in ("end", "start"):
                 # its long axis (the chain of an oval piece) runs along the parent's rounds-direction: an inner ear
@@ -1070,6 +1086,13 @@ class Toy:
             if off:
                 P = P + float(off[0]) * inst.R[:, 1] * (1.0 if not inst.mirror else -1.0) + float(off[1]) * inst.R[:, 0]
             inst.origin = P
+            if parent.lies and parent.along is not None and not e.get("drape"):
+                from . import cloth
+                r_ = parent.t_of_round(at.get("round", "end"))
+                spot = parent.p.local_points(np.array([r_]), np.array([parent.theta(at.get("az", 0.0))]))[0]
+                shift = inst.R[:, 1] * float(off[0]) * (-1 if inst.mirror else 1) + inst.R[:, 0] * float(off[1]) if off else 0 * P
+                inst.along = cloth.Sewn(parent.along, spot + shift @ parent.R, parent.R.T @ inst.R)
+                inst.origin = inst.along(np.zeros(3))
             inset = float(e.get("inset", 0.0))
             inst.inset = inset                       # sewn in flush: the parent's fabric under it gives way
             inst.app = (parent, float(e.get("lift", 0.6)) - inset, float(e.get("pad", 0.0)))
@@ -2168,6 +2191,64 @@ class Toy:
         inst.invalidate()
         inst.placed = True
         self.inst[inst.name] = inst
+
+    def _let_fall(self, inst, e):
+        """`drape: true` on the piece a toy is built on: a flat motif held only by its middle, `drop_mm` over the table
+        (a comforter's blanket under the head sewn on it). The rest of it falls in folds (cloth.py). It lies right side
+        up; `front` turns it: [1, 0, 1] puts a corner of a square to the front."""
+        from . import cloth
+        p = inst.p
+        if getattr(p, "motif", None) is None or abs(inst.R[1, 2]) < 0.99:
+            self.flags.append(f"{e['name']}: only a flat motif lying on the table falls in folds (`drape`): it is left as it is")
+            return
+        inst.set_frame(WORLD_Y, e.get("front"))
+        inst.lies, inst.edge_face = True, WORLD_Y
+        rim = p.outline_local()[:, :2]
+        lo, hi = rim.min(0), rim.max(0)
+        if min(hi - lo) < 4 * cloth.GRID_MM:
+            self.flags.append(f"{e['name']}: too small to fall in folds (`drape`): it stays flat")
+            return
+        centre = (lo + hi) / 2
+        drop = max(float(e.get("drop_mm", cloth.DROP_MM)), 0.5 * float(p.thick))
+        hold = min(HOLD_MM, 0.2 * float(min(hi - lo)))
+        xg, yg, Q = cloth.fall(rim - centre, drop, hold, float(p.thick), seed=zlib.crc32(inst.name.encode()))
+        inst.along = cloth.Cloth(xg, yg, Q @ inst.R.T + inst.origin, centre)
+        inst.invalidate()
+
+    def _spot_at(self, e):
+        """A place on a flat motif named by where it lies: `at: {"middle": true}`, `at: {"corner": "front_left"}` or
+        `at: {"edge": "front"}` (the middle of that side), `in_mm` from there toward the middle of the motif or `out_mm`
+        from its middle toward there. -> round and az."""
+        try:
+            parent = self.inst[self._side(e["on"], None)]
+        except KeyError as ex:
+            raise KeyError(f"{e['name']}: {ex}") from ex
+        p, at = parent.p, e["at"]
+        if getattr(p, "motif", None) is None:
+            raise ValueError(f"{e['name']}: {parent.name} is not a flat motif: give the round and az on it, not {at}")
+        rim = p.outline_local()[:, :2]
+        spot = (rim.min(0) + rim.max(0)) / 2
+        way = at.get("corner") or at.get("edge")
+        if way:
+            f, left = SPOTS.get(way, (0, 0))
+            if not (f or left) or abs(parent.R[1, 2]) < 0.7:
+                raise ValueError(f"{e['name']}: {way!r} is no place on {parent.name}: a piece that lies on the table has "
+                                 f"{', '.join(SPOTS)}")
+            if e.get("mirror") or e.get("_mirror"):              # (the first of a pair is the toy's left one)
+                left = abs(left) * (-1 if e.get("_mirror") else 1)
+            out = (f * WORLD_Z + left * WORLD_X) @ parent.R[:, :2]
+            far = (rim - spot) @ _norm(out)
+            tip = rim[far >= far.max() - 0.35 * p.w]
+            if at.get("corner") and np.ptp(tip, axis=0).max() > 4 * p.w:
+                raise ValueError(f"{e['name']}: {parent.name} has a side there, not a corner ({way!r}): say `edge`")
+            tip = (tip.min(0) + tip.max(0)) / 2
+            spot = spot + _norm(tip - spot) * float(at["out_mm"]) if at.get("out_mm") else \
+                tip + _norm(spot - tip) * float(at.get("in_mm", 0.0))
+        e["_spot"] = {k: at[k] for k in (*SPOT_KEYS, "in_mm", "out_mm") if at.get(k)}
+        T, TH = np.meshgrid(np.arange(p.N) + 0.5, (np.arange(720) + 0.5) * np.pi / 360, indexing="ij")
+        L = p.local_points(T, TH)[..., :2]
+        i, j = np.unravel_index(int(np.argmin(np.linalg.norm(L - spot, axis=-1))), T.shape)
+        return {"round": float(i + 1), "az": round(float(parent.az_of_theta(TH[i, j])), 2)}
 
     BRIM_WORDS = ("brim", "visor", "peak", "kokoshnik")
 

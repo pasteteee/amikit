@@ -42,7 +42,9 @@ CASES = [{"kind": "triangle", "width": 9}, {"kind": "triangle", "width": 16, "ro
          {"kind": "folded_leaf", "chain": 9, "tall": "hdc", "border": 2, "fold": 0.6},
          {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"},
          {"kind": "bat_wing", "rows": 5, "fingers": 4, "stitch": "hdc"},
-         {"kind": "peak", "width": 20, "rows": 5}, {"kind": "peak", "width": 9, "rows": 3}]
+         {"kind": "peak", "width": 20, "rows": 5}, {"kind": "peak", "width": 9, "rows": 3},
+         {"kind": "square", "rounds": 6}, {"kind": "square", "rounds": 5, "edging": {"kind": "shell", "k": 5, "every": 4}},
+         {"kind": "square", "width": 12}, {"kind": "square", "width": 10, "stitch": "hdc", "rows": 5}]
 
 
 def _load():
