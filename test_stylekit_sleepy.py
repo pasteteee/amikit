@@ -19,3 +19,13 @@ def test_fox_bushy_tail_stays_wrapped():
 
 def test_fox_gets_no_octopus():
     assert starter.resolve_species("fox", "reversible") == (None, False)
+
+
+def test_sprawl_has_four_stretched_legs_and_no_tucked_paws():
+    for sp in stylekit.species("sprawl"):
+        s = stylekit.build("sprawl", sp)
+        ids = [p["id"] for p in s["parts"]]
+        assert "paw" not in ids and "front_leg" in ids and "hind_leg" in ids
+        legs = [a for a in s["assembly"] if a["part"].endswith("_leg")]
+        assert all(a["mirror"] for a in legs)
+        assert {a["part"]: a["dir"][2] > 0 for a in legs} == {"front_leg": True, "hind_leg": False}
