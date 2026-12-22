@@ -1,0 +1,31 @@
+{
+ "about": "Real-crochet limits read by amikit/craft.py. Levels follow what real patterns ask of the maker (style library 2026-12-22: the most popular toys use 2-4 yarns; realism comes from colour changes in rounds, not from many sewn pieces).",
+ "levels": {
+  "1": {"name": "beginner",     "sewn_max": 3,  "yarns_max": 3, "changes_max": 8,  "tiny_max": 0},
+  "2": {"name": "easy",         "sewn_max": 7,  "yarns_max": 4, "changes_max": 16, "tiny_max": 2},
+  "3": {"name": "intermediate", "sewn_max": 12, "yarns_max": 5, "changes_max": 40, "tiny_max": 6},
+  "4": {"name": "advanced",     "sewn_max": 999, "yarns_max": 99, "changes_max": 9999, "tiny_max": 99}
+ },
+ "tiny_stitches": 4,
+ "same_yarn_delta_e": 12,
+ "accessory_max": 1,
+ "hardware_words": ["key_ring", "keyring", "ring_metal", "wire", "clasp", "bell", "rattle_insert", "chain_metal"],
+ "accessory_words": ["bow", "scarf", "hat", "beanie", "crown", "heart", "flower", "bandana", "collar", "bag", "prop", "lollipop", "dress", "skirt", "overall", "pot", "cup", "sack", "mushroom", "leaf", "pumpkin", "loop"],
+ "species": {
+  "bee":     {"core_max": 3, "palette": ["yellow", "black or brown", "white (wings)"]},
+  "fox":     {"core_max": 3, "palette": ["orange", "white or cream", "dark brown or black"]},
+  "cat":     {"core_max": 3, "palette": ["main", "white", "one marking colour"]},
+  "bunny":   {"core_max": 2, "palette": ["main", "pink or white (inner ear, tail)"]},
+  "bear":    {"core_max": 2, "palette": ["brown", "tan (muzzle)"]},
+  "dog":     {"core_max": 3, "palette": ["main", "white or tan", "dark (ears, spots)"]},
+  "frog":    {"core_max": 2, "palette": ["green", "light green or white (belly)"]},
+  "octopus": {"core_max": 1, "palette": ["main"]},
+  "turtle":  {"core_max": 3, "palette": ["green", "brown (shell)", "light (shell rim or belly)"]},
+  "cow":     {"core_max": 3, "palette": ["white", "black or brown (spots)", "pink (muzzle)"]},
+  "axolotl": {"core_max": 2, "palette": ["pink", "dark pink (gills)"]},
+  "penguin": {"core_max": 3, "palette": ["black or grey", "white", "orange or yellow"]},
+  "dragon":  {"core_max": 3, "palette": ["main", "belly", "wings or spikes"]},
+  "duck":    {"core_max": 2, "palette": ["yellow or white", "orange"]},
+  "pig":     {"core_max": 2, "palette": ["pink", "dark pink (snout)"]}
+ }
+}
