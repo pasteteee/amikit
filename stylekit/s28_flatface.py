@@ -11,12 +11,14 @@ from .base import Style, register
 
 FRONT = ["mr 6", "inc 6 to 42", "even 3", "blo 42", "dec 6 to 6"]      # the back starts at the blo round: flat
 EDGE = 8.0                                                            # the round the ears are sewn to
-KINDS = ("magnet", "brooch", "charm", "hanger")
+KINDS = ("magnet", "brooch", "charm", "hanger", "bookmark")
 BACK = {"magnet": ("Glue or sew a 20 mm magnet into the middle of the flat back.", "магнит 20 мм на плоскую спинку"),
         "brooch": ("Sew a 30 mm pin back across the upper third of the flat back.", "булавка-основа 30 мм на спинку"),
         "charm": ("A yarn loop on the crown holds the key ring.", "петелька сверху держит кольцо"),
         "hanger": ("A long crocheted cord through the loop hangs it on a car mirror or a bag.",
-                   "длинный шнурок для зеркала в машине или сумки")}
+                   "длинный шнурок для зеркала в машине или сумки"),
+        "bookmark": ("The flat unstuffed body lies between the pages; the head and the feet peek out of the book.",
+                     "плоское тельце лежит между страницами")}
 
 
 @register
@@ -78,6 +80,19 @@ class FlatFace(Style):
             F.append({**eye, "on": "bump", "at": {"round": 1.8, "az": 0}, "size_mm": 7})
         F.append({"type": "blush", "on": "body", "at": {"round": 5.6, "az": 116}, "size_mm": 8, "colour": "blush",
                   "mirror": True, "strength": 0.6})
+        if back == "bookmark":
+            P += [{"id": "strip", "name_en": "flat body", "name_ru": "плоское тельце", "colour": "main",
+                   "rounds": ["mr 6", "12", "18", "even 25"], "end": "open", "stuff": "none", "flatten": 0.85},
+                  {"id": "foot", "name_en": "foot", "name_ru": "лапка",
+                   "colour": "dark" if sp.id in ("fox", "panda") else "main",
+                   "rounds": ["mr 6", "10", "even 3", "8"], "end": "open", "stuff": "light"},
+                  {"id": "hand", "name_en": "paw", "name_ru": "ручка",
+                   "colour": "dark" if sp.id in ("fox", "panda") else "main",
+                   "rounds": ["mr 6", "8", "even 5"], "end": "open", "stuff": "none", "flatten": 0.6}]
+            A += [{"part": "strip", "on": "body", "at": {"round": EDGE + 1, "az": 180}, "dir": [0, -1, 0], "sink": 6},
+                  {"part": "foot", "on": "strip", "at": {"round": 2.2, "az": 90}, "dir": [0.35, -1, 0.15], "mirror": True},
+                  {"part": "hand", "on": "strip", "at": {"round": 25, "az": 90}, "dir": [0.75, -1, 0.1],
+                   "mirror": True}]
         if back in ("charm", "hanger"):
             if back == "charm":
                 spec["colours"].setdefault("metal", "#c9ccd3")

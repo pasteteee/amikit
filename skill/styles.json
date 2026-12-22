@@ -416,10 +416,10 @@
     "puppet": {
       "priority": 20, "name": "Finger puppet", "name_ru": "Пальчиковая", "refs": "20-puppet",
       "size_cm": [6, 7, 9], "yarn": "DK", "level": 1, "hours": "1",
-      "plan": "an OPEN unstuffed tube that fits a finger (18-20 st, 2 cm wide) with the face near the top, closed rounded top; ears, snout and arms sewn on",
+      "plan": "one OPEN unstuffed tube: a round 24-st head that narrows to an 18-st body for the finger, the lower part worked as a bright jumper; ears, snout and arms sewn on",
       "proportions": {"tube_width_cm": 2.0, "head_share": 0.4, "width_to_height": "0.3-0.4"},
       "pieces": {
-        "tube": ["mr 6", "12", "18", "even 18"],
+        "tube": ["mr 6", "12", "18", "24", "even 5", "18", "even 7"],
         "ear": ["mr 4", "6", "8"],
         "snout": ["mr 6", "12", "even 1"]
       },
@@ -648,7 +648,7 @@
       "colours": "2-4 colours",
       "details": ["the cap, the frill or the shell is the only sewn-on idea"],
       "avoid": ["a second accessory", "small eyes"],
-      "concept_look": "a small kawaii amigurumi mushroom, jellyfish, snail or pair of dumplings in a steamer with a big smile and rosy cheeks",
+      "concept_look": "a small kawaii amigurumi mushroom, jellyfish, snail, tooth with a pocket, potted cactus or pair of dumplings in a steamer with a big smile and rosy cheeks",
       "catalog_examples": [],
       "lab_examples": []
     },

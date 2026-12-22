@@ -156,6 +156,19 @@ class ToyInAHouse(unittest.TestCase):
         self.assertEqual(toy.flags, [])
 
 
+class FingerPuppets(unittest.TestCase):
+    def test_round_head_arms_and_an_open_finger_tube(self):
+        from amikit.toy import Toy
+        for sp in stylekit.species("puppet"):
+            with self.subTest(sp=sp):
+                toy = Toy(craft.simplify(stylekit.build("puppet", sp), sp)[0])
+                self.assertTrue(toy.build(ku=3, kv=2))
+                self.assertEqual(toy.flags, [])
+                parts = {p["id"]: p for p in toy.spec["parts"]}
+                self.assertIn("arm", parts)
+                self.assertEqual((parts["tube"]["end"], parts["tube"]["stuff"]), ("open", "none"))
+
+
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy
@@ -168,5 +181,6 @@ class FlatFaceStyle(unittest.TestCase):
         for back in KINDS:
             ids = {p["id"] for p in stylekit.build("flatface", "cat", back=back)["parts"]}
             self.assertEqual("loop" in ids, back in ("charm", "hanger"))
+            self.assertEqual("strip" in ids, back == "bookmark")
         with self.assertRaises(ValueError):
             stylekit.build("flatface", "cat", back="glue")

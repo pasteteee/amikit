@@ -15,11 +15,14 @@ PALETTES = {
     "mushroom": dict(main="#fbf1e2", cap="#d9483b", light="#fffaf2", dark="#4a332a", blush="#ff9eb5"),
     "jellyfish": dict(main="#b9a7e6", frill="#f3b6d2", light="#fdf6ff", dark="#3d3158", blush="#ff9eb5"),
     "snail": dict(main="#f4dcb8", shell="#e58fa6", swirl="#fbeee0", dark="#4a332a", blush="#ff9eb5"),
+    "tooth": dict(main="#fdfaf3", pocket="#f6b3c4", bow="#f6b3c4", dark="#4a332a", blush="#ff9eb5"),
+    "cactus": dict(main="#8cc48a", pot="#f1c9a5", bloom="#f59ab5", dark="#4a332a", blush="#ff9eb5"),
     "dumplings": dict(main="#d9b079", band="#b98a52", bun1="#fdf8ef", bun2="#f9cfd6",
                       dark="#4a332a", blush="#ff9eb5"),
 }
 NAMES = {"mushroom": ("Mushroom friend", "Грибочек"), "jellyfish": ("Jellyfish friend", "Медуза"),
-         "snail": ("Snail friend", "Улитка"), "dumplings": ("Dumplings in a steamer", "Пельмешки в пароварке")}
+         "snail": ("Snail friend", "Улитка"), "dumplings": ("Dumplings in a steamer", "Пельмешки в пароварке"),
+         "tooth": ("Tooth fairy pillow", "Подушечка для зубика"), "cactus": ("Cactus in a pot", "Кактус в горшочке")}
 
 
 def _sin(deg):
@@ -51,7 +54,7 @@ def _face(on, r, az, eye, *, up=-1, smile=8.0, blush_az=18):
 class Friends(Style):
     id = "friends"
     number = 27
-    species = ("mushroom", "jellyfish", "snail", "dumplings")
+    species = ("mushroom", "jellyfish", "snail", "dumplings", "tooth", "cactus")
     charm = None                       # these faces are already drawn with their smile
 
     def build(self, species: str, palette: str | None = None, colours: dict | None = None, **opts) -> dict:
@@ -160,3 +163,33 @@ class Friends(Style):
                 s["face"].append({"type": "stitch", "on": pid, "colour": f"bun{i}", "thickness_mm": 2.0,
                                   "id": f"pleat{i}_{k}", "points": [[B - 1.5, a if a <= 180 else a - 360],
                                                                     [B - 4.2, (a if a <= 180 else a - 360) + 10]]})
+
+    def _tooth(self, s):
+        s["notes"] = (s.get("notes") or "") + ". Sew the pocket on by its sides and bottom only: the top stays open."
+        # a plump tooth on two roots with a pocket under the smile for the milk tooth and the coin
+        body = ["mr 6", "inc 6 to 42", "48", "even 10", "42", "36", "dec 6 to 6"]
+        B = _n(body)
+        self._add(s, "body", "tooth", "зубик", body, "main", {"axis": [0, 1, 0]}, stuff="firm", flatten=0.2)
+        self._add(s, "root", "root", "корешок", ["mr 6", "12", "15", "18", "even 1", "21", "even 2"], "main",
+                  {"on": "body", "at": {"round": 4.6, "az": 90}, "dir": [0.1, -1, 0], "mirror": True},
+                  end="open", stuff="firm")
+        self._add(s, "pocket", "pocket", "кармашек", ["ch 8", "18", "24"], "pocket",
+                  {"on": "body", "at": {"round": 9.6, "az": 0}, "applique": True}, end="open", stuff="none")
+        self._add(s, "bow", "bow", "бантик", ["mr 6", "9", "even 2", "6"], "bow",
+                  {"on": "body", "at": {"round": 22, "az": 62}, "dir": [0.75, 0.75, 0.5]},
+                  end="open", stuff="light", flatten=0.6)
+        s["face"] += _face("body", B - 8.6, 31, 8.5, up=1)
+
+    def _cactus(self, s):
+        s["craft"] = {"accessory_max": 2}
+        # the smile is on the pot; the cactus is a ribbed ball with an arm and a flower
+        pot = ["mr 6", "inc 6 to 36", "blo 36", "39", "even 3", "42", "even 3", "blo 36", "dec 6 to 12"]
+        self._add(s, "pot", "pot", "горшочек", pot, "pot", {"axis": [0, 1, 0]}, end="open", stuff="firm")
+        self._add(s, "body", "cactus", "кактус", ["mr 6", "inc 6 to 36", "even 9", "30", "even 1"], "main",
+                  {"on": "pot", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 5, "sink_dir": "axis"}, end="open",
+                  stuff="firm")
+        self._add(s, "arm", "small cactus", "отросток", ["mr 6", "12", "15", "even 3", "12"], "main",
+                  {"on": "body", "at": {"round": 9, "az": 75}, "dir": [0.8, 0.75, 0.15]}, end="open", stuff="light")
+        self._add(s, "flower", "flower", "цветок", ["mr 6", "12", "even 2", "shells 5 every 2"], "bloom",
+                  {"on": "body", "at": {"round": "start"}, "attach": "start", "dir": [-0.2, 1, 0.2], "sink": 1}, end="open", stuff="none")
+        s["face"] += _face("pot", 11.5, 28, 7.5, up=1)

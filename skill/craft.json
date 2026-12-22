@@ -77,7 +77,7 @@
   "hood",
   "cup_",
   "blanket",
-  "shell_cup", "sock"
+  "shell_cup", "sock", "jumper", "pocket"
  ],
  "species": {
   "bee": {
