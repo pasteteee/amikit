@@ -41,7 +41,8 @@
   "clasp",
   "bell",
   "rattle_insert",
-  "chain_metal"
+  "chain_metal",
+  "joint_button"
  ],
  "accessory_words": [
   "bow",

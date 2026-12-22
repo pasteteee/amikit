@@ -38,3 +38,14 @@ def test_lovey_is_a_head_on_a_flat_blanket_without_safety_eyes():
         assert ids[0] == "blanket" and "head" in ids and "body" not in ids
         assert s["assembly"][0]["part"] == "blanket"
         assert not any(f["type"] == "safety_eye" for f in s["face"])
+
+
+def test_jointed_limbs_are_closed_with_a_button_each():
+    from amikit import craft
+    for sp in stylekit.species("jointed"):
+        s = stylekit.build("jointed", sp)
+        limbs = [p for p in s["parts"] if p["id"] in ("arm", "leg")]
+        assert limbs and all(p["end"] == "closed" for p in limbs)
+        buttons = [a for a in s["assembly"] if a["part"].endswith("_joint_button")]
+        assert len(buttons) == len(limbs) and all(a["mirror"] for a in buttons)
+        assert "button" not in {n for g in craft.check(s, sp)["yarn_groups"] for n in g}
