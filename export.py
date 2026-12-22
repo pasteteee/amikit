@@ -159,7 +159,9 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
         mesh.vertex_attributes["_LINEAR"] = colours[start:end]
         # Generic glTF viewers use the baked colour and normal. The studio can
         # reconstruct individual yarn plies from the actual stitch coordinates.
-        if kind == 0 and stitch_aspect is not None and all(k in part for k in ("AMP", "UV", "NB")):
+        # (a loose strand of yarn has no stitches: AMP < 0, toy.yarn_strand)
+        if kind == 0 and stitch_aspect is not None and all(k in part for k in ("AMP", "UV", "NB")) \
+                and np.max(part["AMP"], initial=0.0) > 0:
             span = slice(offset - n + start, offset - n + end)
             uv = part["UV"][start:end]
             yarn = np.column_stack((uv, part["AMP"][start:end], stitch_aspect[span]))
@@ -228,6 +230,42 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
     return path
 
 
+# `_YARN`, four floats a vertex: what the site's viewer needs to draw the yarn of a mesh that is no grid of crocheted
+# rounds (those it reads from the mesh itself). The last one says what the others are, plus half of the groove shading
+# in the colour there (a viewer that draws the strands itself takes it out again):
+#   YARN_ROWS    a crochet chain (a strap, a cord, an edging's braid): the stitch along the row, the row, and a
+#                stitch's width over its height;
+#   YARN_TURNED  the same, worked flat: every other row shows its other side;
+#   YARN_STRAND  a strand of yarn or floss: the phase of its plies (turns), the mm along it, 0.
+YARN_ROWS, YARN_TURNED, YARN_STRAND = 1.0, 2.0, 3.0
+
+
+def _groove_shade(part):
+    """How light the yarn is at each vertex: grooves between stitches and between plies are darker."""
+    return 0.72 + 0.28 * np.clip(part["H"], 0, 1) if part["mat"] == 0 else np.ones(len(part["V"]))
+
+
+def yarn_coords(part):
+    """The `_YARN` attribute of a part, or None: a crocheted piece, felt, an eye, a brushed fibre."""
+    uv, amp = part.get("UV"), part.get("AMP")
+    if uv is None or part.get("chenille") or part.get("CHART") is not None or part.get("FIBRES") is not None:
+        return None
+    uv = np.asarray(uv, float)
+    if part["mat"] == 2 or (part["mat"] == 0 and amp is not None and np.min(amp) < 0):
+        from .render import THREAD
+        from .toy import YARN_TURN
+        plies, turn = (THREAD["PLIES"], THREAD["TURN"]) if part["mat"] == 2 else (3.0, YARN_TURN / -np.asarray(amp))
+        phase = (plies * uv[:, 1] + turn * uv[:, 0]) / (2 * np.pi)
+        kind, coords = YARN_STRAND, [phase, uv[:, 0], np.zeros(len(uv))]
+    elif part["mat"] == 0 and amp is not None and np.max(amp) > 0:
+        from .render import stitch_aspect
+        kind = YARN_TURNED if part.get("TURNED") else YARN_ROWS
+        coords = [uv, stitch_aspect(part["V"], uv, part["F"], np.asarray(amp) > 0)]
+    else:
+        return None
+    return np.column_stack(coords + [kind + 0.5 * _groove_shade(part)]).astype("<f4")
+
+
 def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, stitch_aspect=None,
            site_srgb=False):
     """With high_quality export linear colours and explicit dielectric glTF materials.
@@ -251,9 +289,7 @@ def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, s
         used[name] = True
         V, F, C = p["V"], p["F"], p["C"].copy()
         n = len(V)
-        shade = np.ones(n)
-        if p["mat"] == 0:
-            shade *= 0.72 + 0.28 * np.clip(p["H"], 0, 1)        # grooves between stitches
+        shade = _groove_shade(p)
         if ao is not None:
             shade *= 0.35 + 0.65 * ao[off:off + n]
         off += n
@@ -263,6 +299,9 @@ def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, s
         m.visual = trimesh.visual.ColorVisuals(m, vertex_colors=rgba)
         m.metadata["name"] = name
         m.metadata["material"] = int(p["mat"])
+        coords = yarn_coords(p)
+        if coords is not None:
+            m.vertex_attributes["_YARN"] = coords
         scene.add_geometry(m, node_name=name, geom_name=name)
     scene.export(path)
     return path

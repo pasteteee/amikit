@@ -1,0 +1,359 @@
+"""The finished toy as it sits on the table (Toy.settled).
+
+build() places exact pieces: every body is a true surface of revolution, the left half mirrors the right one and a round
+base touches the floor in a single point. That is right for the counts and for every check, but it looks turned on a
+lathe, like a robot standing to attention. A crocheted toy is a bag of fibrefill sewn by hand:
+
+    limbs     a free arm hangs in a soft curve and a leg turns out a little, never both sides alike
+    stuffing  the filling is a little uneven, so outlines are not perfect and rounds are not dead level
+    weight    the filling sinks: a pear belly over a narrow neck, and a base that lies flat on the floor
+    pose      the head leans and looks a little to one side, the body leaning the other way
+
+settle() moves the built meshes that way. It moves space, not pieces: neighbouring points always go to neighbouring
+points, so what touched still touches (clothes, stitched faces, held things) and nothing new runs into anything. The
+counts, the written pattern and everything measured on the toy stay those of build(); only pictures and GLBs settle.
+The same toy (by its name) always settles the same way.
+"""
+from __future__ import annotations
+
+import zlib
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from .toy import MAT, WORLD_X, WORLD_Y, WORLD_Z, _norm, _smooth01
+
+# stuffing: (wavelength, RMS shift) of the slow and the quick unevenness, in widths of the toy, and how many waves of each
+LUMPS = ((1.10, 0.0150, 5), (0.50, 0.0038, 9))
+LUMP_MIN_MM = 18.0              # no wave shorter than this: lumps of filling, not dents between two stitches
+LEVEL_SHARE = 0.22              # nothing is lifted off the floor or pushed into it below this share of the height
+
+# weight: the belly swells by this share low down and narrows under the neck
+BELLY, NECK = 0.045, 0.030
+SINK = 0.17                     # a round base sinks by this share of its radius (a flat one hardly at all)
+SINK_MOST = 0.08                # ... never by more than this share of its height: a lying body is no pancake
+BASE_SWELL = 0.05               # ... and swells as much just above the floor
+FLOOR_MM = 1.5                  # a piece this close to the floor stands on it
+CLOTH = 0.45                    # an unstuffed piece lower than this share of its radius is flat (a basket is not)
+
+# pose, degrees (low, high)
+TILT, TURN, NOD, LEAN = (2.6, 4.2), (3.0, 5.5), (-1.0, 1.5), (0.7, 1.3)
+
+# limbs: bend at the tip, degrees; how long (in widths) a limb must be to bend, and how clear of everything else (mm)
+ARM_BEND, LEG_BEND, UNLIKE = 16.0, 8.0, (0.7, 1.3)
+LIMB_WIDTHS = 1.25
+LIMB_CLEAR_MM = 1.6
+
+
+def settle(toy, parts):
+    """The meshes of toy.build() as the toy sits on the table: new mesh dicts, `parts` are left as they were."""
+    solid = [m for m in parts if _stuffed(m)]
+    if not solid:
+        return [dict(m) for m in parts]
+    rng = np.random.default_rng(zlib.crc32(str(toy.spec.get("name", "")).encode()))
+    meshes = {m["name"]: m for m in solid}
+    kin = _Kin(toy)
+    body, head = _body_and_head(kin, meshes)
+    main = [m for m in (body, head) if m is not None] \
+        or [max(solid, key=lambda m: float(np.prod(np.ptp(m["V"], axis=0))))]
+    height = max(float(m["V"][:, 1].max()) for m in solid)
+    width = max(float(np.ptp(m["V"][:, 0]) + np.ptp(m["V"][:, 2])) / 2 for m in main)
+
+    limbs = _limbs(kin, parts, solid, rng)
+    space = [_stuffing(width, height, rng)]
+    if body is not None:
+        space.append(_belly(body))
+    pose = _pose(body, head, height, rng) if body is not None and head is not None else None
+    weight = _weight(parts)
+
+    def move(P, name):
+        for owner, bend in limbs:
+            if kin.within(name, owner):
+                P = bend(P)
+        for f in space:
+            P = f(P)
+        if pose is not None:
+            P = pose(P, kin.within(name, head["name"]))
+        return weight(P)
+
+    out = [_moved(m, lambda P, name=kin.owner(m["name"]): move(P, name)) for m in parts]
+    low = min(float(m["V"][:, 1].min()) for m in out if _piece(m))
+    for m in out:
+        m["V"][:, 1] = m["V"][:, 1] - low if _piece(m) else np.maximum(m["V"][:, 1] - low, 0.0)
+    return out
+
+
+def _piece(m):
+    """A crocheted piece (stuffed, a garment, a flat strip), not a thread, a cord or a hard bead."""
+    return m.get("inst") is not None or bool(m.get("TURNED"))
+
+
+def _stuffed(m):
+    """A sewn-on piece with filling: it has a shape and weight of its own (not a garment, a patch or a thread)."""
+    inst = m.get("inst")
+    return inst is not None and inst.app is None and inst.p.stuff != "none"
+
+
+class _Kin:
+    """Which piece a mesh belongs to, and what that piece is sewn to."""
+
+    def __init__(self, toy):
+        self.on = {e["name"]: e.get("on") for e in toy.entries if e.get("name")}
+
+    @staticmethod
+    def owner(mesh_name):
+        """eye@head, fringe@ear_L~fluff ... -> the piece they are on; a piece is its own."""
+        return mesh_name.split("@")[-1].split("~")[0].split("#")[0]
+
+    def within(self, name, piece):
+        """name is `piece` or is sewn to it, directly or through other pieces."""
+        for _ in range(len(self.on) + 1):
+            if name == piece:
+                return True
+            name = self.on.get(name)
+            if name is None:
+                return False
+        return False
+
+
+def _body_and_head(kin, meshes):
+    """The toy's own body and head (not a baby's or a prop's); None for what it does not have as a piece."""
+    from .library import role_of_id
+
+    def pick(role):
+        ms = [m for n, m in meshes.items() if role_of_id(m["inst"].p.id) == role]
+        return max(ms, key=lambda m: float(np.prod(np.ptp(m["V"], axis=0))), default=None)
+
+    body, head = pick("body"), pick("head")
+    if body is not None and head is not None \
+            and not kin.within(head["name"], body["name"]) and not kin.within(body["name"], head["name"]):
+        head = None                 # a head that is not on that body: nothing to lean on
+    return body, head
+
+
+# ---- the field, one step at a time ----------------------------------------------------------------------------
+
+def _stuffing(width, height, rng):
+    waves = []
+    for length, shift, n in LUMPS:
+        for _ in range(n):
+            k = _norm(rng.normal(size=3)) * 2 * np.pi / (max(length * width, LUMP_MIN_MM) * rng.uniform(0.8, 1.25))
+            a = _norm(rng.normal(size=3)) * shift * width * np.sqrt(2.0 / n)
+            waves.append((k, a, rng.uniform(0, 2 * np.pi)))
+    K, A, ph = np.array([w[0] for w in waves]), np.array([w[1] for w in waves]), np.array([w[2] for w in waves])
+
+    def f(P):
+        D = np.sin(P @ K.T + ph) @ A
+        D[:, 1] *= _smooth01(P[:, 1] / (LEVEL_SHARE * height))      # what stands level on the floor stays level
+        return P + D
+    return f
+
+
+def _belly(body):
+    lo, hi = body["V"].min(0), body["V"].max(0)
+    c = (lo + hi) / 2
+
+    def f(P):
+        t = (P[:, 1] - lo[1]) / max(hi[1] - lo[1], 1.0)
+        s = 1.0 + BELLY * np.exp(-((t - 0.22) / 0.33) ** 2) - NECK * np.exp(-((t - 0.95) / 0.28) ** 2)
+        Q = P.copy()
+        for i in (0, 2):
+            Q[:, i] = c[i] + (P[:, i] - c[i]) * s
+        return Q
+    return f
+
+
+def _pose(body, head, height, rng):
+    H, B = head["V"], body["V"]
+    hc, bc = (H.min(0) + H.max(0)) / 2, (B.min(0) + B.max(0)) / 2
+    up = _norm(hc - bc)
+    # the neck: midway between the head's near end and the body's far end
+    neck = bc + up * (((H - bc) @ up).min() + ((B - bc) @ up).max()) / 2
+    soft = 0.30 * float(np.ptp(H @ up))
+    reach = float(np.percentile(np.linalg.norm(H - hc, axis=1), 98))
+    side = 1.0 if rng.uniform() < 0.5 else -1.0
+    # (the head turns to the side the toy is photographed from: its left)
+    turn = np.radians([rng.uniform(*NOD), rng.uniform(*TURN), side * rng.uniform(*TILT)])
+    angle = float(np.linalg.norm(turn))
+    axis = turn / angle
+    lean = np.tan(np.radians(rng.uniform(*LEAN))) * -side
+
+    def f(P, of_head):
+        q = P - neck
+        w = _smooth01((q @ up) / soft + 0.35)
+        if up[1] < 0.8:
+            # a head in front of the body: the paws under it stay on the floor
+            w = w * _smooth01((P[:, 1] / max(neck[1], 1.0) - 0.25) / 0.5)
+        if not of_head:
+            # what is only beside the head turns with it where it touches it (a paw on the cheek), not further out (a
+            # broom, a swing's rope)
+            w = w * (1.0 - _smooth01((np.linalg.norm(P - hc, axis=1) / reach - 1.05) / 0.7))
+        a = (w * angle)[:, None]
+        Q = neck + q * np.cos(a) + np.cross(axis, q) * np.sin(a) + axis * (q @ axis)[:, None] * (1.0 - np.cos(a))
+        Q[:, 0] += lean * np.maximum(P[:, 1], 0.0) * _smooth01(P[:, 1] / (0.35 * height))
+        return Q
+    return f
+
+
+def _weight(parts):
+    feet = []
+    for m in parts:
+        if not _piece(m) or float(m["V"][:, 1].min()) > FLOOR_MM or getattr(m.get("inst"), "app", None) is not None:
+            continue
+        V = m["V"]
+        y = V[:, 1] - V[:, 1].min()
+        near = V[y < 0.35 * max(float(np.ptp(y)), 1.0)][:, [0, 2]]
+        c = near.mean(0)
+        radius = max(float(np.percentile(np.linalg.norm(near - c, axis=1), 95)), 1.0)
+        rest = V[y < max(1.0, 0.02 * float(np.ptp(y)))][:, [0, 2]]
+        flat = float(np.percentile(np.linalg.norm(rest - c, axis=1), 95)) / radius
+        # (a saucer or a blanket has nothing to give way: it keeps its thickness)
+        cloth = not _stuffed(m) and float(np.ptp(y)) < CLOTH * radius
+        deep = min(SINK * radius * float(np.clip(1.25 - flat, 0.0, 1.0)), SINK_MOST * float(np.ptp(y)))
+        feet.append((c, radius, 0.0 if cloth else deep))
+
+    def f(P):
+        if not feet:
+            return P
+        sink, total, swell = np.zeros(len(P)), np.zeros(len(P)), np.zeros((len(P), 2))
+        for c, radius, depth in feet:
+            q = P[:, [0, 2]] - c
+            r = np.linalg.norm(q, axis=1) / radius
+            w = 1.0 / (r * r + 0.1) ** 2
+            sink += w * depth
+            total += w
+            swell += q * (BASE_SWELL * np.exp(-((P[:, 1] / radius - 0.45) / 0.45) ** 2)
+                          * (1.0 - _smooth01((r - 1.0) / 0.7)))[:, None]
+        sink /= total
+        # the part that would sink under the floor is pressed flat on it
+        e = np.maximum(0.42 * sink, 1e-3)
+        t = (P[:, 1] - sink) / e
+        Q = P.copy()
+        Q[:, 1] = np.where(t > 30.0, P[:, 1] - sink, e * np.log1p(np.exp(np.minimum(t, 30.0))))
+        Q[:, [0, 2]] += swell
+        return Q
+    return f
+
+
+# ---- limbs ----------------------------------------------------------------------------------------------------
+
+def _limbs(kin, parts, solid, rng):
+    """[(piece, bend)] for every arm and leg that is free to bend: long enough, straight, holding on to nothing."""
+    from .library import role_of_id
+    meshes = {m["name"]: m for m in solid}
+    out = []
+    for m in solid:
+        inst = m["inst"]
+        role = role_of_id(inst.p.id)
+        parent = meshes.get(kin.on.get(inst.name))
+        unlike = rng.uniform(*UNLIKE)               # (drawn for every piece: one limb's fate never moves another's)
+        if role not in ("arm", "leg") or parent is None or inst.p.bend:
+            continue
+        V = m["V"]
+        ax = inst.R[:, 2]
+        t = (V - V.mean(0)) @ ax
+        lo, hi = float(t.min()), float(t.max())
+        ends = V.mean(0) + np.outer([lo, hi], ax)
+        far = int(np.argmax(np.linalg.norm(ends - parent["V"].mean(0), axis=1)))
+        if far == 0:
+            ax = -ax
+        seam, length = ends[1 - far], hi - lo
+        r = np.linalg.norm((V - seam) - ((V - seam) @ ax)[:, None] * ax, axis=1)
+        if length < LIMB_WIDTHS * 2 * float(np.percentile(r, 60)):
+            continue
+        outer = V[(V - seam) @ ax > 0.45 * length][::3]
+        reach = 0.5 * length
+        lo, hi = outer.min(0) - reach, outer.max(0) + reach
+
+        def about(meshes_):
+            """The points of those meshes round the limb's free half (a far one stands in for none)."""
+            near = [o["V"][((o["V"] > lo) & (o["V"] < hi)).all(axis=1)] for o in meshes_]
+            return cKDTree(np.vstack([*near, np.full((1, 3), 1e6)]))
+
+        others = [o for o in parts if o is not parent and not kin.within(kin.owner(o["name"]), inst.name)]
+        rests = float(about([parent]).query(outer)[0].min()) < LIMB_CLEAR_MM
+        towards = _limb_direction(role, ax, ends[far], float(V[:, 1].min()), rests)
+        if towards is None:
+            continue
+        tree = about(others if rests else [*others, parent])
+        if float(tree.query(outer)[0].min()) < LIMB_CLEAR_MM:
+            continue                                # holding something
+        deg = (ARM_BEND if role == "arm" else LEG_BEND) * unlike
+        for k in (1.0, 0.6, 0.3):
+            bend = _bend(seam, ax, length, towards, np.radians(deg * k))
+            if float(tree.query(bend(outer))[0].min()) >= LIMB_CLEAR_MM:
+                out.append((inst.name, bend))
+                break
+    return out
+
+
+def _limb_direction(role, ax, tip, low, rests):
+    """Where the free end of a limb pointing along `ax` goes by itself; None: posed on purpose, left alone.
+    low: how high its lowest point is; rests: it lies against the piece it is sewn to."""
+    side = np.sign(tip[0]) * WORLD_X
+    if rests and (role != "arm" or ax[1] > -0.7):
+        return None                                 # paws on the tummy, legs tucked in
+    if role == "arm":
+        if ax[1] > 0.35:
+            return None                             # raised: waving, holding something up
+        if rests:
+            d = 0.6 * side + 0.5 * WORLD_Z          # hanging down the side: it stands off the body a little
+        else:
+            d = 0.5 * WORLD_Z - 0.25 * side * (1.0 if ax[1] < -0.7 else 0.0)
+            if low > 4.0:
+                d = d - WORLD_Y                     # (an arm that reaches the floor lies on it)
+    else:
+        d = side + 0.3 * WORLD_Z if ax[1] < -0.5 else side + 0.2 * WORLD_Y
+    d = d - (d @ ax) * ax
+    n = float(np.linalg.norm(d))
+    return d / n if n > 0.15 else None
+
+
+def _bend(seam, ax, length, towards, angle):
+    """An even curve from the seam (where nothing moves) to the tip (turned by `angle`); past the tip it runs on."""
+    def f(P):
+        q = P - seam
+        s = q @ ax / length
+        u = np.clip(s, 0.0, 1.0)
+        a = angle * u
+        # the centre line of an even curve; before the seam and past the tip it is straight
+        along = np.where(a > 1e-6, np.sin(a) / max(angle, 1e-9), u) + (s - u) * np.cos(a)
+        across = np.where(a > 1e-6, (1.0 - np.cos(a)) / max(angle, 1e-9), 0.0) + (s - u) * np.sin(a)
+        b = q @ towards
+        rest = q - (s * length)[:, None] * ax - b[:, None] * towards
+        return seam + (along * length - b * np.sin(a))[:, None] * ax \
+            + (across * length + b * np.cos(a))[:, None] * towards + rest
+    return f
+
+
+# ---- meshes ---------------------------------------------------------------------------------------------------
+
+def _moved(m, move):
+    """A copy of mesh m with its points, normals and stitch relief carried by move(points)."""
+    V = np.asarray(m["V"], float)
+    W = move(V)
+    out = dict(m)
+    out.pop("_kd", None)
+    if m.get("mat") == MAT["plastic"]:
+        # hard things (safety eyes, a key ring) move whole
+        c, d = V.mean(0), W.mean(0)
+        u, _, vt = np.linalg.svd((V - c).T @ (W - d))
+        R = vt.T @ np.diag([1.0, 1.0, np.sign(np.linalg.det(vt.T @ u.T))]) @ u.T
+        out["V"] = (V - c) @ R.T + d
+        for k in ("N", "NB", "ROFF"):
+            if k in m:
+                out[k] = np.asarray(m[k], float) @ R.T
+        return out
+    out["V"] = W
+    # how space turns and stretches at each point: columns = where the axes go
+    h = 0.05
+    J = np.stack([(move(V + h * a) - W) / h for a in (WORLD_X, WORLD_Y, WORLD_Z)], axis=2)
+    if "ROFF" in m:
+        out["ROFF"] = np.einsum("nij,nj->ni", J, m["ROFF"])
+    # normals go with the cofactors (what is square to a surface stays square to it)
+    co = np.stack([np.cross(J[:, :, 1], J[:, :, 2]), np.cross(J[:, :, 2], J[:, :, 0]),
+                   np.cross(J[:, :, 0], J[:, :, 1])], axis=2)
+    for k in ("N", "NB"):
+        if k in m:
+            out[k] = _norm(np.einsum("nij,nj->ni", co, m[k]))
+    return out

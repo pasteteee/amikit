@@ -23,16 +23,21 @@ def _yarn_piece(spec):
 
 
 class TestStitchShape(unittest.TestCase):
-    def test_rounds_are_rows(self):
-        """A V a little wider than tall, its legs splayed, and the crease between rounds deeper than the dip
-        between two stitches of a round."""
+    def test_two_strands_side_by_side(self):
+        """The V is two plump strands that touch: together about as wide as the stitch, a hole only at their feet."""
         width = 2 * (STITCH["TOP"] + STITCH["W"])
-        height = STITCH["END"] - STITCH["BOT"] + 2 * STITCH["W"]
-        self.assertGreaterEqual(width, height * 0.95)
-        # the crease between rounds takes over half of the height there; the dip between legs keeps the back level
-        self.assertGreater(STITCH["ROWG"], 0.5)
-        self.assertLess(STITCH["BARH"], 1.0)        # the top-loop strand lies under the Vs' crowns
-        self.assertGreater(STITCH["BARH"], STITCH["BACK"])
+        self.assertGreater(width, 1.0)                                    # neighbours press on each other
+        self.assertLess(width, 1.3)
+        self.assertLess(STITCH["TOP"], 1.3 * STITCH["W"])                 # no gap between a V's own two strands
+
+    def test_rounds_interlock(self):
+        """A foot starts at the top of the round below, dives under it and shows a hole there; a top bends back
+        under the next round: the border between two rounds is no straight crease."""
+        self.assertLess(STITCH["BOT"] - STITCH["W"], -0.15)               # a foot reaches into the round below
+        self.assertGreater(STITCH["END"] + STITCH["W"], 1.05)             # a top reaches up to the next one's feet
+        self.assertGreater(STITCH["DIVE"], 0.4)
+        self.assertGreater(STITCH["TUCK"], 0.4)
+        self.assertLess(STITCH["HOLE"], STITCH["BACK"])
 
 
 class TestStitchAspect(unittest.TestCase):
@@ -79,9 +84,9 @@ class TestRender(unittest.TestCase):
                 self.assertLess(float(np.mean(np.abs(actual - reference))), 5e-5)
 
     def test_rows_read_horizontal(self):
-        """On a tube's side the stitch pattern varies far more down the image (round after round) than across it
-        (stitch after stitch): the shading averaged along each image row keeps the crease between rounds, the
-        shading averaged down each column is nearly flat."""
+        """On a tube's side the stitch pattern varies more down the image (round after round) than across it
+        (stitch after stitch): the fabric reads as stacked rounds of Vs, never as knitting's columns. (The strands
+        of a V and the holes at their feet show across a round too, as on a real toy: about a third as much.)"""
         from scipy.ndimage import uniform_filter1d
         self.r.set_scene(Toy(_tube()).build(), ao_dirs=16)
         im = np.asarray(self.r.render(0, 0, fit=0.35).convert("L")).astype(float)
@@ -90,7 +95,7 @@ class TestRender(unittest.TestCase):
         def ripple(p):
             return float(np.std(p - uniform_filter1d(p, 31, mode="nearest")))
         rows, cols = ripple(c.mean(1)), ripple(c.mean(0))
-        self.assertGreater(rows, 4.0 * cols, (rows, cols))
+        self.assertGreater(rows, 2.0 * cols, (rows, cols))
 
     def test_pole_is_soft(self):
         """The magic ring seen end-on: no dark radial star - the centre's stitch shading is no busier than the

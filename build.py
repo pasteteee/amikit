@@ -12,6 +12,7 @@ from PIL import Image
 
 from .toy import Toy
 from .render import Renderer, sheet
+from .soft import settle
 
 
 def build(spec_path, out, ref=None, fast=False, views=("front", "34", "side", "back"), ref_az=None,
@@ -31,7 +32,8 @@ def build(spec_path, out, ref=None, fast=False, views=("front", "34", "side", "b
         if "chenille" not in weight.lower():
             yarn["weight"] = weight + " chenille"
     toy = Toy(spec)
-    parts = toy.build(ku=4 if fast else 6, kv=3 if fast else 5, chenille=chenille or None)
+    exact = toy.build(ku=4 if fast else 6, kv=3 if fast else 5, chenille=chenille or None)
+    parts = settle(toy, exact)          # the pictures and the GLB show the toy as it sits on a table
     t1 = time.time()
     r = renderer if renderer is not None else Renderer(size=700 if fast else 900, ssaa=2)
     r.set_scene(parts, ao_dirs=48 if fast else 128)
@@ -79,7 +81,7 @@ def build(spec_path, out, ref=None, fast=False, views=("front", "34", "side", "b
         (out / "library_audit.txt").write_text(f"audit failed: {ex}", encoding="utf8")
     try:  # cuteness measured on the built geometry, with suggested edits (python -m amikit.cute for predictions)
         from .cute import measure, score, suggest, report_text
-        feat = measure(toy, parts)
+        feat = measure(toy, exact)
         cute = {"features": feat, "score": score(feat), "suggestions": suggest(toy.spec, feat, predict=False)}
         (out / "cute.txt").write_text(report_text(cute), encoding="utf8")
     except Exception as ex:  # noqa: BLE001 - advice, never a build failure
