@@ -153,9 +153,7 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         em = _ear_max("pointed", M, sz)
         if em <= 15:
             p_ear = small_cone(em, c, inner_c)
-            p_ear.pop("flatten", None)
-            p_ear["spoon"] = 0.36
-            p_ear["cup"] = 0.55
+            p_ear["flatten"] = 0.45        # a small ear stands up as a plump triangle, not a curled petal
             st.part("ear", **p_ear)
         else:
             st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c, stuff="light",
@@ -223,8 +221,8 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         else:
             st.part("ear", colour=c, preset="ear", kind="long", max=_ear_max("long", M, sz), length=L,
                     inner=inner_c)
-        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.13 * N + 0.5)), "az": 28 * spread},
-                 dir=[0.22, 1, -0.05], mirror=True, sink=1)
+        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.13 * N + 0.5)), "az": (28 if M >= 48 else 62) * spread},
+                 dir=[0.22 if M >= 48 else 0.5, 1, -0.05], mirror=True, sink=1)
     elif k == "lop":
         L = max(8, int(round(N * 0.9 * sz)))
         st.part("ear", colour=c, preset="ear", kind="lop", max=max(16, _ear_max("lop", M, sz)), length=L,

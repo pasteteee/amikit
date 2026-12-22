@@ -7,7 +7,8 @@ from .species import SPECIES  # noqa: F401
 def make(style: str, species: str, **opts) -> dict:
     from .. import styles as presets
     sid = presets.resolve(style) or style
-    return REGISTRY[sid](**opts).build(species)
+    colours = opts.pop("colours", None)          # a coat: {"main": "#..", "light": .., "inner": ..}
+    return REGISTRY[sid](**opts).build(species, colours=colours)
 
 
 def ids():
