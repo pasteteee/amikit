@@ -21,15 +21,19 @@ COSTUMES = {
     "dino": {"main": "#7fc49a", "light": "#f3e9a8", "spike": "#f3b64a"},
     "bunny": {"main": "#f3c6d3", "light": "#fbeef2"},
 }
-WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
-          "pig": {}, "bear": {"main": "#d9b08a"}, "bunny": {}, "dog": {"main": "#e8d2b4"}}
+# the wearer's hanging ears that come out through slits in the sides of a hood: (round / head rounds, az, length in
+# rounds) - below the hood's own ears, in front of the shoulders
+LOP_THROUGH = (0.30, 82.0, 17)
+WEARER = {"duck": {"main": "#f7dc62"}, "cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
+          "pig": {}, "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"},
+          "dog": {"main": "#e8d2b4"}}
 
 
 @register
 class Costume(Style):
     id = "costume"
     number = 11
-    species = ("cat", "pig", "bear", "bunny", "dog")
+    species = ("cat", "pig", "bear", "bunny", "dog", "duck")
     costumes = tuple(COSTUMES)
 
     def look(self, species: str) -> Look:
@@ -40,13 +44,15 @@ class Costume(Style):
             eye_mm=10.5, eye_frac=0.48, eye_az=24, blush=True, muzzle_rel=0.32, muzzle_frac=0.58, pads=False,
             tail=False, ear_rel=0.8)
         if species == "bunny":
-            L = replace(L, muzzle_rel=0.0)
+            L = replace(L, muzzle_rel=0.0, ear_kind="lop", ear_len=LOP_THROUGH[2], ear_rel=0.95,
+                        ear_round_frac=LOP_THROUGH[0], ear_az=LOP_THROUGH[1], ear_toward=(0.35, -1.0, 0.18),
+                        ear_relax=5, ear_stuff="light")
         return L
 
     def build(self, species: str, palette: str | None = None, costume: str | None = None, **opts) -> dict:
         sp_ = self.check_species(species)
         cos = costume or palette or {"cat": "shark", "pig": "bear", "bear": "frog", "bunny": "dino",
-                                     "dog": "shark"}[sp_]
+                                     "dog": "shark", "duck": "dino"}[sp_]
         if cos not in COSTUMES:
             raise KeyError(f"costume {cos!r}; have: {', '.join(COSTUMES)}")
         C = COSTUMES[cos]
@@ -128,6 +134,8 @@ class Costume(Style):
         if want in ("through", "hidden"):
             return want == "through" and opts.get("hood", "snug") != "worn"
         ear = next((p for p in (sp.s["parts"] if sp is not None else ()) if p["id"] == "ear"), None)
+        if ear is not None and ear.get("kind") == "lop":
+            return cos != "bunny" and opts.get("hood", "snug") != "worn"      # hanging ears leave a hood by its sides
         # (soft hanging ears, shortened for the chibi head, stood out sideways like a helicopter's blades)
         upright = ear is not None and not (ear.get("bend") or {}).get("drape")
         return cos in ("shark", "dino") and opts.get("hood", "snug") != "worn" and upright
@@ -137,7 +145,10 @@ class Costume(Style):
         """Ears that come out through a snug hood sit on its crown, above the rim round the face (sewn inside the
         face oval they read as part of the face, not as ears poking out of the hood)."""
         top = fc - fr - 2.6                         # (the ear's seat is ~2 rounds across)
+        lop = any(p["id"] == "ear" and p.get("kind") == "lop" for p in sp.s["parts"])
         for e in sp.s["assembly"]:
+            if lop:
+                break                                   # (at the sides of the hood, clear of the rim already)
             r = (e.get("at") or {}).get("round")
             if e["part"] == "ear" and e.get("on") == "head" and isinstance(r, (int, float)) and r > top:
                 e["at"]["round"] = round(max(1.6, top), 1)

@@ -34,7 +34,8 @@ import copy
 
 import numpy as np
 
-PRESET_KEYS = ("preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
+PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "ties", "bow", "depth_rounds",
+               "preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width", "bib_depth",
                "tie", "bib_on", "waist_frac", "neck", "stripe", "tail", "fringe", "fringe_mm", "side", "pompom",
                "pompom_colour", "depth", "depth_back", "size", "ribbed", "splay", "fingers", "rib_colour", "tie_pos",
@@ -1995,13 +1996,15 @@ def expand_rounds(steps):
 # ---------------------------------------------------------------------------------------------------------------
 # Variability Presets Pack: hats, wings, glasses, headphones, backpack, head_top, keychain, held_prop
 
-HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad")
+HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet")
 WING_KINDS = ("bat", "angel", "bee", "fairy")
 GLASSES_KINDS = ("round", "sunglasses")
 HEAD_TOP_KINDS = ("sprout", "flower", "halo", "crown", "orange")
 KEYCHAIN_KINDS = ("loop", "car_hanger")
 HELD_PROP_KINDS = ("heart", "carrot", "coffee", "fish", "acorn", "sign", "knife", "strawberry")
-VARIABILITY_PRESETS = ("hat", "wings", "glasses", "headphones", "backpack", "head_top", "keychain", "held_prop")
+SWIM_RING_KINDS = ("lifebuoy", "donut", "watermelon", "plain")
+VARIABILITY_PRESETS = ("hat", "wings", "glasses", "headphones", "backpack", "head_top", "keychain", "held_prop",
+                       "swim_ring", "swing")
 
 # Default hex shades for colours added automatically by variability presets (all names are in pattern_text.RU_COLOUR)
 _PRESET_PALETTE = {
@@ -2109,8 +2112,168 @@ def _conical_hat_rounds(M, spire_rounds=None):
     return steps
 
 
+def bonnet(p, entry, spec, info, col, sz):
+    """A baby / mother-goose bonnet: a cap worked from the back of the head forward, open round the face, a ruffle of
+    shells standing round the opening and a ribbon bow under the chin."""
+    pid = p["id"]
+    cp, N_h, M = info["cp"], info["N"], info["M"]
+    trim = _ensure_colour(spec, p.get("trim_colour") or p.get("accent") or "white")
+    tie = _ensure_colour(spec, p.get("band_colour") or trim)
+    p.setdefault("name_en", "Bonnet")
+    p.setdefault("name_ru", "Чепчик")
+    p.setdefault("end", "open")
+    p.setdefault("stuff", "none")
+    M_cap = _mult(int(round((M + 2) * sz)), 12, 24)          # (6 increases a round, shells every 4)
+    # from the pole at the back of the head to just in front of its side line: the face stays free
+    depth = float(p.pop("depth_rounds", 0) or round(0.66 * np.pi * info["R_max"] / info["rh"]))
+    # (round like the head: fewer increases near the end, or the back of the cap is a flat plate standing off it)
+    M_in = _mult(int(round(0.7 * M_cap)), 6, 12)
+    n_inc = M_in // 6 + 2 * ((M_cap - M_in) // 6)
+    steps = ["mr 6", f"inc 6 to {M_in}", f"inc 6 to {M_cap} every 2", f"even {max(1, int(depth) - n_inc)}",
+             "shells 5 every 4"]
+    n = len(expand_rounds(steps))
+    zones = [{"rounds": [n, n], "colour": trim}]
+    entry.setdefault("at", {"round": round(0.5 * N_h, 1), "az": 180.0})
+    entry.setdefault("dir", [0.0, -0.22, 1.0])
+    entry.setdefault("pad", 0.4)
+    extra = []
+    if p.get("bow", True):
+        # the knot under the chin and two hanging ribbon ends
+        knot = {"id": f"{pid}_knot", "name_en": "Bonnet bow knot", "name_ru": "Узелок банта чепчика",
+                "rounds": ["mr 6", "9", "6"], "colour": tie, "end": "closed", "stuff": "light",
+                "layer": "clothing", "group": pid}
+        chin = {"round": round(0.88 * N_h, 1), "az": 0.0}
+        extra.append((knot, {"part": knot["id"], "on": info["on"], "at": chin, "sink": 1.5, "attach": "end",
+                             "dir": [0.0, -0.25, 1.0]}))
+        loop = {"id": f"{pid}_loop", "name_en": "Bonnet bow loop", "name_ru": "Петля банта чепчика",
+                "motif": {"kind": "petal", "chain": 5, "tall": "dc", "sew": "base"}, "colour": tie,
+                "layer": "clothing", "group": pid}
+        extra.append((loop, {"part": loop["id"], "on": knot["id"], "at": {"round": 1.5, "az": 90}, "attach": "edge",
+                             "dir": [1.0, 0.18, 0.1], "face": [0.0, 0.1, 1.0], "mirror": True, "sink": 0.8}))
+    if p.get("ties"):
+        # (a long neck only: under a chin that sits on the body the ends have nowhere to hang)
+        end = {"id": f"{pid}_tie", "name_en": "Bonnet ribbon end", "name_ru": "Кончик ленты чепчика",
+               "motif": {"kind": "leaf", "chain": 7, "tall": "hdc"}, "colour": tie, "layer": "clothing", "group": pid}
+        extra.append((end, {"part": end["id"], "on": knot["id"], "at": {"round": 1.5, "az": 180}, "attach": "edge",
+                            "dir": [0.42, -0.85, 0.62], "face": [0.0, 0.1, 1.0], "mirror": True, "sink": 0.8}))
+    return steps, zones, extra, [], "wear"
+
+
+def swim_ring_preset(p, entry, spec):
+    """Variability preset `swim_ring`: a stuffed tube closed into a hoop round the belly - lifebuoy, donut,
+    watermelon, plain. `size` scales the tube's thickness, `segments` the lifebuoy's colour blocks."""
+    pid = p["id"]
+    kind = str(p.get("kind") or "lifebuoy").lower()
+    if kind not in SWIM_RING_KINDS:
+        raise ValueError(f"part {pid}: swim_ring kind {kind!r} (one of {', '.join(SWIM_RING_KINDS)})")
+    info = _host_info(spec, entry, default_on="body")
+    N_b, cp, sw, rh = info["N"], info["cp"], info["sw"], info["rh"]
+    col = _ensure_colour(spec, p.get("colour") or {"lifebuoy": "red", "donut": "tan", "watermelon": "red",
+                                                   "plain": "yellow"}[kind])
+    accent = _ensure_colour(spec, p.get("accent") or {"donut": "pink", "watermelon": "green"}.get(kind, "white"))
+    p["colour"] = col
+    p.setdefault("layer", "accessory")
+    p.setdefault("group", pid)
+    p.setdefault("name_en", {"lifebuoy": "Lifebuoy ring", "donut": "Donut swim ring",
+                             "watermelon": "Watermelon swim ring", "plain": "Swim ring"}[kind])
+    p.setdefault("name_ru", {"lifebuoy": "Спасательный круг", "donut": "Надувной круг-пончик",
+                             "watermelon": "Надувной круг-арбуз", "plain": "Надувной круг"}[kind])
+    at = entry.setdefault("at", {"round": round(0.5 * N_b, 1)})
+    r = float(at["round"]) if isinstance(at.get("round"), (int, float)) else 0.5 * N_b
+    # the hoop goes over the widest round between its seat and the nearer end, but sits where it is told
+    here = cp[int(np.clip(round(r), 1, N_b)) - 1]
+    M = max(10, 2 * int(round(0.20 * info["M"] * _size_key(p))))
+    r_tube = M * sw / (2 * np.pi)
+    around = 2 * np.pi * (here * sw / (2 * np.pi) + 0.5 * sw * 0.45 + r_tube * 0.88)
+    seg = max(2, int(p.pop("segments", 4))) * 2
+    n = max(16, int(round(around / rh / seg)) * seg)
+    steps = [f"ring {M}", f"even {n - 1}"]
+    p.setdefault("end", "open")
+    p.setdefault("stuff", "medium")
+    p.setdefault("bend", {"deg": 360, "at": n / 2 + 0.5, "over": n})
+    entry["hoop"] = True
+    entry["around"] = True
+    zones, face = [], []
+    if kind == "lifebuoy":
+        w = n // seg
+        # (the seam at the back lies in the middle of a block of the main colour)
+        off = w // 2
+        for k in range(seg // 2):
+            a = off + (2 * k) * w + 1
+            zones.append({"rounds": [a, a + w - 1], "colour": accent})
+    elif kind == "donut":
+        # icing on the upper half with short sprinkles; az 180 = the ring's outer side, 90 / -90 its top or bottom
+        zones.append({"rounds": [1, n], "az": [38, 176], "colour": accent})
+        palette = [_ensure_colour(spec, c) for c in (p.pop("sprinkles", None) or ("white", "yellow", "sky", "mint"))]
+        k = max(10, n // 3)
+        for i in range(k):
+            a = 1.5 + (n - 3) * (i + 0.5) / k
+            az = (72.0, 112.0, 146.0)[i % 3]
+            tilt = (-9.0, 11.0, 4.0, -14.0)[i % 4]
+            face.append({"id": f"{pid}_sprinkle{i + 1}", "type": "stitch", "on": pid, "layer": "accessory",
+                         "points": [[round(a - 0.45, 2), az - tilt], [round(a + 0.45, 2), az + tilt]],
+                         "colour": palette[i % len(palette)], "thickness_mm": 1.7})
+    elif kind == "watermelon":
+        # red flesh on top, a thin white line, the green rind outside and below
+        rind = accent
+        pale = _ensure_colour(spec, p.get("trim_colour") or "cream")
+        zones.append({"rounds": [1, n], "az": [150, 210], "colour": pale})
+        zones.append({"rounds": [1, n], "az": [178, 360], "colour": rind})
+        seed = _ensure_colour(spec, "black")
+        k = max(8, n // 4)
+        for i in range(k):
+            a = 1.5 + (n - 3) * (i + 0.5) / k
+            az = (84.0, 118.0)[i % 2]
+            face.append({"id": f"{pid}_seed{i + 1}", "type": "stitch", "on": pid, "layer": "accessory",
+                         "points": [[round(a, 2), az - 8.0], [round(a, 2), az + 8.0]], "colour": seed,
+                         "thickness_mm": 1.9})
+    return steps, zones, [], face
+
+
+def swing_preset(p, entry, spec):
+    """Variability preset `swing`: a stuffed plank under a sitting toy and one long rope from end to end of it, tied
+    into a hanging loop above the head (a car-mirror charm). `width` = the plank's length in stitches (default: a
+    little wider than the toy), `rise_mm` = how far the rope runs straight up before its sides lean together."""
+    pid = p["id"]
+    info = _host_info(spec, entry, default_on="body")
+    sw, rh = info["sw"], info["rh"]
+    from .rounds import counts
+    widest = max([max(counts(q["rounds"])) for q in spec.get("parts", []) if "rounds" in q and q.get("id") != pid
+                  and q.get("id") in ("head", info["on"])] or [info["M"]])
+    col = _ensure_colour(spec, p.get("colour") or "tan")
+    rope_col = _ensure_colour(spec, p.get("rope_colour") or p.get("accent") or "brown")
+    p["colour"] = col
+    p.setdefault("layer", "accessory")
+    p.setdefault("group", pid)
+    p.setdefault("name_en", "Swing seat")
+    p.setdefault("name_ru", "Сиденье качелей")
+    W = int(p.get("width") or round(widest / np.pi * 1.12 * _size_key(p)))
+    W = max(8, W)
+    # a chain oval, two rounds out, one round of wall through the back loops, closed the same way: a flat plank
+    a, b, c = 2 * W + 2, 2 * W + 8, 2 * W + 14
+    steps = [f"ch {W}", str(b), str(c), f"blo {c}", "even 1", f"blo {b}", str(a)]
+    p.setdefault("end", "closed")
+    p.setdefault("stuff", "light")
+    entry.setdefault("at", {"round": "start"})
+    entry.setdefault("attach", "start")
+    entry.setdefault("dir", [0.0, -1.0, 0.0])
+    entry.setdefault("sink", 0.5)
+    half = W * sw / 2 + 2.5 * rh
+    height = float(p.pop("height_mm", 0) or 2.45 * widest * sw / np.pi)
+    rise = float(p.pop("rise_mm", 0) or 0.62 * height)
+    loop = 42.0
+    length = round(2 * (rise + float(np.hypot(half, height - rise))) + loop)
+    rope = {"id": f"{pid}_rope", "name_en": "Swing rope", "name_ru": "Верёвка качелей",
+            "cord": {"length_mm": length, "thickness_mm": round(0.95 * sw, 1), "slip_back": True, "rise_mm": round(rise),
+                     "loop_mm": loop},
+            "colour": rope_col, "layer": "accessory", "group": pid}
+    rope_e = {"part": rope["id"], "on": pid, "at": {"round": 4, "az": 90}, "to": {"round": 4, "az": -90},
+              "dir": [0.0, 1.0, 0.0]}
+    return steps, [], [(rope, rope_e)], []
+
+
 def hat_preset(p, entry, spec):
-    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad.
+    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad, bonnet.
     Returns (rounds, colours, extra_parts_entries, face_items, mode) where mode is 'wear' or 'seat'."""
     pid = p["id"]
     kind = str(p.get("kind") or "bucket").lower()
@@ -2120,11 +2283,13 @@ def hat_preset(p, entry, spec):
     hm, N_h, sw, rh = info["M"], info["N"], info["sw"], info["rh"]
     sz = _size_key(p)
     defaults_col = {"mushroom": "red", "frog": "green", "witch": "purple", "bucket": "cream",
-                    "santa": "red", "grad": "black"}
+                    "santa": "red", "grad": "black", "bonnet": "blue"}
     col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
     p["colour"] = col
     p.setdefault("layer", "clothing")
     p.setdefault("group", pid)
+    if kind == "bonnet":
+        return bonnet(p, entry, spec, info, col, sz)
     entry.setdefault("at", {"round": "start"})
     extra, face, zones = [], [], []
 
@@ -2950,7 +3115,8 @@ EAR_KINDS = ("round", "pointed", "upright", "long", "floppy", "lop", "flop_trian
 CAPS = {"garments": GARMENT_KINDS, "collar_charm": CHARM_KINDS, "ear_kinds": EAR_KINDS, "ear_inner_rounds": True,
         "muzzle_kinds": MUZZLE_KINDS, "colour_stripes": True, "colour_spots": True, "open_front": True,
         "hats": HAT_KINDS, "wings": WING_KINDS, "glasses": GLASSES_KINDS, "headphones": True,
-        "backpack": True, "head_top": HEAD_TOP_KINDS, "keychain": KEYCHAIN_KINDS, "held_prop": HELD_PROP_KINDS}
+        "backpack": True, "head_top": HEAD_TOP_KINDS, "keychain": KEYCHAIN_KINDS, "held_prop": HELD_PROP_KINDS,
+        "swim_ring": SWIM_RING_KINDS, "swing": True}
 
 
 COMPOSITE_PRESETS = ("bandana", "pinafore", "scarf", "sweater", "hoodie", "vest") + VARIABILITY_PRESETS   # presets that add pieces bound to each other (band + bib + tie ...)
@@ -3550,10 +3716,26 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 new_entries.append((None, qe))
             existing = {f.get("id") for f in out.get("face", [])}
             out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
+        elif kind in ("swim_ring", "swing"):
+            entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+            if entry is None:
+                raise ValueError(f"part {p['id']}: preset {kind} has no assembly entry")
+            steps, zones, extra, face = (swim_ring_preset if kind == "swim_ring" else swing_preset)(p, entry, out)
+            p.setdefault("rounds", steps)
+            if zones:
+                p["colours"] = zones + list(p.get("colours") or [])
+            have = {q.get("id") for q in parts} | {q.get("id") for q in new_parts}
+            for q, qe in extra:
+                if q["id"] not in have:
+                    new_parts.append(q)
+                    have.add(q["id"])
+                new_entries.append((None, qe))
+            existing = {f.get("id") for f in out.get("face", [])}
+            out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
         elif kind == "bat_wing":
             raise ValueError(f"part {p.get('id')}: the preset is called dragon_wing (its motif is bat_wing)")
         else:
-            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, sweater, hoodie, vest, dragon_wing, bow, foot, horn, muzzle, spine_spikes, hat, wings, glasses, headphones, backpack, head_top, keychain, held_prop)")
+            raise ValueError(f"part {p.get('id')}: unknown preset {kind!r} (cute_head, ear, beanie, skirt, dress, pinafore, bandana, scarf, collar, sweater, hoodie, vest, dragon_wing, bow, foot, horn, muzzle, spine_spikes, hat, wings, glasses, headphones, backpack, head_top, keychain, held_prop, swim_ring, swing)")
         for k in PRESET_KEYS:
             if k == "pinch" and "flat" in p:
                 continue

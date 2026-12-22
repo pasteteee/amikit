@@ -313,6 +313,22 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - **Halo:** two mirrored chain cords (curl ~232, ~64 mm) from the front of the crown. A ring reads as a jar lid.
 - **Hooded faces** (puffin, pangolin): head in the hood colour with cream ellipse zones.
 
+- **Bonnet** (a goose, a bunny): preset `hat` kind `bonnet`, `bow: false` + a separate `bow` on the neck when the bill
+  or muzzle hangs low over the chin.
+- **Swim ring:** preset `swim_ring` at ~0.55 of a sitting body's rounds, above the legs; flippers or hands with `dir`
+  out and a little down rest on it.
+- **Swing:** preset `swing`, `width` 21-24 for a 54-st head, arms `dir [1, 0.15, 0.35]`. Pieces standing out from the
+  head (gills, ears) turned back so the rope passes in front of them.
+- **Flat creature (ray, flounder):** ONE piece worked from wing tip to wing tip: `mr 4, 6, 8, 11, 14, 18, 22, 27, 32,
+  38, 44, 48, even 5`, the same down; axis `[1, 0, 0]`, `front [0, 1, 0]`, `flatten` 0.45. On it az 0 = top, 90 =
+  front edge. Separate wing cones sewn to a flattened ball sink into it.
+- **Heart on its point** (a snail's shell): cone `mr 6, inc 4 to 42, inc 3 to 54, inc 2 to 60, even 3, dec 12 to 12`,
+  `flatten` 0.3, and two lobes (`mr 6, inc 6 to 36, even 4, dec`) at round 22, az +-90, `sink` 17 along the axis.
+- **Open box with a lid** (a suitcase, a basket): chain-oval base, `blo` wall round, unstuffed; the lid = the same oval,
+  open, `attach: "edge"` at the wall's last round (a number, not `"end"`: that is the middle of the opening), az 180.
+- **Curled-up tube body** (a shrimp): one piece from tail tip to crown as the root, `bend` 150 over 13 near the tail;
+  for a root the bend goes toward its `front`, so aim `axis` / `front`, not `bend.toward`.
+
 ## 11. Collars, scarves, bows, ruffles, bandanas
 
 - **Collar / snood:** `ring <neck count>` + `around: true`. Scallops: `shells 7 every 6` where body shows below

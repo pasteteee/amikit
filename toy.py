@@ -736,7 +736,7 @@ class Toy:
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
-                  "across", "below", "beside", "hug", "lie", "neck", "hang",
+                  "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
                   "under"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "white_mm", "white_at", "glints",
@@ -886,6 +886,9 @@ class Toy:
             # one eye, mirrored pairs): it follows the eyes when they move
             at = self._eyes_at(e, parent, one=e["anchor"] == "eye")
             e["_at"] = at
+        if e.get("hoop"):
+            self._place_hoop(inst, parent, e)
+            return
         if e.get("around"):
             self._place_around(inst, parent, e)
             return
@@ -1120,7 +1123,8 @@ class Toy:
         parent's surface - a puffy bow (preset bow): its two loops run along `dir` laid into the surface (default
         the toy's side to side), its pressed flat face looks along `face` (default the toy's front), its knot (the
         narrowest round in the middle) is pressed `sink` mm into the parent, and each round of the loops follows
-        the parent's curve under it, so no loop stands in the air and nothing floats."""
+        the parent's curve under it, so no loop stands in the air and nothing floats. `across: 'body'`: any closed
+        piece laid on by the middle of its underside, its shape kept (a baby riding on its mother's back)."""
         nP = _norm(nP)
         a = np.array(e.get("dir", WORLD_X), float)
         az = float((e.get("at") or {}).get("az", 0.0) or 0.0) if isinstance(e.get("at"), dict) else 0.0
@@ -1176,6 +1180,19 @@ class Toy:
         inst.invalidate()
         p = inst.p
         M = float(p.M)
+        if e.get("across") == "body":
+            # a whole creature worked from side to side (a baby ray, a fish on its belly): it keeps its own shape
+            # and rests on the parent by the middle of its underside, pressed in `sink` mm
+            t = np.full(48, 0.5 * M)
+            X = inst.base(t, 2 * np.pi * np.arange(48) / 48)
+            c = X.mean(axis=0)
+            inst.origin = P - c - nP * (float(((X - c) @ nP).min()) + float(e.get("sink", 0.12 * p.max_radius())))
+            inst.invalidate()
+            inst.placed = True
+            e["dir"] = [round(float(v), 4) for v in a]
+            e["face"] = [round(float(v), 4) for v in f]
+            self.inst[inst.name] = inst
+            return
         tg = np.linspace(0.0, M, max(9, int(round(M * 3))) + 1)
         ng = 32
         ths = 2 * np.pi * np.arange(ng) / ng
@@ -1661,7 +1678,10 @@ class Toy:
         L = float(c.get("length_mm", 40)); curl = np.radians(float(c.get("curl_deg", 0)))
         n = max(16, int(L / 1.0))
         rad = float(c.get("thickness_mm", 2.6)) / 2
-        if c.get("ring"):
+        if e.get("to"):
+            pts = self._rope_path(parent, P, nP, e, c, rad)
+            n = len(pts)
+        elif c.get("ring"):
             # a closed ring of circumference L through the seam point (a crocheted ring, or with "metal": the
             # split key ring of a keychain - hardware, listed in the materials, drawn as glossy plastic)
             r0 = L / (2 * np.pi)
@@ -1674,6 +1694,9 @@ class Toy:
             steps = (np.cos(ang)[:, None] * d + np.sin(ang)[:, None] * tw) * (L / (n - 1))
             pts = P - nP * 0.5 + np.vstack([[0, 0, 0], np.cumsum(steps[:-1], axis=0)])
         nrm = np.tile(tw, (n, 1))
+        if e.get("to"):
+            # (the rope runs in one upright plane: its normal is square to every stretch of it)
+            nrm = np.tile(_norm(np.cross(pts[-1] - pts[0], WORLD_Y)), (n, 1))
         tube = tube_mesh(pts, nrm, rad, sides=10)
         # chain links: a bump every ~stitch length along the cord
         link = float(c.get("link_mm", self.yarn["stitch_mm"] * 0.8))
@@ -1685,6 +1708,38 @@ class Toy:
                                  "C": np.tile(col, (len(tube["V"]), 1)), "UV": tube["UV"],
                                  "H": np.ones(len(tube["V"])) if metal else H,
                                  "mat": MAT["plastic"] if metal else MAT["yarn"]})
+
+    @staticmethod
+    def _rope_path(parent, P, nP, e, c, rad):
+        """One cord sewn on by BOTH ends (`to`: the second point on the same piece) - a swing's rope, a bag's handle.
+        From each end it runs straight up for `rise_mm`, then the two sides lean together and the middle is tied into a
+        loop of `loop_mm`; how high the knot sits follows from the cord's length."""
+        to = e["to"]
+        P1, n1 = parent.point(to.get("round", "end"), to.get("az", 0.0))
+        A, B = P - nP * 0.5, P1 - n1 * 0.5
+        loop = float(c.get("loop_mm", 0.0))
+        side = (float(c.get("length_mm", 40.0)) - loop) / 2
+        half = float(np.linalg.norm((B - A) * [1, 0, 1])) / 2
+        rise = float(np.clip(c.get("rise_mm", 0.0), 0.0, max(side - half - 1.0, 0.0)))
+        lean = max(side - rise, half + 0.5)
+        up = float(np.sqrt(max(lean ** 2 - half ** 2, 0.0)))
+        top = (A + B) / 2 + WORLD_Y * (rise + up)
+        a1, b1 = A + WORLD_Y * rise, B + WORLD_Y * rise
+        way = [A, a1, top]
+        if loop > 0:
+            r0, across = loop / (2 * np.pi), _norm((B - A) * [1, 0, 1])
+            q = np.linspace(0, 2 * np.pi, 25)[1:-1]
+            way += [top + WORLD_Y * (r0 * (1 - np.cos(a)) * 1.25) - across * (r0 * np.sin(a) * 0.8) for a in q]
+            way += [top.copy()]
+        way += [b1, B]
+        way = np.array(way)
+        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))])
+        t = np.linspace(0, s[-1], max(24, int(s[-1] / 1.5)))
+        pts = np.stack([np.interp(t, s, way[:, k]) for k in range(3)], 1)
+        # yarn turns no sharp corners: round the bends off (the sewn ends stay put)
+        for _ in range(6):
+            pts[1:-1] = 0.25 * pts[:-2] + 0.5 * pts[1:-1] + 0.25 * pts[2:]
+        return pts
 
     def _place_flat(self, e):
         """A piece worked flat in turned rows (ch W+1, W sc per row, R rows): a two-layer-thick rectangle.
@@ -1953,6 +2008,36 @@ class Toy:
         e["dir"] = [round(float(v), 4) for v in t_surf]
         inst.laid_dir = np.array(e["dir"], float)
         e["face"] = [round(float(v), 3) for v in nP]
+
+    def _place_hoop(self, inst, parent, e):
+        """`hoop: true`: a stuffed tube bent into a closed ring (part `bend` of 360 degrees over all its rounds, both
+        ends open and sewn to each other) slid over the parent - a swim ring, a lifebuoy, a wreath worn as a collar.
+        The ring keeps its shape. Its plane is square to `dir` (default: the parent's axis there), its middle on the
+        parent's axis at `at.round`, its seam at the back (`front` = where the side across from the seam looks)."""
+        t = parent.t_of_round((e.get("at") or {}).get("round", parent.p.N / 2))
+        axis = [parent.to_world(parent.p.anchor(min(max(t + s, 0.0), parent.p.M), **parent.lp)[None])[0]
+                for s in (0.2, -0.2, 0.0)]
+        up = _norm(e.get("dir", axis[0] - axis[1]))
+        if up[1] < 0 and "dir" not in e:
+            up = -up
+        b = inst.p.bend or {}
+        if abs(abs(float(b.get("deg", 0.0))) - 360.0) > 1.0:
+            self.flags.append(f"{e['name']}: a hoop needs a tube bent 360 degrees over all its rounds")
+        front = np.array(e.get("front", WORLD_Z), float)
+        front = front - (front @ up) * up
+        if np.linalg.norm(front) < 1e-3:
+            front = WORLD_Y - (WORLD_Y @ up) * up
+        front = _norm(front)
+        inst.lp["bend_phi"] = 0.0
+        inst.lp["bend_free_start"] = False
+        inst.set_frame(np.cross(front, up), front)          # local x = seam -> middle, local y = the ring's axis
+        inst.az_sign = 1.0                                  # az 90 = the hoop's top, 180 its outer side, -90 its bottom
+        mid = np.mean([inst.p.anchor(q, **inst.lp) for q in np.linspace(0.0, inst.p.M, 73)[:-1]], axis=0)
+        inst.origin = axis[2] + up * float(e.get("shift", 0.0)) - inst.R @ mid
+        inst.invalidate()
+        inst.placed = True
+        inst.fall = None
+        self.inst[inst.name] = inst
 
     def _place_around(self, inst, parent, e):
         """A piece worked outward from a chain ring around the parent (a collar, a snood, a ruffle): the ring sits
@@ -2619,7 +2704,7 @@ class Toy:
         """Re-drape every `around: true` garment (dress, sweater, skirt, collar, scarf ring) AFTER all solid body
         parts (head, arms, legs, tail) are placed, so limbs/head placed later in assembly never poke through clothes."""
         for e in self.entries:
-            if not e.get("around"):
+            if not e.get("around") or e.get("hoop"):
                 continue
             inst = self.inst.get(e.get("name"))
             if inst is None or not inst.placed:
@@ -3374,7 +3459,9 @@ class Toy:
         root = parts[0]
         lift = root["V"][:, 1].min() - ymin
         support = ("leg", "foot", "feet", "paw", "thigh", "haunch", "sole", "base")
-        if lift > 3.0 and not any(k in lowest["name"].lower() for k in support):
+        # (a swing's seat hangs from its rope with the toy on it: it is meant to be the lowest)
+        hung = {e.get("on") for e in self.entries if e.get("to")}
+        if lift > 3.0 and lowest["name"] not in hung and not any(k in lowest["name"].lower() for k in support):
             self.flags.append(f"ground: the toy rests on {lowest['name']}; the {root['name']} is {lift:.0f} mm above the floor")
         root_inst = root.get("inst")
         if root_inst is not None and abs(float(root_inst.R[:, 2] @ WORLD_Y)) < 0.5 and lift <= 3.0:
@@ -3577,7 +3664,7 @@ class Toy:
         for e in self.entries:
             # a neckband / collar ring (`around`, not flared) that does not touch the piece it is worn on: a hoop
             # in the air (a bandana ring moved onto a horizontal body's end hangs round it like a hula hoop)
-            if not e.get("around"):
+            if not e.get("around") or e.get("hoop"):
                 continue
             nm = e.get("name", "")
             m, inst = by.get(nm), self.inst.get(nm)
@@ -3603,7 +3690,7 @@ class Toy:
         legs = [m for m in parts if any(k in m["name"].lower() for k in ("leg", "foot", "feet"))
                 and m.get("inst") is not None and float(m["inst"].R[:, 2] @ WORLD_Y) > 0.5]
         for e in self.entries:
-            if not e.get("around"):
+            if not e.get("around") or e.get("hoop"):
                 continue
             nm = e.get("name", "")
             key = f"{e.get('part', '')} {nm}".lower()
