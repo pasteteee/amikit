@@ -651,6 +651,38 @@
       "concept_look": "a small kawaii amigurumi mushroom, jellyfish or snail with a big smile and rosy cheeks",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "flatface": {
+      "priority": 28,
+      "name": "Flat face (magnet, brooch, charm)",
+      "name_ru": "Мордочка: магнит, брошь, подвеска",
+      "refs": "28-flatface",
+      "size_cm": [5, 6, 7],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "1",
+      "plan": "only the face: a plump disc from the middle of the front, three rounds of wall, a flat back for a magnet, a pin or a loop",
+      "proportions": {
+        "pieces_max": 5,
+        "head_share": 1.0
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "even 3", "blo 42", "dec 6 to 6"]
+      },
+      "ears": "on the rim of the disc",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 8],
+        "round_frac": 0.35,
+        "az": [80, 90]
+      },
+      "face": "eyes level with the middle of the disc, tiny nose, smile, cheeks",
+      "colours": "2-3 colours",
+      "details": ["the back is flat (blo round): magnet, pin back or loop"],
+      "avoid": ["a body", "long loose parts"],
+      "concept_look": "a small crocheted animal face, plump in front and flat behind, as a fridge magnet or brooch",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }

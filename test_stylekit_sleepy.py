@@ -132,3 +132,19 @@ class FriendsStyle(unittest.TestCase):
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual([f for f in toy.flags if "unknown" in f or "undefined" in f or "floats" in f], [], sp)
         self.assertEqual(starter.resolve_species("mushroom", "friends"), ("mushroom", False))
+
+
+class FlatFaceStyle(unittest.TestCase):
+    def test_every_back_and_face(self):
+        from amikit.toy import Toy
+        from amikit.stylekit.s28_flatface import KINDS
+        for sp in stylekit.species("flatface"):
+            toy = Toy(stylekit.build("flatface", sp))
+            self.assertTrue(toy.build(ku=3, kv=2))
+            self.assertEqual(toy.flags, [], sp)
+            self.assertLessEqual(len(toy.spec["parts"]), 5, sp)
+        for back in KINDS:
+            ids = {p["id"] for p in stylekit.build("flatface", "cat", back=back)["parts"]}
+            self.assertEqual("loop" in ids, back in ("charm", "hanger"))
+        with self.assertRaises(ValueError):
+            stylekit.build("flatface", "cat", back="glue")
