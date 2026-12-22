@@ -6,19 +6,66 @@ a smile, cheeks. An hour of work and one small ball of yarn: the best first proj
 """
 from __future__ import annotations
 
+from ..rounds import counts
 from ..stylegen import species as S
 from .base import Style, register
 
 FRONT = ["mr 6", "inc 6 to 42", "even 3", "blo 42", "dec 6 to 6"]      # the back starts at the blo round: flat
 EDGE = 8.0                                                            # the round the ears are sewn to
-KINDS = ("magnet", "brooch", "charm", "hanger", "bookmark")
+KINDS = ("magnet", "brooch", "charm", "hanger", "bookmark", "pillow")
 BACK = {"magnet": ("Glue or sew a 20 mm magnet into the middle of the flat back.", "магнит 20 мм на плоскую спинку"),
         "brooch": ("Sew a 30 mm pin back across the upper third of the flat back.", "булавка-основа 30 мм на спинку"),
         "charm": ("A yarn loop on the crown holds the key ring.", "петелька сверху держит кольцо"),
         "hanger": ("A long crocheted cord through the loop hangs it on a car mirror or a bag.",
                    "длинный шнурок для зеркала в машине или сумки"),
         "bookmark": ("The flat unstuffed body lies between the pages; the head and the feet peek out of the book.",
-                     "плоское тельце лежит между страницами")}
+                     "плоское тельце лежит между страницами"),
+        "pillow": ("Worked with chunky plush yarn it is a cushion about 30 cm across; stuff it softly.",
+                   "из толстой плюшевой пряжи выходит подушка около 30 см")}
+BIG = 13 / 7                                                          # the cushion has 13 rounds to the rim, not 7
+
+
+def _bigger(rounds: list[str], k: float) -> list[str]:
+    """The same small piece worked `k` times larger: more rounds and more stitches, never more than doubled."""
+    old = counts(rounds)
+    out = [6]
+    for i in range(1, round(len(old) * k)):
+        x = min(i / k, len(old) - 1)
+        a, b = int(x), min(int(x) + 1, len(old) - 1)
+        out.append(min(2 * out[-1], round(k * (old[a] + (old[b] - old[a]) * (x - a)))))
+    return ["mr 6"] + [str(n) for n in out[1:]]
+
+
+def _cushion(spec: dict) -> None:
+    """Grow the face to a cushion: every round, piece, eye and stitch in proportion."""
+    def r(v):
+        return round(v * BIG if v <= 7 else v + 7 * (BIG - 1), 2)
+
+    for p in spec["parts"]:
+        p["rounds"] = ["mr 6", "inc 6 to 78", "even 4", "blo 78", "dec 6 to 6"] if p["id"] == "body" else \
+            _bigger(p["rounds"], BIG)
+        for z in p.get("colours", []):
+            if "ellipse" in z:
+                z["ellipse"] = {"center": [r(z["ellipse"]["center"][0]), z["ellipse"]["center"][1]],
+                                "radii": [z["ellipse"]["radii"][0] * BIG, z["ellipse"]["radii"][1]]}
+            if "shape" in z:
+                z["shape"] = [[r(a), b] for a, b in z["shape"]]
+            if "rounds" in z:
+                z["rounds"] = [z["rounds"][0], round(z["rounds"][1] * BIG)]
+            if "from" in z:
+                z["from"] = round(z["from"] * BIG)
+    for e in spec["assembly"]:
+        if isinstance(e.get("at", {}).get("round"), (int, float)):
+            e["at"]["round"] = r(e["at"]["round"]) if e["on"] == "body" else round(e["at"]["round"] * BIG, 2)
+    for f in spec["face"]:
+        k = r if f["on"] == "body" else (lambda v: round(v * BIG, 2))
+        if "at" in f:
+            f["at"]["round"] = k(f["at"]["round"])
+        if "points" in f:
+            f["points"] = [[k(a), b] for a, b in f["points"]]
+        for key in ("size_mm", "width_mm", "height_mm", "thickness_mm"):
+            if key in f:
+                f[key] = round(f[key] * BIG, 1)
 
 
 @register
@@ -80,6 +127,8 @@ class FlatFace(Style):
             F.append({**eye, "on": "bump", "at": {"round": 1.8, "az": 0}, "size_mm": 7})
         F.append({"type": "blush", "on": "body", "at": {"round": 5.6, "az": 116}, "size_mm": 8, "colour": "blush",
                   "mirror": True, "strength": 0.6})
+        if back == "pillow":
+            _cushion(spec)
         if back == "bookmark":
             P += [{"id": "strip", "name_en": "flat body", "name_ru": "плоское тельце", "colour": "main",
                    "rounds": ["mr 6", "12", "18", "even 25"], "end": "open", "stuff": "none", "flatten": 0.85},

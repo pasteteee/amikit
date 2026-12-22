@@ -654,8 +654,8 @@
     },
     "flatface": {
       "priority": 28,
-      "name": "Flat face (magnet, brooch, charm)",
-      "name_ru": "Мордочка: магнит, брошь, подвеска",
+      "name": "Flat face (magnet, brooch, charm, bookmark, cushion)",
+      "name_ru": "Мордочка: магнит, брошь, подвеска, закладка, подушка",
       "refs": "28-flatface",
       "size_cm": [5, 6, 7],
       "yarn": "DK",

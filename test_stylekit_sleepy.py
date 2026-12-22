@@ -225,6 +225,10 @@ class FlatFaceStyle(unittest.TestCase):
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual(toy.flags, [], sp)
             self.assertLessEqual(len(toy.spec["parts"]), 5, sp)
+        for sp in stylekit.species("flatface"):                 # the cushion is the same face, larger
+            toy = Toy(stylekit.build("flatface", sp, back="pillow"))
+            self.assertTrue(toy.build(ku=3, kv=2))
+            self.assertEqual(toy.flags, [], sp)
         for back in KINDS:
             ids = {p["id"] for p in stylekit.build("flatface", "cat", back=back)["parts"]}
             self.assertEqual("loop" in ids, back in ("charm", "hanger"))
