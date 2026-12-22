@@ -182,7 +182,7 @@ class Friends(Style):
 
     def _cactus(self, s):
         s["craft"] = {"accessory_max": 2}
-        # the smile is on the pot; the cactus is a ribbed ball with an arm and a flower
+        # the smile is on the pot; the cactus is a ribbed ball with an arm and a flower bud
         pot = ["mr 6", "inc 6 to 36", "blo 36", "39", "even 3", "42", "even 3", "blo 36", "dec 6 to 12"]
         self._add(s, "pot", "pot", "горшочек", pot, "pot", {"axis": [0, 1, 0]}, end="open", stuff="firm")
         self._add(s, "body", "cactus", "кактус", ["mr 6", "inc 6 to 36", "even 9", "30", "even 1"], "main",
@@ -190,6 +190,6 @@ class Friends(Style):
                   stuff="firm")
         self._add(s, "arm", "small cactus", "отросток", ["mr 6", "12", "15", "even 3", "12"], "main",
                   {"on": "body", "at": {"round": 9, "az": 75}, "dir": [0.8, 0.75, 0.15]}, end="open", stuff="light")
-        self._add(s, "flower", "flower", "цветок", ["mr 6", "12", "even 2", "shells 5 every 2"], "bloom",
-                  {"on": "body", "at": {"round": "start"}, "attach": "start", "dir": [-0.2, 1, 0.2], "sink": 1}, end="open", stuff="none")
+        self._add(s, "flower", "flower bud", "бутон", ["mr 6", "12", "even 2", "dec 6 to 6"], "bloom",
+                  {"on": "body", "at": {"round": "start"}, "attach": "end", "dir": [-0.1, 1, 0.1], "sink": 1.5}, end="open", stuff="light")
         s["face"] += _face("pot", 11.5, 28, 7.5, up=1)
