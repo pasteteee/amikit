@@ -743,6 +743,10 @@ def op_stance(spec, op):
 
     # 1. drop the sitting limbs, the old body's accessories and markings; keep the head and the tail pieces
     keep_on_body = {head} | set(rs.get("tail", []))
+    # a toy that already stands carries its head on a neck: removing that neck must not take the head with it
+    for e in spec.get("assembly", []):
+        if e["part"] == head and e.get("on"):
+            e["on"] = body
     names = _names(spec)
     for e in list(spec.get("assembly", [])):
         if names.get(e.get("on"), e.get("on")) == body and e["part"] not in keep_on_body:

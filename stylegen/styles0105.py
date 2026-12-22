@@ -103,7 +103,8 @@ class MiniKeychain(Style):
 
 # ------------------------------------------------------------------------------------------ 02 longleg
 # striped shorts and socks in a colour that suits the coat, where the default caramel clashes
-LEG_ACCENT = {"sloth": "#8fb39a", "hedgehog": "#e8b04a", "axolotl": "#ee8ba6", "highland": "#f3e6d3",
+LEG_ACCENT = {"cat": "#8fb8d9", "bunny": "#f3a6b8", "cow": "#8fc3a0", "sloth": "#8fb39a",
+              "hedgehog": "#e8b04a", "axolotl": "#ee8ba6", "highland": "#f3e6d3",
               "strawberrycow": "#7dbb6a", "capybara": "#f0a04b"}
 
 
@@ -126,7 +127,7 @@ class LongLegged(Style):
             acc_hex = "#f3e6d3"
         elif acc_hex == self.options["accent"] and sp.id in LEG_ACCENT:
             acc_hex = LEG_ACCENT[sp.id]
-        acc = self.colour("accent", acc_hex)
+        acc = self.colour("sock", acc_hex)
 
         hs = head_steps(48, even=6)
         bs = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 6", "33", "even 1", "30",
@@ -143,10 +144,10 @@ class LongLegged(Style):
                 body.setdefault("colours", []).append({"rounds": [1, 10], "colour": acc})
 
         self.part("head", rounds=hs, colour="main", stuff="firm")
-        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0], sink=5, sink_dir="axis")
+        self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0.09, 1, 0.05], sink=5, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
         S.add_ears(self, sp, host, size=1.15 if sp.ear in ("long", "lop") else 1.05)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=24, eye_mm=7.5, blush_mm=7)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=25, eye_mm=9, blush_mm=9, mouth_k=1.25)
 
         L = int(o["leg_rounds"])
         leg = ["mr 6", "12", "even 2", "10", f"even {L}"]
@@ -157,10 +158,11 @@ class LongLegged(Style):
         lz = [{"rounds": [1, 4], "colour": paw}]
         if o["stripes"] == "legs":
             lz += [{"rounds": [r, r + 1], "colour": acc} for r in range(6, 5 + L, 4)]
-        self.part("leg", rounds=leg, colour=limb_col, end="open", stuff="light", colours=lz)
+        leg_p = self.part("leg", rounds=leg, colour=limb_col, end="open", stuff="light", colours=lz)
         if o["pose"] == "sit":
+            leg_p["bend"] = {"deg": 24, "at": round(0.5 * n_rounds(leg)), "over": 6, "toward": [-1, 0, 0]}
             # Seated flat on the ground: legs project forward horizontally from separated hips (body_minY ~ 0)
-            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.14, 0.02, 1.0], mirror=True,
+            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.42, 0.02, 1.0], mirror=True,
                        seam="flat")
         else:
             self.place("leg", on="body", at={"round": 5.0, "az": 38}, dir=[0.08, -1, 0.05], mirror=True,
@@ -168,10 +170,12 @@ class LongLegged(Style):
 
         A = max(14, int(L * 0.65))
         arm = ["mr 6", "9", "even 2", "8", f"even {A}"]
-        self.part("arm", rounds=arm, colour=limb_col, end="open", stuff="light",
-                  colours=[{"rounds": [1, 3], "colour": paw}])
+        arm_p = self.part("arm", rounds=arm, colour=limb_col, end="open", stuff="light",
+                          colours=[{"rounds": [1, 3], "colour": paw}])
+        if o["pose"] == "sit":
+            arm_p["bend"] = {"deg": 38, "at": round(0.55 * n_rounds(arm)), "over": 5, "toward": [-0.35, 0.1, 1]}
         self.place("arm", on="body", at={"round": nb - 2.0, "az": 84},
-                   dir=[0.36, -1.0, 0.12] if o["pose"] == "sit" else [0.3, -1.0, 0.05], mirror=True,
+                   dir=[0.5, -1.0, 0.1] if o["pose"] == "sit" else [0.3, -1.0, 0.05], mirror=True,
                    seam="flat")
         S.add_tail(self, sp, Host("body", bs, False), at_round=8.0, size=0.95)
         return spec
@@ -266,7 +270,7 @@ class Mochi(Style):
             eye_f = 0.41 if sp.muzzle == "cow" else (0.43 if sp.muzzle != "none" else 0.49)
             S.add_face(self, sp, host, eye_from_top=host.n * eye_f,
                        eye_az=19 if sp.muzzle == "none" else 26, eye_mm=em, blush_mm=em * 1.35,
-                       closed_eyes=o["closed_eyes"], mouth_k=0.85)
+                       closed_eyes=o["closed_eyes"], mouth_k=1.1)
             if o["nubs"]:
                 nub_col = "dark" if "panda" in sp.marks else "main"
                 if nub_col == "dark":
