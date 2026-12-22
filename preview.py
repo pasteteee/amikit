@@ -36,6 +36,18 @@ def crop_alpha(im: Image.Image, pad: float = 0.06, threshold: int = 3) -> Image.
     return canvas
 
 
+def write_previews(r: Renderer, out_dir, views=("34", "front"), pad: float = 0.06) -> dict[str, Path]:
+    """One transparent PNG per view of the scene the renderer already holds; returns {view: path}."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    paths = {}
+    for v in views:
+        p = out / f"preview_{v}.png"
+        crop_alpha(r.render(VIEWS[v], transparent=True), pad=pad).save(p, compress_level=2)
+        paths[v] = p
+    return paths
+
+
 def render_previews(spec: dict | Toy, out_dir, views=("34", "front"), size: int = 900, pad: float = 0.06,
                     fast: bool = False) -> dict[str, Path]:
     """Build the toy once and write one transparent PNG per view; returns {view: path}."""
@@ -44,15 +56,7 @@ def render_previews(spec: dict | Toy, out_dir, views=("34", "front"), size: int 
     r = Renderer(size=size, ssaa=2)
     try:
         r.set_scene(parts, ao_dirs=48 if fast else 128)
-        out = Path(out_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        paths = {}
-        for v in views:
-            im = r.render(VIEWS[v], transparent=True)
-            p = out / f"preview_{v}.png"
-            crop_alpha(im, pad=pad).save(p)
-            paths[v] = p
-        return paths
+        return write_previews(r, out_dir, views, pad)
     finally:
         r.release()
 

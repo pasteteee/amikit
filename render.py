@@ -552,27 +552,41 @@ void main(){}
 """
 
 
-_AO_VS = """
+# directions handled by one transform-feedback pass over the vertices: each pass costs a fetch and a write of every
+# vertex whatever it computes, so eight depth maps at a time are cheaper than eight passes (GL 3.3 has 16+ units)
+AO_BATCH = 8
+
+
+def _ao_vs(k=AO_BATCH):
+    """The vertex shader that adds the visibility of `k` directions to the running sums."""
+    maps = "\n".join(f"uniform sampler2D depth_map{i};" for i in range(k))
+    adds = "\n".join(f"    add(direction[{i}], mvp[{i}], depth_map{i});" for i in range(k))
+    return """
 #version 330
-uniform sampler2D depth_map;
-uniform vec4 direction;
-uniform mat4 mvp;
+%s
+uniform vec4 direction[%d];
+uniform mat4 mvp[%d];
 in vec3 position;
 in vec3 normal;
 in vec2 previous;
 out vec2 totals;
-void main() {
-    float w = max(dot(normal, direction.xyz), 0.0);
-    totals = previous + vec2(0.0, w);
-    if (w <= 0.0 || direction.w == 0.0) return;
-    vec3 p = (mvp * vec4(position + normal * 0.35, 1.0)).xyz;
+void add(vec4 dir, mat4 m, sampler2D depth_map) {
+    float w = max(dot(normal, dir.xyz), 0.0);
+    if (w <= 0.0) return;
+    totals.y += w;
+    if (dir.w == 0.0) return;
+    vec3 p = (m * vec4(position + normal * 0.35, 1.0)).xyz;
     ivec2 size = textureSize(depth_map, 0);
     ivec2 xy = clamp(ivec2((p.xy * 0.5 + 0.5) * vec2(size)), ivec2(0), size - 1);
     if (any(greaterThan(abs(p.xy), vec2(1.0))) ||
         p.z * 0.5 + 0.5 - 0.0008 <= texelFetch(depth_map, xy, 0).r)
         totals.x += w;
 }
-"""
+void main() {
+    totals = previous;
+%s
+}
+""" % (maps, k, k, adds)
 
 
 def look_at(eye, target, up=(0, 1, 0)):
@@ -735,7 +749,17 @@ class Renderer:
         self.ibo_d = ctx.buffer(self.F_obj.tobytes())
         self.vao_d = ctx.vertex_array(self.dprog, [(self.vbo_d, "3f", "in_pos")], self.ibo_d)
 
-    def _draw_depth(self, d, res):
+    def _depth_target(self, res, slot=0):
+        """The depth map `slot` and its framebuffer, made once and kept."""
+        if getattr(self, "_dres", None) != res:
+            self._dmaps, self._dres = [], res
+        while len(self._dmaps) <= slot:
+            tex = self.ctx.depth_texture((res, res))
+            tex.compare_func = ""
+            self._dmaps.append((tex, self.ctx.framebuffer(depth_attachment=tex)))
+        return self._dmaps[slot]
+
+    def _draw_depth(self, d, res, slot=0):
         """Orthographic depth map of the toy seen from direction d (looking along -d)."""
         c = self.center; R = self.radius * 1.15
         eye = c + d * R * 3
@@ -743,19 +767,15 @@ class Renderer:
         view = look_at(eye, c, up)
         proj = ortho(R, R * 1.0, R * 5.0)
         mvp = proj @ view
-        if not hasattr(self, "_dfbo") or self._dfbo_res != res:
-            self._dtex = self.ctx.depth_texture((res, res))
-            self._dtex.compare_func = ""
-            self._dfbo = self.ctx.framebuffer(depth_attachment=self._dtex)
-            self._dfbo_res = res
-        self._dfbo.use(); self._dfbo.clear(depth=1.0)
+        fbo = self._depth_target(res, slot)[1]
+        fbo.use(); fbo.clear(depth=1.0)
         self.dprog["mvp"].write(_gl(mvp))
         self.vao_d.render(moderngl.TRIANGLES)
         return mvp
 
     def _depth_view(self, d, res):
         mvp = self._draw_depth(d, res)
-        depth = np.frombuffer(self._dtex.read(alignment=1), dtype="f4").reshape(res, res)
+        depth = np.frombuffer(self._depth_target(res)[0].read(alignment=1), dtype="f4").reshape(res, res)
         return mvp, depth
 
     def _ao_feedback(self, dirs, res):
@@ -766,8 +786,9 @@ class Renderer:
                 resources.callback(obj.release)
                 return obj
 
-            prog = keep(ctx.program(vertex_shader=_AO_VS, varyings=["totals"]))
-            prog["depth_map"].value = 0
+            prog = keep(ctx.program(vertex_shader=_ao_vs(), varyings=["totals"]))
+            for i in range(AO_BATCH):
+                prog[f"depth_map{i}"].value = i
             n = len(self.V)
             normals = keep(ctx.buffer(np.ascontiguousarray(self.N)))
             accum = [keep(ctx.buffer(reserve=n * 8)) for _ in range(2)]
@@ -779,24 +800,29 @@ class Renderer:
             # The previous camera pass may have released its framebuffer.
             # Bind a live target before creating another one. GL 3.3 requires
             # an attachment even though transform feedback writes no pixels.
-            if hasattr(self, "_dfbo"):
-                self._dfbo.use()
+            self._depth_target(res)[1].use()
             pixel = keep(ctx.renderbuffer((1, 1)))
             scratch = keep(ctx.framebuffer(color_attachments=[pixel]))
             current = 0
-            for d in dirs:
-                above = d[1] >= -0.02
-                if above:
-                    prog["mvp"].write(_gl(self._draw_depth(d, res)))
-                    # Never sample an attachment of the bound framebuffer.
-                    scratch.use()
-                    self._dtex.use(0)
-                # Classify on the CPU before rounding directions to float32.
-                prog["direction"].value = (*d, float(above))
+            for k in range(0, len(dirs), AO_BATCH):
+                batch = np.zeros((AO_BATCH, 4))      # a zero direction adds nothing (the last pass may be short)
+                mvps = [np.eye(4)] * AO_BATCH
+                for i, d in enumerate(dirs[k:k + AO_BATCH]):
+                    # Classify on the CPU before rounding directions to float32.
+                    above = d[1] >= -0.02
+                    batch[i] = (*d, float(above))
+                    if above:
+                        mvps[i] = self._draw_depth(d, res, slot=i)
+                # Never sample an attachment of the bound framebuffer.
+                scratch.use()
+                for i in range(AO_BATCH):
+                    self._depth_target(res, i)[0].use(i)
+                prog["direction"].write(batch.astype("f4").tobytes())
+                prog["mvp"].write(b"".join(_gl(m) for m in mvps))
                 inputs[current].transform(accum[1 - current], mode=moderngl.POINTS, vertices=n)
                 current = 1 - current
             sums = np.frombuffer(accum[current].read(), dtype="f4").reshape(n, 2)
-            self._dfbo.use()
+            self._depth_target(res)[1].use()
             return sums.T
 
     def _bake_ao(self, n_dirs, res=1024):
@@ -810,7 +836,7 @@ class Renderer:
         k = np.arange(n_dirs) + 0.5
         phi = np.arccos(1 - 2 * k / n_dirs); th = np.pi * (1 + 5 ** 0.5) * k
         dirs = np.stack([np.sin(phi) * np.cos(th), np.cos(phi), np.sin(phi) * np.sin(th)], -1)
-        if n_dirs and backend_key(self.ctx.info.get("GL_RENDERER")) != "llvmpipe":
+        if n_dirs:
             try:
                 num, den = self._ao_feedback(dirs, res)
                 ao = np.where(den > 0, num / np.maximum(den, 1e-9), 1.0)
