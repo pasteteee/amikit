@@ -169,6 +169,20 @@ class FingerPuppets(unittest.TestCase):
                 self.assertEqual((parts["tube"]["end"], parts["tube"]["stuff"]), ("open", "none"))
 
 
+class SnacksStyle(unittest.TestCase):
+    def test_every_food_builds_clean_and_simple(self):
+        from amikit.toy import Toy
+        for sp in stylekit.species("snacks"):
+            with self.subTest(sp=sp):
+                spec, log = craft.simplify(stylekit.build("snacks", sp), sp)
+                self.assertEqual(log, [])                       # every colour drawn is a yarn the maker buys
+                toy = Toy(spec)
+                self.assertTrue(toy.build(ku=3, kv=2))
+                self.assertEqual(toy.flags, [])
+                self.assertLessEqual(len(spec["parts"]), 4)
+                self.assertTrue(any(f.get("id") == "mouth" for f in spec["face"]))
+
+
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy

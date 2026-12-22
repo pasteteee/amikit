@@ -683,6 +683,38 @@
       "concept_look": "a small crocheted animal face, plump in front and flat behind, as a fridge magnet or brooch",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "snacks": {
+      "priority": 29,
+      "name": "Snacks (play food with a face)",
+      "name_ru": "Вкусняшки с мордочкой",
+      "refs": "29-snacks",
+      "size_cm": [6, 8, 10],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "1-2",
+      "plan": "one plump body that is the food itself, a face low between wide-set eyes, one or two clear signs (leaf cap, nori, straw)",
+      "proportions": {
+        "pieces_max": 5,
+        "head_share": 1.0
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"]
+      },
+      "ears": "none",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 8],
+        "round_frac": 0.5,
+        "az": [26, 34]
+      },
+      "face": "wide-set eyes, a tiny smile between them, cheeks",
+      "colours": "2-4 colours",
+      "details": ["sold as a set for a play kitchen", "seeds and sprinkles are short stitches"],
+      "avoid": ["many small sewn pieces"],
+      "concept_look": "a small kawaii crochet food with a tiny smile and rosy cheeks",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }
