@@ -955,6 +955,8 @@ def op_tail_shape(spec, op):
         p = _part(spec, pid)
         colour = colour_name(spec, op["colour"]) if op.get("colour") else p.get("colour", "main")
         keep = {key: p[key] for key in ("id", "name_ru", "name_en") if key in p}
+        # a tail the style wrapped round the body (sleepy: >= 180 deg) stays wrapped in its new shape
+        wrap = dict(p["bend"]) if (p.get("bend") or {}).get("deg", 0) >= 180 else None
         p.clear()
         p.update(keep)
         p.update({"colour": colour, "end": "open"})
@@ -1069,7 +1071,13 @@ def op_tail_shape(spec, op):
             n = len(counts(p["rounds"]))
             p["colours"] = [{"rounds": [1, max(1, int(round(0.22 * n)))], "colour": colour_name(spec, op["tip"]),
                              "id": "tail_tip"}]
-        if entry is not None:
+        if wrap is not None and p.get("rounds"):
+            n = len(counts(p["rounds"]))
+            p["bend"] = {"deg": wrap["deg"] if B <= 40 else 110, "at": max(1.0, n - 3.0), "over": max(2.0, n - 7.0),
+                         "toward": wrap.get("toward", [-1, 0, 0])}
+            if entry is not None and B > 40:     # a fat tail sits further out, clear of the body it hugs
+                entry["dir"] = [1.0, -0.1, -0.15]
+        elif entry is not None:
             for key in ("dir", "bend_toward", "seam", "seam_line", "pinch", "front", "avoid", "roll"):
                 entry.pop(key, None)
             entry["dir"] = d

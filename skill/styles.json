@@ -451,6 +451,42 @@
       "concept_look": "a reversible mood octopus amigurumi: two colours, one side happy and one side grumpy, eight short curled tentacles",
       "catalog_examples": [],
       "lab_examples": ["diverse8b/h_octopus_curl.json"]
+    },
+    "sleepy": {
+      "priority": 22,
+      "name": "Sleepy",
+      "name_ru": "Спящий клубочком",
+      "refs": "style-library (sleeping curled)",
+      "size_cm": [8, 10, 13],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "2.5-3",
+      "plan": "the loaf body asleep: closed eyes stitched as arcs (no safety eyes), the tail wrapped snugly round the rump",
+      "proportions": {
+        "width_to_height": "1.4-1.8",
+        "head_share": 0.5,
+        "body": "54 st, even 10, flatten 0.35"
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 10", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 4", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "tail": ["mr 6", "10", "12", "even 22", "10"],
+        "paw": ["mr 6", "even 1"]
+      },
+      "ears": "pointed preset (max 15) for cats, small; dog loafs use floppy hang",
+      "eyes": {
+        "type": "sleeping satin arcs",
+        "size_mm": [8, 10],
+        "round_frac": 0.55,
+        "az": [22, 26]
+      },
+      "face": "closed eyes, tiny nose, small mouth",
+      "colours": "coat colours + markings (calico patches, tabby stripes) as patch zones; the bread variant uses crust tan + crumb cream",
+      "details": ["head at body round ~22, sink ~25 mm", "belly line from a flat cut plane, not a plain az band"],
+      "avoid": ["open safety eyes (then it is a loaf)", "a tail that stops at the hip"],
+      "concept_look": "an amigurumi animal asleep curled up in a ball: low round body, eyes closed, tail wrapped round the rump",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }
