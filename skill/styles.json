@@ -715,6 +715,38 @@
       "concept_look": "a small kawaii crochet food with a tiny smile and rosy cheeks",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "playset": {
+      "priority": 30,
+      "name": "Play sets and fidgets",
+      "name_ru": "Наборы и фиджеты",
+      "refs": "30-playset",
+      "size_cm": [8, 12, 16],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "3-6",
+      "plan": "a toy that does something in the hand: lines up by size, stacks, snaps or squeezes, and still has a face",
+      "proportions": {
+        "pieces_max": 9,
+        "head_share": 0.5
+      },
+      "pieces": {
+        "ring": ["ring 42", "48", "54", "60", "66", "even 2", "60", "54", "48", "42"]
+      },
+      "ears": "small, on the head only",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 11],
+        "round_frac": 0.5,
+        "az": [24, 34]
+      },
+      "face": "wide-set eyes, a tiny smile, cheeks",
+      "colours": "a bright yarn for every ring or segment: leftovers",
+      "details": ["matryoshkas are stuffed and closed, in sizes L, M and S"],
+      "avoid": ["loose small parts for babies"],
+      "concept_look": "a colourful crochet toy to play with: nesting doll, stacking rings, snapping spider, caterpillar or palm with a cute face",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }

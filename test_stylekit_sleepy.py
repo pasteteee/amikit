@@ -1,7 +1,7 @@
 """Style 22 sleepy: closed eyes, a wrapped tail, and the fox keeps its wrap after the bushy-tail preset."""
 import unittest
 
-from amikit import craft, starter, stylekit
+from amikit import craft, rounds, starter, stylekit
 
 
 def test_sleepy_has_closed_eyes_and_a_wrapped_tail():
@@ -181,6 +181,24 @@ class SnacksStyle(unittest.TestCase):
                 self.assertEqual(toy.flags, [])
                 self.assertLessEqual(len(spec["parts"]), 4)
                 self.assertTrue(any(f.get("id") == "mouth" for f in spec["face"]))
+
+
+class PlaySets(unittest.TestCase):
+    def test_every_toy_builds_clean(self):
+        from amikit.toy import Toy
+        for sp in stylekit.species("playset"):
+            with self.subTest(sp=sp):
+                spec, _ = craft.simplify(stylekit.build("playset", sp), sp)
+                toy = Toy(spec)
+                self.assertTrue(toy.build(ku=3, kv=2))
+                self.assertEqual([f for f in toy.flags if not f.startswith("ground:")], [])
+
+    def test_nesting_dolls_get_smaller(self):
+        widths = [max(rounds.counts(stylekit.build("playset", "matryoshka", size=z)["parts"][0]["rounds"]))
+                  for z in "LMS"]
+        self.assertEqual(widths, [48, 36, 24])
+        with self.assertRaises(ValueError):
+            stylekit.build("playset", "matryoshka", size="XL")
 
 
 class FlatFaceStyle(unittest.TestCase):
