@@ -1,7 +1,7 @@
 """Style 22 sleepy: closed eyes, a wrapped tail, and the fox keeps its wrap after the bushy-tail preset."""
 import unittest
 
-from amikit import starter, stylekit
+from amikit import craft, starter, stylekit
 
 
 def test_sleepy_has_closed_eyes_and_a_wrapped_tail():
@@ -126,12 +126,34 @@ class FriendsStyle(unittest.TestCase):
         from amikit.toy import Toy
         for sp in stylekit.species("friends"):
             spec = stylekit.build("friends", sp)
-            self.assertTrue(any(f.get("id") == "mouth" for f in spec["face"]), sp)
+            self.assertTrue(any(str(f.get("id")).startswith("mouth") for f in spec["face"]), sp)
             self.assertLessEqual(len(spec["assembly"]), 14, sp)
             toy = Toy(spec)
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual([f for f in toy.flags if "unknown" in f or "undefined" in f or "floats" in f], [], sp)
         self.assertEqual(starter.resolve_species("mushroom", "friends"), ("mushroom", False))
+
+
+class ToyInAHouse(unittest.TestCase):
+    def test_every_animal_in_every_container(self):
+        from amikit.toy import Toy
+        for box in ("teacup", "egg", "basket", "pot"):
+            for sp in stylekit.species("inobject"):
+                with self.subTest(box=box, sp=sp):
+                    spec, _ = craft.simplify(stylekit.build("inobject", sp, container=box), sp)
+                    toy = Toy(spec)
+                    self.assertTrue(toy.build(ku=3, kv=2))
+                    self.assertEqual([f for f in toy.flags if not f.startswith("ground:")], [])
+                    used = {p["id"]: p["colour"] for p in spec["parts"]}
+                    self.assertNotEqual(used[{"teacup": "cup"}.get(box, box)], used["body"])
+
+    def test_dumplings_smile_over_the_steamer(self):
+        from amikit.toy import Toy
+        spec, log = craft.simplify(stylekit.build("friends", "dumplings"), "dumplings")
+        self.assertEqual(log, [])
+        toy = Toy(spec)
+        self.assertTrue(toy.build(ku=3, kv=2))
+        self.assertEqual(toy.flags, [])
 
 
 class FlatFaceStyle(unittest.TestCase):

@@ -15,7 +15,7 @@ from ._s0610_common import colours_from, nrounds, palette as get_palette, set_ya
 
 CUP = {"cup": "#fbf7f1", "rim": "#c8b3d8", "stripe1": "#b8dbc8", "stripe2": "#f2d6c4", "saucer": "#e6dcee",
        "flower1": "#f6b6c8", "flower2": "#a9dcc8", "flower3": "#f9e08b", "leaf": "#8cbf88",
-       "egg": "#fbf7f1", "basket": "#c99a62", "basket2": "#a87a45"}
+       "egg": "#b9dde2", "basket": "#d9b27c", "basket2": "#a87a45"}
 
 
 def _ears(sp, r):
@@ -55,6 +55,10 @@ class InObject(Style):
         pname, pal = get_palette(sp, palette)
         spec = self.skeleton(f"inobject_{sp}_{pname}_{container}", f"{sp.title()} in a {container}", sp,
                              colours_from(pal, CUP))
+        if sp == "bunny" and container == "teacup":        # a pale bunny would melt into a white cup
+            spec["colours"]["cup"] = "#f3c4cf"
+        # the container is half of the toy: it keeps its own two yarns (three in the striped cup)
+        spec["craft"] = {"accessory_max": 3 if container == "teacup" else 2}
         P, A, F = spec["parts"], spec["assembly"], spec["face"]
         if container == "teacup":
             # pastel striped teacup worked from the flat blo base up to a 60-st rim, plus saucer & outside C-handle
@@ -86,6 +90,20 @@ class InObject(Style):
                       "rounds": egg_rounds, "colour": "egg", "end": "open", "stuff": "none"})
             A.append({"part": "egg", "axis": [0, 1, 0]})
             root, rim, body_even = "egg", NC - 1.0, 8
+        elif container == "pot":
+            # a terracotta flower pot with a thick rim; the animal grows out of it with a sprout on its head
+            spec["colours"].update(pot="#c8734a", pot_rim="#d98a60", leaf="#7dbb6a")
+            pot_rounds = ["mr 6", "inc 6 to 42", "blo 42", "even 2", "48", "even 2", "54", "even 2", "60", "even 1"]
+            NC = nrounds(pot_rounds)
+            P += [{"id": "pot", "name_en": "flower pot", "name_ru": "цветочный горшок", "rounds": pot_rounds,
+                   "colour": "pot", "end": "open", "stuff": "none"},
+                  {"id": "pot_rim", "name_en": "pot rim", "name_ru": "край горшка",
+                   "rounds": ["ring 62", "even 3"], "colour": "pot_rim", "end": "open", "stuff": "none"},
+                  *([] if sp == "bunny" else [{"id": "leaf", "name_en": "sprout leaf", "name_ru": "листик", "colour": "leaf",
+                   "rounds": ["mr 4", "6", "9", "12", "even 2", "9", "6", "4"], "end": "open", "stuff": "none", "flatten": 0.4}])]
+            A += [{"part": "pot", "axis": [0, 1, 0]},
+                  {"part": "pot_rim", "on": "pot", "at": {"round": "end"}, "around": True, "fall": True}]
+            root, rim, body_even = "pot", NC - 0.5, 7
         else:  # basket: round 60-st woven basket with flat base, evenly-dividing 40-deg checkerboard & dark rim
             basket_rounds = ["mr 6", "inc 6 to 48", "blo 48", "54", "even 3", "60", "even 4"]
             NC = nrounds(basket_rounds)
@@ -106,12 +124,16 @@ class InObject(Style):
                   "stuff": "firm"})
         A.append({"part": "body", "on": root, "at": {"round": "start"}, "attach": "end", "dir": [0, 1, 0], "sink": 0.5})
 
-        head_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 5",
+        head_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 7",
                        "dec 6 to 42 every 2", "dec 6 to 6"]
         NH = nrounds(head_rounds)
         P.append({"id": "head", "rounds": head_rounds, "colour": "main", "stuff": "firm"})
         A.append({"part": "head", "on": "body", "at": {"round": "start"}, "attach": "end", "dir": [0, 1, 0],
                   "sink": 5, "sink_dir": "axis"})
+
+        if container == "pot" and sp != "bunny":      # a bunny wears its flowers instead
+            A.append({"part": "leaf", "on": "head", "at": {"round": 1.8, "az": 70}, "dir": [0.7, 0.75, 0.35],
+                      "mirror": True})
 
         ear, ear_e = _ears(sp, 6.0)
         P.append(ear)
@@ -152,12 +174,13 @@ class InObject(Style):
 
         # flower crown (bunnies by default): 5 well-spaced flowers across the front brow arc cleanly in front of ears
         if crown if crown is not None else sp == "bunny":
-            for k in (1, 2, 3):
+            # in the pot all the flowers are one pink yarn, so they stay flowers when the yarns are counted
+            for k in (1,) if container == "pot" else (1, 2, 3):
                 P.append({"id": f"flower{k}", "name_en": "flower", "name_ru": "цветочек", "colour": f"flower{k}",
                           "motif": {"kind": "lobed", "lobes": 5, "tall": "dc", "stitches": 4}})
             for ch, (az, col) in zip("abcde", ((0, "flower1"), (24, "flower2"), (-24, "flower3"),
                                                (48, "flower1"), (-48, "flower2"))):
-                A.append({"part": col, "name": f"flower_{ch}", "on": "head",
+                A.append({"part": "flower1" if container == "pot" else col, "name": f"flower_{ch}", "on": "head",
                           "at": {"round": 6.6 if abs(az) < 30 else 7.2, "az": az}, "applique": True, "pad": 2.4,
                           "lift": 0.9})
         set_yarn(spec, yarn)

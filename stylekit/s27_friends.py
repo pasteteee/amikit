@@ -15,9 +15,11 @@ PALETTES = {
     "mushroom": dict(main="#fbf1e2", cap="#d9483b", light="#fffaf2", dark="#4a332a", blush="#ff9eb5"),
     "jellyfish": dict(main="#b9a7e6", frill="#f3b6d2", light="#fdf6ff", dark="#3d3158", blush="#ff9eb5"),
     "snail": dict(main="#f4dcb8", shell="#e58fa6", swirl="#fbeee0", dark="#4a332a", blush="#ff9eb5"),
+    "dumplings": dict(main="#d9b079", band="#b98a52", bun1="#fdf8ef", bun2="#f9cfd6",
+                      dark="#4a332a", blush="#ff9eb5"),
 }
 NAMES = {"mushroom": ("Mushroom friend", "Грибочек"), "jellyfish": ("Jellyfish friend", "Медуза"),
-         "snail": ("Snail friend", "Улитка")}
+         "snail": ("Snail friend", "Улитка"), "dumplings": ("Dumplings in a steamer", "Пельмешки в пароварке")}
 
 
 def _sin(deg):
@@ -42,14 +44,14 @@ def _face(on, r, az, eye, *, up=-1, smile=8.0, blush_az=18):
          "points": [[r + 0.5 * d, -smile], [r + 1.05 * d, -smile * 0.5], [r + 1.25 * d, 0], [r + 1.05 * d, smile * 0.5],
                     [r + 0.5 * d, smile]]},
         {"type": "blush", "on": on, "at": {"round": r + 1.4 * d, "az": az + blush_az}, "size_mm": eye, "colour": "blush",
-         "mirror": True, "strength": 0.6}]
+         "mirror": True, "strength": 0.6, "id": "cheek"}]
 
 
 @register
 class Friends(Style):
     id = "friends"
     number = 27
-    species = ("mushroom", "jellyfish", "snail")
+    species = ("mushroom", "jellyfish", "snail", "dumplings")
     charm = None                       # these faces are already drawn with their smile
 
     def build(self, species: str, palette: str | None = None, colours: dict | None = None, **opts) -> dict:
@@ -135,3 +137,26 @@ class Friends(Style):
                   {"on": "head", "at": {"round": 3.0, "az": 60}, "dir": [0.45, 1, 0.1], "mirror": True},
                   end="open", stuff="light", colours=[{"rounds": [1, 3], "colour": "shell"}])
         s["face"] = _face("head", H * 0.56, 27, 10, up=-1, smile=9)
+
+    def _dumplings(self, s):
+        s["craft"] = {"accessory_max": 2}
+        # a low bamboo steamer with two filled dumplings sitting loose in it: play food that is also a toy
+        basket = ["mr 6", "inc 6 to 78", "blo 78", "even 2"]
+        N = _n(basket)
+        self._add(s, "steamer", "steamer", "пароварка", basket, "main", {"axis": [0, 1, 0]}, end="open", stuff="none",
+                  colours=[{"rounds": [N, N], "colour": "band"}])
+        bun = ["mr 6", "inc 6 to 36", "even 6", "30", "24", "18", "12", "9", "12"]
+        B = _n(bun)
+        for i, az in enumerate((90, -90), 1):
+            pid = f"dumpling{i}"
+            self._add(s, pid, f"dumpling {i}", f"пельмешек {i}", bun, f"bun{i}",
+                      {"on": "steamer", "at": {"round": 6.3, "az": az}, "attach": "start", "dir": [0, 1, 0.1], "sink": 2},
+                      end="open", stuff="firm")
+            for f in _face(pid, 11.0, 26, 6.5, up=1, smile=11, blush_az=22):
+                s["face"].append({**f, "id": f"{f['id']}{i}"})
+            # the pleats: long stitches from the twist down to the shoulders
+            for k in range(8):
+                a = 45 * k + 22
+                s["face"].append({"type": "stitch", "on": pid, "colour": f"bun{i}", "thickness_mm": 2.0,
+                                  "id": f"pleat{i}_{k}", "points": [[B - 1.5, a if a <= 180 else a - 360],
+                                                                    [B - 4.2, (a if a <= 180 else a - 360) + 10]]})
