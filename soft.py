@@ -29,10 +29,11 @@ LUMPS = ((1.10, 0.0150, 5), (0.50, 0.0038, 9))
 LUMP_MIN_MM = 18.0              # no wave shorter than this: lumps of filling, not dents between two stitches
 LEVEL_SHARE = 0.22              # nothing is lifted off the floor or pushed into it below this share of the height
 
-# weight: the belly swells by this share low down and narrows under the neck
+# weight: the belly swells by this share low down and narrows under the neck (a ball toy without a head has no neck,
+# and swells half as much: it stays a ball, not a bun)
 BELLY, NECK = 0.045, 0.030
-SINK = 0.17                     # a round base sinks by this share of its radius (a flat one hardly at all)
-SINK_MOST = 0.08                # ... never by more than this share of its height: a lying body is no pancake
+SINK = 0.14                     # a round base sinks by this share of its radius (a flat one hardly at all)
+SINK_MOST = 0.058               # ... never by more than this share of its height: a lying body is no pancake
 BASE_SWELL = 0.05               # ... and swells as much just above the floor
 FLOOR_MM = 1.5                  # a piece this close to the floor stands on it
 CLOTH = 0.45                    # an unstuffed piece lower than this share of its radius is flat (a basket is not)
@@ -63,7 +64,7 @@ def settle(toy, parts):
     limbs = _limbs(kin, parts, solid, rng)
     space = [_stuffing(width, height, rng)]
     if body is not None:
-        space.append(_belly(body))
+        space.append(_belly(body, neck=head is not None))
     pose = _pose(body, head, height, rng) if body is not None and head is not None else None
     weight = _weight(parts, height)
 
@@ -152,13 +153,14 @@ def _stuffing(width, height, rng):
     return f
 
 
-def _belly(body):
+def _belly(body, neck):
     lo, hi = body["V"].min(0), body["V"].max(0)
     c = (lo + hi) / 2
+    belly, narrow = (BELLY, NECK) if neck else (0.5 * BELLY, 0.0)
 
     def f(P):
         t = (P[:, 1] - lo[1]) / max(hi[1] - lo[1], 1.0)
-        s = 1.0 + BELLY * np.exp(-((t - 0.22) / 0.33) ** 2) - NECK * np.exp(-((t - 0.95) / 0.28) ** 2)
+        s = 1.0 + belly * np.exp(-((t - 0.22) / 0.33) ** 2) - narrow * np.exp(-((t - 0.95) / 0.28) ** 2)
         Q = P.copy()
         for i in (0, 2):
             Q[:, i] = c[i] + (P[:, i] - c[i]) * s

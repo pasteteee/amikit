@@ -495,6 +495,7 @@ void main(){
     vec2 fl2 = texture(floor_light, clamp(fl_uv, 0.0, 1.0)).rg;
     float lit = (1.0 - FLOOR_CAST * fl2.r) * mix(0.34, 1.0, smoothstep(0.12, 0.92, ao)) * (1.0 - FLOOR_TOUCH * fl2.g);
     float fade = smoothstep(floor_fade*0.5, floor_fade, d);
+    if(transparent > 1.5){ frag = vec4(0.0); return; }      // (a bare scene: the toy alone)
     if(transparent > 0.5){
       // transparent preview: the floor is only its contact shadow, a warm dark veil over whatever is behind
       // the faint AO far out on the floor would read as a grey veil: keep only the shadow proper
@@ -887,9 +888,12 @@ class Renderer:
 
     # scene ------------------------------------------------------------------------------------------------
     def set_scene(self, parts, floor=True, ao_dirs=96):
+        """ao_dirs: how many directions the light comes from; 0 = a bare scene for a quick picture to measure (its
+        transparent render is the toy's own outline: no loose fibres round it, no shadow on the floor)."""
+        self.bare = ao_dirs == 0
         # (a brushed coat is drawn as fine see-through hairs over the finished toy, not as the tubes of its mesh)
-        given, coats = parts, [p for p in parts if p.get("fluff") and p.get("yarn") == "fur"]
-        parts = [p for p in parts if not (p.get("fluff") and p.get("yarn") == "fur")]
+        given, coats = parts, [p for p in parts if p.get("fluff") and p.get("yarn") == "fur" and not self.bare]
+        parts = [p for p in parts if not any(p is c for c in coats)]
         V = []; N = []; C = []; H = []; M = []; F = []; YARN = []; off = 0
         self._eye_spans_new = []
         NB = []; UV = []; AMP = []
@@ -1001,7 +1005,7 @@ class Renderer:
         F_ = self.F_obj[fabric[self.F_obj].all(axis=1)]
         row = float(np.median(plain[plain > 0])) if (plain > 0).any() else 3.6
         glass = self.V[(self.M == 1) | (self.M > 4)]
-        kinds = self.YARN[F_[:, 0]].astype(int) if len(F_) else np.zeros(0, int)
+        kinds = self.YARN[F_[:, 0]].astype(int) if len(F_) and not self.bare else np.zeros(0, int)
         self.hairs = fuzz.joined([
             fuzz.fibres(self.V, self.NB, self.C, self.AO, F_[kinds == k], row, yarns.KINDS[k], clear=glass)
             for k in np.unique(kinds)] + [self._pile(p) for p in coats])
@@ -1349,7 +1353,7 @@ class Renderer:
         self.chart_tex.use(1); p["chart"].value = 1
         ftex.use(2); p["floor_light"].value = 2; p["floor_ext"].value = float(self.radius * 3.4)
         p["bg_col"].value = tuple(bgc); p["exposure"].value = float(self.exposure); p["floor_fade"].value = float(self.radius * 3.2)
-        p["transparent"].value = 1.0 if transparent else 0.0
+        p["transparent"].value = (2.0 if self.bare else 1.0) if transparent else 0.0
         p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * 1.5)
         p["frame_px"].value = float(S)
         self.vao.render(moderngl.TRIANGLES)

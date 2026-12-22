@@ -440,6 +440,30 @@ class TestBandanaPreset(unittest.TestCase):
         self.assertFalse([f for f in t.flags if f.startswith("bandana") and ("gap" in f or "face" in f
                                                                              or "floats" in f)], t.flags)
 
+    def test_long_bib_lies_on_the_table_in_front_of_a_ball_toy(self):
+        """A triangle longer than the way down to the table does not lift the toy: its tip lies in front of it."""
+        spec = {"name": "ball", "yarn": {"weight": "DK", "hook_mm": 2.5}, "colours": {"tan": "#c99a6a", "red": "#c0392b"},
+                "parts": [{"id": "body", "rounds": ["mr 6", "inc 6 to 42", "even 8", "dec 6 to 12"], "colour": "tan",
+                           "end": "closed", "stuff": "firm"},
+                          {"id": "band", "rounds": ["ring 44", "even 1"], "colour": "red", "end": "open", "stuff": "none"},
+                          {"id": "bib", "motif": {"kind": "triangle", "width": 14}, "colour": "red"}],
+                "assembly": [{"part": "body", "axis": [0, 1, 0]},
+                             {"part": "band", "on": "body", "at": {"round": 9.5}, "around": True},
+                             {"part": "bib", "on": "body", "at": {"round": 8, "az": 0}, "applique": True, "drape": True,
+                              "hang": "band", "thick": 1.15}]}
+        t = Toy(spec)
+        parts = {m["name"]: m["V"] for m in t.build(ku=3, kv=2)}
+        body, bib = parts["body"], parts["bib"]
+        self.assertFalse([f for f in t.flags if f.startswith("ground")], t.flags)
+        self.assertLess(float(body[:, 1].min()), 1.0, "the toy sits on the table, not on its bib")
+        self.assertGreater(float(bib[:, 1].min()), -0.05)
+        self.assertGreater(float(bib[:, 2].max()), float(body[:, 2].max()) + 1.0, "the tip lies in front of the toy")
+        # the cloth is bent, not squashed: its stitches keep their length
+        q = t.inst["bib"].drape["geo"][2]
+        rows = np.linalg.norm(np.diff(q[2:, q.shape[1] // 2], axis=0), axis=1)
+        self.assertGreater(float(rows.min()), 0.5)
+        self.assertLess(float(rows.max()), 2.2)
+
     def test_quadruped_neckband_lies_on_the_neck_joint(self):
         """The band goes round the real neck (where the head meets the body), fitted to it, not round the jaw as a
         stiff hoop; the bib runs in under its lower front edge and nothing covers the face."""

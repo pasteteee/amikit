@@ -205,7 +205,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   straight rounds, around the neck), `<id>_bib` a
   triangle motif (`bib_width` stitches, worked down to the point) sewn stitch to stitch along the band's lower
   front edge (entry key `hang`: the band's entry - the top edge follows the band's front arc, every column of
-  stitches falls from it over the chest, 1.7 mm off it: one cloth with the band, no stretched corners, on an
+  stitches falls from it over the chest, 1.7 mm off it, and a tip that reaches the table lies on it in front of the
+  toy: one cloth with the band, no stretched corners, on an
   upright toy, a sitting quadruped and a loaf alike; `bib_on` to choose the piece it is stated on), a small ball
   `<id>_knot` and two equal leaf ends (part `<id>_tie`, sewn twice: `<id>_tie`, `<id>_tie2`) in a V of 32 deg
   lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (the knot at the side of the

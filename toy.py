@@ -298,6 +298,7 @@ LAY_MAX_DEG = 50.0              # a laid tie end runs at most this far from stra
 LAY_LEVEL = 0.35                # a surface this close to level (|tangent part of gravity|) has no "down the surface"
 HANG_LIFT_MM = 1.7              # a triangle hung from a neckband lies this far off the pieces under it
 HANG_EASE_MM = 9.0              # ... and comes down from the band's edge to that within this length
+HANG_TURN_MM = 3.0              # ... and this far above the table it starts to turn: a long tip lies in front of the toy
 BELOW_TUCK_MM = 1.5             # a bib's top edge goes this far under the band above it (edge to edge, no gap)
 BELOW_TUCK_FRAC = 0.85          # ... and at least this share of the band's width at the centre line (the band curves)
 NECK_MAX_ROUNDS = 4             # a ring of at most this many rounds round a piece's neck end is a neckband
@@ -1593,6 +1594,9 @@ class Toy:
         xg = np.arange(x_lo - 2.0, x_hi + 2.0 + step, step)
         k0 = int(np.searchsorted(xg, x_lo))
         QG = np.zeros((len(xg), len(yg), 3)); NG = np.zeros_like(QG)
+        # the table: a triangle longer than the way down to it ends lying there, it does not lift the toy
+        table = min(float(o.kd()[1][:, 1].min()) for o in solids) + 0.5 * float(p.thick)
+        middle = np.mean([o.kd()[1].mean(axis=0) for o in solids], axis=0)
         for k in range(len(xg)):
             d = max(0.0, float(xg[k] - x_lo))
             if k > k0:
@@ -1602,6 +1606,11 @@ class Toy:
                 tn = np.where(gl > 0.25, 0.8 * tn + 0.2 * gt / np.maximum(gl, 1e-9), tn)
                 tn = tn / np.maximum(np.linalg.norm(tn, axis=1, keepdims=True), 1e-9)
                 F0, N0 = F, N
+                cloth = F0 + N0 * HANG_LIFT_MM
+                lies = _smoothstep((HANG_TURN_MM - cloth[:, 1] + table) / HANG_TURN_MM)[:, None]
+                if lies.any():
+                    away = (N0 + 0.2 * _norm(F0 - middle)) * (1.0, 0.0, 1.0)
+                    tn = _norm((1.0 - lies) * tn + lies * _norm(away))
                 F, N = foot(F + tn * step)
                 # neighbouring columns stay a stitch apart: no fan spreading on a round chest, no bunching
                 for _ in range(2):
@@ -1617,6 +1626,9 @@ class Toy:
                     F[bad] = F0[bad] + tn[bad] * step
                     N[bad] = N0[bad]
                 N = _norm(0.6 * N + 0.4 * N0)
+                if lies.any():
+                    N = _norm((1.0 - lies) * N + lies * WORLD_Y)
+                    F = (1.0 - lies) * F + lies * (cloth + tn * step - N * HANG_LIFT_MM)
                 tdir = tn - np.einsum("ij,ij->i", tn, N)[:, None] * N
                 for _ in range(2):
                     tdir[1:-1] = 0.5 * tdir[1:-1] + 0.25 * (tdir[:-2] + tdir[2:])

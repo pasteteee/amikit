@@ -83,6 +83,26 @@ class TestRender(unittest.TestCase):
                 self.assertTrue(np.isfinite(actual).all())
                 self.assertLess(float(np.mean(np.abs(actual - reference))), 5e-5)
 
+    def test_a_bare_scene_is_the_toys_outline(self):
+        """ao_dirs=0 is for measuring: the transparent picture holds the toy alone, no loose fibres round it and no
+        shadow under it; a fur toy keeps its coat."""
+        from scipy.ndimage import binary_dilation
+        spec = _tube()
+        parts = Toy(spec).build(ku=4, kv=3)
+        self.r.set_scene(parts, ao_dirs=0)
+        self.assertIsNone(self.r.hairs)
+        a = np.asarray(self.r.render(0, 8, transparent=True))[..., 3]
+        solid = a > 250
+        self.assertGreater(int(solid.sum()), 2000)
+        self.assertEqual(int(a[~binary_dilation(solid, iterations=2)].max()), 0)
+        self.r.set_scene(parts, ao_dirs=8)
+        self.assertIsNotNone(self.r.hairs)
+        dressed = np.asarray(self.r.render(0, 8, transparent=True))[..., 3]
+        self.assertGreater(int((dressed[~binary_dilation(solid, iterations=2)] > 0).sum()), 500, "fibres and a shadow")
+        self.r.set_scene(Toy({**spec, "yarn": {**spec.get("yarn", {}), "fibre": "fur"}}).build(ku=4, kv=3), ao_dirs=0)
+        coat = np.asarray(self.r.render(0, 8, transparent=True))[..., 3] > 128
+        self.assertGreater(int(coat.sum()), 1.05 * int(solid.sum()))
+
     def test_rows_read_horizontal(self):
         """On a tube's side the stitch pattern varies more down the image (round after round) than across it
         (stitch after stitch): the fabric reads as stacked rounds of Vs, never as knitting's columns. (The strands
