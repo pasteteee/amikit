@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from .base import Style, register
 
-ARM = ["mr 6", "10", "12", "even 6", "10", "8"]
-LEG = ["mr 6", "12", "15", "even 4", "12", "even 2", "10", "8"]
+ARM = ["mr 6", "12", "even 3", "11", "10", "even 2", "9", "8"]     # wider at the paw
+LEG = ["mr 6", "12", "16", "even 3", "13", "even 3", "11", "9"]
 
 
 @register
@@ -35,19 +35,23 @@ class Jointed(Style):
         spec["parts"] = [p for p in spec["parts"] if p["id"] != "bow"]
         spec["assembly"] = [a for a in spec["assembly"] if a["part"] != "bow"]
         spec["colours"].setdefault("button", "#7a5a43")
-        shape = {"arm": (ARM, [0.55, -0.75, 0.5]), "leg": (LEG, [0.3, -0.1, 1.0])}
+        shape = {"arm": (ARM, [0.62, -0.5, 0.45]), "leg": (LEG, [0.45, -0.12, 1.0])}   # arms ~25 deg out, soles forward-out
         for p in spec["parts"]:
             if p["id"] in shape:
                 p["rounds"] = list(shape[p["id"]][0])
                 p["end"] = "closed"
                 p["stuff"] = "medium"
                 p.pop("flatten", None)
+                if p["id"] == "arm":    # a soft elbow: the paw turns in toward the tummy
+                    p["bend"] = {"deg": 25, "at": 4, "over": 3, "toward": [-0.4, 0, 1]}
         for e in spec["assembly"]:
             if e["part"] in shape:
                 for k in ("seam", "seam_line", "avoid", "contact"):
                     e.pop(k, None)
                 e["dir"] = shape[e["part"]][1]
                 e["sink"] = 2.0
+                if e["part"] == "arm" and isinstance(e.get("at", {}).get("round"), (int, float)):
+                    e["at"] = {**e["at"], "round": e["at"]["round"] + 1.5}    # shoulders, clear of the legs
         for pid in shape:
             p = next((q for q in spec["parts"] if q["id"] == pid), None)
             if p is None:
