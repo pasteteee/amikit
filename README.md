@@ -154,7 +154,8 @@ Tests, from the folder that contains `amikit/`:
 
 ```bash
 python -m unittest amikit.test_engine amikit.test_pattern_text amikit.test_reverse amikit.test_cute \
-    amikit.test_shapes amikit.test_custom amikit.test_worn amikit.test_props amikit.test_look amikit.test_soft
+    amikit.test_shapes amikit.test_custom amikit.test_worn amikit.test_props amikit.test_look amikit.test_soft \
+    amikit.test_yarns
 python -m amikit.roundtrip --top50                  # do our patterns rebuild the same toys?
 python -m amikit.regress --fast [--compare latest]  # build all toys, compare with an earlier run
 ```

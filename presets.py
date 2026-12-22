@@ -44,7 +44,7 @@ PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "
                "accent", "accent_colour", "spot_colour", "band_colour", "tassel_colour", "eye_colour",
                "lens_colour", "lens", "pad_colour", "pocket_colour", "leaf_colour", "stem_colour",
                "center_colour", "metal_colour", "sleeve_colour", "lid_colour", "cap_colour", "handle_colour",
-               "seed_colour", "length_mm", "bead", "sign_detail", "spots")
+               "seed_colour", "length_mm", "bead", "sign_detail", "spots", "depth_mm", "button", "badge")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
@@ -1651,9 +1651,8 @@ def pinafore(p, entry, spec):
                                 [sh, 112], [0.5 * (top + sh), 166 - PINAFORE_BIB_AZ], [top, 180 - PINAFORE_BIB_AZ]],
                      "colour": p.get("strap_colour", col), "thickness_mm": 2.4, "width_mm": 8.0})
     if p.get("buttons", True):
-        face.append({"id": f"{pid}_button", "type": "satin", "on": entry["on"], "at": {"round": top - 0.6, "az": PINAFORE_BIB_AZ},
-                     "mirror": True, "width_mm": 6.0, "height_mm": 6.0, "shape": "oval",
-                     "colour": p.get("button_colour") or _button_colour(spec, col)})
+        face.append({"id": f"{pid}_button", "type": "button", "on": entry["on"], "at": {"round": top - 0.6, "az": PINAFORE_BIB_AZ},
+                     "mirror": True, "size_mm": 7.0, "colour": p.get("button_colour") or _button_colour(spec, col)})
     # the skirt ends above the knees: as many rounds as fit before it hides 2/3 of the standing legs (the hem asked
     # for is the most it flares to)
     # (and the hem asked for is the most it flares to, at most PINAFORE_HEM_REL x the waist: a 90 hem on a 66 waist
@@ -1954,10 +1953,9 @@ def garment(p, entry, spec, kind):
         az_b = round(half + 360.0 * 1.6 / c_mid, 1)
         rs = np.linspace(first + 0.5, n_g - 1.5, nb) if nb > 1 else [0.5 * (first + n_g)]
         for i, r in enumerate(rs):
-            face.append({"id": f"{pid}_button{i + 1}", "type": "satin", "on": pid,
-                         "at": {"round": round(float(r), 1), "az": az_b if gap else 0.0},
-                         "width_mm": 5.0, "height_mm": 5.0, "shape": "oval", "layer": "clothing",
-                         "colour": p.get("button_colour") or _button_colour(spec, col)})
+            face.append({"id": f"{pid}_button{i + 1}", "type": "button", "on": pid,
+                         "at": {"round": round(float(r), 1), "az": az_b if gap else 0.0}, "size_mm": 6.0,
+                         "layer": "clothing", "colour": p.get("button_colour") or _button_colour(spec, col)})
     # ---- vest: straps, charm ----
     if kind == "vest" and p.get("straps"):
         tt = float(top + (bottom - top) * 0.0) + 0.0
@@ -1996,7 +1994,8 @@ def expand_rounds(steps):
 # ---------------------------------------------------------------------------------------------------------------
 # Variability Presets Pack: hats, wings, glasses, headphones, backpack, head_top, keychain, held_prop
 
-HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet")
+HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet", "cap", "deerstalker", "helmet")
+CAP_KINDS = ("cap", "deerstalker", "helmet")
 WING_KINDS = ("bat", "angel", "bee", "fairy")
 GLASSES_KINDS = ("round", "sunglasses")
 HEAD_TOP_KINDS = ("sprout", "flower", "halo", "crown", "orange")
@@ -2159,6 +2158,135 @@ def bonnet(p, entry, spec, info, col, sz):
     return steps, zones, extra, [], "wear"
 
 
+CAP_EYE_GAP = 2.0       # a peaked cap's edge stays this many rounds above the eyes: its peak hangs a little lower
+CAP_PUFF = 6            # a cap's crown is this many stitches wider than its edge: a soft, full hat, not a painted scalp
+CAP_LOFT = 0.30         # ... and stands this share of the head's radius over the top of it
+CAP_REST = 0.65         # the share of a worn hat's rounds that comes to rest on the head (toy.py, _place_worn)
+
+
+def _cap_line(spec, entry, info, gap, ear=0.9):
+    """How far below the head's top (mm) the edge of a cap goes at the forehead: `gap` rounds above the eyes, over the
+    brows, and `ear` rounds below the seams of ears that hang from the side of the head (they come out from under it)."""
+    h, w = info["rh"], info["sw"]
+    z = np.asarray(body_profile(info["part"]["rounds"], h, w), float)
+
+    def depth(r):
+        return float(np.interp(float(r) - 1.0, range(len(z)), z))
+    r_eye, _, mm = _eye_info(spec, info["on"], info["N"])
+    line = depth(r_eye) - 0.5 * mm - gap * h
+    for f in spec.get("face", []):
+        if f.get("on") == info["on"] and f.get("type") == "stitch" and "brow" in str(f.get("id", "")).lower():
+            line = min(line, depth(min(float(q[0]) for q in f.get("points") or [[r_eye, 0]])) - 0.8 * h)
+    for e in spec.get("assembly", []):
+        at = e.get("at") or {}
+        if (e.get("on") == info["on"] and "ear" in str(e["part"]).lower() and isinstance(at.get("round"), (int, float))
+                and 0.6 * line < depth(at["round"]) + ear * h < line):
+            line = depth(at["round"]) + ear * h
+    return max(line, 3.0 * h)
+
+
+def _cap_crown(spec, entry, line, puff=CAP_PUFF, loft=CAP_LOFT):
+    """A cap's crown for the head it is worn on: its edge goes round the head `line` mm below the top, above it the
+    crown is `puff` stitches wider, and it is a full round dome (`loft`). -> (rounds, stitches of its edge)."""
+    from .piece import PieceDef
+    from .rounds import counts
+    worn = beanie_worn(spec, entry, line)
+    yarn = spec.get("yarn", {})
+    h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
+    r_h, z_h = worn["r"], worn["z"]
+    M = _mult(worn["max"], 6, 30)
+    W = M + int(puff)
+
+    def miss(r, z):
+        # it is pulled down until its crown rests on the head, each round where the head is as wide as it is less the
+        # fabric: how far that leaves its edge from `line`, and its top from `loft`
+        on = slice(0, max(2, int(round(CAP_REST * len(r)))))
+        rest = np.interp(np.maximum(r[on] - BEANIE_CLEAR_MM, 0.0), r_h, z_h) - z[on]
+        top = float(rest[r[on] - BEANIE_CLEAR_MM <= r_h[-1]].min())
+        return abs(top + z[-1] - line) + 0.5 * abs(-top - loft * r_h[-1])
+
+    def quick(steps):
+        return miss(np.asarray(counts(steps), float) * w / (2 * np.pi), np.asarray(body_profile(steps, h, w), float))
+
+    def as_built(steps):
+        pd = PieceDef("cap", {"rounds": steps, "end": "open", "stuff": "none"}, yarn)
+        t = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
+        return miss(np.asarray(pd.r_t(t), float), np.abs(np.asarray(pd.z_t(t), float) - float(pd.z_t(0.0))))
+    tried = [["mr 6", f"inc 6 to {top}"] + ([f"inc 6 to {W} every 2"] if W > top else [])
+             + ([f"even {even}"] if even else []) + ([f"dec 6 to {M}"] if W > M else [])
+             for top in range(_mult(int(round(0.5 * W)), 6, 18), W + 1, 6) for even in range(6)]
+    steps = min(sorted(tried, key=quick)[:4], key=as_built)
+    return steps, counts(steps)[-1]
+
+
+def cap_hat(p, entry, spec, info, col, sz, kind):
+    """A hat with a peak, all of one piece to look at: a soft crown worn on the head and the peak sewn stitch to stitch
+    along its edge, in the same yarn. `cap`: a peak in front (`band_colour`: the round above the edge, `button`).
+    `deerstalker`: the detective's, a peak in front and one behind and the bow its ear flaps are tied with on top.
+    `helmet`: a firefighter's or builder's, a firm crown with a ridge, a brim all round and a guard over the neck."""
+    pid = p["id"]
+    accent = _ensure_colour(spec, p.get("accent") or p.get("trim_colour") or p.get("band_colour") or col)
+    names = {"cap": ("Cap", "Кепка"), "deerstalker": ("Detective cap", "Кепка сыщика"), "helmet": ("Helmet", "Каска")}
+    p.setdefault("name_en", names[kind][0])
+    p.setdefault("name_ru", names[kind][1])
+    p.setdefault("end", "open")
+    p.setdefault("stuff", "none")
+    if kind == "helmet":                             # (its brim passes over the ears, not through them)
+        line = float(p.pop("depth_mm", 0) or _cap_line(spec, entry, info, 2.4, -1.0)) * sz
+        steps, M = _cap_crown(spec, entry, line, 0, 0.24)
+    else:
+        line = float(p.pop("depth_mm", 0) or _cap_line(spec, entry, info, CAP_EYE_GAP)) * sz
+        steps, M = _cap_crown(spec, entry, line)
+    n = len(expand_rounds(steps))
+    entry.setdefault("dir", [0.0, -1.0, 0.0])
+    zones, extra, face = [], [], []
+    rows = int(np.clip(round(0.105 * M * info["sw"] / info["rh"] * 0.62), 3, 7))
+
+    def peak(name, az, width, rows_, dir_, droop, curl, en, ru, at=None):
+        q = {"id": f"{pid}_{name}", "name_en": en, "name_ru": ru, "colour": col, "layer": "clothing", "group": pid,
+             "motif": {"kind": "peak", "width": width, "rows": rows_}}
+        out = 1.0 if az == 0.0 else -1.0
+        extra.append((q, {"part": q["id"], "on": pid, "at": {"round": at or n, "az": az}, "attach": "edge", "along": "round",
+                          "dir": [0.0, dir_, out], "face": [0.0, 1.0, -dir_ * out], "droop": droop, "curl": curl}))
+    if kind == "helmet":
+        # (12 stitches more in each of two rounds: a brim that stands out; fewer hang down like a bell)
+        wide = M + 24
+        steps = steps + [f"flo {M}", str(M + 12), str(wide)]
+        peak("guard", 180.0, 2 * int(round(0.17 * wide)), rows, -0.5, 6, 8, "Helmet neck guard", "Назатыльник каски",
+             n + 3)
+        # a round badge in front
+        tall = 2 * int(np.clip(round(0.036 * M), 2, 4))
+        if p.get("badge", True):
+            q = {"id": f"{pid}_badge", "name_en": "Helmet badge", "name_ru": "Кокарда каски", "colour": accent,
+                 "motif": {"kind": "circle", "rounds": tall // 2}, "layer": "clothing", "group": pid}
+            extra.append((q, {"part": q["id"], "on": pid, "at": {"round": round(n - 1.0 - tall / 2, 1), "az": 0.0},
+                              "applique": True, "drape": True, "thick": True, "lift": 1.0}))
+        # the ridges: surface chains from the top of the crown down to the brim
+        for k, az in enumerate((0.0, 90.0, 180.0, -90.0)):
+            low = n - 1.0 - tall if not k and p.get("badge", True) else n - 0.4
+            face.append({"id": f"{pid}_ridge{k + 1}", "type": "strap", "on": pid, "colour": accent, "thickness_mm": 2.6,
+                         "points": [[1.5, az], [round(0.5 * (1.5 + low), 2), az], [round(low, 2), az]],
+                         "layer": "clothing"})
+        return steps, zones, extra, face, "wear"
+    wide = 2 * int(round(0.16 * M))
+    peak("peak", 0.0, wide, rows, -0.34, 28, 10, "Cap peak", "Козырёк кепки")
+    if p.get("band_colour"):
+        zones.append({"rounds": [n - 1, n], "colour": _ensure_colour(spec, p["band_colour"])})
+    if kind == "deerstalker":
+        peak("peak_back", 180.0, wide, rows, -0.45, 28, 10, "Back peak of the cap", "Задний козырёк кепки")
+        bow = {"id": f"{pid}_bow", "name_en": "Bow on the cap", "name_ru": "Бантик кепки", "colour": accent,
+               "rounds": ["mr 6", "12", "even 3", "6", "12", "even 3", "6"], "end": "closed", "stuff": "light",
+               "flatten": BOW_FLATTEN, "layer": "clothing", "group": pid}
+        extra.append((bow, {"part": bow["id"], "on": pid, "at": {"round": "start"}, "across": True,
+                            "dir": [1.0, 0.0, 0.0], "face": [0.0, 0.94, 0.34], "sink": 0.5}))
+    elif p.get("button", True):
+        button = {"id": f"{pid}_button", "name_en": "Cap button", "name_ru": "Пуговка кепки", "rounds": ["mr 6", "even 1"],
+                  "colour": accent, "stuff": "light", "layer": "clothing", "group": pid}
+        extra.append((button, {"part": button["id"], "on": pid, "at": {"round": "start"}, "dir": [0.0, 1.0, 0.0],
+                               "sink": 1.0}))
+    return steps, zones, extra, face, "wear"
+
+
 def swim_ring_preset(p, entry, spec):
     """Variability preset `swim_ring`: a stuffed tube closed into a hoop round the belly - lifebuoy, donut,
     watermelon, plain. `size` scales the tube's thickness, `segments` the lifebuoy's colour blocks."""
@@ -2273,7 +2401,7 @@ def swing_preset(p, entry, spec):
 
 
 def hat_preset(p, entry, spec):
-    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad, bonnet.
+    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad, bonnet, cap, deerstalker, helmet.
     Returns (rounds, colours, extra_parts_entries, face_items, mode) where mode is 'wear' or 'seat'."""
     pid = p["id"]
     kind = str(p.get("kind") or "bucket").lower()
@@ -2283,7 +2411,8 @@ def hat_preset(p, entry, spec):
     hm, N_h, sw, rh = info["M"], info["N"], info["sw"], info["rh"]
     sz = _size_key(p)
     defaults_col = {"mushroom": "red", "frog": "green", "witch": "purple", "bucket": "cream",
-                    "santa": "red", "grad": "black", "bonnet": "blue"}
+                    "santa": "red", "grad": "black", "bonnet": "blue", "cap": "blue", "deerstalker": "tan",
+                    "helmet": "red"}
     col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
     p["colour"] = col
     p.setdefault("layer", "clothing")
@@ -2291,6 +2420,8 @@ def hat_preset(p, entry, spec):
     if kind == "bonnet":
         return bonnet(p, entry, spec, info, col, sz)
     entry.setdefault("at", {"round": "start"})
+    if kind in CAP_KINDS:
+        return cap_hat(p, entry, spec, info, col, sz, kind)
     extra, face, zones = [], [], []
 
     if kind == "mushroom":
@@ -2715,9 +2846,8 @@ def backpack_preset(p, entry, spec):
     extra = [(pocket, pocket_e)]
 
     # Clasp button + 2 mirrored shoulder straps on the body
-    face = [{"id": f"{pid}_clasp", "type": "satin", "on": pid,
-             "at": {"round": 1.2, "az": 0.0}, "width_mm": 5.0, "height_mm": 5.0,
-             "shape": "oval", "colour": btn_col, "layer": "accessory"}]
+    face = [{"id": f"{pid}_clasp", "type": "button", "on": pid, "at": {"round": 1.2, "az": 0.0}, "size_mm": 6.0,
+             "holes": 2, "colour": btn_col, "layer": "accessory"}]
     if info["horizontal"]:
         r0 = float((entry.get("at") or {}).get("round", 0.50 * N_b))
         pts = [[r0, 28.0], [r0, 88.0], [r0, 148.0]]

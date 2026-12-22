@@ -313,8 +313,13 @@ class TestGeometry(unittest.TestCase):
             self.assertLess(np.median(sd), 4.5, name)                          # (front face + back face of the cloth)
             # one piece of cloth: no stitch stretched into a thread, no hole
             self.assertLess(_edge_max(m), 3.2 * float(bib.p.w), name)
-            d0 = np.linalg.norm(np.diff(QG, axis=0), axis=2)
-            d1 = np.linalg.norm(np.diff(QG, axis=1), axis=2)
+            # (the grid it is laid on is a rectangle: its corners beside the tip are no cloth)
+            ol = bib.p.outline() - bib.p.centre
+            lo, hi = ol[:, 0].min(), ol[:, 0].max()
+            wide = np.abs(ol[:, 1]).max() * np.clip((hi - xg) / (hi - lo), 0.0, 1.0) + 2 * (yg[1] - yg[0])
+            on = np.abs(yg)[None, :] <= wide[:, None]
+            d0 = np.linalg.norm(np.diff(QG, axis=0), axis=2)[on[1:]]
+            d1 = np.linalg.norm(np.diff(QG, axis=1), axis=2)[on[:, 1:] & on[:, :-1]]
             self.assertLess(max(d0.max() / np.median(d0), d1.max() / np.median(d1)), 3.0, name)
 
     def test_knot_and_tails(self):

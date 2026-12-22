@@ -26,6 +26,8 @@ from pathlib import Path
 
 import numpy as np
 
+from . import yarns
+
 # ---------------------------------------------------------------------------------------------------------------
 # text normalisation
 
@@ -875,6 +877,10 @@ def parse_materials(doc):
     m = re.search(r"\b(lace|fingering|sport|dk|worsted|aran|chunky|bulky)\b", text, re.I)
     if m:
         yarn["weight"] = m.group(1).upper() if m.group(1).lower() == "dk" else m.group(1).lower()
+    m = re.search(r"^- [\w ]*weight yarn(?: \([^)]*\))?, (.+?); [\d.]+ mm hook", text, re.M)
+    kind = next((k for k, v in yarns.NAMES_EN.items() if m and v == m.group(1)), "cotton")
+    if kind != "cotton":
+        yarn["fibre"] = kind
     thread_hex = {}
     m = re.search(r"Embroidery thread[^:]*:\s*(.+)$", text, re.M)
     if m:
@@ -1255,6 +1261,9 @@ def finish_part(part, p, log):
     mcurl = re.search(r"<!-- \(curl ([\d.,]+)\s*%\) -->", t)
     if mcurl:
         part["curl"] = round(float(mcurl.group(1).replace(",", ".")) / 100, 3)
+    mfb = re.search(r"<!-- fibre (\w+) -->", t)
+    if mfb:
+        part["fibre"] = mfb.group(1)                      # its own yarn (amikit/yarns.py)
     mfl = re.search(r"<!-- fluff (\{.*?\}|[\d.]+) -->", t)
     if mfl:
         try:
@@ -1430,7 +1439,8 @@ _EXACT_NUM = [(r"pressed in ([-\d.]+) mm", "sink"), (r"seam blends over ([\d.]+)
               (r"raised ([-\d.]+) mm", "lift"), (r"rim brought forward ([\d.]+) mm", "cup"),
               (r"curls ([-\d.]+)°", "curl_deg"), (r"cord ([\d.]+) mm thick", "thickness_mm"),
               (r"links ([\d.]+) mm", "link_mm"), (r"^turned ([-\d.]+)°$", "roll"),
-              (r"ring moved ([-\d.]+) mm along the piece", "shift")]
+              (r"ring moved ([-\d.]+) mm along the piece", "shift"),
+              (r"^droops ([-\d.]+)$", "droop"), (r"^sides curl ([-\d.]+)$", "curl")]
 
 
 def parse_exact(rest):
@@ -1465,6 +1475,8 @@ def parse_exact(rest):
             out["conform_parent"] = False; continue
         if bit == "stands free, not laid on the body":
             out["lay"] = False; continue
+        if bit in ("its edge follows the round", "its edge is sewn on straight"):
+            out["along"] = "round" if "follows" in bit else False; continue
         for rx, key in _EXACT_NUM:
             mn = re.search(rx, bit)
             if mn:
@@ -1636,7 +1648,7 @@ def parse_our_assembly(lines, by_name, parts):
                 st["on_part"] = _lookup(mo_.group(1), by_name)
         elif "worked flat in turned rows" in rest:
             st["kind"] = "flat"
-        elif re.search(r"with [\w ]+, ch \d+ \(", rest) and "Sew its start" in rest:
+        elif re.search(r"with [\w ]+, ch \d+ \(", rest) and "Sew its start" in rest or "<!-- cord {" in rest:
             st["kind"] = "cord"
         elif ("Stand the joined double circle on its edge" in rest or "Stand the dish on its rim" in rest
               or "Stand the motif on its edge" in rest):
@@ -1719,7 +1731,8 @@ def parse_our_assembly(lines, by_name, parts):
         if mfr:
             st["front_vec"] = [float(x) for x in mfr.group(1).split(",")]
         if st["kind"] in ("flat", "cord") and not st.get("on_part"):
-            mp_ = re.search(r"(?:Sew its start to|Sew it to|along the curve of) the ((?:left |right )?[\w ]+?"
+            mp_ = re.search(r"(?:Sew its start to|Sew it to|Sew the ring to|by those turns to|Thread it through|along the curve of) the "
+                            r"((?:left |right )?[\w ]+?"
                             r"(?: \([^)]*\))?)[:,]", rest)
             if mp_:
                 pm = re.match(r"(left|right)\s+(.+)$", mp_.group(1).lower())
@@ -1749,6 +1762,11 @@ def parse_our_assembly(lines, by_name, parts):
                 mr_ = re.search(r"rope: straight up ([\d.]+) mm, loop ([\d.]+) mm", rest)
                 if mr_:
                     st["cord"]["rise_mm"], st["cord"]["loop_mm"] = float(mr_.group(1)), float(mr_.group(2))
+            mraw = re.search(r"<!-- cord (\{.*?\}) -->", rest)
+            if mraw:
+                # (a ring, wood, metal, beads: the cord is there word for word)
+                st["cord"] = json.loads(mraw.group(1))
+                st["colour"] = st["cord"].pop("colour", st["colour"])
             mt = re.search(r"curls [-\d.]+° toward \(([-\d., ]+)\)", rest)
             if mt:
                 st["toward"] = [float(x) for x in mt.group(1).split(",")]
@@ -1896,6 +1914,21 @@ def parse_our_face(lines):
             if mc:
                 it["colour"] = mc.group(1)
             it["pos"] = parse_pos(rest)
+        elif tl.startswith("button"):
+            it["type"] = "button"
+            mb_ = re.search(r"([\d.]+) mm across, (\d) holes, (wooden, )?colour ([\w ]+?); sew it on [\w ]+? with "
+                            r"(?:([\w ]+?) )?thread", rest)
+            if mb_:
+                it.update(size_mm=float(mb_.group(1)), holes=int(mb_.group(2)),
+                          colour=mb_.group(4).strip().replace(" ", "_"))
+                if mb_.group(3):
+                    it["material"] = "wood"
+                if mb_.group(5):
+                    it["thread"] = mb_.group(5).strip().replace(" ", "_")
+            mt_ = re.search(r"turned ([-\d.]+)°", rest)
+            if mt_:
+                it["rotate"] = float(mt_.group(1))
+            it["pos"] = parse_pos(re.split(r"thread: ", rest)[-1].split("<!--")[0])
         elif tl.startswith("felt"):
             it["type"] = "felt"
             mc = re.match(r"\s*\(([\w ]+)\)", rest)
@@ -2169,7 +2202,7 @@ def _our_assembly(spec, doc, by_name, log):
                     e["cup"] = st["cup"]
                 if st.get("sew") and "motif" in part:
                     part["motif"]["sew"] = st["sew"]
-                _apply_exact(e, ex, ("face", "dir", "cup", "sink", "lay"))
+                _apply_exact(e, ex, ("face", "dir", "cup", "sink", "lay", "along", "droop", "curl"))
             elif st["kind"] in ("flat", "cord"):
                 for k in ("roll", "lift", "conform", "toward"):
                     if k in st and st[k] not in (None, False):
@@ -2352,7 +2385,8 @@ def _our_face(spec, doc, by_name, log):
         for k in ("size_mm", "shape", "colour", "highlight", "aspect", "sink", "sculpt_mm", "pupil", "iris", "width_mm", "height_mm",
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
-                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed"):
+                  "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed",
+                  "holes", "material", "thread"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":

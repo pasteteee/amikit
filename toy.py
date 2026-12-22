@@ -10,15 +10,18 @@ import copy
 import hashlib
 import json
 import threading
+import zlib
 from collections import OrderedDict
 import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
+from . import yarns
 from .piece import PieceDef, stitch_height, LEAN, _smoothstep
 
 DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
-MAT = {"yarn": 0, "plastic": 1, "thread": 2, "felt": 3}
+MAT = {"yarn": 0, "plastic": 1, "thread": 2, "felt": 3, "wood": 5, "metal": 6, "button": 7}      # (4: the floor)
+WOOD, METAL = "#dcb586", "#b4b8bf"          # beech and steel, when the palette has no colour of that name
 WORLD_X = np.array([1.0, 0, 0]); WORLD_Y = np.array([0, 1.0, 0]); WORLD_Z = np.array([0, 0, 1.0])
 
 
@@ -259,7 +262,18 @@ BLUSH_BODY = 0.50              # how much of it covers the yarn; the rest dyes t
 BLUSH_COOL, BLUSH_MORE = 0.90, 0.30     # the same on a green or blue yarn (pink dye alone turns those brown), and how
 #                                much more of the powder it takes there until the cheek reads pink
 MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
-POMPOM_LIFT = 1.22              # a pompom's strands are drawn this much lighter (they shade each other)
+# the coat a yarn has of itself, as the part key `fluff` says it: a teddy yarn's curls, a fur yarn's long pile
+YARN_COAT = {"teddy": {"amount": 1.0, "curl": 1.0}, "fur": {"amount": 1.0, "droop": 0.55}}
+# a curl of teddy yarn: RING its radius (in yarn thicknesses), one every GAP radii, TURNS of a strand THICK radii thick
+# through NODES points, RISEing out of its plane, its middle OUT of the fabric; DARK .. LIGHT from its foot to its top
+CURL = {"RING": 0.45, "GAP": 1.28, "TURNS": 1.1, "NODES": 9, "THICK": 0.52, "RISE": 0.5, "OUT": 0.80, "CLEAR": 2.3,
+        "ROUND": 0.45, "DARK": 0.92, "LIGHT": 1.05}
+POMPOM_LIFT = 1.06              # a pompom's strands are drawn this much lighter (they shade each other)
+# a pompom: cut ENDS per (size / yarn)^2, about so many FIBRES in all, UNEVEN = how unevenly it is trimmed, a fibre
+# shows from ROOT of the radius out, SPLAY = how far the plies spring apart at the cut (in strand radii), THICK = a
+# fibre's radius (in yarn thicknesses), CORE = the packed ball under them
+POMPOM = {"ENDS": 3.2, "FIBRES": 15000, "UNEVEN": 0.03, "ROOT": 0.6, "SPLAY": 1.6, "LEAN": 0.55, "THICK": 0.10,
+          "CORE": 0.80}
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
 WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
                                 # far off its seat's normal turns about the parent's middle (from the first:
@@ -309,6 +323,8 @@ class Instance:
         self.app = None               # (parent, lift, pad): sewn flat onto the parent (applique)
         self.lp = {}                  # per-instance local_points options (bend direction / free end)
         self.pair_sign = None         # for the right copy of a pair: the left copy's az sign
+        self.along = None             # a flat piece sewn along a round of its parent (_Along)
+        self.dips = None              # a cup's wall lifted out of its parent (Toy._lift_dips), a grid as `push` is
 
     # frame -----------------------------------------------------------------------------------------------
     def set_frame(self, e3, ref=None):
@@ -347,7 +363,7 @@ class Instance:
         return np.degrees(th) * self.az_sign
 
     def to_world(self, local):
-        return local @ self.R.T + self.origin
+        return local @ self.R.T + self.origin if self.along is None else self.along(local)
 
     def t_of_round(self, rnd):
         if rnd == "end":
@@ -394,16 +410,19 @@ class Instance:
         if with_corr and self.corrections:
             P = P + self._corr(t, th)
         if with_corr and getattr(self, "push", None) is not None:
-            P = P + self._push(t, th)
+            P = P + self._push(t, th, self.push, getattr(self, "push_open", False))
+        if with_corr and self.dips is not None:
+            P = P + self._push(t, th, self.dips)
         return P
 
-    def _push(self, t, th):
+    @staticmethod
+    def _push(t, th, grid, split=False):
         """Offsets of a piece laid over its parent (a collar resting on the shoulders, its ruffles), bilinear on a
         (t, theta) grid."""
-        tg, ng, vec = self.push
+        tg, ng, vec = grid
         ti = np.clip(np.asarray(t, float) / tg[-1] * (len(tg) - 1), 0, len(tg) - 1.0001)
         t0 = np.floor(ti).astype(int); ft = (ti - t0)[..., None]
-        if getattr(self, "push_open", False):
+        if split:
             # a split piece (turned rows, a C): theta 0 and 2*pi are the two edges of the gap, not one seam - the
             # grid includes both ends and is never interpolated across the gap
             ai = np.clip(np.asarray(th, float), 0, 2 * np.pi) / (2 * np.pi) * (ng - 1)
@@ -609,6 +628,71 @@ class Instance:
             del self._kd
 
 
+class _Along:
+    """Where a flat piece goes whose edge is sewn stitch to stitch along a round of its parent - a cap's peak, a
+    helmet's neck guard, a turned-up brim. Its edge bends with that round instead of standing straight across it with
+    its corners in the air, so hat and brim are one. Local x = out of the seam, y = along it.
+
+    Every row keeps its own length: a peak that stands out from the head turns through a smaller angle row by row.
+    `droop` (degrees): how much further the ends of the edge turn down onto the parent than its middle; `curl`: how
+    much further the free edge turns than the seam."""
+
+    def __init__(self, parent, t, th0, out, side, size, droop=0.0, curl=0.0, sink=0.0):
+        self.length, half = size
+        self.droop, self.curl, self.sink = np.radians(droop), np.radians(curl), sink
+        th = th0 + np.linspace(-np.pi, np.pi, 361)
+        B = parent.base(np.full_like(th, t), th)
+        N = parent.base_normal(np.full_like(th, t), th)
+        if float((B[181] - B[179]) @ side) < 0:
+            B, N = B[::-1], N[::-1]
+        ker = np.hanning(17)[1:-1] / np.hanning(17).sum()          # (the parent's stitches are not in the seam's line)
+
+        def smooth(X):
+            return np.stack([np.convolve(np.pad(X[:-1, c], 7, mode="wrap"), ker, mode="valid") for c in range(3)], 1)
+        s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(B, axis=0), axis=1))])
+        self.s = s - s[180]
+        T = _norm(smooth(np.gradient(B, self.s, axis=0)))
+        T = np.vstack([T, T[:1]])
+        N = np.vstack([smooth(N), np.zeros((1, 3))])
+        N[-1] = N[0]
+        N = _norm(N - np.einsum("ij,ij->i", N, T)[:, None] * T)
+        self.B, self.N, self.A = B, N, np.cross(T, N)
+        # how fast the round turns, and which way is out of its curve: rows further out span a smaller angle
+        turn = np.gradient(T, self.s, axis=0)
+        self.k = float(np.linalg.norm(turn[np.abs(self.s) <= max(half, 6.0)], axis=1).mean())
+        self.hub = np.stack([np.einsum("ij,ij->i", -turn, N), np.einsum("ij,ij->i", -turn, self.A)], 1)
+        self.hub /= np.maximum(np.linalg.norm(self.hub, axis=1, keepdims=True), 1e-9)
+        self.half = max(half, 1e-6)
+        out = out - (out @ T[180]) * T[180]
+        self.a0 = float(np.arctan2(out @ self.A[180], out @ self.N[180]))
+
+    def _angle(self, s):
+        return self.a0 + np.sign(self.a0) * self.droop * _smooth01(np.abs(s) / self.half) ** 1.5
+
+    def __call__(self, local):
+        L = np.asarray(local, float)
+        x, y, z = L[..., 0], L[..., 1], L[..., 2]
+
+        def at(tab, s):
+            return np.stack([np.interp(s, self.s, tab[:, c]) for c in range(tab.shape[1])], -1)
+        s = y
+        for _ in range(4):
+            a = self._angle(s) + 0.5 * np.sign(self.a0) * self.curl * x / self.length
+            h = at(self.hub, s)
+            grow = np.maximum(1.0 + self.k * x * (np.cos(a) * h[..., 0] + np.sin(a) * h[..., 1]), 0.35)
+            s = y / grow
+        a = self._angle(s)
+        c = np.sign(self.a0) * self.curl / self.length
+        if abs(c) > 1e-9:
+            n_, a_ = (np.sin(a + c * x) - np.sin(a)) / c, (np.cos(a) - np.cos(a + c * x)) / c
+        else:
+            n_, a_ = x * np.cos(a), x * np.sin(a)
+        N, A = _norm(at(self.N, s)), _norm(at(self.A, s))
+        e = a + c * x
+        back = np.sin(e)[..., None] * N - np.cos(e)[..., None] * A         # (local z: away from the piece's face)
+        return at(self.B, s) + (n_ - self.sink)[..., None] * N + a_[..., None] * A + z[..., None] * back
+
+
 class _Palette(dict):
     """The toy's colours by key; a colour written as its hex ("#c98495") instead of a key is that colour (it was
     drawn as the missing-colour magenta: two neon buttons on a pinafore)."""
@@ -621,7 +705,11 @@ class _Palette(dict):
                 return hex_rgb(key)
             except ValueError:
                 pass
+        if key in self.STUFF:
+            return hex_rgb(self.STUFF[key])
         return default
+
+    STUFF = {"wood": WOOD, "metal": METAL}
 
 
 def default_seat(pdef):
@@ -727,8 +815,6 @@ class Toy:
     def build(self, ku=6, kv=5, relief=1.0, *, chenille=None):
         """Meshes are cached by (ku, kv, relief, chenille) on a toy from Toy.cached() and
         handed out as copies (a caller may edit the arrays); the flags and eye dimples a build adds are replayed."""
-        if chenille is None:
-            chenille = "chenille" in str(self.spec.get("yarn", {}).get("weight", "")).casefold()
         builds = getattr(self, "_builds", None)
         if builds is None:
             return self._build(ku, kv, relief, chenille)
@@ -756,7 +842,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "curl", "sculpt",
-                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft", "fluff"},
+                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft", "fluff", "fibre"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -764,14 +850,15 @@ class Toy:
                   "drape_over", "thick",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
                   "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
-                  "under"},
+                  "under", "droop", "curl"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
                  "brushed",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
-                 "strength", "rotate", "notes", "layer", "group", "name_en", "name_ru"},
+                 "strength", "rotate", "notes", "layer", "group", "name_en", "name_ru",
+                 "holes", "material", "thread"},
     }
 
     def _check_keys(self):
@@ -790,11 +877,18 @@ class Toy:
                 used.append((z.get("colour"), f"part {p.get('id')} zone"))
         for f in self.spec.get("face", []):
             used.append((f.get("colour"), f"face item {f.get('id', f.get('type'))}"))
-            for c in f.get("colours", []) or []:
+            for c in (f.get("colours", []) or []) + [f.get("thread")]:
                 used.append((c, f"face item {f.get('id', f.get('type'))}"))
+        for p in self.spec.get("parts", []):
+            for b in (p.get("cord") or {}).get("beads") or []:
+                used.append((b.get("colour"), f"a bead of part {p.get('id')}"))
         for c, where in used:
-            if c is not None and c not in names and not str(c).startswith("#"):
+            if c is not None and c not in names and c not in _Palette.STUFF and not str(c).startswith("#"):
                 self.flags.append(f"colour {c!r} used by {where} is not defined in colours")
+        for where, kind in [("the toy", self.spec.get("yarn", {}).get("fibre"))] \
+                + [(f"part {p.get('id')}", p.get("fibre")) for p in self.spec.get("parts", [])]:
+            if kind is not None and str(kind).casefold() not in yarns.KINDS:
+                self.flags.append(f"fibre {kind!r} of {where} is not a kind of yarn ({', '.join(yarns.KINDS)})")
         def chk(obj, kind, label):
             extra = set(obj) - self.KNOWN[kind]
             if extra:
@@ -920,6 +1014,9 @@ class Toy:
             self._place_around(inst, parent, e)
             return
         rq = at.get("round", "end")
+        if e.get("along") == "round" and rq == "end":
+            rq = parent.p.N                   # the edge itself: "end" of an open piece is the middle of its opening
+            at = e["at"] = dict(at, round=rq)
         if isinstance(rq, (int, float)) and not (0.5 <= float(rq) <= parent.p.N + 0.5):
             # a round the parent does not have: the point would collapse onto its pole (inside the piece)
             self.flags.append(f"{e['name']}: at round {rq} but {parent.name} has rounds 1-{parent.p.N} "
@@ -1719,6 +1816,9 @@ class Toy:
         if e.get("_mirror") and "toward" not in e:
             tw[0] = -tw[0]                          # part-level toward; an entry's own was mirrored with the entry
         tw = _norm(tw - (tw @ d) * d) if np.linalg.norm(tw - (tw @ d) * d) > 1e-6 else _norm(np.cross(d, WORLD_X))
+        if c.get("ring") and c.get("material") and "toward" not in e and "toward" not in c \
+                and np.linalg.norm(np.cross(WORLD_Z, d)) > 1e-6:
+            tw = _norm(np.cross(WORLD_Z, d))        # (a bought ring faces the viewer)
         L = float(c.get("length_mm", 40)); curl = np.radians(float(c.get("curl_deg", 0)))
         n = max(16, int(L / 1.0))
         rad = float(c.get("thickness_mm", 2.6)) / 2
@@ -1726,9 +1826,11 @@ class Toy:
             pts = self._rope_path(parent, P, nP, e, c, rad)
             n = len(pts)
         elif c.get("ring"):
-            # a closed ring of circumference L through the seam point (a crocheted ring, or with "metal": the
-            # split key ring of a keychain - hardware, listed in the materials, drawn as glossy plastic)
-            r0 = L / (2 * np.pi)
+            # a closed ring of circumference L through the seam point: crocheted, or with `material` bought hardware,
+            # listed in the materials: "metal" (or "metal": true) a keychain's split ring, "wood" a rattle's or a
+            # teether's ring. `across_mm` = its outer diameter, instead of length_mm.
+            r0 = float(c["across_mm"]) / 2 - rad if c.get("across_mm") else L / (2 * np.pi)
+            n = max(n, 48)
             t = np.linspace(0, 2 * np.pi, n)
             C = P - nP * 0.5 + d * (r0 + rad)
             pts = C - r0 * np.cos(t)[:, None] * d + r0 * np.sin(t)[:, None] * tw
@@ -1741,15 +1843,43 @@ class Toy:
         if e.get("to"):
             # (the rope runs in one upright plane: its normal is square to every stretch of it)
             nrm = np.tile(_norm(np.cross(pts[-1] - pts[0], WORLD_Y)), (n, 1))
-        metal = bool(c.get("metal"))
-        if metal:
-            tube = tube_mesh(pts, nrm, rad, sides=10)
-            tube["H"] = np.ones(len(tube["V"]))
+        stuff = "metal" if c.get("metal") else str(c.get("material") or "yarn")
+        name = e.get("name", e["part"])
+        if stuff in ("metal", "wood"):
+            axis = _norm(np.cross(d, tw))
+            if stuff == "metal" and c.get("ring"):
+                # (a split ring: two turns of wire side by side)
+                rings = [ring_mesh(C + axis * k * 0.56 * rad, d, tw, r0, 0.56 * rad) for k in (-1, 1)]
+                tube = {"V": np.vstack([q["V"] for q in rings]), "NB": np.vstack([q["NB"] for q in rings]),
+                        "F": np.vstack([q["F"] + k * len(rings[0]["V"]) for k, q in enumerate(rings)])}
+            elif c.get("ring"):
+                tube = ring_mesh(C, d, tw, r0, rad)
+            else:
+                tube = tube_mesh(pts, nrm, rad, sides=16)
+                tube["NB"] = tube["V"] - pts[0]
         else:
             tube = chain_mesh(pts, nrm, rad, float(c.get("link_mm", self.yarn["stitch_mm"] * 0.8)))
-        col = self.colours.get(self.cords[e["part"]].get("colour", "black"), hex_rgb("#888888"))
-        self.cord_meshes.append(dict(tube, name=e.get("name", e["part"]), C=np.tile(col, (len(tube["V"]), 1)),
-                                     mat=MAT["plastic"] if metal else MAT["yarn"]))
+        col = self.cords[e["part"]].get("colour", "wood" if stuff == "wood" else "black")
+        col = self.colours.get(col, hex_rgb(WOOD if stuff == "wood" else "#888888"))
+        if stuff in ("metal", "wood"):
+            tube.update(UV=np.zeros((len(tube["V"]), 2)), H=np.full(len(tube["V"]), wood_grain(col)))
+        self.cord_meshes.append(dict(tube, name=name, C=np.tile(col, (len(tube["V"]), 1)),
+                                     mat=MAT.get(stuff, MAT["yarn"])))
+        # beads threaded on it: `at` = the share of the cord's length from its seam
+        run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        for bead in c.get("beads") or []:
+            s_ = float(bead.get("at", 0.5)) * run[-1]
+            mid, ahead = (np.array([np.interp(q, run, pts[:, k]) for k in range(3)]) for q in (s_, s_ + 0.5))
+            along = ahead - mid
+            if np.linalg.norm(along) < 1e-6:
+                along = pts[-1] - pts[-2]
+            stuff = "button" if bead.get("material") == "plastic" else "wood"
+            m = bead_mesh(mid, _norm(along), float(bead.get("across_mm", 12.0)) / 2, rad)
+            m["NB"] = m["NB"] + rng.uniform(-60, 60, 3)
+            col = self.colours.get(bead.get("colour", "wood"), hex_rgb(WOOD))
+            self.cord_meshes.append(dict(m, name=f"bead@{name}", C=np.tile(col, (len(m["V"]), 1)), mat=MAT[stuff],
+                                         H=np.full(len(m["V"]), wood_grain(col))))
 
     @staticmethod
     def _rope_path(parent, P, nP, e, c, rad):
@@ -2013,9 +2143,37 @@ class Toy:
             rim_local = inst.p.local_points(np.array([t_rim]), np.array([np.pi]))[0]   # the edge point at -x
         inst.origin = P - inst.R @ rim_local - nP * float(e.get("sink", 0.3 * inst.p.w))
         inst.edge_face = face                       # rendered as two layers: front (with its colours) + plain back
+        if self._runs_along(e, inst.p, parent):
+            e["along"] = "round"
+            at = e.get("at", {"round": "end"})
+            ol = inst.p.outline_local()
+            last = not parent.p.closed and at["round"] == parent.p.N
+            inst.along = _Along(parent, float(parent.p.M) - 0.35 if last else parent.t_of_round(at["round"]),
+                                parent.theta(at.get("az", 0.0)), dd, inst.R[:, 1],
+                                (float(ol[:, 0].max()), float(np.abs(ol[:, 1]).max())),
+                                float(e.get("droop", 0.0)), float(e.get("curl", 0.0)),
+                                float(e.get("sink", 0.3 * inst.p.w)))
         inst.invalidate()
         inst.placed = True
         self.inst[inst.name] = inst
+
+    BRIM_WORDS = ("brim", "visor", "peak", "kokoshnik")
+
+    def _runs_along(self, e, pdef, parent):
+        """Is this flat piece sewn along a round of its parent, its edge bending with it (entry key `along`: "round")?
+        The default for what makes a hat of a cap: a motif whose id or entry name says so, sewn by its straight edge
+        to a round piece. Sewn on straight, a brim stood off the cap at its corners and the head showed between them.
+        `along: false` keeps the edge straight."""
+        if getattr(pdef, "motif", None) is None or not isinstance((e.get("at") or {}).get("round"), (int, float)):
+            return False
+        if "along" in e:
+            return e["along"] == "round"
+        words = f"{e['part']} {e.get('name', '')}".lower()
+        if pdef.kind not in ("peak", "half_circle") or not any(w in words for w in self.BRIM_WORDS):
+            return False
+        # (round a tight round near the crown's top it would close into a collar: a tiara stands there straight)
+        wide = float(np.ptp(pdef.outline_local()[:, 0]))
+        return wide < 1.8 * float(parent.p.r_t(parent.t_of_round(e["at"]["round"])))
 
     TIE_WORDS = ("bandana", "scarf", "ribbon", "tie", "sash", "neckerchief", "kerchief")
 
@@ -2911,7 +3069,8 @@ class Toy:
                 near = np.linalg.norm(P - Q, axis=1) < np.abs(sd) * 1.6 + 2.0
                 hit = near & (sd < lift) & (sd > -o.p.max_radius())
                 if o.name != e.get("on"):
-                    hit &= ~o.past_rim(P)
+                    # (right at its surface the reading is good there too: a neckband lies over a shoulder's seam)
+                    hit &= (np.linalg.norm(P - Q, axis=1) < 3.0) | ~o.past_rim(P)
                 if np.any(hit):
                     step = (lift - sd[hit])[:, None] * NQ[hit]
                     if band_par is not None and o is not band_par and not is_soft(o.p):
@@ -3138,8 +3297,8 @@ class Toy:
         parent instead. Only shallow dips between two parts that are outside: a piece pressed into its parent on
         purpose (deeper than a stitch and a half) stays pressed in."""
         p = inst.p
-        if inst.app is not None or getattr(inst, "push", None) is not None \
-                or float(np.ptp(p.zb)) > 1.3 * p.max_radius():
+        inst.dips = None
+        if inst.app is not None or float(np.ptp(p.zb)) > 1.3 * p.max_radius():
             return
         nt, ng = max(12, int(4 * p.M)), 96
         tg = np.linspace(0.0, float(p.M), nt)
@@ -3158,7 +3317,8 @@ class Toy:
         # (eased over the neighbouring stitches, or the lifted part ends in a step)
         for k in (np.roll(need, 1, 1), np.roll(need, -1, 1)):
             need = np.maximum(need, 0.6 * k)
-        inst.push = (tg, ng, need[..., None] * NQ)
+        # (not a `push`: that is what tells a garment from the stuffed pieces it is laid over)
+        inst.dips = (tg, ng, need[..., None] * NQ)
         inst.invalidate()
 
     def _join_fit(self, e, pdef, parent, at, j):
@@ -3449,16 +3609,35 @@ class Toy:
         return out
 
     # mesh ------------------------------------------------------------------------------------------------
-    def _build(self, ku, kv, relief, chenille=False):
+    def yarn_of(self, p):
+        """The kind of yarn (yarns.KINDS) the piece `p` is crocheted from: its own `fibre`, or the toy's."""
+        kind = str((getattr(p, "d", None) or {}).get("fibre") or "").casefold()
+        return kind if kind in yarns.KINDS else yarns.toy_yarn(self.yarn)
+
+    def _strand_yarn(self, name=None):
+        """The yarn of a cord, a flat strip or a strap (entry `name`): the toy's or its part's own `fibre`. A single
+        chain shows no pile and no curls: in a yarn that has them it is drawn as a fluffy strand."""
+        pid = next((e["part"] for e in self.entries if e.get("name", e["part"]) == name), name)
+        kind = str((self.cords.get(pid) or self.flats.get(pid) or {}).get("fibre") or "").casefold()
+        kind = kind if kind in yarns.KINDS else yarns.toy_yarn(self.yarn)
+        return {"plush": "wool", "teddy": "mohair", "fur": "mohair"}.get(kind, kind)
+
+    def _build(self, ku, kv, relief, chenille=None):
         self.dimples = []
         parts = []
         for name, inst in self.inst.items():
-            parts.append(self._mesh_piece(inst, ku, kv, relief, chenille))
-        parts.extend(copy.deepcopy(self.cord_meshes))
-        parts.extend(copy.deepcopy(self.flat_meshes))
+            kind = self.yarn_of(inst.p) if chenille is None else ("plush" if chenille else "cotton")
+            parts.append(self._mesh_piece(inst, ku, kv, relief, kind))
+        loose = copy.deepcopy(self.cord_meshes) + copy.deepcopy(self.flat_meshes)
+        if chenille is None:
+            for m in loose:
+                if m["mat"] == MAT["yarn"]:
+                    m["yarn"] = self._strand_yarn(m["name"].split("@")[-1])
+        parts.extend(loose)
         parts.extend(self._knot_wraps(parts))
         parts.extend(self._wing_ribs())
         self._recess_appliques(parts)
+        self._press_loops(parts)
         self._seam_pinch(parts)
         self._face(parts)
         by_name = {m["name"]: m for m in parts}
@@ -3603,7 +3782,10 @@ class Toy:
         support = ("leg", "foot", "feet", "paw", "thigh", "haunch", "sole", "base")
         # (a swing's seat hangs from its rope with the toy on it: it is meant to be the lowest)
         hung = {e.get("on") for e in self.entries if e.get("to")}
-        if lift > 3.0 and lowest["name"] not in hung and not any(k in lowest["name"].lower() for k in support):
+        # (a rattle's wooden ring carries the head sewn on it)
+        ring = lowest["mat"] in (MAT["wood"], MAT["metal"])
+        if lift > 3.0 and lowest["name"] not in hung and not ring \
+                and not any(k in lowest["name"].lower() for k in support):
             self.flags.append(f"ground: the toy rests on {lowest['name']}; the {root['name']} is {lift:.0f} mm above the floor")
         root_inst = root.get("inst")
         if root_inst is not None and abs(float(root_inst.R[:, 2] @ WORLD_Y)) < 0.5 and lift <= 3.0:
@@ -3650,39 +3832,89 @@ class Toy:
         else:
             allv = np.vstack([m["V"] for m in parts if m.get("mat", 0) == MAT["yarn"]])
             self._fluff_origin = allv[np.argmax(allv[:, 2] + 0.3 * allv[:, 1])]
+        pieces = [m for m in parts if m.get("inst") is not None and "ROFF" in m]
         for i, m in enumerate(parts):
             inst = m.get("inst")
             if inst is None or "C" not in m or m.get("mat", 0) != MAT["yarn"] or not m["name"] == inst.name:
                 continue
-            fl = inst.p.d.get("fluff")
+            fl = inst.p.d.get("fluff") or YARN_COAT.get(m.get("yarn"))
             if not fl:
                 continue
-            out.append(self._fluff(m, fl if isinstance(fl, dict) else {"amount": float(fl)}, clear, seed=i))
-        return [m for m in out if m is not None]
+            fl = fl if isinstance(fl, dict) else {"amount": float(fl)}
+            over = [q["V"] for q in pieces if q is not m]
+            coat = (self._curls if fl.get("curl") else self._fluff)(m, fl, clear, seed=i,
+                                                                   over=cKDTree(np.vstack(over)) if over else None)
+            if coat is not None:
+                m["yarn"] = coat["yarn"]                  # (the fabric under it is seen only between the hairs)
+                out.append(coat)
+        return out
 
-    def _fluff(self, m, fl, clear, seed=0):
+    def _curls(self, m, fl, clear, seed=0, over=None):
+        """The fabric of a boucle / teddy yarn (`fibre`: "teddy", or `fluff` with `curl`: a poodle, a bichon, a lamb):
+        nothing but plump little curls lying every way, close enough that no stitch shows between them."""
+        a = float(np.clip(fl.get("amount", 0.7), 0.0, 1.0))
+        if a <= 0:
+            return None
+        th = float(self.yarn.get("thickness_mm", 0.45 * float(self.yarn.get("stitch_mm", 4.0))))
+        R = CURL["RING"] * float(fl.get("length_mm", 2.0 * th)) / 2.0
+        rng = np.random.default_rng(1000 + seed)
+        gap = CURL["GAP"] * R / float(fl.get("density", 1.0)) ** 0.5 / (0.55 + 0.45 * a)
+        P, N, C = _scatter(m["V"], m.get("NB", m["N"]), m["C"], m["F"], gap, rng)
+        if over is not None and len(P):
+            free = ~_covered(P, N, over, 2.5 * R)         # (none under a sewn-on patch: they would grow through it)
+            P, N, C = P[free], N[free], C[free]
+        size = R * rng.uniform(0.78, 1.22, len(P))
+        if clear is not None and len(P):
+            # (smaller ones close to an eye or the mouth, and none that would reach over it)
+            near = clear.query(P, k=1)[0]
+            size = size * np.clip(near / (4.0 * R), 0.5, 1.0)
+            free = near > CURL["CLEAR"] * size
+            P, N, C, size = P[free], N[free], C[free], size[free]
+        n = len(P)
+        if n < 4:
+            return None
+        # a curl is one and a bit turns of a thin strand, closing in on itself, in a plane of its own
+        way = _norm(rng.normal(0, 1, (n, 3)) + 0.35 * N)
+        e1 = _norm(np.cross(way, np.where(np.abs(way[:, :1]) < 0.9, WORLD_X, WORLD_Y)))
+        e2 = np.cross(way, e1)
+        t = np.linspace(0.0, 1.0, CURL["NODES"])
+        turn = 2 * np.pi * CURL["TURNS"] * t[None, :] + rng.uniform(0, 2 * np.pi, (n, 1))
+        r = (1.0 - 0.42 * t)[None, :] * size[:, None]
+        path = (e1[:, None] * np.cos(turn)[..., None] + e2[:, None] * np.sin(turn)[..., None]) * r[..., None]
+        path = path + way[:, None] * (CURL["RISE"] * size[:, None] * (t - 0.5)[None, :])[..., None]
+        mid = P + N * (size * CURL["OUT"] * rng.uniform(0.75, 1.25, n))[:, None]
+        path = path + mid[:, None]
+        # down between the others a curl is in their shade, on top of them it is in the light
+        up = np.einsum("ijk,ik->ij", path - P[:, None], N) / (2.0 * R)
+        tone = np.interp(up, [0.0, 0.55, 1.0], [CURL["DARK"], 0.96, CURL["LIGHT"]]) * rng.normal(1.0, 0.05, (n, 1))
+        col = np.clip(C[:, None] * tone[..., None], 0.0, 1.0)
+        plump = np.sqrt(np.maximum(1.0 - np.abs(2 * t - 1) ** 4, 0.02))                       # (its ends are round)
+        out = fibre_tubes(path, CURL["THICK"] * R * plump, N, col, sides=5, round=CURL["ROUND"],
+                          frame=(_norm(path - mid[:, None]), np.repeat(way[:, None], len(t), axis=1)))
+        out.update(name=f"fringe@{m['name']}~fluff", fluff=True, yarn="teddy", H=np.full(len(out["V"]), LOOSE + 1.0))
+        return out
+
+    def _fluff(self, m, fl, clear, seed=0, over=None):
         """A piece brushed after crocheting (`fluff`: amount 0..1, or {amount, length_mm, curl 0..1, droop 0..1,
-        lift 0..1, comb "back" | "down", density, fibre}):
+        lift 0..1, comb "back" | "down", density, fibre}), or crocheted from fur yarn:
         a slicker brush pulls fibres out of acrylic / wool yarn into a soft halo that hides the stitches - the
-        fluffy coat of a Pomeranian, a Persian, a Samoyed or an Angora rabbit. `curl` > 0 = a boucle yarn's little
-        loops instead (Poodle, Bichon, lamb). Fibres root in the fabric, take the colour of the stitch they grow
+        fluffy coat of a Pomeranian, a Persian, a Samoyed or an Angora rabbit. (`curl` > 0 = a boucle yarn's little
+        curls instead: _curls.) Fibres root in the fabric, take the colour of the stitch they grow
         from (a brushed tabby keeps its stripes), stand out along the surface and droop a little; they stay off the
         eyes, nose and mouth and are shorter round them."""
         a = float(np.clip(fl.get("amount", 0.7), 0.0, 1.0))
         if a <= 0:
             return None
-        curl = float(np.clip(fl.get("curl", 0.0), 0.0, 1.0))
         droop = float(np.clip(fl.get("droop", 0.35), 0.0, 1.0))
         th = float(self.yarn.get("thickness_mm", 0.45 * float(self.yarn.get("stitch_mm", 4.0))))
-        # boucle: little arched loops about a stitch high; brushed: fibres 2-6 strands of yarn long
-        L0 = float(fl.get("length_mm", (1.3 + 0.7 * a) * th if curl else (2.2 + 3.4 * a) * th))
+        L0 = float(fl.get("length_mm", (2.2 + 3.4 * a) * th))              # fibres 2-6 strands of yarn long
         comb = fl.get("comb", "back")
         rng = np.random.default_rng(1000 + seed)
         V, F, C = m["V"], m["F"], m["C"]
         Nv = m.get("NB", m["N"])
         A = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
         area = float(A.sum())
-        dens = ((0.45 + 0.5 * a) if curl else (0.8 + 1.6 * a)) * float(fl.get("density", 1.0)) / max(th, 0.5) ** 2
+        dens = (0.8 + 1.6 * a) * float(fl.get("density", 1.0)) / max(th, 0.5) ** 2
         n = int(min(90000, area * dens))
         if n < 10:
             return None
@@ -3717,9 +3949,14 @@ class Toy:
         tang = np.where(np.linalg.norm(tang, axis=1, keepdims=True) > 1e-4, _norm(tang + 1e-9), 0.0)
         rnd = _norm(rng.normal(0, 1, (n, 3)))
         rnd = rnd - (np.einsum("ij,ij->i", rnd, Nn))[:, None] * Nn
-        tang = _norm(tang + rnd * (0.55 + 0.4 * curl) + 1e-9)
-        lift = float(fl.get("lift", 0.5 + 0.4 * curl))     # how far the root stands off the fabric (0 flat .. 1 out)
-        S = 6 if curl else 4                        # segments per fibre (a loop needs more to arch)
+        tang = _norm(tang + rnd * 0.55 + 1e-9)
+        if clear is not None:
+            # (and it is combed out of the eyes, off the nose and the mouth)
+            away = P - clear.data[clear.query(P, k=1)[1]]
+            away = away - np.einsum("ij,ij->i", away, Nn)[:, None] * Nn
+            tang = _norm(tang + 1.6 * (1.0 - near)[:, None] * _norm(away + 1e-9) + 1e-9)
+        lift = float(fl.get("lift", 0.5))           # how far the root stands off the fabric (0 flat .. 1 out)
+        S = 4                                       # segments per fibre
         t = np.linspace(0.0, 1.0, S + 1)
         # the fibre leaves the fabric at `lift` and bends over along the comb toward its tip
         bend = (lift * (1.0 - 0.75 * t))[None, :, None]
@@ -3732,27 +3969,11 @@ class Toy:
         e1 = _norm(np.cross(d, ref))
         e2 = np.cross(d, e1)
         ph = rng.uniform(0, 2 * np.pi, n)
-        if curl:
-            # a boucle loop: the strand arches out of the fabric and back into it a stitch away, twisted a little
-            # out of its plane - a nubbly coat of little loops (Poodle, Bichon), not a fuzz of single fibres
-            span = (0.55 + 0.35 * curl) * L
-            h = (0.45 + 0.25 * curl) * L
-            arch = (P - 0.15 * th * Nn)[:, None, :] + tang[:, None, :] * (span[:, None] * (t[None, :] - 0.5))[:, :, None]
-            arch = arch + Nn[:, None, :] * (h[:, None] * np.sin(np.pi * t)[None, :] ** 0.8)[:, :, None]
-            side = _norm(np.cross(Nn, tang) + 1e-9)
-            arch = arch + side[:, None, :] * ((0.22 * curl * L)[:, None] * np.sin(2 * np.pi * t[None, :] + ph[:, None]))[:, :, None]
-            pts = arch
-            d = _norm(pts[:, -1] - pts[:, 0] + 1e-9)
-            ref = np.where(np.abs(d[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
-            e1 = _norm(np.cross(d, ref))
-            e2 = np.cross(d, e1)
-        else:
-            wav = 0.10 * L[:, None] * np.sin(np.pi * t[None, :] * 1.3 + ph[:, None])
-            pts = pts + e1[:, None, :] * (wav * t[None, :])[:, :, None]
+        wav = 0.10 * L[:, None] * np.sin(np.pi * t[None, :] * 1.3 + ph[:, None])
+        pts = pts + e1[:, None, :] * (wav * t[None, :])[:, :, None]
         # a fibre is a thin three-sided tube, tapering to its tip
         sides = 3
-        r = th * 0.22 * (1.0 - 0.25 * np.abs(2 * t - 1)) if curl else (
-            th * 0.075 * float(fl.get("fibre", 1.0)) * (1.0 - 0.7 * t))
+        r = th * 0.075 * float(fl.get("fibre", 1.0)) * (1.0 - 0.7 * t)
         ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
         ring = (np.cos(ang)[None, None, :, None] * e1[:, None, None, :]
                 + np.sin(ang)[None, None, :, None] * e2[:, None, None, :]) * r[None, :, None, None]
@@ -3772,7 +3993,7 @@ class Toy:
         Cf = np.repeat(Cf[:, :, None, :], sides, axis=2).reshape(-1, 3)
         return {"name": f"fringe@{m['name']}~fluff", "V": Vf.astype(float), "F": Ff.astype(np.int64),
                 "C": Cf, "N": Nf, "UV": np.zeros((len(Vf), 2)), "H": np.full(len(Vf), 0.55), "mat": MAT["yarn"],
-                "fluff": True,
+                "fluff": True, "yarn": "fur",
                 "FIBRES": np.column_stack([np.arange(n) * per, np.full(n, S + 1), np.full(n, sides),
                                            np.zeros(n), np.zeros(n)]).astype(np.int64)}
 
@@ -3907,6 +4128,21 @@ class Toy:
                 continue
             n0 = vertex_normals(host["V"], host["F"])
             host["V"] = host["V"] - n0 * (inst.inset * w)[:, None]
+
+    def _press_loops(self, parts):
+        """What is sewn on plush lies on its loops and presses them flat: left standing, the fat loops come up through
+        the thinner piece (a pale muzzle with holes torn in its rim)."""
+        by_name = {m["name"]: m for m in parts if "ROFF" in m}
+        for e in self.entries:
+            m, host = by_name.get(e.get("name")), by_name.get(e.get("on"))
+            if m is None or host is None or m is host or not host.get("chenille"):
+                continue
+            d = np.minimum(cKDTree(m["V"]).query(host["V"], distance_upper_bound=4.0)[0], 4.0)
+            press = 0.92 * (1.0 - _smooth01((d - 1.2) / 1.6))
+            shift = host["ROFF"] * press[:, None]
+            host["V"] = host["V"] - shift
+            host["ROFF"] = host["ROFF"] - shift
+            host["AMP"] = host["AMP"] * (1.0 - press)
 
     def _cord_parts(self, parts):
         names = {c["name"] for c in self.cord_meshes}
@@ -4080,8 +4316,9 @@ class Toy:
                 col[idx] = np.clip(col[idx] * (1.0 - dark[:, None] * warm_tint[None, :]), 0.0, 1.0)
                 m["C"] = col
 
-    def _mesh_piece(self, inst, ku, kv, relief, chenille=False):
+    def _mesh_piece(self, inst, ku, kv, relief, kind="cotton"):
         p = inst.p
+        chenille = kind == "plush"
         w = p.w
         chart = self.chart(inst)
         verts, cols, uvs, hs, tri, ts = [], [], [], [], [], []
@@ -4252,7 +4489,7 @@ class Toy:
             Nf_tri = vertex_normals(B_front, F)
             if float((Nf_tri @ face).mean()) < 0.0:
                 F = F[:, ::-1]
-            if getattr(p, "fold", 0.0) > 0 or layers == 2:
+            if getattr(p, "fold", 0.0) > 0 or layers == 2 or inst.along is not None:
                 # a folded piece (a leaf rolled into an ear) has no one plane: its back lies a fabric's thickness
                 # behind along its own normals; two layers joined by the border round: a plump double rim
                 Nf = np.concatenate(nrmls)
@@ -4262,7 +4499,7 @@ class Toy:
                     Nf = -Nf
                 # near the foundation chain (T -> 0), the two sides of the chain meet at a line where finite-diff
                 # normals can flip or lean apart (opening a slit on the back): blend smoothly to +face there
-                chain_w = np.clip(Tt / 0.18, 0.0, 1.0)
+                chain_w = np.clip(Tt / 0.18, 0.0, 1.0) if inst.along is None else np.ones(len(Tt))
                 Nf = _norm(Nf * chain_w[:, None] + np.asarray(face, float)[None, :] * (1.0 - chain_w)[:, None])
                 # front relief pushed along +Nf, back relief pushed outward along -Nf (real stitches on BOTH sides!)
                 front_h = np.einsum("ij,ij->i", ROFF, Nf)
@@ -4381,7 +4618,7 @@ class Toy:
                                   np.full(len(V) - n_front - k_back, -1.0)])
         m = {"name": inst.name, "V": V, "F": F, "C": C, "UV": UV,
              "H": Hh, "T": Tt, "mat": MAT["yarn"], "inst": inst, "AMP": AMP, "ROFF": ROFF,
-             "CNT": CNT, "ROW": ROW, "CHART": charted, "CB": C.copy(), "ROW_MM": float(p.h)}
+             "CNT": CNT, "ROW": ROW, "CHART": charted, "CB": C.copy(), "ROW_MM": float(p.h), "yarn": kind}
         if chenille:
             m["chenille"] = True
         return m
@@ -4515,6 +4752,8 @@ class Toy:
             parts.append(self._felt(inst, host, f))
         elif kind == "pompom":
             parts.append(self._pompom(inst, host, f))
+        elif kind == "button":
+            parts.extend(self._button(inst, host, f, parts))
         else:
             self.flags.append(f"face item type {kind!r} not supported")
 
@@ -4664,7 +4903,8 @@ class Toy:
                     b0 = (i_ + 1) * na_ + j_; b1 = (i_ + 1) * na_ + (j_ + 1) % na_
                     WF += [[a0, b0, b1], [a0, b1, a1]]
             white = {"name": f"felt@{inst.name}", "V": WV, "F": np.array(WF),
-                     "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)), "UV": np.zeros((len(WV), 2)),
+                     "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)),
+                     "UV": np.stack([(WV - wc) @ side, (WV - wc) @ up], -1),
                      "H": np.ones(len(WV)), "mat": MAT["felt"]}
         if sculpt_mm > 0:
             self.dimples.append((inst.name, c, n, r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r)), True))
@@ -4810,7 +5050,8 @@ class Toy:
             P, N = self._thread_path(inst, host, f["points"], lift=th * 0.35)
             tube = chain_mesh(P, N, th / 2, float(f.get("link_mm", self.yarn["stitch_mm"] * 0.8)))
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#888888"))
-        return dict(tube, name=f"strap@{inst.name}", C=np.tile(col, (len(tube["V"]), 1)), mat=MAT["yarn"])
+        return dict(tube, name=f"strap@{inst.name}", C=np.tile(col, (len(tube["V"]), 1)), mat=MAT["yarn"],
+                    yarn=self._strand_yarn())
 
     def _satin(self, inst, host, f):
         """Satin-stitched patch (an embroidered nose): horizontal strands filling a shape drawn in mm in the
@@ -5024,52 +5265,62 @@ class Toy:
 
     def _pompom(self, inst, host, f):
         """A yarn pompom (wound round a pompom maker or two card rings, tied in the middle, the loops cut and
-        trimmed to a ball of `size_mm`) sewn on at `at`: a ball of cut strands radiating from its tied middle, which
-        sits a little more than its radius off the surface (it is sewn by the tie, the strands puff round it).
+        trimmed to a ball of `size_mm`) sewn on at `at`: a dense ball of cut strands standing out from its tied middle,
+        which sits a little less than its radius off the surface (it is sewn by the tie, the strands puff round it).
+        Where a strand is cut its plies spring apart, so the ball's outside is all little brushes of fibre.
         `count` strands (default from the size: the cut ends that show), `seed` varies them."""
         P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
         D = float(f.get("size_mm", 35.0))
         R = D / 2
         th = float(self.yarn.get("thickness_mm", 1.9))
-        # (dense: with the ends far apart over a small core the ball read as a lumpy burr, not as fluff)
-        cnt = int(f.get("count", min(2400, max(160, int(4.2 * (D / th) ** 2)))))
+        cnt = int(f.get("count", np.clip(POMPOM["ENDS"] * (D / th) ** 2, 120, 1400)))
+        k = int(np.clip(POMPOM["FIBRES"] // cnt, 5, 16))        # fibres of one cut end
         rng = np.random.default_rng(int(f.get("seed", 11)))
         # `sink` (mm): tied down hard on an unstuffed crown, the ball sits that much deeper in the hat's soft top
         # (a slouchy beanie's crown gathers round the tie; at most half its radius)
         C = P + n * (0.88 * R - float(np.clip(float(f.get("sink", 0.0)), 0.0, 0.5 * R)))
-        k = np.arange(cnt) + 0.5
-        phi = np.arccos(1 - 2 * k / cnt)
-        tht = np.pi * (1 + 5 ** 0.5) * k
+        i = np.arange(cnt) + 0.5
+        phi, tht = np.arccos(1 - 2 * i / cnt), np.pi * (1 + 5 ** 0.5) * i
         dirs = np.stack([np.cos(tht) * np.sin(phi), np.cos(phi), np.sin(tht) * np.sin(phi)], 1)
-        dirs = _norm(dirs + rng.normal(0, 0.06, dirs.shape))
-        Vs, Fs, Hs = [], [], []
-        off = 0
-        for dv in dirs:
-            L = R * (1 + rng.normal(0, 0.025))             # trimmed to a ball: the cut ends make an even sphere
-            # strands toward the surface are pressed against it (the ball flattens a little where it is sewn)
-            down = float(dv @ n)
-            if down < -0.2:
-                L *= 0.85 + 0.15 * (1 + down)
-            ts = np.array([0.12, 0.45, 0.8, 1.0]) * L
-            side = _norm(np.cross(dv, WORLD_X if abs(dv[0]) < 0.9 else WORLD_Y))
-            wob = rng.normal(0, 0.035, 3) * L
-            path = C + ts[:, None] * dv + (ts[:, None] / L) ** 2 * wob
-            tube = tube_mesh(path, np.tile(side, (len(path), 1)), th * 0.7, sides=6)
-            Vs.append(tube["V"]); Fs.append(tube["F"] + off); off += len(tube["V"])
-            Hs.append(0.7 + 0.3 * np.cos(tube["UV"][:, 0] * 2.2 + tube["UV"][:, 1] * 2))
+        dirs = _norm(dirs + rng.normal(0, 0.05, dirs.shape))
+        e1 = _norm(np.cross(dirs, np.where(np.abs(dirs[:, :1]) < 0.9, WORLD_X, WORLD_Y)))
+        e2 = np.cross(dirs, e1)
+        # each fibre: its place in the strand (a disc), turned a little on the way out, further apart at the cut
+        rad, ang = np.sqrt(rng.uniform(0.02, 1.0, (cnt, k))), rng.uniform(0, 2 * np.pi, (cnt, k))
+        long = R * (1 + rng.normal(0, POMPOM["UNEVEN"], (cnt, 1))) * (1 - 0.13 * rng.uniform(0, 1, (cnt, k)) ** 2)
+        t = np.linspace(0.0, 1.0, 6)
+        out = POMPOM["ROOT"] + (1 - POMPOM["ROOT"]) * t
+        wide = 0.5 * th * (0.75 + POMPOM["SPLAY"] * t ** 2)
+        a = ang[..., None] + 1.1 * t + 0.5 * rng.normal(0, 1, (cnt, k, 1)) * t ** 2
+        X = (dirs[:, None, None] * (long[..., None] * out)[..., None]
+             + e1[:, None, None] * (np.cos(a) * rad[..., None] * wide)[..., None]
+             + e2[:, None, None] * (np.sin(a) * rad[..., None] * wide)[..., None]).reshape(-1, len(t), 3)
+        # (the twist it was spun with stays in every fibre as a soft wave)
+        wave = rng.uniform(0, 2 * np.pi, (len(X), 1)) + 5.5 * t
+        lean, way = rng.uniform(0, POMPOM["LEAN"], (len(X), 1)) * (1 - POMPOM["ROOT"]) * R, rng.uniform(0, 2 * np.pi, (len(X), 1))
+        c = 0.24 * th * (0.3 + 0.7 * t) * np.cos(wave) + lean * t ** 2 * np.cos(way)
+        d = 0.24 * th * (0.3 + 0.7 * t) * np.sin(wave) + lean * t ** 2 * np.sin(way)
+        X = X + np.repeat(e1, k, axis=0)[:, None] * c[..., None] + np.repeat(e2, k, axis=0)[:, None] * d[..., None]
+        # on the crown they are pushed aside: they fan out over it instead of going through
+        low = np.minimum(X @ n + float((C - P) @ n) - 0.35 * th, 0.0)
+        flat = X - (X @ n)[..., None] * n
+        X = X - low[..., None] * n + _norm(flat + 1e-9) * (-0.35 * low)[..., None]
+        soft = np.repeat(dirs, k, axis=0)
+        # (the cut ends catch the light, between them it is deep: drawn all in one tone the ball read as a burr)
+        base = np.asarray(self.colours.get(f.get("colour", "black"), hex_rgb("#888888")), float)
+        tone = np.repeat(rng.normal(1.0, 0.03, cnt), k) * rng.normal(1.0, 0.015, len(X))
+        col = np.clip(base * POMPOM_LIFT * tone[:, None, None] * (0.8 + 0.2 * t ** 0.7)[None, :, None], 0.0, 1.0)
+        m = fibre_tubes(C + X, POMPOM["THICK"] * th * (1.0 - 0.35 * t ** 3), soft, col)
         # the packed strands under the cut ends: a dense ball, no daylight between the strands
-        core = sphere(28, 16)
-        cv = C + core["V"] * (0.93 * R)
-        dn = core["V"] @ n
-        cv = cv - n * (np.clip(-dn - 0.2, 0.0, None) * 0.15 * R)[:, None]
-        Vs.append(cv); Fs.append(core["F"] + off); off += len(cv)
-        Hs.append(0.55 + 0.25 * rng.random(len(cv)))
-        V = np.concatenate(Vs)
-        col = np.asarray(self.colours.get(f.get("colour", "black"), hex_rgb("#888888")), float)
-        # (the cut ends shade each other: drawn in the yarn's own colour the ball read a shade darker than the hat)
-        col = np.clip(col * POMPOM_LIFT, 0.0, col.max() if col.max() > 1.0 else 1.0)
-        return {"name": f"pompom@{inst.name}", "V": V, "F": np.concatenate(Fs), "C": np.tile(col, (len(V), 1)),
-                "UV": np.zeros((len(V), 2)), "H": np.concatenate(Hs), "mat": MAT["yarn"]}
+        core = sphere(96, 60)
+        cv = core["V"] * (POMPOM["CORE"] * R * rng.uniform(0.94, 1.0, (len(core["V"]), 1)))
+        cv = cv - np.minimum(cv @ n + float((C - P) @ n), 0.0)[:, None] * n
+        nv = len(m["V"])
+        return {**m, "name": f"pompom@{inst.name}", "V": np.vstack([m["V"], C + cv]),
+                "N": np.vstack([m["N"], core["V"]]), "F": np.vstack([m["F"], core["F"] + nv]),
+                "C": np.vstack([m["C"], np.clip(base * POMPOM_LIFT * rng.uniform(0.55, 0.95, (len(cv), 1)), 0, 1)]),
+                "UV": np.zeros((nv + len(cv), 2)), "H": np.concatenate([m["H"], np.full(len(cv), LOOSE)]),
+                "SOLID": nv}
 
     def _felt(self, inst, host, f):
         """A felt or crocheted flat shape glued/sewn on (ellipse in mm, rotated), following the surface."""
@@ -5121,7 +5372,18 @@ class Toy:
                 if np.linalg.norm(self._surface_at(inst, host, g["at"]["round"], az)[0] - P) < 0.5 * min(ga, gb):
                     level += 1
                     break
-        V = pts + n * (np.maximum(h, 0) + 0.5 + FELT_THICK_MM * level)[:, None]
+        top = np.maximum(h, 0) + 0.5 + FELT_THICK_MM * level
+        # (a sheet of wool: it bridges the small dips between the stitches, and its cut edge is soft and round)
+        rim = pts.reshape(nr, na, 3)[-1] - P
+        flat = ~snapped
+        top[flat] = 0.35 * top[flat] + 0.65 * _sheet(pts[flat], top[flat], 1.6)
+        V = pts + n * top[:, None]
+        out = _norm(rim - np.outer(rim @ n, n))
+        edge = V[-na:]
+        V = np.vstack([V[:-na], edge - out * (0.30 * FELT_THICK_MM), edge + n * (-0.22 * FELT_THICK_MM),
+                       edge + out * 0.12 - n * (0.75 * FELT_THICK_MM), edge - n * (1.7 * FELT_THICK_MM)])
+        snapped = np.concatenate([snapped, np.zeros(3 * na, bool)])
+        nr += 3
         F = []
         for i in range(nr - 1):
             for j in range(na):
@@ -5130,8 +5392,84 @@ class Toy:
                     if not snapped[tri].all():
                         F.append(tri)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
+        d = V - P
         return {"name": f"felt@{inst.name}", "V": V, "F": np.array(F), "C": np.tile(col, (len(V), 1)),
-                "UV": np.zeros((len(V), 2)), "H": np.ones(len(V)), "mat": MAT["felt"]}
+                "UV": np.stack([d @ e1, d @ e2 + 0.7 * (d @ n)], -1), "H": np.ones(len(V)), "mat": MAT["felt"]}
+
+    def _button(self, inst, host, f, parts):
+        """A real button sewn on: a round disc with a raised soft rim, 2 or 4 holes and the thread that goes through them.
+        `material`: "plastic" (glossy, the default) or "wood"; `holes`: 2 or 4; `thread`: its colour."""
+        size = float(f.get("size_mm", 8.0)); r = size / 2.0
+        four = int(f.get("holes", 4 if size >= 7.0 else 2)) == 4
+        wood = f.get("material") == "wood"
+        P, n, _ = self._surface_at(inst, host, f["at"]["round"], f["at"].get("az", 0))
+        # it lies on whatever cloth is topmost there: a bib or a coat front over the body it is named on
+        off = np.vstack([m["V"][_in_box(m["V"], P - 9.0 - r, P + 9.0 + r)] for m in parts if m["mat"] == MAT["yarn"]]) - P
+        up_ = off @ n
+        off = up_[(np.linalg.norm(off - up_[:, None] * n, axis=1) < 0.9 * r) & (up_ > -2.0) & (up_ < 8.0)]
+        lift = float(off[off > off.max() - 1.4].mean()) if len(off) else 0.0
+        rot = np.radians(f.get("rotate", 0.0))
+        up = _norm(WORLD_Y - (WORLD_Y @ n) * n); side = np.cross(up, n)
+        e1 = np.cos(rot) * side + np.sin(rot) * up; e2 = -np.sin(rot) * side + np.cos(rot) * up
+        base = P + n * (lift + float(f.get("lift_mm", 0.0)) - 0.1)
+        thick = float(np.clip(0.24 * size, 1.3, 2.6))
+        # its profile from the middle out: a shallow dish, a round rim, the side
+        rr = np.array([0, .10, .19, .28, .37, .46, .55, .63, .70, .76, .82, .88, .93, .97, .995, 1.0, .985, .95])
+        zz = np.array([.70, .70, .70, .70, .70, .70, .71, .75, .83, .93, .99, 1.0, .96, .87, .72, .52, .25, 0.0]) * thick
+        na = 56
+        th = np.linspace(0, 2 * np.pi, na, endpoint=False)
+        XY = (rr[:, None, None] * r * np.stack([np.cos(th), np.sin(th)], -1)[None]).reshape(-1, 2)
+        Z = np.repeat(zz, na)
+        gap, hole = (0.245 if four else 0.27) * r, max(0.115 * r, 0.42)
+        at = gap * (np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]]) if four else np.array([[1.0, 0], [-1.0, 0]]))
+        drop = np.zeros(len(XY), int)
+        for k, c in enumerate(at, 1):
+            dv = XY - c
+            dist = np.linalg.norm(dv, axis=1)
+            inside = dist < 1.35 * hole
+            XY[inside] = c + dv[inside] / np.maximum(dist[inside, None], 1e-6) * hole
+            drop[inside] = k
+        F = []
+        for i in range(len(rr) - 1):
+            a0 = i * na + np.arange(na); a1 = i * na + (np.arange(na) + 1) % na
+            F += [np.stack([a0, a0 + na, a1 + na], -1), np.stack([a0, a1 + na, a1], -1)]
+        F = np.concatenate(F)
+        k = drop[F]
+        F = F[~((k[:, 0] > 0) & (k[:, 0] == k[:, 1]) & (k[:, 1] == k[:, 2]))]
+        col = np.asarray(self.colours.get(f.get("colour", "wood" if wood else "white"), hex_rgb(WOOD if wood else "#f6f1e7")), float)
+        C = np.tile(col, (len(XY), 1))
+        # the holes' walls, down into the dark under the button
+        for c in at:
+            m = 14
+            t = np.linspace(0, 2 * np.pi, m, endpoint=False)
+            ring = c + 1.02 * hole * np.stack([np.cos(t), np.sin(t)], -1)
+            o = len(XY)
+            XY = np.vstack([XY, ring, ring, c[None]])
+            Z = np.concatenate([Z, np.full(m, 0.70 * thick), np.full(m, 0.25 * thick), [0.25 * thick]])
+            C = np.vstack([C, np.tile(0.55 * col, (m, 1)), np.tile(0.22 * col, (m + 1, 1))])
+            j = np.arange(m); j1 = (j + 1) % m
+            F = np.vstack([F, np.stack([o + j, o + j1, o + m + j1], -1), np.stack([o + j, o + m + j1, o + m + j], -1),
+                           np.stack([o + m + j, o + m + j1, np.full(m, o + 2 * m)], -1)])
+        V = base + XY[:, :1] * e1 + XY[:, 1:] * e2 + Z[:, None] * n
+        rng = np.random.default_rng(zlib.crc32(f"{inst.name}{f.get('id')}{f['at']}".encode()))
+        disc = {"name": f"button@{inst.name}", "V": V, "F": F, "C": C, "UV": np.zeros((len(V), 2)),
+                "H": np.full(len(V), wood_grain(col)), "mat": MAT["wood" if wood else "button"],
+                "NB": np.column_stack([XY, Z]) + rng.uniform(-60, 60, 3)}
+        # the thread: across, from hole to hole, two strands side by side
+        rad = float(np.clip(0.055 * size, 0.30, 0.45))
+        tc = self.colours.get(f.get("thread", "dark" if "dark" in self.colours else f.get("colour", "white")), 0.45 * col)
+        out = [disc]
+        for a, b in (((0, 2), (1, 3)) if four else ((0, 1),)):
+            way = _norm(at[b] - at[a]); off = np.array([-way[1], way[0]]) * rad * 0.95
+            for s_ in (-1, 1):
+                q = np.linspace(0, 1, 12)[:, None]
+                xy = at[a] * (1 - q) + at[b] * q + s_ * off
+                z = 0.70 * thick + rad * (0.75 + 0.9 * np.sin(np.pi * q[:, 0]) ** 0.6 * (1.0 if a == 0 else 1.7))
+                path = base + xy[:, :1] * e1 + xy[:, 1:] * e2 + z[:, None] * n
+                m = floss_mesh(path, np.tile(n, (len(path), 1)), rad, sides=9, dive=2.2)
+                out.append(dict(m, name=f"button@{inst.name}", C=np.tile(tc, (len(m["V"]), 1)), H=np.ones(len(m["V"])),
+                                mat=MAT["thread"]))
+        return out
 
     def _felt_holes(self, inst, P, n, extent):
         """[(centre, radius)] of the eyes on this piece that a felt shape centred at P reaches: the felt goes under
@@ -5154,7 +5492,7 @@ class Toy:
                 C = np.asarray(C, float)
                 dv = C - P
                 if np.linalg.norm(dv - (dv @ n) * n) < extent / 2.0 + r:
-                    out.append((C, r))
+                    out.append((C, 0.86 * r))          # (a little less: its cut edge is under the bead)
         return out
 
 
@@ -5345,6 +5683,119 @@ def rubbed(yarn, col, a):
     body = BLUSH_BODY + (BLUSH_COOL - BLUSH_BODY) * cool
     a = np.minimum(a * (1.0 + BLUSH_MORE * cool), 1.0)
     return yarn * (1.0 - a) + a * (body * col + (1.0 - body) * dyed)
+
+
+LOOSE = 2.0                     # the height of a loose fibre's mesh: tells the renderer to light it as fluff
+
+
+def _scatter(V, N, C, F, gap, rng):
+    """Points strewn evenly over a mesh, no two closer than `gap` mm and no hole much wider: (P, N, C) of each."""
+    a, b, c = (V[F[:, i]] for i in range(3))
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    n = int(5.0 * area.sum() / gap ** 2)
+    if n < 1:
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3))
+    tri = F[np.searchsorted(np.cumsum(area), rng.uniform(0, area.sum(), n)).clip(0, len(F) - 1)]
+    r1, r2 = np.sqrt(rng.uniform(size=n)), rng.uniform(size=n)
+    w = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], 1)[..., None]
+    P, N, C = ((X[tri] * w).sum(axis=1) for X in (V, N, C))
+    # every point in turn (they are in no order) stays unless one that stays already is too near
+    left, keep = np.arange(n), []
+    while len(left):
+        pairs = cKDTree(P[left]).query_pairs(gap, output_type="ndarray")
+        first = np.ones(len(left), bool)
+        first[pairs.max(axis=1)] = False              # (those with no earlier neighbour)
+        new = left[first]
+        keep.append(new)
+        near = cKDTree(P[new]).query(P[left], distance_upper_bound=gap)[0]
+        left = left[~first & ~np.isfinite(near)]
+    keep = np.concatenate(keep)
+    keep = keep[np.linalg.norm(N[keep], axis=1) > 1e-6]
+    return P[keep], _norm(N[keep]), C[keep]
+
+
+def _sheet(P, h, reach):
+    """The heights h of a cloth over the points P, each evened out with those within `reach` mm."""
+    if not len(P):
+        return h
+    d, i = cKDTree(P).query(P, k=min(24, len(P)))
+    w = np.exp(-(d / reach) ** 2)
+    return (h[i] * w).sum(axis=1) / w.sum(axis=1)
+
+
+def _covered(P, N, over, reach):
+    """Which points P of a fabric (N its way out) lie right under another piece (a KD-tree of its points)."""
+    d, i = over.query(P, distance_upper_bound=reach)
+    hit = np.isfinite(d)
+    out = np.zeros(len(P), bool)
+    out[hit] = np.einsum("ij,ij->i", over.data[i[hit]] - P[hit], N[hit]) > -0.15 * reach
+    return out
+
+
+def fibre_tubes(P, rad, soft, C, sides=3, round=0.2, frame=None):
+    """Many fine fibres at once: P (fibres, points, 3) their paths, rad one radius per point, soft (fibres, 3) the way
+    the ball or coat they stand on faces (they are shaded with it, all but `round` of it: a fluff, not a heap of
+    wires), C (fibres, points, 3) their colours. frame: two directions across a fibre at each of its points (a curl
+    needs them); a nearly straight one has the same two all along. -> a mesh with the FIBRES rows
+    export.light_fibres thins."""
+    n, m = P.shape[:2]
+    if frame is None:
+        d = _norm(P[:, -1] - P[:, 0] + 1e-9)
+        e1 = _norm(np.cross(d, np.where(np.abs(d[:, :1]) < 0.9, WORLD_X, WORLD_Y)))
+        frame = (e1[:, None], np.cross(d, e1)[:, None])
+    a = np.linspace(0, 2 * np.pi, sides, endpoint=False)[None, None, :, None]
+    ring = np.broadcast_to(np.cos(a) * frame[0][:, :, None] + np.sin(a) * frame[1][:, :, None], (n, m, sides, 3))
+    V = P[:, :, None] + ring * np.broadcast_to(rad, (m,))[None, :, None, None]
+    N = _norm(round * ring + (1 - round) * soft[:, None, None])
+    k = np.arange(m - 1)[:, None] * sides + np.arange(sides)[None, :]
+    k1 = np.arange(m - 1)[:, None] * sides + (np.arange(sides)[None, :] + 1) % sides
+    quad = np.stack([np.stack([k, k1 + sides, k + sides], -1), np.stack([k, k1, k1 + sides], -1)], 2).reshape(-1, 3)
+    per = m * sides
+    F = (quad[None] + (np.arange(n) * per)[:, None, None]).reshape(-1, 3)
+    return {"V": V.reshape(-1, 3), "N": N.reshape(-1, 3), "F": F, "C": np.repeat(C, sides, axis=1).reshape(-1, 3),
+            "UV": np.zeros((n * per, 2)), "H": np.full(n * per, LOOSE), "mat": MAT["yarn"],
+            "FIBRES": np.column_stack([np.arange(n) * per, np.full(n, m), np.full(n, sides), np.zeros(n),
+                                       np.zeros(n)]).astype(np.int64)}
+
+
+def ring_mesh(C, e1, e2, R, r, around=72, sides=20):
+    """A smooth round ring: centre C, radius R in the plane of e1, e2, r thick. NB = mm from its centre (for the grain
+    of a wooden one)."""
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)[:, None, None]
+    b = np.linspace(0, 2 * np.pi, sides, endpoint=False)[None, :, None]
+    out = np.cos(a) * e1 + np.sin(a) * e2
+    D = R * out + r * (np.cos(b) * out + np.sin(b) * _norm(np.cross(e1, e2)))
+    i, j = np.meshgrid(np.arange(around), np.arange(sides), indexing="ij")
+    i1, j1 = (i + 1) % around, (j + 1) % sides
+    a0, a1, b0, b1 = (x.ravel() for x in (i * sides + j, i * sides + j1, i1 * sides + j, i1 * sides + j1))
+    D = D.reshape(-1, 3)
+    return {"V": C + D, "NB": np.column_stack([D @ e2, D @ e1, D @ np.cross(e1, e2)]),
+            "F": np.concatenate([np.stack([a0, b0, b1], -1), np.stack([a0, b1, a1], -1)])}
+
+
+def bead_mesh(C, axis, R, cord, around=36, rows=18):
+    """A round bead on a cord `cord` thick that runs along `axis`: a ball, a little flat at the hole."""
+    e1 = _norm(np.cross(axis, WORLD_X if abs(axis[0]) < 0.9 else WORLD_Y)); e2 = np.cross(axis, e1)
+    hole = min(1.15 * cord, 0.6 * R)
+    lim = np.arcsin(np.clip(hole / R, 0.0, 0.95))
+    t = np.concatenate([[lim * 0.9], np.linspace(lim, np.pi - lim, rows), [np.pi - lim * 0.9]])
+    r, z = R * np.sin(t), 0.93 * R * np.cos(t)
+    z[0] -= 0.25 * R; z[-1] += 0.25 * R                      # (the hole's edge turns in)
+    a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    D = (r[:, None, None] * (np.cos(a)[None, :, None] * e1 + np.sin(a)[None, :, None] * e2)
+         + z[:, None, None] * axis).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(len(t) - 1), np.arange(around), indexing="ij")
+    j1 = (j + 1) % around
+    a0, a1, b0, b1 = (x.ravel() for x in (i * around + j, i * around + j1, (i + 1) * around + j, (i + 1) * around + j1))
+    return {"V": C + D, "NB": np.column_stack([D @ axis, D @ e1, D @ e2]), "H": np.ones(len(D)), "UV": np.zeros((len(D), 2)),
+            "F": np.concatenate([np.stack([a0, b0, b1], -1), np.stack([a0, b1, a1], -1)])}
+
+
+def wood_grain(colour):
+    """How much of its grain a wooden thing shows: all of it bare or oiled, a trace through a coat of paint."""
+    r, g, b = np.asarray(colour, float)[:3]
+    bare = r > g > b and 0.60 < g / max(r, 1e-6) < 0.92 and b < 0.86 * g
+    return 1.0 if bare else 0.16
 
 
 def tube_mesh(P, N, rad, sides=8):

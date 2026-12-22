@@ -4,6 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 import trimesh
+from scipy.spatial import cKDTree
+
+from .toy import vertex_normals
 
 
 def _smoothstep(lo, hi, x):
@@ -11,10 +14,28 @@ def _smoothstep(lo, hi, x):
     return t * t * (3 - 2 * t)
 
 
+# glTF material name and roughness per material code (toy.MAT; 4 = the painted glints of the eyes)
+GLTF_LOOK = {0: ("Cotton", .93), 1: ("Resin", .19), 2: ("Floss", .74), 3: ("Felt", .99), 4: ("Catchlight", 1.),
+             5: ("Wood", .55), 6: ("Metal", .24), 7: ("Button", .30)}
+
+
+def wood_tone(part):
+    """The wood's own light and dark rings at each vertex: the grain of render.py without the pores, which no mesh can
+    carry."""
+    x, y, z = np.asarray(part["NB"], float).T
+    wide = 0.45 * np.sin(0.21 * x + 0.31 * y) + 0.25 * np.sin(0.47 * x - 0.63 * z + 1.7) + 0.6
+    year = np.hypot(y + 8.0 + 3.4 * wide, 0.7 * z + 21.0 + 3.4 * wide)
+    late = 0.62 * (0.5 + 0.5 * np.sin(3.1 * year))[:, None] ** 2.6
+    tone = 1.05 * (1.0 - late) + late * np.array([0.76, 0.64, 0.52])
+    return 1.0 + (tone - 1.0) * np.asarray(part["H"], float)[:, None]
+
+
 def _linear_colours(part, ao):
     """Portable part of the studio shader. Leave light direction and exposure to the viewer."""
     c = np.clip(np.asarray(part["C"], dtype=np.float32), 0, 1)
     rgb = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+    if part["mat"] == 5:
+        rgb = rgb * wood_tone(part)
     eye = part.get("EYE")
     if eye:
         # The iris, when present, is already in the mesh. A plain bead has
@@ -59,8 +80,70 @@ FIBRE_BUDGET = 36000
 FIBRE_RINGS = 4
 
 
+# the curls of a boucle coat (toy._curls) are too many for a GLB and too small to thin out: they become bumps of the
+# fabric under them, NUB_GAP apart (what the mesh of a piece can carry), dark between them
+NUB_GAP, NUB_RADIUS, NUB_DARK = 2.1, 1.35, 0.74
+
+
+def _nubbed(m, curls, shade):
+    """The mesh m of a piece in boucle yarn with its curls as bumps of its own surface: (mesh, its AO or None).
+    shade: the AO of the curls' vertices (the fabric's own is that of the dark under them)."""
+    F_ = np.asarray(curls["FIBRES"], np.int64)
+    first, n = F_[:, 0], int(F_[0, 1] * F_[0, 2])
+    P = curls["V"][first[:, None] + np.arange(n)[None]].mean(axis=1)
+    tree = cKDTree(P)
+    keep = np.ones(len(P), bool)
+    for i, near in enumerate(tree.query_ball_point(P, NUB_GAP)):
+        if keep[i]:
+            keep[[j for j in near if j > i]] = False
+    light = None if shade is None else shade[first[:, None] + np.arange(n)[None]].mean(axis=1)
+    base = m["V"] - m["ROFF"] if "ROFF" in m else m["V"]
+    N = m.get("NB", m["N"])
+    d, i = cKDTree(P[keep]).query(base, k=4)
+    v = P[keep][i] - base[:, None]
+    flat = np.linalg.norm(v - np.einsum("ijk,ik->ij", v, N)[..., None] * N[:, None], axis=2)
+    dome = np.sqrt(np.clip(1.0 - (flat / NUB_RADIUS) ** 2, 0.0, 1.0)).max(axis=1)
+    dome = dome * (d[:, 0] < 2.6 * NUB_GAP)                     # (no curls grow there: under a patch, round an eye)
+    out = {k: v for k, v in m.items() if k not in ("AMP", "ROFF", "NB")}
+    out["V"] = base + N * (dome * NUB_RADIUS * 0.9)[:, None]
+    out["N"] = vertex_normals(out["V"], m["F"])
+    out["C"] = m["C"] * (NUB_DARK + (1.04 - NUB_DARK) * dome ** 0.7)[:, None]
+    out["H"] = np.ones(len(base))
+    if light is None:
+        return out, None
+    # (each curl stands in its neighbours' shade: without them the fabric is as bright as the brightest of them)
+    light = np.clip(light * 0.93 / max(float(np.percentile(light, 85)), 0.2), 0.0, 1.0)
+    return out, light[tree.query(base)[1]]
+
+
+def _curls_to_nubs(parts, ao, aspect):
+    """(parts, ao, aspect) with every boucle coat turned into the bumps of the piece under it."""
+    curls = {p["name"][len("fringe@"):-len("~fluff")]: k for k, p in enumerate(parts)
+             if p.get("fluff") and p.get("yarn") == "teddy" and p.get("FIBRES") is not None and len(p["FIBRES"])}
+    if not curls:
+        return parts, ao, aspect
+    ends = np.cumsum([0] + [len(p["V"]) for p in parts])
+    cut = {}
+    for key, a in (("ao", ao), ("aspect", aspect)):
+        a = None if a is None else np.asarray(a, np.float32).reshape(-1)
+        # (one slice a part, and the floor's vertices after the last part)
+        cut[key] = None if a is None else [a[ends[k]:ends[k + 1]] for k in range(len(parts))] + [a[ends[-1]:]]
+    out = []
+    for k, p in enumerate(parts):
+        c = curls.get(p["name"]) if p.get("inst") is not None else None
+        if c is not None:
+            p, light = _nubbed(p, parts[c], cut["ao"][c] if cut["ao"] else None)
+            if light is not None:
+                cut["ao"][k] = light
+        if k not in curls.values():
+            out.append(p)
+    left = [k for k in range(len(parts) + 1) if k not in curls.values()]
+    return (out,) + tuple(None if cut[key] is None else np.concatenate([cut[key][k] for k in left]) for key in ("ao", "aspect"))
+
+
 def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
     """(parts, ao, aspect) with every FIBRES mesh thinned for export; AO / aspect stay aligned per vertex."""
+    parts, ao, aspect = _curls_to_nubs(parts, ao, aspect)
     fib = [p for p in parts if p.get("FIBRES") is not None and len(p["FIBRES"])]
     if not fib:
         return parts, ao, aspect
@@ -120,9 +203,19 @@ def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
             Fs.append(np.concatenate([np.stack([a0, a1 + 3, a0 + 3], -1).reshape(-1, 3),
                                       np.stack([a0, a1, a1 + 3], -1).reshape(-1, 3)]) + base)
             base += m * 3
+        if p.get("SOLID"):                            # what the fibres stand on (a pompom's packed core)
+            v0, F0 = int(p["SOLID"]), np.asarray(p["F"])
+            Vs.append(p["V"][v0:]); Ns.append(p["N"][v0:]); Cs.append(p["C"][v0:]); Hs.append(np.asarray(p["H"])[v0:])
+            if ao is not None:
+                Ao.append(ao[sl][v0:])
+            if aspect is not None:
+                As.append(aspect[sl][v0:])
+            Fs.append(F0[(F0 >= v0).all(axis=1)] - v0 + base)
+            base += n - v0
         if not Vs:
             continue
-        q = {k: v for k, v in p.items() if k not in ("V", "N", "C", "H", "F", "UV", "FIBRES", "AMP", "NB", "ROFF")}
+        q = {k: v for k, v in p.items()
+             if k not in ("V", "N", "C", "H", "F", "UV", "FIBRES", "AMP", "NB", "ROFF", "SOLID")}
         q.update(V=np.vstack(Vs), N=np.vstack(Ns), C=np.vstack(Cs), H=np.concatenate(Hs), F=np.vstack(Fs),
                  UV=np.zeros((base, 2)))
         out.append(q)
@@ -155,7 +248,7 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
         kinds[unique] = kind
         mesh = trimesh.Trimesh(vertices=part["V"][start:end], faces=faces - start,
                                vertex_normals=part["N"][start:end], process=False)
-        mesh.metadata.update(name=unique, material=int(part["mat"]))
+        mesh.metadata.update(name=unique, material=int(part["mat"]), **_yarn_kind(part))
         mesh.vertex_attributes["_LINEAR"] = colours[start:end]
         # Generic glTF viewers use the baked colour and normal. The studio can
         # reconstruct individual yarn plies from the actual stitch coordinates.
@@ -202,10 +295,9 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
         for mesh in tree["meshes"]:
             kind = kinds[mesh["name"]]
             if kind not in indices:
-                label, rough = (("Cotton", .93), ("Resin", .19), ("Floss", .74),
-                                ("Felt", .99), ("Catchlight", 1.))[kind]
+                label, rough = GLTF_LOOK[kind]
                 mat = dict(name=label, doubleSided=True,
-                           pbrMetallicRoughness=dict(metallicFactor=0., roughnessFactor=rough))
+                           pbrMetallicRoughness=dict(metallicFactor=float(label == "Metal"), roughnessFactor=rough))
                 if kind == 0 and chenille:
                     mat["name"] = "Chenille"
                     mat["pbrMetallicRoughness"]["roughnessFactor"] = 1.
@@ -238,6 +330,12 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
 #   YARN_TURNED  the same, worked flat: every other row shows its other side;
 #   YARN_STRAND  a strand of yarn or floss: the phase of its plies (turns), the mm along it, 0.
 YARN_ROWS, YARN_TURNED, YARN_STRAND = 1.0, 2.0, 3.0
+
+
+def _yarn_kind(part):
+    """What a crocheted mesh is made of, for the viewer (yarns.KINDS); cotton goes without saying."""
+    kind = part.get("yarn")
+    return {"yarn": kind} if part["mat"] == 0 and kind and kind != "cotton" else {}
 
 
 def _groove_shade(part):
@@ -293,12 +391,14 @@ def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, s
         if ao is not None:
             shade *= 0.35 + 0.65 * ao[off:off + n]
         off += n
+        if p["mat"] == 5:
+            C = C * wood_tone(p) ** (1 / 2.2)
         rgb = np.clip(C * shade[:, None], 0, 1)
         rgba = np.hstack([(rgb * 255).astype(np.uint8), np.full((n, 1), 255, np.uint8)])
         m = trimesh.Trimesh(vertices=V, faces=F, vertex_normals=p["N"], process=False)
         m.visual = trimesh.visual.ColorVisuals(m, vertex_colors=rgba)
         m.metadata["name"] = name
-        m.metadata["material"] = int(p["mat"])
+        m.metadata.update(material=int(p["mat"]), **_yarn_kind(p))
         coords = yarn_coords(p)
         if coords is not None:
             m.vertex_attributes["_YARN"] = coords

@@ -7,6 +7,7 @@ from contextlib import ExitStack
 import numpy as np
 import moderngl
 from PIL import Image
+from scipy.spatial import cKDTree
 
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
@@ -15,7 +16,7 @@ CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1
 # fibres; exposure 0.56, yarn-lit folds, holes and shadows, the hue-true inverse below. White yarn's lit front is
 # 0.957: a lit cream of the concepts (#f8ebd7) is within reach, and white yarn still keeps its stitch shading. Another
 # backend: cal_out_for.)
-CAL_OUT = np.array([0.0, 0.075, 0.18, 0.298, 0.427, 0.553, 0.686, 0.82, 0.922, 0.957])
+CAL_OUT = np.array([0.0, 0.075, 0.18, 0.298, 0.427, 0.553, 0.689, 0.834, 0.929, 0.957])
 
 
 # the share of a colour's saturation the albedo keeps (measured by calibrate.py on the CHECK yarns)
@@ -73,14 +74,14 @@ uniform mat4 mvp;
 uniform mat4 light_mvp;
 in vec3 in_pos; in vec3 in_nrm; in vec3 in_col; in float in_ao; in float in_h; in float in_mat;
 in vec3 in_nb; in vec2 in_uv; in float in_amp; in vec2 in_asp;
-in vec4 in_cnt; in float in_row; in vec4 in_tint; in vec3 in_shade;
-flat out vec4 v_cnt; flat out float v_row; out vec4 v_tint; out vec3 v_shade;
+in vec4 in_cnt; in float in_row; in vec4 in_tint; in vec3 in_shade; in float in_yarn;
+flat out vec4 v_cnt; flat out float v_row; out vec4 v_tint; out vec3 v_shade; flat out float v_yarn;
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out float v_ao; out float v_h; out float v_mat; out vec4 v_ls;
 out vec3 v_nb; out vec2 v_uv; out float v_amp; out vec2 v_asp;
 void main(){
   v_pos=in_pos; v_nrm=in_nrm; v_col=in_col; v_ao=in_ao; v_h=in_h; v_mat=in_mat;
   v_nb=in_nb; v_uv=in_uv; v_amp=in_amp; v_asp=in_asp;
-  v_cnt=in_cnt; v_row=in_row; v_tint=in_tint; v_shade=in_shade;
+  v_cnt=in_cnt; v_row=in_row; v_tint=in_tint; v_shade=in_shade; v_yarn=in_yarn;
   v_ls = light_mvp*vec4(in_pos,1.0);
   gl_Position = mvp*vec4(in_pos,1.0);
 }
@@ -113,10 +114,10 @@ uniform vec3 cam; uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_
 uniform sampler2D shadow_map; uniform float shadow_texel; uniform float exposure; uniform vec3 bg_col; uniform float floor_fade;
 uniform sampler2D floor_light; uniform float floor_ext;      // the light on the floor (Renderer._floor_light)
 uniform float transparent; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px;
-uniform bool chenille;
+uniform vec4 look_a[6]; uniform vec4 look_b[6];      // per yarn (yarns.LOOK): veil, relief, ply, sheen; heather, deep
 in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in float v_ao; in float v_h; in float v_mat; in vec4 v_ls;
 in vec3 v_nb; in vec2 v_uv; in float v_amp; in vec2 v_asp;
-flat in vec4 v_cnt; flat in float v_row; in vec4 v_tint; in vec3 v_shade;
+flat in vec4 v_cnt; flat in float v_row; in vec4 v_tint; in vec3 v_shade; flat in float v_yarn;
 uniform sampler2D chart;                   // the colour of every stitch: a row per round, a texel per stitch
 out vec4 frag;
 STITCH_GLSL
@@ -188,7 +189,10 @@ void main(){
   float detail = 0.0;
   float open = 1.0;
   vec3 ycol = v_col;
-  if(chenille && v_amp > 0.0 && v_mat < 0.5){
+  int yk = int(v_yarn + 0.5);
+  vec4 ya = look_a[yk], yb = look_b[yk];
+  bool plush = v_mat < 0.5 && yk == PLUSH;
+  if(plush && v_amp > 0.0){
     vec3 pile = pileTexture(v_pos);
     N = pileNormal(v_pos, normalize(mix(N, v_nb, .14)), pile.x);
     yarn_var = pile.y * 1.05;
@@ -202,7 +206,7 @@ void main(){
     // change brightness
     detail = 1.0 - smoothstep(0.30, 0.62, max(fw.x, fw.y));
     // the plies and fibres show only where a stitch is large enough on screen (over ~14 px)
-    float pd = 1.0 - smoothstep(STITCH_PDLO, STITCH_PDHI, max(fw.x, fw.y));
+    float pd = ya.z * (1.0 - smoothstep(STITCH_PDLO, STITCH_PDHI, max(fw.x, fw.y)));
     // near a pole (mr 6, the last rounds of a closing) a stitch's width along its round shrinks to a sliver of its
     // height: the Vs' legs, grooves and fibres crowd into a dark radial star. The fabric there is gathered, not
     // cut: the relief and its grooves soften as the stitch narrows (v_asp: its width over its height on the
@@ -224,7 +228,7 @@ void main(){
     open = mix(0.94, sy.w, detail);
     yarn_var = mix(1.0, sy.y * STITCH_GAIN, detail);
     fiber = sy.z;
-    N = bump_normal_s(normalize(v_nb), hpx, v_amp * STITCH_RELIEF);
+    N = bump_normal_s(normalize(v_nb), hpx, v_amp * STITCH_RELIEF * ya.y);
   } else if(v_amp < 0.0 && v_mat < 0.5){
     // a loose strand of yarn (a fringe, a mane, a knot's wraps: toy.yarn_strand): its plies wind round it.
     // v_uv = mm along the strand, angle round it; -v_amp = its radius
@@ -246,11 +250,31 @@ void main(){
     fiber = mix(0.5, fl, far);
     N = bump_normal(N, (0.17 * tw + 0.05 * fl) * far);
   }
-  if(dot(N,V) < 0.0 && v_mat < 3.5) N = -N;
+  bool ground = v_mat > 3.5 && v_mat < 4.5;
+  if(v_mat > 2.5 && v_mat < 3.5){
+    // wool felt: fibres matted every way (v_uv = mm on the sheet), a soft nap and no shine
+    float px = max(fwidth(v_uv.x), fwidth(v_uv.y));
+    float seen = 1.0 - smoothstep(0.10, 0.45, px);
+    float cloud = vnoise(v_uv * 1.1) + 0.6 * vnoise(v_uv * 2.7 + 5.0) + 0.4 * vnoise(v_uv * 6.3 + 9.0);        // 0..2
+    float hairs = 0.5 * streaks(v_uv * 0.45) + 0.5 * streaks(v_uv.yx * 0.62 + 31.0);
+    fiber = mix(0.5, 0.36 * cloud + 0.35 * hairs, seen);
+    yarn_var = 1.0 + 0.13 * (fiber - 0.46);
+    N = bump_normal(N, (0.055 * cloud + 0.020 * hairs) * seen);
+  }
+  if(dot(N,V) < 0.0 && !ground) N = -N;
   vec3 alb = to_lin(ycol);
+  // (light goes through pale fibres: a pale yarn's strands are softly lit all round, a dark one's only where it falls)
+  float pale = smoothstep(0.30, 0.85, dot(alb, vec3(0.30, 0.59, 0.11)));
+  if(v_amp > 0.0 && v_mat < 0.5) N = normalize(mix(N, normalize(v_nb), PALE_SOFT * pale));
   float shd = shadow();
+  // a loose fibre (toy.fibre_tubes: v_h = LOOSE): the light goes round and through it, so among thousands of them the
+  // shade is soft; lit one by one they are salt and pepper
+  bool loose = v_mat < 0.5 && v_amp == 0.0 && v_h > 1.5;
+  bool curl = loose && v_h > 2.5;                    // (a teddy yarn's curls: plumper, closer, softer yet)
+  if(loose) shd = mix(0.30, 1.0, shd);
+  if(curl) yarn_var = 1.42;
   float sh = mix(0.64, 1.0, shd);     // bright studio tent softbox: airy, soft translucent shadows, never harsh black
-  float ao = v_ao;
+  float ao = loose ? mix(v_ao, 1.0, curl ? 0.60 : 0.20) : v_ao;
   vec3 col;
   // studio tent: warm daylight key softbox, generous bright fill, soft rim, and an airy warm-bounce room so
   // rounded faces, bellies, and pastel yarns stay luminous and sculptural with zero muddy charcoal folds.
@@ -268,24 +292,54 @@ void main(){
   vec3 ao_fill = mix(vec3(1.0), aoc, 0.26);
   // and a cast shadow on yarn is filled by the lit yarn round it, in that yarn's colour
   vec3 shc = mix(vec3(sh), vec3(1.0), 0.45 * alb);
-  if(v_mat < 0.5 || v_mat > 2.5){
+  if(v_mat > 4.5){
+    // hardware. 5: turned wood under a satin varnish (v_nb = mm in the plank it was cut from, x along the grain),
+    // 6: polished metal, 7: a button's plastic
+    float dk = max((dot(N,key_dir)+0.12)/1.12, 0.0), df = max((dot(N,fill_dir)+0.6)/1.6, 0.0);
+    vec3 H = normalize(key_dir + V), R = reflect(-V, N);
+    float fr = pow(1.0 - max(dot(N,V), 0.0), 5.0), nh = max(dot(N,H), 0.0);
+    // (what the piece mirrors: the bright tent above, the table below, a dark line where they meet)
+    vec3 room = mix(gnd*0.95, sky*1.55, smoothstep(-0.10, 0.45, R.y)) * (0.42 + 0.58*smoothstep(0.02, 0.22, abs(R.y - 0.03)));
+    vec3 body = alb;
+    if(v_mat < 5.5){
+      vec3 q = v_nb;
+      float wide = vnoise(vec2(q.x * 0.045, q.y * 0.11)) + 0.35 * vnoise(vec2(q.x * 0.13, q.z * 0.4) + 7.0);
+      float year = length(q.yz * vec2(1.0, 0.7) + vec2(8.0, 21.0) + 3.4 * wide);
+      float late = pow(0.5 + 0.5 * sin(year * 3.1), 2.6);
+      float pores = vnoise(vec2(q.x * 0.55, (q.y + 1.7 * q.z) * 9.0));
+      // (v_h = how much of the grain shows: a trace of it through a coat of paint, toy.wood_grain)
+      body *= mix(vec3(1.0), mix(vec3(1.05), vec3(0.76, 0.64, 0.52), 0.62 * late) * (0.92 + 0.16 * pores), v_h);
+    }
+    if(v_mat > 5.5 && v_mat < 6.5){
+      col = room * 1.45 * mix(alb * 1.10, vec3(1.0), fr) * mix(0.45, 1.0, ao)
+          + keyc * (1.7 * smoothstep(0.90, 0.985, dot(R, key_dir)) + 0.35 * pow(nh, 24.0)) * mix(alb, vec3(1.0), 0.35) * sh;
+    } else {
+      col = body * 1.16 * (keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb);
+      float gloss = v_mat < 5.5 ? 0.0 : 1.0;
+      col += vec3(1.0,0.99,0.97) * keyc * mix(0.075 * pow(nh, 18.0), 0.40 * pow(nh, 90.0) + 0.05 * pow(nh, 12.0), gloss) * sh;
+      col += room * (mix(0.012, 0.030, gloss) + mix(0.12, 0.30, gloss) * fr) * mix(1.0, ao, 0.6);
+    }
+  } else if(v_mat < 0.5 || v_mat > 2.5){
     // soft milk-cotton amigurumi yarn: plump rounded bead stitches with warm self-scattered crevices (richer yarn
     // colour inside stitch grooves, never dark grey/black pits) and generous subsurface-like diffuse wrap.
     float cav_lo = (v_amp > 0.0) ? STITCH_CAV : ((v_amp < 0.0) ? 0.55 : 0.85);
     float cav = (v_mat < 0.5) ? mix(cav_lo, 1.0, smoothstep(STITCH_CAVLO, STITCH_CAVHI, hpx)) * open : 1.0;
     float mx = max(max(alb.r, alb.g), max(alb.b, 1e-3));
     vec3 sat_w = 1.0 - alb / mx;
-    // (yarn lights yarn here too: a hole in white fabric is a soft light shade, in dark fabric a dark one)
-    vec3 cavc = mix(pow(vec3(cav), vec3(1.0) + STITCH_RICH * sat_w),
-                    max(vec3(cav), ((cav * mb_a + mb_b) * cav + mb_c) * cav), STITCH_BOUNCE);
+    // (yarn lights yarn here too: a hole in white fabric is a soft light shade, in dark fabric a dark one; and the
+    // shade between the strands of a cream is a richer cream, or a pale muzzle looks grubby)
+    vec3 cavc = mix(pow(vec3(cav), vec3(1.0) + STITCH_RICH * (1.0 + PALE_RICH * pale) * sat_w),
+                    max(vec3(cav), ((cav * mb_a + mb_b) * cav + mb_c) * cav), mix(STITCH_BOUNCE, PALE_BOUNCE, pale));
     // subtle warm interreflection in shaded folds (keeps creases clean yarn chroma rather than muddy grey)
     vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, pow(ao, 0.92))), 0.45 * sat_w);
-    float wrap = chenille ? .35 : STITCH_WRAP;
+    float wrap = mix(plush ? .35 : STITCH_WRAP, PALE_WRAP, pale);
     float dk = max((dot(N,key_dir)+wrap)/(1.0+wrap), 0.0);
     float df = max((dot(N,fill_dir)+0.68)/1.68, 0.0);
     float ndv = max(dot(N,V), 0.0);
     float crown = (v_mat < 0.5) ? smoothstep(0.32, 0.88, hpx) : 1.0;
     vec3 yalb = alb * yarn_var * (0.962 + 0.076 * fiber);
+    // (the fibres of a wool took the dye unevenly; between the hairs of a long pile it is darker)
+    if(v_mat < 0.5) yalb *= (1.0 + yb.x * (vnoise(v_uv * vec2(5.3, 9.1)) + vnoise(v_uv * vec2(17.0, 6.7)) - 1.0)) * yb.y;
     vec3 light = keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb;
     col = yalb * light * cavc * ao_chroma;
     // soft plush fuzz halo: loose cotton fibres catch the studio tent light at grazing angles (warm lifted yarn
@@ -293,14 +347,14 @@ void main(){
     float fres = pow(1.0 - ndv, 2.2);
     vec3 fuzz_col = yalb * 1.16 + vec3(0.075, 0.068, 0.056);
     float lit = 0.46 + 0.54 * dk * sh;
-    float room_up = (v_amp > 0.0) ? 1.0 - 0.65 * smoothstep(0.30, 0.85, dot(alb, vec3(0.30, 0.59, 0.11))) : 1.0;
-    col += fuzz_col * fres * room_up * (0.34 + 0.10 * fiber) * (0.42 + 0.58 * crown) * ao_amb * lit;
+    float room_up = (v_amp > 0.0) ? 1.0 - 0.65 * pale : 1.0;
+    if(!loose) col += fuzz_col * fres * room_up * (0.34 + 0.10 * fiber) * (0.42 + 0.58 * crown) * ao_amb * lit;
     float rim = pow(max(dot(-V, rim_dir)*0.5+0.5, 0.0), 1.4) * pow(1.0 - ndv, 2.3);
     col += fuzz_col * rim * rimc * 0.44 * ao;
     // subtle broad cotton sheen on stitch crowns facing the key
     vec3 H = normalize(key_dir + V);
-    col += yalb * keyc * STITCH_SHEEN * pow(max(dot(N,H),0.0), 5.0) * crown * sh * ao_key;
-    if(chenille) col += fuzz_col * fres * .32 * lit * ao_amb;
+    col += yalb * keyc * STITCH_SHEEN * (v_amp > 0.0 ? ya.w : 1.0) * pow(max(dot(N,H),0.0), 5.0) * crown * sh * ao_key;
+    if(plush) col += fuzz_col * fres * .32 * lit * ao_amb;
     else if(v_amp > 0.0 && v_mat < 0.5){
       // the yarn's loose fibres lie over the stitches: a thin veil, lit like the plain surface, that softens the grooves
       // and closes over them where one looks along the fabric
@@ -309,8 +363,7 @@ void main(){
       float fpx = max(max(fwidth(fq.x), fwidth(fq.y)), 1e-4);
       float hair = mix(0.42, streaks(fq), 1.0 - smoothstep(0.012, 0.045, fpx));
       // (on a pale yarn the grooves are light already: the same veil would close them)
-      float pale = smoothstep(0.30, 0.85, dot(alb, vec3(0.30, 0.59, 0.11)));
-      float veil = 1.0 - pow(1.0 - VEIL * (1.0 - 0.60 * pale) * (0.45 + 1.3 * hair), 1.0 / max(dot(Nb,V), 0.30));
+      float veil = 1.0 - pow(1.0 - min(ya.x * (1.0 - 0.60 * pale) * (0.45 + 1.3 * hair), 0.97), 1.0 / max(dot(Nb,V), 0.30));
       float bk = max((dot(Nb,key_dir)+0.5)/1.5, 0.0), bf = max((dot(Nb,fill_dir)+0.68)/1.68, 0.0);
       vec3 soft = keyc*bk*shc*ao_key + fillc*bf*ao_fill + amb*ao_amb;
       col = mix(col, (yalb * (1.0 - 0.10 * pale) + vec3(0.003)) * soft, veil);
@@ -433,7 +486,7 @@ void main(){
     float rim_t = pow(1.0 - ndv_t, 2.6) * (0.55 + 0.45 * max(dot(N, key_dir), 0.0));
     col += vec3(0.98,0.97,0.95) * (sky * 0.6 + rimc * 0.5) * THREAD_RIM * rim_t * ao;
   }
-  if(v_mat > 3.5){
+  if(ground){
     // floor: receives shadow and AO only, fades into the backdrop
     float d = length(v_pos.xz);
     // a soft studio floor: the key's cast shadow is soft, and the contact shadow (AO) grounds the toy
@@ -666,6 +719,11 @@ for _k, _v in {"EYE_GLINT_U": EYE_GLINT[0], "EYE_GLINT_V": EYE_GLINT[1], "EYE_GL
     _FS = _FS.replace(_k, repr(float(_v)))
 for _k, _v in {"RUB_BODY": BLUSH_BODY, "RUB_COOL": BLUSH_COOL, "RUB_MORE": BLUSH_MORE}.items():
     _FS = _FS.replace(_k, repr(float(_v)))
+# a pale yarn: how much more light bounces between its strands, how much richer their shade is, how much softer their
+# relief looks and how far the light reaches round them
+PALE = {"BOUNCE": 0.70, "RICH": 1.0, "SOFT": 0.38, "WRAP": 0.55}
+for _k, _v in PALE.items():
+    _FS = _FS.replace("PALE_" + _k, repr(float(_v)))
 # PLIES / TURN: the plies seen round a strand and their twist (radians per mm along it)
 THREAD = {"SHEEN": 0.045, "TIGHT": 9.0, "RIM": 0.075, "PLIES": 3.0, "TURN": 3.6}
 for _k, _v in THREAD.items():
@@ -674,13 +732,10 @@ for _k, _v in sorted(STITCH.items(), key=lambda kv: -len(kv[0])):      # (longes
     STITCH_GLSL = STITCH_GLSL.replace("STITCH_" + _k, repr(float(_v)))
     _FS = _FS.replace("STITCH_" + _k, repr(float(_v)))
 from .chenille import PILE_GLSL
-from . import fuzz
-VEIL = 0.19                     # how much of the stitches the yarn's loose fibres hide, looking straight at them
-_FS = _FS.replace("VEIL", repr(float(VEIL)))
+from . import fuzz, yarns
+_FS = _FS.replace("PLUSH", str(yarns.KINDS.index("plush")))
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL + PILE_GLSL).replace("TONE_GLSL", TONE_GLSL)
 _FUZZ_VS = fuzz.VS.replace("TONE_GLSL", TONE_GLSL)
-for _k in ("WIDTH", "ALPHA"):
-    _FUZZ_VS = _FUZZ_VS.replace("FUZZ_" + _k, repr(float(fuzz.FUZZ[_k])))
 
 def stitch_cells(V, UV, F, on):
     """Per vertex: (a stitch's width along its round over its height, its height in mm - round to round) on the
@@ -824,12 +879,18 @@ class Renderer:
         self.prog = self.ctx.program(vertex_shader=_VS, fragment_shader=_FS)
         self.dprog = self.ctx.program(vertex_shader=_DEPTH_VS, fragment_shader=_DEPTH_FS)
         self.hprog = self.ctx.program(vertex_shader=_FUZZ_VS, fragment_shader=fuzz.FS)
+        for name, keys in (("look_a", ("VEIL", "RELIEF", "PLY", "SHEEN")), ("look_b", ("HEATHER", "DEEP"))):
+            table = np.zeros((len(yarns.KINDS), 4), "f4")
+            table[:, :len(keys)] = [[yarns.LOOK[k][q] for q in keys] for k in yarns.KINDS]
+            self.prog[name].write(table.tobytes())
         self.ctx.enable(moderngl.DEPTH_TEST)
 
     # scene ------------------------------------------------------------------------------------------------
     def set_scene(self, parts, floor=True, ao_dirs=96):
-        self.prog["chenille"].value = any(p.get("chenille", False) for p in parts)
-        V = []; N = []; C = []; H = []; M = []; F = []; off = 0
+        # (a brushed coat is drawn as fine see-through hairs over the finished toy, not as the tubes of its mesh)
+        given, coats = parts, [p for p in parts if p.get("fluff") and p.get("yarn") == "fur"]
+        parts = [p for p in parts if not (p.get("fluff") and p.get("yarn") == "fur")]
+        V = []; N = []; C = []; H = []; M = []; F = []; YARN = []; off = 0
         self._eye_spans_new = []
         NB = []; UV = []; AMP = []
         CNT = []; ROW = []; TINT = []; BASE = []; charts = []; n_rows = 0; ROWMM = []
@@ -837,6 +898,7 @@ class Renderer:
             # the stitches themselves (toy._mesh_piece): the counts of a vertex's round and its neighbours, the row of
             # its round in the chart of stitch colours, what is rubbed on the yarn (a blush), the chart's own colour
             n_p = len(p["V"])
+            YARN.append(np.full(n_p, float(yarns.KINDS.index(p.get("yarn") or ("plush" if p.get("chenille") else "cotton")))))
             CNT.append(p["CNT"] if "CNT" in p else np.tile([-1.0, 0.0, 0.0, 0.0], (n_p, 1)))
             if p.get("CHART") is not None and not p.get("chenille"):
                 r_ = np.asarray(p["ROW"], float)
@@ -871,8 +933,8 @@ class Renderer:
                 self._eye_spans_new.append((off - n_v, off - n_v + n_d))
                 continue
             NB.append(nb if nb is not None else p["N"])
-            # (embroidery floss: mm along the strand and the angle round it, for its twist)
-            UV.append(p["UV"] if ((nb is not None or p["mat"] == 2) and "UV" in p) else np.zeros((len(p["V"]), 2)))
+            # (embroidery floss: mm along the strand and the angle round it, for its twist; felt: mm on its sheet)
+            UV.append(p["UV"] if ((nb is not None or p["mat"] >= 2) and "UV" in p) else np.zeros((len(p["V"]), 2)))
             AMP.append(p["AMP"] * self.bump if (nb is not None and "AMP" in p) else np.zeros(len(p["V"])))
         V = np.concatenate(V); N = np.concatenate(N)
         # a brushed halo (toy._fluff) is framed with the toy, not as its outline: a fluffy coat must not shrink it
@@ -898,6 +960,7 @@ class Renderer:
             NB.append(np.tile([0, 1.0, 0], (len(gv), 1))); UV.append(np.zeros((len(gv), 2))); AMP.append(np.zeros(len(gv)))
             CNT.append(np.tile([-1.0, 0.0, 0.0, 0.0], (len(gv), 1))); ROW.append(np.full(len(gv), -1.0))
             TINT.append(np.zeros((len(gv), 4))); BASE.append(np.tile([0.9, 0.9, 0.9], (len(gv), 1)))
+            YARN.append(np.zeros(len(gv)))
             V = np.vstack([V, gv]); N = np.vstack([N, np.tile([0, 1.0, 0], (len(gv), 1))])
             C.append(np.tile([0.9, 0.9, 0.9], (len(gv), 1))); H.append(np.ones(len(gv))); M.append(np.full(len(gv), 4.0))
             F.append(gf + off)
@@ -914,7 +977,7 @@ class Renderer:
         # inverse of the measured transfer curve (calibrate.py): dark yarns otherwise come out lifted by the
         # studio's ambient and sheen; applied to everything but the floor
         Mcat = np.concatenate(M)
-        obj = Mcat < 3.5
+        obj = Mcat != 4                              # (4: the floor)
         keep = [C[a:b, 0].copy() for a, b in self._eye_spans_new]
         if self.use_calibration:
             C[obj] = calibrated(C[obj], self.cal_out)
@@ -924,6 +987,7 @@ class Renderer:
         self.CNT = np.concatenate(CNT).astype("f4"); self.ROW = np.concatenate(ROW).astype("f4")
         self._set_chart(charts, np.concatenate(TINT), np.concatenate(BASE), C)
         self.M = np.concatenate(M).astype("f4"); self.F = np.concatenate(F).astype("i4")
+        self.YARN = np.concatenate(YARN).astype("f4")
         self.n_obj = n_obj
         self.F_obj = np.concatenate(F[:len(parts)]).astype("i4")
         self.AO = self._bake_ao(ao_dirs).astype("f4")
@@ -931,13 +995,58 @@ class Renderer:
             ng = self._floor_ng
             self.AO[n_obj:] = _box_blur(self.AO[n_obj:].reshape(ng, ng), 9).ravel()
         self._upload()
-        # the loose fibres of the yarn (a chenille yarn has its own pile, a brushed coat its own strands)
-        fabric = (self.M < 0.5) & (self.AMP > 0)
+        # the loose fibres of the yarns, and the pile of a brushed coat
+        curls = (self.YARN == yarns.KINDS.index("teddy"))
+        fabric = (self.M < 0.5) & np.where(curls, self.H > 2.5, self.AMP > 0)
         F_ = self.F_obj[fabric[self.F_obj].all(axis=1)]
-        self.hairs = None if self.prog["chenille"].value or not len(F_) else fuzz.fibres(
-            self.V, self.NB, self.C, self.AO, F_, float(np.median(plain[plain > 0])) if (plain > 0).any() else 3.6,
-            clear=self.V[np.abs(self.M - 1.0) < 0.5])
+        row = float(np.median(plain[plain > 0])) if (plain > 0).any() else 3.6
+        glass = self.V[(self.M == 1) | (self.M > 4)]
+        kinds = self.YARN[F_[:, 0]].astype(int) if len(F_) else np.zeros(0, int)
+        self.hairs = fuzz.joined([
+            fuzz.fibres(self.V, self.NB, self.C, self.AO, F_[kinds == k], row, yarns.KINDS[k], clear=glass)
+            for k in np.unique(kinds)] + [self._pile(p) for p in coats])
         self._upload_hairs()
+        if coats:
+            self.AO, self.ASP = self._with_coats(given, self.AO, True), self._with_coats(given, self.ASP, False)
+
+    @staticmethod
+    def _strands(p):
+        """The paths of a brushed coat's strands (toy._fluff): (strands, points, 3), and how many sides their tubes have."""
+        n, m, sides = len(p["FIBRES"]), int(p["FIBRES"][0, 1]), int(p["FIBRES"][0, 2])
+        return np.asarray(p["V"], float).reshape(n, m, sides, 3).mean(axis=2), sides
+
+    def _roots(self, P):
+        """The drawn vertex next to the root of each of the strands P."""
+        return cKDTree(self.V[:self.n_obj]).query(P[:, 0])[1]
+
+    def _pile(self, p):
+        """The hairs of a brushed coat from the strands of its mesh, each as open to the light as the fabric it grows
+        from."""
+        P, sides = self._strands(p)
+        n, m = P.shape[:2]
+        N = np.asarray(p["N"], float).reshape(n, m * sides, 3).mean(axis=1)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+        C = np.asarray(p["C"], float).reshape(n, m * sides, 3).mean(axis=1)
+        if self.use_calibration:
+            C = calibrated(C, self.cal_out)
+        return fuzz.combed(P, N, C, self.AO[self._roots(P)])
+
+    def _with_coats(self, parts, drawn, light):
+        """A value per drawn vertex as one per vertex of all the `parts` of the scene, the floor's last: what
+        export.to_glb reads. A coat's strands are not drawn themselves; they get their fabric's, for its light darker
+        at the root."""
+        out, off = [], 0
+        for p in parts:
+            if p.get("fluff") and p.get("yarn") == "fur":
+                P, sides = self._strands(p)
+                near = np.repeat(drawn[self._roots(P)][:, None], P.shape[1], axis=1)
+                if light:
+                    near = near * np.interp(np.linspace(0, 1, P.shape[1]), [0, 1], [0.6, 1.0])
+                out.append(np.repeat(near.reshape(-1), sides))
+            else:
+                out.append(drawn[off:off + len(p["V"])])
+                off += len(p["V"])
+        return np.concatenate(out + [drawn[off:]]).astype("f4")
 
     def _set_chart(self, charts, tint, base, C):
         """The colour of every stitch as a texture (a row per round, a texel per stitch), and per vertex what the
@@ -977,13 +1086,13 @@ class Renderer:
         self.release()
         data = np.hstack([self.V, self.N, self.C, self.AO[:, None], self.H[:, None], self.M[:, None],
                           self.NB, self.UV, self.AMP[:, None], self.ASP[:, None], self.TALL[:, None],
-                          self.CNT, self.ROW[:, None], self.TINT, self.SHADE]).astype("f4")
+                          self.CNT, self.ROW[:, None], self.TINT, self.SHADE, self.YARN[:, None]]).astype("f4")
         self.vbo = ctx.buffer(data.tobytes())
         self.ibo = ctx.buffer(self.F.tobytes())
-        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f 3f 3f 1f 1f 1f 3f 2f 1f 2f 4f 1f 4f 3f",
+        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f 3f 3f 1f 1f 1f 3f 2f 1f 2f 4f 1f 4f 3f 1f",
                                                  "in_pos", "in_nrm", "in_col", "in_ao", "in_h", "in_mat",
                                                  "in_nb", "in_uv", "in_amp", "in_asp",
-                                                 "in_cnt", "in_row", "in_tint", "in_shade")], self.ibo)
+                                                 "in_cnt", "in_row", "in_tint", "in_shade", "in_yarn")], self.ibo)
         self.vbo_d = ctx.buffer(self.V.tobytes())
         self.ibo_d = ctx.buffer(self.F_obj.tobytes())
         self.vao_d = ctx.vertex_array(self.dprog, [(self.vbo_d, "3f", "in_pos")], self.ibo_d)
@@ -996,10 +1105,11 @@ class Renderer:
         h = self.hairs
         if h is None:
             return
-        self.vbo_h = self.ctx.buffer(np.hstack([h[k] for k in ("P", "T", "N", "C", "AO", "ALONG")]).astype("f4").tobytes())
+        self.vbo_h = self.ctx.buffer(np.hstack([h[k] for k in ("P", "T", "N", "C", "AO", "ALONG", "LOOK")]).astype("f4")
+                                     .tobytes())
         self.ibo_h = self.ctx.buffer(h["F"].tobytes())
-        self.vao_h = self.ctx.vertex_array(self.hprog, [(self.vbo_h, "3f 3f 3f 3f 1f 2f", "in_pos", "in_tan", "in_nrm",
-                                                         "in_col", "in_ao", "in_along")], self.ibo_h)
+        self.vao_h = self.ctx.vertex_array(self.hprog, [(self.vbo_h, "3f 3f 3f 3f 1f 2f 2f", "in_pos", "in_tan",
+                                                         "in_nrm", "in_col", "in_ao", "in_along", "in_look")], self.ibo_h)
 
     def _draw_hairs(self, fbo, uniforms):
         """The yarn's loose fibres over the finished toy: see-through, hidden by what is in front of them."""
@@ -1011,6 +1121,10 @@ class Renderer:
             else:
                 self.hprog[k].value = v
         ctx = self.ctx
+        if len(self.hairs["MID"]) > fuzz.FUZZ["cotton"]["MOST"]:
+            # (a dense pile is laid from the back to the front, or the hairs behind shine through those before them)
+            away = np.linalg.norm(self.hairs["MID"] - np.asarray(uniforms["cam"], "f4"), axis=1)
+            self.ibo_h.write(self.hairs["F"][np.argsort(np.repeat(-away, self.hairs["PER"]), kind="stable")].tobytes())
         fbo.depth_mask = False
         ctx.enable(moderngl.BLEND)
         ctx.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA, moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)

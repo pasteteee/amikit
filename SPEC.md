@@ -34,6 +34,22 @@ title), optional `"subject": "bear"` (the animal for the library audit; default 
 ```
 `stitch_mm` / `round_mm` are the gauge (width of one sc, height of one round). They scale the whole toy.
 
+`"fibre"`: what the toy is crocheted from (`yarns.py`). The counts and the size stay the same; the pictures, the GLB
+and the pattern's materials follow it. A part may name its own (part key `fibre`): a teddy bear with a smooth cotton
+muzzle and ears, which is how such toys are really made.
+
+| `fibre` | Looks like | Good for |
+| --- | --- | --- |
+| `cotton` (default) | crisp stitches, a few loose fibres | most toys, everything small |
+| `wool` | softer stitches, a light fuzz, matt | sheep, winter clothes |
+| `mohair` | a cloud of fine hairs, stitches only just seen | cats, bunnies, chicks |
+| `teddy` | boucle: plump little curls, no stitch seen | bears, lambs, poodles |
+| `plush` | fat velvet loops (chenille; the same as "chenille" in `weight`) | big cuddly toys |
+| `fur` | a long silky pile, combed down | manes, monsters, a fluffy dog |
+
+In `mohair`, `teddy` and `fur` the stitches can hardly be seen: the pattern tells the maker to count with a marker and
+by touch. Keep the face (muzzle, eye patches) and the clothes in cotton there.
+
 ## colours
 
 `"colours": {"brown": "#9c5428", "tan": "#dcb488"}`: names used everywhere else. Use the colour as it looks in a
@@ -216,6 +232,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   is honoured up to 6 stitches over what that edge needs). With `depth_back` different from `depth` the hat is
   worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
   pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
+  `{"id": "hat", "preset": "hat", "kind": "cap"|"deerstalker"|"helmet", "colour": "tan"}` with `{"part": "hat", "on":
+  "head"}` — a cap with a peak, the detective's cap (a peak in front and behind, the flaps' bow on top), a round helmet
+  with a brim all round: each worked to the head's own size, the peak sewn along its edge;
   `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
   bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
   without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward);
@@ -249,7 +268,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   "button_colour": c, "trim_colour": c}` — the same tube (hem at 0.28) with sleeves; `open_front`: part key
   `opening` {"from": 1, "stitches": ~14 % of the round} - after the hem round the body is worked in turned rows
   that leave the centre front unworked, the two fronts stand apart (on a loaf the entry gets `roll` 180: it opens
-  under the belly); `buttons`: N satin buttons down the left front, 1.6 st from the opening; `hood`: part
+  under the belly); `buttons`: N buttons down the left front, 1.6 st from the opening; `hood`: part
   `<id>_hood`, a cup (`mr 6`, +6 to 0.55 of the head's widest round, a few straight rounds) pressed flat, sewn by
   its rim along the back of the neckline (az 180; a loaf: on the back behind the head) and lying down the back
   (`bend` drape) - a lowered hood, clear of the head; `trim_colour` on the hem, the top round, the cuffs and the
@@ -462,8 +481,19 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   "curl_deg": 140, "slip_back": true, "link_mm": 3, "toward": [0, 1, 0]}, "colour": "pink"}` (`slip_back` only
   changes the written pattern); on the assembly entry `dir` = where it leaves the
   body, `toward` = which way it curls. Mouse tails, whiskers-free strings, hanging loops.
-  `"ring": true` closes the cord into a ring of circumference `length_mm` (ch N joined with a sl st); with
-  `"metal": true` it is a split key ring (hardware: glossy, in the materials list, no yarn) - keychains.
+  `"ring": true` closes the cord into a ring of circumference `length_mm` (ch N joined with a sl st).
+  `"material": "wood"` or `"metal"` makes it bought hardware instead of yarn (in the materials list, no crocheting):
+  with `ring` a wooden teether / rattle ring or a split key ring (`"metal": true` says the same), without it a
+  straight stick or wire. `across_mm` = a ring's outer diameter, instead of `length_mm`. A bought ring faces the
+  front unless the entry says `toward`; a toy may stand on it. Colours `wood` and `metal` exist by default.
+  `"beads": [{"at": 0.2, "across_mm": 12, "colour": "wood"}, ...]` threads beads on the cord: `at` = the share of its
+  length from the seam, wood unless `"material": "plastic"`.
+  `{"id": "ring", "colour": "wood", "cord": {"ring": true, "material": "wood", "across_mm": 70, "thickness_mm": 9}}`
+  with `{"part": "ring", "on": "head", "at": {"round": "end"}, "dir": [0, -1, 0], "sink": 5}` is a rattle.
+- **Brims and peaks**: a `peak` or `half_circle` motif sewn by its straight edge to a round of a hat runs along that
+  round stitch by stitch (entry key `"along": "round"`, the default when its id says brim, visor, peak or kokoshnik;
+  `false` keeps the edge straight). `droop` (degrees) = how much further its ends turn down than its middle, `curl` =
+  how much further its free edge turns than the seam: hat and brim are one piece, no corner stands off.
 - **Flat rows** (ch W+1, W sc, turn; R rows): `{"id": "bow", "flat": {"width_st": 8, "rows": 5}, "colour":
   "red", "pinch": 0.85}`; placed on the parent at (round, az) facing outward, `lift` mm off it, `roll` turns
   it, `conform: true` lays it along the curve (scarf, bib, blanket) without stretching: every stitch keeps its
@@ -489,6 +519,7 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "mask", "motif": {"kind": "mask", "chain": 15, "rounds": 3, "tall": "tr"}}        // chain oval + a lobe round: two lobes
 {"id": "heart", "motif": {"kind": "heart", "rounds": 3}}                                  // + 3 sc rounds (2 incs per lobe, 3 sc in the point): ~2x
 {"id": "star", "motif": {"kind": "star", "points": 5, "length": 5}}                       // MR 10 sc; (ch 5, sc/hdc/dc back along it, skip 1, sl st) x5
+{"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}                      // a cap's peak: turned sc rows, shorter at both ends
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
 {"id": "pad", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2}}         // + sc rounds around the lobes: a bigger lobed disc
 {"id": "petal", "motif": {"kind": "petal", "chain": 6, "tall": "dc"}}                     // graded up one side, 6 dc fan at the tip, back down
@@ -592,8 +623,8 @@ lists for packages made before these keys - change both together):
 
 - every `parts[]` entry: `layer`, `group`, `name_en`, `name_ru`, `instances` (GLB node names);
 - every `face[]` entry: `layer`, `group`, `instances` - the node of a face item is `<kind>@<host instance>`
-  (`eye@head`, `strap@body`, `satin@body`, `thread@head`, `fringe@scarf_tail`, `pompom@hat`; a blush paints the
-  host and has no node); the GLB repeats the name as `name#2`, `name#3` for the next mesh, so a reader strips
+  (`eye@head`, `strap@body`, `button@body`, `thread@head`, `fringe@scarf_tail`, `pompom@hat`; beads are `bead@` + the
+  cord they are on; a blush paints the host and has no node); the GLB repeats the name as `name#2`, `name#3` for the next mesh, so a reader strips
   `#k` before matching;
 - `groups[]`: `{id, layer, name_en, name_ru, parts, instances}` - every GLB node of the toy in exactly one group
   (cords and flat pieces included). A group of several pieces is named by its id (`bandana`, `dress`).
@@ -631,6 +662,8 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
                       // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat
 {"type": "blush", "on": "head", "at": {"round": 16, "az": 40}, "size_mm": 9, "colour": "pink", "mirror": true}
 {"type": "felt", "on": "head", "at": {"round": 13, "az": 25}, "size_mm": [12, 9], "rotate": -20, "colour": "black"}
+{"type": "button", "on": "body", "at": {"round": 18, "az": 20}, "size_mm": 9, "colour": "red", "holes": 4, "material": "plastic"|"wood",
+ "thread": "white", "rotate": 15}      // a real button (2 or 4 holes, its thread), on whatever cloth is topmost there
 ```
 {"type": "pompom", "on": "hat", "at": {"round": 1, "az": 0}, "size_mm": 38, "colour": "mustard"}   // a yarn pompom: wound, tied, cut, trimmed to a ball; sewn by its tie (count = strands, seed)
 {"type": "fringe", "on": "head", "points": [[2, 0], [8, 0], [14, 0]], "count": 14, "length_mm": 22,

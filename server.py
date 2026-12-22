@@ -144,7 +144,7 @@ def _do_build(spec):
     for p in parts:
         k = seen[p["name"]] = seen.get(p["name"], 0) + 1
         uniq.append(p if k == 1 else {**p, "name": f"{p['name']}#{k}"})
-    to_glb(uniq, str(CACHE / f"{key}.glb"), ao=r.AO[:r.n_obj])
+    to_glb(uniq, str(CACHE / f"{key}.glb"), ao=r.AO)
     t3 = time.time()
     pattern_url = _pattern(toy, key)
     t4 = time.time()

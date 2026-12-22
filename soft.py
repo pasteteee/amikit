@@ -23,6 +23,7 @@ from scipy.spatial import cKDTree
 
 from .toy import MAT, WORLD_X, WORLD_Y, WORLD_Z, _norm, _smooth01
 
+HARD = {MAT[k] for k in ("plastic", "wood", "metal", "button")}
 # stuffing: (wavelength, RMS shift) of the slow and the quick unevenness, in widths of the toy, and how many waves of each
 LUMPS = ((1.10, 0.0150, 5), (0.50, 0.0038, 9))
 LUMP_MIN_MM = 18.0              # no wave shorter than this: lumps of filling, not dents between two stitches
@@ -64,7 +65,7 @@ def settle(toy, parts):
     if body is not None:
         space.append(_belly(body))
     pose = _pose(body, head, height, rng) if body is not None and head is not None else None
-    weight = _weight(parts)
+    weight = _weight(parts, height)
 
     def move(P, name):
         for owner, bend in limbs:
@@ -77,9 +78,11 @@ def settle(toy, parts):
         return weight(P)
 
     out = [_moved(m, lambda P, name=kin.owner(m["name"]): move(P, name)) for m in parts]
-    low = min(float(m["V"][:, 1].min()) for m in out if _piece(m))
-    for m in out:
-        m["V"][:, 1] = m["V"][:, 1] - low if _piece(m) else np.maximum(m["V"][:, 1] - low, 0.0)
+    # (it may stand on something hard: a rattle on its wooden ring)
+    firm = [_piece(m) or m.get("mat") in HARD for m in out]
+    low = min(float(m["V"][:, 1].min()) for m, f in zip(out, firm) if f)
+    for m, f in zip(out, firm):
+        m["V"][:, 1] = m["V"][:, 1] - low if f else np.maximum(m["V"][:, 1] - low, 0.0)
     return out
 
 
@@ -195,7 +198,7 @@ def _pose(body, head, height, rng):
     return f
 
 
-def _weight(parts):
+def _weight(parts, height):
     feet = []
     for m in parts:
         if not _piece(m) or float(m["V"][:, 1].min()) > FLOOR_MM or getattr(m.get("inst"), "app", None) is not None:
@@ -212,6 +215,8 @@ def _weight(parts):
         deep = min(SINK * radius * float(np.clip(1.25 - flat, 0.0, 1.0)), SINK_MOST * float(np.ptp(y)))
         feet.append((c, radius, 0.0 if cloth else deep))
 
+    every = sum(r * r * d for _, r, d in feet) / max(sum(r * r for _, r, _ in feet), 1e-6)
+
     def f(P):
         if not feet:
             return P
@@ -225,6 +230,8 @@ def _weight(parts):
             swell += q * (BASE_SWELL * np.exp(-((P[:, 1] / radius - 0.45) / 0.45) ** 2)
                           * (1.0 - _smooth01((r - 1.0) / 0.7)))[:, None]
         sink /= total
+        # (each foot settles by its own weight; higher up the toy comes down as one, or a hat over the paws is bent)
+        sink += (every - sink) * _smooth01((P[:, 1] / height - 0.12) / 0.4)
         # the part that would sink under the floor is pressed flat on it
         e = np.maximum(0.42 * sink, 1e-3)
         t = (P[:, 1] - sink) / e
@@ -334,14 +341,15 @@ def _moved(m, move):
     W = move(V)
     out = dict(m)
     out.pop("_kd", None)
-    if m.get("mat") == MAT["plastic"]:
-        # hard things (safety eyes, a key ring) move whole
+    if m.get("mat") in HARD:
+        # hard things (safety eyes, buttons, a key ring) move whole
         c, d = V.mean(0), W.mean(0)
         u, _, vt = np.linalg.svd((V - c).T @ (W - d))
         R = vt.T @ np.diag([1.0, 1.0, np.sign(np.linalg.det(vt.T @ u.T))]) @ u.T
         out["V"] = (V - c) @ R.T + d
         for k in ("N", "NB", "ROFF"):
-            if k in m:
+            # (the NB of a wooden thing is where the point was in its plank, and stays)
+            if k in m and (k != "NB" or m["mat"] == MAT["plastic"]):
                 out[k] = np.asarray(m[k], float) @ R.T
         return out
     out["V"] = W

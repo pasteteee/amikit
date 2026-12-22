@@ -96,13 +96,13 @@ class Fuzz(unittest.TestCase):
     def test_they_stay_by_the_fabric(self):
         d = cKDTree(self.head["V"]).query(self.hairs["P"])[0] / YARN["round_mm"]
         self.assertLess(d.mean(), 0.25)
-        self.assertLess(d.max(), 1.6 * FUZZ["LENGTH"] * FUZZ["LONG_X"])
+        self.assertLess(d.max(), 1.6 * FUZZ["cotton"]["LENGTH"] * FUZZ["cotton"]["LONG_X"])
 
     def test_none_crosses_an_eye(self):
         def nearest(h):
             return float(cKDTree(self.eye).query(h["P"])[0].min()) / YARN["round_mm"]
-        self.assertLess(nearest(self.grow()), 0.5 * FUZZ["CLEAR"])
-        self.assertGreater(nearest(self.hairs), FUZZ["CLEAR"] - 1e-3)
+        self.assertLess(nearest(self.grow()), 0.5 * FUZZ["cotton"]["CLEAR"])
+        self.assertGreater(nearest(self.hairs), FUZZ["cotton"]["CLEAR"] - 1e-3)
 
     def test_the_same_toy_has_the_same_ones(self):
         np.testing.assert_array_equal(self.grow(self.eye)["P"], self.hairs["P"])
@@ -137,7 +137,7 @@ class Muzzle(unittest.TestCase):
             """How far its wall stands proud of the head, all round and up to a round from its rim."""
             return head.signed_distance(inst.base(T, TH).reshape(-1, 3))[0]
         self.assertGreater(float(over().min()), 0.3 * inst.p.thick)
-        inst.push = None
+        inst.dips = None
         inst.invalidate()
         self.assertLess(float(over().min()), 0.0)
 

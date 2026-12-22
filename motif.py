@@ -10,6 +10,7 @@ comes from its written rows. Opt-in: a part with a "motif" key instead of "round
     {"id": "heart", "motif": {"kind": "heart"}}
     {"id": "disc", "motif": {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}}}
     {"id": "mask", "motif": {"kind": "mask", "chain": 8, "rounds": 3}}
+    {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}
 
 Kinds (what a crocheter does):
   triangle     foundation chain, turned rows of sc (hdc, dc), a decrease at one or both ends of every row (`every`
@@ -29,6 +30,8 @@ Kinds (what a crocheter does):
                sc rounds around it (sc in the chain spaces, the sl sts skipped);
   petal        a chain; graded stitches rising up one side, a fan of tall stitches in the last chain (a rounded tip),
                back down the other side (a broad petal, an oval wing).
+  peak         a foundation row as long as the piece of the hat's edge it is sewn to, then turned rows of sc that get
+               shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim).
 heart `rounds`: sc rounds around the heart (into the stitches only; 2 incs per lobe, 3 sc in the point).
 `edging` (circle, hexagon, half_circle, mask): a last round/row of shells ("shell": skip, k dc in one st, skip,
 sl st per `every` stitches), picots ("picot": `every` sc then a ch-3 picot), chain points ("point": ch k worked back
@@ -56,12 +59,12 @@ TURN_CH = {"sc": 1, "hdc": 2, "dc": 3, "tr": 4}
 KIND_EN = {"triangle": "triangle", "leaf": "pointed leaf", "hexagon": "hexagon", "circle": "circle",
            "half_circle": "half circle", "crescent": "crescent", "heart": "heart", "mask": "two-lobed mask",
            "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal",
-           "folded_leaf": "pointed leaf with a sc border, folded into a cup",
+           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak",
            "bat_wing": "bat wing: a fan of rows with pointed fingers and hollow arches"}
 KIND_RU = {"triangle": "треугольник", "leaf": "заострённый листик", "hexagon": "шестиугольник", "circle": "круг",
            "half_circle": "полукруг", "crescent": "полумесяц", "heart": "сердечко", "mask": "маска из двух долей",
            "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток",
-           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком",
+           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк",
            "bat_wing": "крыло летучей мыши: веер рядов с острыми пальцами и вогнутыми арками"}
 KINDS = tuple(KIND_EN)
 EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask")
@@ -495,6 +498,19 @@ def gen_rows(m):
             rows.append(row("row", ops, pre=turn))
             n = rows[-1]["n"]
         return rows
+    if kind == "peak":
+        W = int(m.get("width", 18)); R = int(m.get("rows", 5))
+        if W < 6 or not 2 <= R <= 14:
+            raise MotifError("peak: width >= 6, rows 2..14")
+        rows.append(row("row", ["sc"] * W, pre=[("chain", (W + 1,)), ("hook", (2,))]))
+        for k in range(1, R):
+            # half an ellipse: hardly shorter at the hat's edge, rounded off at the tip
+            n = rows[-1]["n"]
+            off = int(round((n - W * math.sqrt(1.0 - (k / (R + 0.35)) ** 2)) / 2))
+            off = min(max(off, 0), 2, max((n - 4) // 2, 0))
+            end = [f"tog:sc:{off + 1}"] if off else []
+            rows.append(row("row", end + ["sc"] * (n - 2 * (off + 1 if off else 0)) + end, pre=[("turn", (1,))]))
+        return rows
     if kind == "leaf":
         N = int(m.get("chain", 9)); tall = m.get("tall", "dc"); tip = m.get("tip", "picot")
         if N < 4:
@@ -863,6 +879,16 @@ def layout(kind, m, rows, w, h):
         sew = {"base": ((0.0, lo0), (0.0, -lo0), (1.0, 0.0)),
                "side": ((0.0, lo0), (tot, lo0), (0.0, 1.0))}
         return curves, closed[1:], sew, (tot / 2, 0.0 if ends == "both" else lo0 + W0 * w / 4)
+    if kind == "peak":
+        widths = [rows[0]["n"]] + [r["n"] for r in rows]
+        s = np.linspace(0.0, 1.0, 49)
+        for k, n in enumerate(widths):
+            # (pulled in at both ends, every row runs a little toward the seam there: a round tip, not a cut corner)
+            low = 0.5 * (k / len(rows)) ** 2 * np.clip(1.0 - np.minimum(s, 1.0 - s) * n / 4.0, 0.0, 1.0) ** 2
+            curves.append(_Curve(s, np.stack([(k - low) * h, (s - 0.5) * n * w], -1), False))
+            closed.append(False)
+        half = widths[0] * w / 2
+        return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * h / 2, 0.0)
     if kind == "leaf":
         N = int(m.get("chain", 9)); r = rows[0]
         Lc = (N - 1) * w
@@ -1441,6 +1467,8 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
             for every in (1, 2, 3):
                 cands.append({"kind": kind, "width": W, "stitch": st, "ends": ends, "every": every})
         cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
+    elif kind == "peak":
+        cands.append({"kind": kind, "width": sum(op_cp(o)[1] for o in rows_ops[0]), "rows": n_rows})
     elif kind == "leaf":
         for tall in ("hdc", "dc", "tr", "sc"):
             for tip in ("picot", "none"):
