@@ -71,3 +71,19 @@ def test_crocheted_in_pieces_are_not_sewn():
     spec["assembly"][1]["join"] = "crochet"
     rep = craft.check(spec)
     assert rep["sewn"] == 0 and rep["crocheted_in"] == ["wing"]
+
+
+def test_outfit_band_on_body_is_not_an_animal_yarn():
+    spec = {"name": "fox_overalls", "colours": {"orange": "#e2722e", "white": "#fbf8f2", "charcoal": "#3a3a3a",
+                                                "garment": "#3f6fb5"},
+            "parts": [{"id": "body", "rounds": ["mr 6", "12", "18", "even 6", "12", "6"], "colour": "orange",
+                       "colours": [{"rounds": [4, 9], "colour": "garment"}]},
+                      {"id": "ear", "rounds": ["mr 6", "9", "12"], "colour": "orange",
+                       "colours": [{"rounds": [1, 1], "colour": "charcoal"}]},
+                      {"id": "muzzle", "rounds": ["mr 6", "12"], "colour": "white"}],
+            "assembly": [{"part": "body"}, {"part": "ear", "on": "body", "mirror": True},
+                         {"part": "muzzle", "on": "body"}]}
+    rep = craft.check(spec, "fox")
+    assert rep["core_yarns"] == 3 and rep["accessory_yarns"] == 1
+    out, log = craft.simplify(spec, "fox")
+    assert not any("charcoal ->" in line for line in log)

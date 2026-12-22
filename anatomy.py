@@ -924,11 +924,27 @@ def _tail_piece_for_hair(spec):
     return "tail"
 
 
+def _add_tail_piece(spec):
+    """A style made without a tail (pocket, jellycat, spooky ...) when the animal is its tail (a fox, a squirrel):
+    a plain piece low on the back of the body, which op_tail_shape then shapes. Returns the new piece id."""
+    body = body_of(spec)
+    if not body or "rounds" not in _part(spec, body):
+        raise ValueError("this toy has no body to sew a tail on")
+    c = counts(_part(spec, body)["rounds"])
+    _add_part(spec, {"id": "tail", "rounds": ["mr 6", "even 6"], "colour": _part(spec, body).get("colour", "main"),
+                     "end": "open", "name_ru": "хвост", "name_en": "tail"},
+              {"part": "tail", "on": body, "at": {"round": round(0.3 * len(c) + 1, 1), "az": 180},
+               "dir": [0, 0.35, -1]})
+    return "tail"
+
+
 def op_tail_shape(spec, op):
     kind = op.get("kind")
     pids = roles(spec).get("tail")
     if not pids and _tail_piece_for_hair(spec):
         pids = ["tail"]
+    if not pids and op.get("add"):
+        pids = [_add_tail_piece(spec)]
     if not pids:
         raise ValueError("this toy has no tail")
     B, smm, rmm = _tail_scale(spec)

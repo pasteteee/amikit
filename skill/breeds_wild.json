@@ -1752,6 +1752,12 @@
      "colour": "charcoal"
     },
     {
+     "op": "tail",
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0
+    },
+    {
      "op": "marking",
      "kind": "tail_tip",
      "colour": "white"

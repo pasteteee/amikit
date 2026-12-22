@@ -182,7 +182,11 @@ def check(spec: dict, species: str | None = None, level: int | None = None) -> d
             continue
         used: set[str] = set()
         _colour_refs(p, names, used)
-        (acc if _layer(p, pid) != "character" else core).update(used)
+        if _layer(p, pid) != "character":
+            acc.update(used)
+        else:   # an outfit worked into the body (overalls as colour bands) is still clothes, not the animal
+            acc.update(n for n in used if _outfit_colour(n))
+            core.update(n for n in used if not _outfit_colour(n))
         bands = len(p.get("colours") or [])
         changes += 2 * bands * copies[pid]
         w = _widest(p)
@@ -326,7 +330,12 @@ def _core_names(spec: dict) -> set[str]:
     for p in spec.get("parts", []):
         if _layer(p, p["id"]) == "character" and not _is_hardware(p["id"], p, spec):
             _colour_refs(p, names, out)
-    return out
+    return {n for n in out if not _outfit_colour(n)}
+
+
+def _outfit_colour(name: str) -> bool:
+    """A yarn named for clothes or a prop (garment, scarf, hat ...), even where it is a band on the body."""
+    return any(w in name.lower() for w in rules()["accessory_words"])
 
 
 def _uses(spec: dict, name: str) -> int:
