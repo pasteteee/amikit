@@ -587,6 +587,38 @@
       "concept_look": "a jointed amigurumi teddy standing upright, arms and legs attached with buttons so they can move",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "fluffy": {
+      "priority": 26,
+      "name": "Fluffy",
+      "name_ru": "Пушистый",
+      "refs": "style-library (fur)",
+      "size_cm": [10, 12, 15],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "4-5",
+      "plan": "the chibi toy (big head, small sitting body, big eyes), worked in acrylic or wool and brushed out so a soft halo hides the stitches; muzzle, inner ears and paws brushed lightly",
+      "proportions": {
+        "head": "the chibi head",
+        "coat": "brushed, amount 1.0"
+      },
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"]
+      },
+      "ears": "the chibi ears, brushed lightly",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [12, 14],
+        "round_frac": 0.45,
+        "az": [22, 26]
+      },
+      "face": "the chibi face",
+      "colours": "one main colour, a light muzzle",
+      "details": ["brush after sewing, before the eyes are fixed - or use safety eyes put in first"],
+      "avoid": ["brushing the face patch and the inner ears hard"],
+      "concept_look": "a fluffy brushed amigurumi kitten with a big round head and big shiny eyes, soft fur halo hiding the stitches",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }

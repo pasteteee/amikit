@@ -49,3 +49,9 @@ def test_jointed_limbs_are_closed_with_a_button_each():
         buttons = [a for a in s["assembly"] if a["part"].endswith("_joint_button")]
         assert len(buttons) == len(limbs) and all(a["mirror"] for a in buttons)
         assert "button" not in {n for g in craft.check(s, sp)["yarn_groups"] for n in g}
+
+
+def test_fluffy_is_brushed_chibi():
+    s = stylekit.build("fluffy", "cat")
+    head = next(p for p in s["parts"] if p["id"] == "head")
+    assert head.get("fluff")
