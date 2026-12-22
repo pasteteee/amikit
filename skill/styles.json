@@ -523,6 +523,38 @@
       "concept_look": "an amigurumi animal lying flat on its belly with all four legs stretched out, front legs forward and hind legs back",
       "catalog_examples": [],
       "lab_examples": []
+    },
+    "lovey": {
+      "priority": 24,
+      "name": "Lovey",
+      "name_ru": "Комфортер",
+      "refs": "style-library (lovey)",
+      "size_cm": [17, 20, 25],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "4-5",
+      "plan": "only the head is stuffed (classic head, ears and face); it sits in the middle of a flat square blanket worked in rows; embroidered eyes, no safety eyes",
+      "proportions": {
+        "head": "the classic head",
+        "blanket": "44 st x 44 rows, ~17 cm in DK"
+      },
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"]
+      },
+      "ears": "the species ears of the classic style",
+      "eyes": {
+        "type": "embroidered",
+        "size_mm": [6, 8],
+        "round_frac": 0.5,
+        "az": [20, 26]
+      },
+      "face": "embroidered eyes, nose and mouth (baby-safe)",
+      "colours": "head in the animal colours; blanket in the light colour",
+      "details": ["blanket under the head, corners free"],
+      "avoid": ["safety eyes or buttons (a baby toy)", "a stuffed body (then it is classic)"],
+      "concept_look": "an amigurumi lovey baby comforter: a cute animal head sewn in the middle of a soft square crochet blanket",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }

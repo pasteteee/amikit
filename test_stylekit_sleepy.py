@@ -29,3 +29,12 @@ def test_sprawl_has_four_stretched_legs_and_no_tucked_paws():
         legs = [a for a in s["assembly"] if a["part"].endswith("_leg")]
         assert all(a["mirror"] for a in legs)
         assert {a["part"]: a["dir"][2] > 0 for a in legs} == {"front_leg": True, "hind_leg": False}
+
+
+def test_lovey_is_a_head_on_a_flat_blanket_without_safety_eyes():
+    for sp in stylekit.species("lovey"):
+        s = stylekit.build("lovey", sp)
+        ids = [p["id"] for p in s["parts"]]
+        assert ids[0] == "blanket" and "head" in ids and "body" not in ids
+        assert s["assembly"][0]["part"] == "blanket"
+        assert not any(f["type"] == "safety_eye" for f in s["face"])
