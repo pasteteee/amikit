@@ -280,6 +280,8 @@ WORN_RIB_MM = 0.14              # ribbing with no cuff over it stands this share
                                 # hollows are as deep as the fabric is thick, and the head came through them
 DRAPE_TUCK_MM = 2.0             # a cloth's rows past the end of the piece it lies on go in under the next one: from there
                                 # over this length they follow that one's push less and less
+CAPE_HEM_UP = 0.8               # a cape's hem hangs down to where the back turns in under the toy: there the back still
+                                # rises this much (mm up for each mm along it)
 WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
                                 # far off its seat's normal turns about the parent's middle (from the first:
                                 # partly; from the second: fully)
@@ -1136,6 +1138,8 @@ class Toy:
             e["at"] = at                      # the pattern states the round actually used
         if e.get("join") == "crochet":
             at = self._join(e, inst, parent, at)
+        if e.get("drape") and e.get("applique") and pdef.motif is not None and pdef.kind == "half_circle":
+            at = self._hang_cape(e, pdef, parent, at)
         P, nP = parent.point(at.get("round", "end"), at.get("az", 0.0))
         if e.get("applique"):
             # a flat piece sewn on all round: lies on the parent's surface, centred at the point
@@ -1272,6 +1276,31 @@ class Toy:
             self._conform(parent, inst, float(parent.p.N), e.get("conform_span", 1.6))
             parent.invalidate()
         self.inst[inst.name] = inst
+
+    def _hang_cape(self, e, pdef, parent, at):
+        """Where the middle of a half circle draped near the open end of a piece goes (a cape on a back): it hangs by
+        its straight edge. Specs put its middle at the neck, so half of the cape was past the last round, inside the
+        head, where nobody can sew it. It slides down until that edge is at the last round or its hem is where the back
+        turns in under the toy; the pattern states the round used."""
+        r_ = at.get("round", "end")
+        if not isinstance(r_, (int, float)) or parent.p.closed or e.get("roll") or e.get("offset_mm"):
+            return at
+        ts = np.linspace(0.02, parent.p.M - 0.02, 160)
+        P = parent.base(ts, np.full_like(ts, parent.theta(at.get("az", 0.0))))
+        ds = np.linalg.norm(np.diff(P, axis=0), axis=1)
+        arc = np.concatenate([[0.0], np.cumsum(ds)])
+        arc -= np.interp(parent.t_of_round(r_), ts, arc)
+        x = pdef.outline()[:, 0] - pdef.centre[0]
+        over = float(x.max() - arc[-1])
+        rises = np.nonzero(np.diff(P[:, 1]) >= CAPE_HEM_UP * np.maximum(ds, 1e-9))[0]
+        if over <= pdef.h or not len(rises):
+            return at                             # (up to a row of it goes in under the head)
+        down = min(over - 1.0, float(x.min() - arc[rises[0]]))
+        r = float(np.ceil(2.0 * (np.interp(-down, arc, ts) + 0.5) - 1e-6)) / 2.0
+        if r >= float(r_):
+            return at
+        e["at"] = dict(at, round=int(r) if r == int(r) else r)
+        return e["at"]
 
     def _join(self, e, inst, parent, at):
         """`join: "crochet"` (no-sew): the piece's flattened opening is worked into a round of the parent - k

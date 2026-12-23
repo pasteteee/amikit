@@ -237,6 +237,25 @@ class Garments(unittest.TestCase):
         self.assertLess(cape["V"][back & trim][:, 1].max(), cape["V"][back & ~trim][:, 1].min() + 4.0)
         self.assertLess(float(toy.inst["cape"].R[2, 2]), -0.7, "it lies on the back")
 
+    def test_a_cape_hangs_by_its_straight_edge(self):
+        """With its middle at the neck half of it was inside the head: it covered half of the back, and the pattern had
+        the reader sew it there."""
+        toy = Toy(copy.deepcopy(self.KING))
+        cape, body = toy.inst["cape"], toy.inst["body"]
+        seat = next(e for e in toy.entries if e["part"] == "cape")["at"]
+        self.assertLess(seat["round"], 16.5)
+        T, TH = np.meshgrid(np.linspace(0.1, cape.p.M - 0.1, 40), np.linspace(0, 2 * np.pi, 96, endpoint=False), indexing="ij")
+        on = cape._drape_past(cape.p.flat_points_m(T, TH, mirror=cape.mirror)[0].reshape(-1)) == 0
+        y = cape.base(T, TH).reshape(-1, 3)[on][:, 1]
+        self.assertLess(float(y.min()), 0.35 * float(y.max()), "down to the lower back")
+        self.assertGreater(float(y.min()), 4.0, "and not under the toy")
+        # the round it states gives the same toy
+        spec = copy.deepcopy(self.KING)
+        spec["assembly"][2]["at"] = dict(seat)
+        again = Toy(spec)
+        self.assertEqual(next(e for e in again.entries if e["part"] == "cape")["at"], seat)
+        self.assertLess(float(np.abs(again.inst["cape"].base(T, TH) - cape.base(T, TH)).max()), 1e-6)
+
     def test_a_cape_longer_than_the_back_goes_in_under_the_head(self):
         """Its rows past the body's end lay on one another round the neck and came through each other."""
         toy = Toy(copy.deepcopy(self.KING))

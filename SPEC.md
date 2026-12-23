@@ -577,7 +577,9 @@ out along `dir`, its face along `face`; rendered as one fabric layer with a roun
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over
 the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down;
 add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge;
-what is longer than the piece it lies on, like a cape's top at the neck, goes in under the one sewn on there).
+what is longer than the piece it lies on, like a cape's top at the neck, goes in under the one sewn on there; a
+half circle with its middle near the open end of its parent, a cape on a back, slides down until it hangs by its
+straight edge or its hem is where the back turns in under the toy, and the pattern states the round used).
 
 ### Chain-ring pieces (collars, snoods) — round steps `ring`, `rib`, `shells`; entry key `around`
 
