@@ -165,7 +165,8 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink"}` | `{"part": "dress", "on": "body"}` - no `at.round`: waist half way up, bodice to the chest, skirt above the knees |
 | Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "red"}` (writes `bandana_bib`, `bandana_tie`) | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
 | Bow (puffy 3D loops + knot, lies on the head) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 55}}` (on the side of the crown, diagonal on the slope; round 3 az 0 lies across the crown; no `dir` / `face`) |
-| Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "cuff": 2, "colour": "red"}` (leave `max` out: it fits the head above the eyes; `"pompom": true` ties a fluffy yarn pompom on top - never crochet the pompom) | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
+| Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "cuff": 2, "colour": "red"}` (leave `max` and `rounds` out: it is made round and full for the head, its cuff above the eyes, short ears sewn on it; `"pompom": true` ties a fluffy yarn pompom on top - never crochet the pompom) | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
+| Any other hat | `{"id": "hat", "preset": "hat", "kind": "cap", "colour": "blue"}` (`cap`, `deerstalker` = the detective's, `helmet`, `witch`, `santa`, `straw`, `bucket`, `cowboy`, `mushroom`, `frog`, `grad`, `bonnet`; made for the head in one piece, its edge above the eyes - never a loose half circle in front of a beanie, never a brim as a part of its own) | `{"part": "hat", "on": "head"}` (a toy in one piece: `"on": "body"`) |
 | Paddle feet (penguin, duck, chick) | `{"id": "foot", "preset": "foot", "colour": "orange"}` (plump, lightly stuffed) | `{"part": "foot", "on": "body", "at": {"round": <low>, "az": 30}, "dir": [0.3, -0.1, 1], "mirror": true}` |
 | Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body"}` - no `at.round`: waist at 0.52 of the body's height (auto `around`) |
 | Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
@@ -179,8 +180,13 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
 - **Furry / flame colour transitions (fox tail tip):** add `"zigzag": {"teeth": 8, "amp": 0.9, "edge": "end"}` to the colour zone for real stitch-by-stitch zigzag transitions.
-- **Worn hat / hair cap (not a beanie):** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x
-  the head count, no final decrease. Ears go below the brim, to the side.
+- **Worn hat / hair cap (none of the ready-made ones):** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x
+  the head count, no final decrease. Ears go below the brim, to the side. A brim: `flo <count>` of the crown, then
+  `inc 6` or more a round; it hangs and waves by itself. A cowboy or sheriff hat (say so in its `name_en`) turns its
+  brim up at the sides and gets the crease in its crown by itself.
+- **Buttons:** face item `{"type": "button", "size_mm": 8, "colour": "red"}` (`"material": "wood"` too), not a satin dot.
+- **A fluffy animal:** `"yarn": {..., "fibre": "teddy"}` (curls), `"mohair"` (a soft cloud), `"plush"` or `"fur"`, with
+  `"fibre": "cotton"` on the muzzle, the eye patches and the clothes. Small toys (mini style) stay in cotton.
 - **Held heart:** `{"motif": {"kind": "heart", "rounds": 3}}` applique at the body's middle round, `pad` 11, arms
   `dir [-0.3,-0.5,1]` + `avoid_toward [0,0,1]`.
 - **Strawberry:** pointed (cone-ish rounds), rounded polygon colour zones, 5 satin seeds, a green calyx. Not a red

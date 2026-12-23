@@ -41,7 +41,10 @@ CASES = [{"kind": "triangle", "width": 9}, {"kind": "triangle", "width": 16, "ro
          {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1},
          {"kind": "folded_leaf", "chain": 9, "tall": "hdc", "border": 2, "fold": 0.6},
          {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"},
-         {"kind": "bat_wing", "rows": 5, "fingers": 4, "stitch": "hdc"}]
+         {"kind": "bat_wing", "rows": 5, "fingers": 4, "stitch": "hdc"},
+         {"kind": "peak", "width": 20, "rows": 5}, {"kind": "peak", "width": 9, "rows": 3},
+         {"kind": "square", "rounds": 6}, {"kind": "square", "rounds": 5, "edging": {"kind": "shell", "k": 5, "every": 4}},
+         {"kind": "square", "width": 12}, {"kind": "square", "width": 10, "stitch": "hdc", "rows": 5}]
 
 
 def _load():
@@ -572,12 +575,12 @@ class ViewerLayerTests(unittest.TestCase):
         self.assertEqual(face["eye@head"]["layer"], "character")
         self.assertEqual(face["thread@head"]["layer"], "character")
         self.assertEqual((face["strap@body"]["layer"], face["strap@body"]["group"]), ("clothing", "dress"))
-        self.assertEqual((face["satin@body"]["layer"], face["satin@body"]["group"]), ("clothing", "dress"))
+        self.assertEqual((face["button@body"]["layer"], face["button@body"]["group"]), ("clothing", "dress"))
         groups = {g["id"]: g for g in model["groups"]}
         self.assertEqual(groups["dress"]["layer"], "clothing")
         self.assertEqual((groups["dress"]["name_en"], groups["dress"]["name_ru"]), ("dress", "платье"))
         self.assertEqual((groups["bandana"]["name_en"], groups["bandana"]["name_ru"]), ("bandana", "бандана"))
-        self.assertTrue({"dress", "dress_bodice", "strap@body", "satin@body"} <= set(groups["dress"]["instances"]))
+        self.assertTrue({"dress", "dress_bodice", "strap@body", "button@body"} <= set(groups["dress"]["instances"]))
         self.assertTrue({"head", "eye@head", "satin@head", "thread@head"} <= set(groups["head"]["instances"]))
         # every mesh of the built toy (= a GLB node, "#k" aside) is in exactly one group
         owner = {}
@@ -590,7 +593,7 @@ class ViewerLayerTests(unittest.TestCase):
         # no eye, nose or mouth leaves with the clothes, no strap or button stays on the naked toy
         character = {n for g in model["groups"] if g["layer"] == "character" for n in g["instances"]}
         self.assertTrue({"eye@head", "satin@head", "thread@head"} <= character)
-        self.assertFalse({"strap@body", "satin@body", "bow", "bandana_tie"} & character)
+        self.assertFalse({"strap@body", "button@body", "bow", "bandana_tie"} & character)
 
     def test_spec_layer_and_group_reach_pattern_json(self):
         spec = _layers_spec()

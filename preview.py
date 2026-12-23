@@ -52,7 +52,7 @@ def render_previews(spec: dict | Toy, out_dir, views=("34", "front"), size: int 
                     fast: bool = False) -> dict[str, Path]:
     """Build the toy once and write one transparent PNG per view; returns {view: path}."""
     toy = spec if isinstance(spec, Toy) else Toy(spec)
-    parts = toy.build(ku=4 if fast else 6, kv=3 if fast else 5)
+    parts = toy.settled(ku=4 if fast else 6, kv=3 if fast else 5)
     r = Renderer(size=size, ssaa=2)
     try:
         r.set_scene(parts, ao_dirs=48 if fast else 128)
