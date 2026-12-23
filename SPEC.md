@@ -222,11 +222,16 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   by the knot with no air gap)
   (`"flat": true` = the old flat bow of turned rows pinched in the middle);
   `{"preset": "beanie", "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at": {"round": 1}}` — a
-  domed hat worked from the crown with a ribbed cuff of `cuff` rounds; `wear: true` puts it ON the crown (it rests
-  on the head, it is not sunk into it). With the head's eyes in the spec it fits the head: its widest round goes
-  snugly round the head just above the eyes (`max`, default head max + 6, is the most it has) and straight /
-  cuff rounds are left out until its edge ends a round above the eyes and above the brows (`stitch` items whose
-  id has "brow"; with eyes high on the head that leaves a small cap - set the eyes lower for a deep beanie).
+  round, full hat worked from the crown with a ribbed cuff of `cuff` rounds, folded up (fewer on a small hat);
+  `wear: true` puts it ON the head (it is not sunk into it). It is made for the head as that is built: its cuff goes
+  snugly round it a round above the eyes and clear of the brows (`stitch` items whose id has "brow"; on a head
+  without a face, 0.58 of its height down), its crown is a dome that stands 0.16-0.34 of its radius over the head on
+  a little stuffing (the entry's `loft`, written by the preset). `max` (default head max + 6) is the most stitches it
+  has: with fewer than the head needs there it is a small cap further up. Rounds written out as a flat lid on a
+  cylinder (every increase in consecutive rounds, a wall, the ribbing) are taken as a hat of that girth and made
+  round too. What is sewn on the head under the hat: long ears come out through its crown; short ears, horns,
+  antlers, antennae, bows and flowers that it would hide by more than 30 % are sewn on the hat instead, right where
+  they would come out.
   **Worn as measured:** `"depth": mm` (its top straight down to its edge at the forehead) and optionally
   `"depth_back": mm` (the same at the nape) make the hat for the head instead: the narrowest rounds whose dome
   lies on the skull with no air under it, as tall as asked, its ribbed edge round the head where it ends (`max`
@@ -599,6 +604,12 @@ add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush
   volume of a bob, a puffy beanie, a hood. It rests where it first touches (the crown, or the shoulders of a body
   that widens below the head). The pattern says: put it on like a hat, the stuffing on top and where it rests, which
   of its rounds to sew on (where it rests), and how long the loose tacking stitches at the lower edge are.
+- a hat has a round crown: a worn piece that starts as a disc (4 or more rounds of increases from its magic ring) has
+  a little stuffing under its crown, down to its `flo` / `blo` brim if it has one, so it is a soft dome and not a flat
+  lid. The crown grows up from the hat's edge, which stays where the empty hat would have it. A lid that ends in a
+  fold (`blo` right after the last increase: a top hat, a pillbox) stays flat, a cone (a wizard's hat) stays a cone.
+- `"loft": mm` (optional, `beanie` writes it): the middle of its crown stands this far over the parent, on the stuffing
+  under it; it is never pulled down further than it rests.
 - part `"opening": {"from": k, "stitches": g}`: after round k the piece is worked in turned rows that leave the g
   stitches at the centre front (around the round-start marker, az 0) unworked — the face opening of a hood or a bob
   (bangs = round k across the forehead, the sides hang down), the neck opening of a cape. The `rounds` keep full

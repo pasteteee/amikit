@@ -80,6 +80,27 @@ def sculpt_kernel(sc, n_rounds, round_mm):
     return dr, da, mm, soft
 
 
+CROWN_PAD = 0.016       # the stuffing under a worn hat's crown (as `light` in profile.py)
+CROWN_DISC = 0.85       # rounds that widen by this share of their height lie nearly flat ...
+CROWN_DISC_ROUNDS = 4   # ... and so many of them from the magic ring are a disc
+
+
+def padded_crown(counts, loops, w, h, start="mr"):
+    """How many rounds of a worn piece have stuffing under them: the crown of a hat worked as a disc, down to its brim
+    (0: none). A lid stays flat and a box stays square on purpose: a disc that ends in a fold (a back-loop round right
+    after its last increase - a top hat, a pillbox). So does a cone - a wizard's hat, a roof."""
+    if start != "mr":
+        return 0
+    wide = [(n - m) * w / (2 * np.pi) for m, n in zip(counts, counts[1:])]
+    disc = next((i for i, dr in enumerate(wide) if dr < CROWN_DISC * h), len(wide)) + 1
+    if disc < CROWN_DISC_ROUNDS:
+        return 0
+    fold = next((i for i, lp in enumerate(loops) if i >= 2 and lp in ("blo", "flo")), len(counts))
+    if fold < len(counts) and counts[fold - 1] > counts[fold - 2]:
+        return 0
+    return fold
+
+
 class PieceDef:
     """Geometry of a piece that does not depend on where it is sewn."""
 
@@ -100,8 +121,12 @@ class PieceDef:
         self.start = self.rounds[0].start
         self.oval = (self.rounds[0].chain - 2) * self.w if self.start == "ch" else 0.0
         loops = [r.loop for r in self.rounds]
-        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed, stuffing=self.stuff,
-                           oval_len=self.oval, loops=loops, start=self.start)
+        # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
+        crown = padded_crown(self.counts, loops, self.w, self.h, self.start) \
+            if d.get("_worn") and not self.closed and self.stuff == "none" else 0
+        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed, stuffing=CROWN_PAD if crown else self.stuff,
+                           oval_len=self.oval, loops=loops, start=self.start, filled=crown or None)
+        self.crown = crown                     # rounds with that stuffing under them (0: none)
         self.solve_info = info
         self.rb, self.zb = r, z
         self.M = len(r) - 1                    # boundaries 0..M (M = N, or N+1 when closed)

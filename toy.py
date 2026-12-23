@@ -243,6 +243,7 @@ BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side g
 BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
 BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
 WORN_HUG_FROM = 0.45            # a worn hat's rounds below this share of its length pull in to the head (the cuff
+WORN_HUG_MM = 9.0               # fully), by at most this much
 EYE_LOOK_N = 0.42              # the gaze of an eye on a cheek: this much the surface normal, the rest straight ahead
 EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward it (of the tangential gaze, in radii):
                                # a hint only - pupils pulled toward the nose read cross-eyed and vacant, a bead's pupil is centred
@@ -275,10 +276,11 @@ POMPOM_LIFT = 1.06              # a pompom's strands are drawn this much lighter
 POMPOM = {"ENDS": 3.2, "FIBRES": 15000, "UNEVEN": 0.03, "ROOT": 0.6, "SPLAY": 1.6, "LEAN": 0.55, "THICK": 0.10,
           "CORE": 0.80}
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
+WORN_RIB_MM = 0.14              # ribbing with no cuff over it stands this share of a stitch further off the head: its
+                                # hollows are as deep as the fabric is thick, and the head came through them
 WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
                                 # far off its seat's normal turns about the parent's middle (from the first:
                                 # partly; from the second: fully)
-WORN_HUG_MM = 9.0               # fully), by at most this much
 BAND_ROUNDS = 4                 # an `around` ring of at most this many rounds is a band:
 YARN_TURN = 2.1                # the plies of a loose strand turn this many radians per radius of its length
 FELT_THICK_MM = 0.8             # a felt shape glued on another one lies this much higher
@@ -829,6 +831,7 @@ class Toy:
         self.cord_meshes = []
         self.flats = {}              # parts worked flat in turned rows: id -> definition
         self.flat_meshes = []
+        worn = {e.get("part") for e in spec.get("assembly", []) if e.get("wear")}
         for p in spec["parts"]:
             if "cord" in p:
                 self.cords[p["id"]] = p
@@ -842,7 +845,7 @@ class Toy:
                 self.defs[p["id"]] = MotifDef(p["id"], p, self.yarn)
                 self.flags.extend(self.defs[p["id"]].flags)
                 continue
-            self.defs[p["id"]] = PieceDef(p["id"], p, self.yarn)
+            self.defs[p["id"]] = PieceDef(p["id"], dict(p, _worn=True) if p["id"] in worn else p, self.yarn)
             self.flags.extend(f"part {p['id']}: {m}" for m in self.defs[p["id"]].opening_errors)
             if not self.defs[p["id"]].solve_info["converged"]:
                 self.flags.append(f"{p['id']}: stuffing solve did not fully converge")
@@ -930,7 +933,7 @@ class Toy:
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick", "drop_mm",
-                  "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "join", "join_fit", "lay",
+                  "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "loft", "join", "join_fit", "lay",
                   "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
                   "under", "droop", "curl"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
@@ -1788,37 +1791,63 @@ class Toy:
                 aim = (1.0 - u) * np.asarray(P, float) + u * Cp
             except Exception:  # noqa: BLE001 - a parent without rounds: over `at` as before
                 aim = np.asarray(P, float)
-        inst.origin = aim - inst.R @ p.anchor(0.0, **inst.lp) - d * L
-        inst.invalidate()
-        X0 = inst.base(T, TH).reshape(-1, 3)[keep]
-
         # pull the hat down until its CROWN (upper 65%) rests on the parent — never let a tilted lower rim
         # snag on the forehead while the crown still hovers 30+ mm in the air!
         # (part key `fold`: its last rounds are turned up to the outside - a folded cuff; the hat ends at the fold)
         fold = float(min(max(int(next((q.get("fold", 0) for q in self.spec.get("parts", []) if q.get("id") == p.id), 0) or 0), 0), max(p.N // 3, 0)))
         Mv = p.M - fold
         crown_mask = (T <= max(0.65 * Mv, 2.0)).reshape(-1) & keep
-        X_crown = inst.base(T, TH).reshape(-1, 3)[crown_mask]
-        if len(X_crown) == 0:
-            X_crown = X0
-
-        def gap(s):
-            sd, _, _ = parent.signed_distance(X_crown + d * s)
-            return float(sd.min())
-        # pull it down until the crown rests on the parent: coarse steps, then halve the step
+        if not crown_mask.any():
+            crown_mask = keep
         s_max = L + 2 * parent.p.max_radius()
-        s, step = 0.0, 1.0
-        while s < s_max and gap(s + step) > clear:
-            s += step
-        lo, hi = s, s + step
-        for _ in range(12):
-            mid = (lo + hi) / 2
-            if gap(mid) > clear:
-                lo = mid
-            else:
-                hi = mid
+        step = 1.0
+
+        def above(q):
+            """`q` with this hat's axis, a long way over the parent."""
+            q.R, q.lp, q.az_sign = inst.R, inst.lp, inst.az_sign
+            q.origin = aim - inst.R @ q.p.anchor(0.0, **inst.lp) - d * L
+            q.invalidate()
+            return q
+
+        def rest(q):
+            """How far `q` comes down from there before its crown rests on the parent: coarse steps, then halves."""
+            X_crown = q.base(T, TH).reshape(-1, 3)[crown_mask]
+
+            def gap(s):
+                return float(parent.signed_distance(X_crown + d * s)[0].min())
+            s = 0.0
+            while s < s_max and gap(s + step) > clear:
+                s += step
+            lo, hi = s, s + step
+            for _ in range(12):
+                mid = (lo + hi) / 2
+                if gap(mid) > clear:
+                    lo = mid
+                else:
+                    hi = mid
+            return lo
+        lo = rest(above(inst))
         if lo >= s_max - step:
             self.flags.append(f"{e['name']}: worn piece never rests on {parent.name} (check dir / counts)")
+        loft = e.get("loft")
+        if loft is not None:
+            # (`loft` mm: its crown stands so far over the head, on the stuffing under it - a round hat on a flat head
+            # came to rest lower down, on its shoulders, with its edge over the eyes. It never goes deeper than it rests)
+            top = inst.base(np.array([0.0]), np.array([0.0]))
+            a, b = 0.0, lo
+            for _ in range(24):
+                mid = (a + b) / 2
+                if float(parent.signed_distance(top + d * mid)[0][0]) > float(loft):
+                    a = mid
+                else:
+                    b = mid
+            lo = a
+        elif p.crown:
+            # (the stuffing under its crown makes that rounder and taller: it grows up from the hat's edge, which stays
+            # where the empty hat has it, clear of the eyes)
+            flat = above(Instance(PieceDef(p.id, {k: v for k, v in p.d.items() if k != "_worn"}, self.yarn), inst.name))
+            edge = [(q.origin + q.R @ q.p.anchor(float(p.crown), **q.lp)) @ d for q in (inst, flat)]
+            lo = min(lo, rest(flat) + float(edge[1] - edge[0]))
         inst.origin = inst.origin + d * lo
         inst.invalidate()
         # stretchy knit walls / brim gently conform outward around the parent where pulled over a wider head
@@ -1833,8 +1862,11 @@ class Toy:
         ribr = np.array([float(r.loop == "rib") for r in p.rounds] + [0.0])
         ribw = ribr[np.clip(np.ceil(T - 1e-6).astype(int) - 1, 0, p.N)].reshape(-1)
         edge = np.clip((T - (Mv - 0.5)) / 0.5, 0.0, 1.0).reshape(-1) * ribw * float(fold == 0)
-        clear_r = clear - ribw * (pad - 0.25) - edge * 0.35 * float(p.thick)
+        clear_r = clear - ribw * (pad - 0.25) - edge * 0.35 * float(p.thick) + ribw * WORN_RIB_MM * p.w * float(fold == 0)
         pen = np.where(keep, np.maximum(0.0, clear_r - sd_all), 0.0)
+        if loft is not None:
+            # (its crown stands on its stuffing, down to the ribbing; one that lies on the head is pulled in as any other)
+            hugw = hugw * float(np.clip(1.0 - (float(loft) - 3.0) / 3.0, 0.0, 1.0))
         slack = np.where(keep, np.clip(sd_all - clear_r, 0.0, WORN_HUG_MM), 0.0) * np.maximum(hugw, ribw) * float(ribr.any())
         if float(pen.max()) > 0.15 or float(slack.max()) > 0.15 or fold > 0:
             push = ((pen - slack)[:, None] * N_all).reshape(len(tg), ng, 3)
@@ -1858,7 +1890,10 @@ class Toy:
                 # the folded cuff: the rounds past the fold lie back up over the ones before it, on the outside,
                 # a fabric's thickness (and a little air) proud of them; the fold itself is the hat's rounded edge
                 Ppos = X_all.reshape(len(tg), ng, 3) + push
-                Nn = N_after.reshape(len(tg), ng, 3)
+                # (off the fabric it lies on, not off the head: where the head slopes away the two layers came so close
+                # that the wall showed in the hollows of the cuff)
+                Nn = np.cross(np.roll(Ppos, -1, axis=1) - np.roll(Ppos, 1, axis=1), np.gradient(Ppos, axis=0))
+                Nn = _norm(Nn * np.sign(np.sum(Nn * N_after.reshape(Nn.shape), axis=-1, keepdims=True)))
                 ii = np.arange(len(tg), dtype=float)
                 for i in np.nonzero(tg > Mv + 1e-9)[0]:
                     tm = 2 * Mv - tg[i]

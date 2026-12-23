@@ -1449,6 +1449,7 @@ def pattern_model(toy):
                 near = sd <= np.quantile(sd, 0.03)
             rr = np.clip(np.floor(T_[near]).astype(int) + 1, 1, pdef.N)
             st["rest_rounds"] = [int(rr.min()), int(rr.max())]
+            st["rest_gap_mm"] = max(1, int(round(float(sd.min()) - 0.5 * float(pdef.thick))))
             t, az, _ = loc.locate(parent, P_[near])
             st["footprint"] = _footprint(parent, t, az)
             ths_ = np.linspace(0, 2 * np.pi, 96, endpoint=False)
@@ -1486,6 +1487,8 @@ def pattern_model(toy):
             st["dir"] = _direction(inst, ew)
             st["fine"] = _fine(inst, ew, "start")
             st["fine"]["pad"] = pad
+            if e.get("loft") is not None:
+                st["fine"]["loft"] = float(e["loft"])
             st["start_at"] = _dominant(-inst.R[:, 2])
             steps.append(st)
             continue
@@ -2251,6 +2254,9 @@ def fine_text(st, lang):
         if kind == "worn" and "pad" in f:
             bits.append((f"подложите набивку слоем ≈ {_mm(f['pad'], lang)}" if ru else
                          f"padded with stuffing {_mm(f['pad'], lang)} thick"))
+        if kind == "worn" and "loft" in f:
+            bits.append((f"макушка на {_mm(f['loft'], lang)} выше основы" if ru else
+                         f"its top {_mm(f['loft'], lang)} above the base"))
     hint = ""
     if kind in ("by_edge",) or kind not in ("root", "applique", "flat", "cord"):
         if "sink" in f:
@@ -3343,7 +3349,7 @@ def _parent_text(st, lang, pn, case="nom"):
 
 def _pad_words(st, lang):
     """How thick the stuffing under a worn piece is: at its top and where it rests."""
-    top, pad = st.get("top_gap_mm", 0), max(1, int(round(st.get("pad", 1))))
+    top, pad = st.get("top_gap_mm", 0), max(1, int(round(st.get("pad", 1))), st.get("rest_gap_mm", 1))
     if top > pad + 2:
         return (f"≈ {top} мм на макушке, к месту, где деталь лежит на основе, слой сходит до ≈ {pad} мм" if lang == "ru"
                 else f"about {top} mm on top, thinning to about {pad} mm where it rests on the base")

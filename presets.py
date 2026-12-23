@@ -31,6 +31,8 @@ say otherwise.
 """
 from __future__ import annotations
 import copy
+import functools
+import json
 
 import numpy as np
 
@@ -993,6 +995,17 @@ def _beanie_lid(rounds):
     return int(m1.group(1)), int(m2.group(1)) if m2 else 0, int(m3.group(2))
 
 
+BEANIE_LOFT = (0.16, 0.34)   # how high a beanie's crown stands over the head, in its radii: at least, at most
+BEANIE_TALL = 1.05      # from its top to its edge a beanie is this many of its radii tall (a half ball: 1), if it can be
+BEANIE_LOW = 0.75       # ... and never lower than this many of them (a little cap high on the crown stands further off it)
+BEANIE_LINE_MIN = 1.5   # its edge comes down over the head's top by at least this many rounds
+BEANIE_OUTLINE = 2.3    # its outline is a superellipse of this power (2: an ellipse; more: fuller shoulders)
+BEANIE_GRIP = 1.06      # its cuff stretches round the head by this much
+BEANIE_CUFF = 0.42      # ... and is at most this share of the hat's height
+BEANIE_FACELESS = 0.58  # on a head without a face its edge goes round this share of the head's height
+BEANIE_EAR = 0.3        # an ear comes out through its crown if that hides no more than this share of it ...
+BEANIE_ON_TOP = {"ear", "ears", "horn", "horns", "antler", "antlers", "antenna", "antennae", "bow", "flower"}   # ... or is
+#                         sewn on the hat, as these all are
 BEANIE_DEPTH_MM = (12.0, 90.0)   # a beanie's `depth` key is kept within this (mm)
 BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
 BEANIE_POMPOM_REL = 0.6   # a beanie's pompom: this share of the hat's width (pompom: true) ...
@@ -1083,6 +1096,199 @@ BEANIE_HOVER_MM = 0.5   # a fitted hat's crown may stay this far over the skull'
 BEANIE_TILT_MIN = 2.0   # a hat's axis leans only when its front and nape edges ask for at least this many degrees
 
 
+def _beanie_line(spec, on, z_at, h):
+    """How far below the head's top (mm) a hat's edge may come at the forehead: a round above the eyes, clear of the
+    brows. `z_at(round)`: how far below the top a round of the head is. None: no face on this head."""
+    line = None
+    for f in spec.get("face", []):
+        name = f"{f.get('id', '')} {f.get('type', '')}".lower()
+        if f.get("on") != on or not any(k in name for k in ("eye", "brow", "lash", "lid")):
+            continue
+        rnd = (f.get("at") or {}).get("round")
+        if f.get("points"):
+            top = min(z_at(float(q[0])) for q in f["points"])
+        elif isinstance(rnd, (int, float)):
+            size = [f.get(k) for k in ("height_mm", "white_mm", "size_mm")]
+            top = z_at(float(rnd)) - 0.5 * max([float(q) for q in size if isinstance(q, (int, float))] or [8.0])
+        else:
+            continue
+        top -= h * (BEANIE_BROW_GAP if "brow" in name else BEANIE_EYE_GAP)
+        line = top if line is None else min(line, top)
+    return line
+
+
+def _beanie_dome(spec, entry, M, cuff, fold=True, size=1.0):
+    """A beanie for the head it is worn on, as it is built: a round, full dome that stands a little over the head on
+    its stuffing, its (folded) cuff snug round the head above the eyes. -> (rounds, cuff, loft mm: the entry's `loft`).
+    None: nothing to fit it to (it is not on a head's crown). `M`: at most so many stitches; `size`: a resize op."""
+    if entry is None or (entry.get("at") or {}).get("round", 1) not in (1, 1.0, "start"):
+        return None
+    on = entry.get("on", "head")
+    head = next((q for q in spec.get("parts", []) if q.get("id") == on), None)
+    if head is None or "rounds" not in head:
+        return None
+    y = spec.get("yarn", {})
+    h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
+    shape = _built_outline(json.dumps([{k: v for k, v in head.items() if k in ("rounds", "end", "stuff")}, y],
+                                      sort_keys=True))
+    if shape is None:
+        return None
+    t, r, z = shape
+    k = int(np.argmax(r))
+    if k < 3 or z[k] <= 0:
+        return None
+    d = np.asarray(entry.get("dir", BEANIE_DIR), float)
+    lean = float(np.arctan2(np.hypot(d[0], d[2]), max(-d[1], 1e-6)))
+    front = float(np.sign(d[2]) or 1.0) if abs(d[2]) >= abs(d[0]) else 0.0
+
+    line = _beanie_line(spec, on, lambda rnd: float(np.interp(rnd - 0.5, t, z)), h)
+    # (eyes at the very top of the head leave no room for a hat: a little one, down to them)
+    line = max(min(BEANIE_FACELESS * z[-1] if line is None else line, z[k] + 0.5 * h), BEANIE_LINE_MIN * h)
+
+    def at(depth):
+        return float(np.interp(min(max(depth, 0.0), z[k]), z[:k + 1], r[:k + 1]))
+    # its edge, along its own axis: that leans back, so its front edge is higher than its middle
+    mid = min((line + front * at(line) * np.sin(lean)) / np.cos(lean), z[k] + 0.5 * h)
+    grip = 2 * np.pi * (at(mid) + 0.5 * BEANIE_CLEAR_MM) / (w * BEANIE_GRIP)
+    fit = max(24, 6 * int(round(grip / 6.0)))
+    M = min(int(M), fit)
+    if M < fit:
+        # (a smaller hat than the head asks for sits on its crown, where the head is as wide as that)
+        r_in = M * w * BEANIE_GRIP / (2 * np.pi) - 0.5 * BEANIE_CLEAR_MM
+        mid = max(float(np.interp(r_in, r[:k + 1], z[:k + 1])), 1.5 * h)
+    M = max(24, 6 * int(round(M * size / 6.0)))
+    R = M * w * BEANIE_GRIP / (2 * np.pi)
+    loft = float(np.clip(BEANIE_TALL * R - mid, BEANIE_LOFT[0] * R, max(BEANIE_LOFT[1] * R, BEANIE_LOW * R - mid)))
+    cuff = int(cuff or 0)
+    while cuff > 1 and 2 * h * cuff > BEANIE_CUFF * (mid + loft):
+        cuff -= 1
+    steps, tall = _beanie_rounds_for(R, mid + loft, M, cuff, bool(fold), h, w, json.dumps(y, sort_keys=True))
+    return steps, cuff, round(max(tall - mid, BEANIE_CLEAR_MM), 1)
+
+
+@functools.lru_cache(maxsize=256)
+def _built_outline(key):
+    """(t, radius, depth below its start) along a piece's rounds as it is built, None when it cannot be."""
+    from .piece import PieceDef
+    d, y = json.loads(key)
+    try:
+        pd = PieceDef("piece", d, y)
+    except Exception:  # noqa: BLE001 - rounds that cannot be built are reported where the piece itself is made
+        return None
+    t = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
+    return t, np.asarray(pd.r_t(t), float), np.abs(np.asarray(pd.z_t(t), float) - float(pd.z_t(0.0)))
+
+
+@functools.lru_cache(maxsize=256)
+def _beanie_rounds_for(R, tall, M, cuff, fold, h, w, yarn_key):
+    """The rounds of a beanie with a round outline: `R` wide at its edge and `tall` from its top to it, the last of that
+    the cuff (worked twice as long when it is folded). -> (rounds, how tall it is as built). The increases (6 a round,
+    the crocheter's way) go where the outline asks for them; of a few such hats the one that comes out nearest to it
+    when built is taken."""
+    from .library import counts_to_steps
+    y = json.loads(yarn_key)
+
+    def outline(power, n=241):
+        q = np.linspace(0.0, 0.5 * np.pi, n)
+        r_, z_ = R * np.sin(q) ** (2.0 / power), tall * (1.0 - np.cos(q) ** (2.0 / power))
+        return r_, z_, np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(r_), np.diff(z_)))])
+    r0, z0, _ = outline(BEANIE_OUTLINE)
+    best = None
+    seen = set()
+    for power in (BEANIE_OUTLINE - 0.3, BEANIE_OUTLINE, BEANIE_OUTLINE + 0.4, BEANIE_OUTLINE + 0.9):
+        r_, _, s_ = outline(power)
+        n0 = int((s_[-1] - 2 * h * cuff) / (1.03 * h))
+        for n in sorted({max(3, n0 - 1), max(3, n0), max(3, n0 + 1)}):
+            want = 2 * np.pi * np.interp(np.arange(1, n + 1) * (s_[-1] - 2 * h * cuff) / n, s_, r_) / (1.03 * w)
+            c = [6]
+            for q in want[1:]:
+                c.append(int(min(M, np.clip(6 * round(q / 6.0), c[-1], c[-1] + 6))))
+            while c[-1] < M:
+                c.append(c[-1] + 6)
+            if tuple(c) in seen:
+                continue
+            seen.add(tuple(c))
+            steps = counts_to_steps(c) + ([f"rib {M} x{cuff * (2 if fold else 1)}"] if cuff else [])
+            shape = _built_outline(json.dumps([{"rounds": steps, "end": "open", "stuff": "none", "_worn": True}, y],
+                                              sort_keys=True))
+            if shape is None:
+                continue
+            t, r, z = shape
+            on = t <= len(c) + cuff
+            built = float(z[on][-1])
+            miss = float(np.sqrt(np.mean((r[on] - np.interp(z[on] * tall / built, z0, r0)) ** 2))) + 0.6 * abs(built - tall)
+            if best is None or miss < best[0]:
+                best = (miss, steps, built)
+    if best is None:
+        return beanie_rounds(M, cuff=cuff, fold=fold), tall
+    return best[1], best[2]
+
+
+def _ears_on_beanie(spec, hat):
+    """What stands on the head under a beanie (`hat`: its part id). Long ears come out through its crown; of short ones
+    only two nubs did, so they are sewn on the hat instead, right where they would come out - as makers do it."""
+    import re
+    asm = spec.get("assembly", [])
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    entry = next((e for e in asm if e.get("part") == hat), None)
+    head = parts.get((entry or {}).get("on"))
+    if head is None or "loft" not in entry:
+        return
+    y = spec.get("yarn", {})
+    h = float(y.get("round_mm", 3.6))
+
+    def outline(d):
+        return _built_outline(json.dumps([{q: v for q, v in d.items() if q in ("rounds", "end", "stuff", "_worn")}, y],
+                                         sort_keys=True)) if "rounds" in d else None
+    skull = outline(head)
+    dome = outline({"rounds": parts[hat]["rounds"], "end": "open", "stuff": "none", "_worn": True})
+    if skull is None or dome is None:
+        return
+    t, r, z = skull
+    th, rh, zh = dome
+    crown = len(expand_rounds(parts[hat]["rounds"])) - 2 * int(parts[hat].get("fold", 0) or 0)
+    zh = zh - float(entry["loft"])
+    moved = False
+    for e in asm:
+        at, part = e.get("at") or {}, parts.get(e.get("part"), {})
+        if (e.get("on") != head["id"] or e is entry or e.get("hang") or part.get("hang")
+                or not BEANIE_ON_TOP & set(re.split(r"[^a-z]+", str(e.get("part")).lower()))
+                or not isinstance(at.get("round"), (int, float))):
+            continue
+        r0, z0 = float(np.interp(at["round"] - 0.5, t, r)), float(np.interp(at["round"] - 0.5, t, z))
+        az = np.radians(float(at.get("az", 0.0)))
+        d = np.asarray(e.get("dir", [np.sin(az), 1.0, np.cos(az)]), float)
+        if e.get("applique") or e.get("across"):
+            d = np.array([np.sin(az) * r0, float(z[int(np.argmax(r))]) - z0, np.cos(az) * r0])   # (straight out)
+        u = np.array([d[0] * np.sin(az) + d[2] * np.cos(az), -d[1]])
+        if np.linalg.norm(u) < 1e-6 or u[1] > 0.2 * np.linalg.norm(u):
+            continue                                 # (it hangs from the side of the head)
+        u = u / np.linalg.norm(u)
+        # where a line from its seam along it comes out through the crown
+        side = (rh - r0) * u[1] - (zh - z0) * u[0]
+        out = [i for i in range(len(th) - 1) if side[i] * side[i + 1] <= 0 and th[i] < crown
+               and (rh[i] - r0) * u[0] + (zh[i] - z0) * u[1] > 0]
+        if not out:
+            continue
+        i = out[-1]
+        k = float(side[i] / (side[i] - side[i + 1])) if side[i] != side[i + 1] else 0.0
+        hidden = float(np.hypot(rh[i] + k * (rh[i + 1] - rh[i]) - r0, zh[i] + k * (zh[i + 1] - zh[i]) - z0))
+        own = outline(part)
+        tall = 0.0 if e.get("applique") or e.get("across") or own is None else float(own[2][-1])
+        if hidden <= BEANIE_EAR * tall:
+            continue
+        e["on"] = hat
+        # (all of its seam on the crown: half of an ear's rim over the cuff's edge was cut off by it)
+        rim = 0.0 if own is None or e.get("applique") or e.get("across") else float(own[1][-1]) / h
+        e["at"] = dict(at, round=round(float(np.clip(th[i] + k * (th[i + 1] - th[i]) + 0.5, 1.5,
+                                                     max(crown + 0.5 - rim, 0.5 * crown))), 1))
+        moved = True
+    if moved:
+        # (it is put on before they are sewn on)
+        asm.remove(entry)
+        asm.insert(next(i for i, e in enumerate(asm) if e.get("part") == head["id"]) + 1, entry)
+
+
 def beanie_worn(spec, entry, front, back=None):
     """How a beanie must be made and put on to come down `front` mm at the forehead and `back` mm at the nape
     (both straight down from the hat's top; `back` None: a level hat): {"max": the stitches its edge needs to go
@@ -1149,7 +1355,7 @@ def beanie_fit_rounds(worn, M, depth, yarn, cuff=2, fold=False):
         # down to its (folded) edge
         from .piece import PieceDef
         st_ = counts_to_steps(cc) + ([f"rib {cc[-1]} x{n_cuff}"] if n_cuff else [])
-        pd = PieceDef("hat", {"rounds": st_, "end": "open", "stuff": "none"}, yarn)
+        pd = PieceDef("hat", {"rounds": st_, "end": "open", "stuff": "none", "_worn": True}, yarn)
         tt = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
         return np.asarray(pd.r_t(tt), float), np.abs(np.asarray(pd.z_t(tt), float) - float(pd.z_t(0.0)))
 
@@ -2209,7 +2415,7 @@ def _cap_crown(spec, entry, line, puff=CAP_PUFF, loft=CAP_LOFT):
         return miss(np.asarray(counts(steps), float) * w / (2 * np.pi), np.asarray(body_profile(steps, h, w), float))
 
     def as_built(steps):
-        pd = PieceDef("cap", {"rounds": steps, "end": "open", "stuff": "none"}, yarn)
+        pd = PieceDef("cap", {"rounds": steps, "end": "open", "stuff": "none", "_worn": True}, yarn)
         t = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
         return miss(np.asarray(pd.r_t(t), float), np.abs(np.asarray(pd.z_t(t), float) - float(pd.z_t(0.0))))
     tried = [["mr 6", f"inc 6 to {top}"] + ([f"inc 6 to {W} every 2"] if W > top else [])
@@ -3296,6 +3502,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
     lop_parts = set()
     wing_parts = set()
     worn_parts = set()
+    domes = []                   # beanies fitted to their heads: ears stand on them or come out through them
     around_parts = set()
     bow_parts = set()
     flat_bows = set()
@@ -3483,8 +3690,23 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             M = int(p.get("max") or (_head_max(out) + 6))
             cuff = int(p.get("cuff", 2))
             entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
-            fit = _beanie_fit(out, entry, M, cuff)
-            ev, fitted = None, False
+            # (written out as a flat lid on a cylinder - every increase in consecutive rounds, a wall, a cuff: a hat of
+            # that girth, not that shape: a lid's crown is a disc, its cuff a tall band)
+            lid = _beanie_lid(p.get("rounds")) if p.get("fold", True) else None
+            dome = None
+            if ("rounds" not in p or lid is not None) and not p.get("depth"):
+                dome = _beanie_dome(out, entry, lid[0] if lid else M, lid[2] if lid else cuff,
+                                    fold=bool(p.get("fold", True)), size=_size_key(p))
+            if dome is not None:
+                domes.append(p["id"])
+                p["rounds"], cuff, entry["loft"] = dome
+                p.pop("fold", None)
+                if cuff and p.get("fold", True):
+                    p["fold"] = cuff
+                    p.setdefault("notes", f"Turn the last {cuff} rounds of the ribbing up to the outside: "
+                                          "a folded cuff.")
+            fit = None if dome is not None else _beanie_fit(out, entry, M, cuff)
+            ev, fitted = None, dome is not None
             if fit is not None:
                 M, ev, cuff = fit
             M = _mult(int(round(M * _size_key(p))), 6, 36)
@@ -3516,6 +3738,8 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                             entry["at"] = {"round": "start"}
                     p["rounds"] = beanie_fit_rounds(worn, M, want, y, cuff=cuff,
                                                     fold=bool(p.get("fold", True)) and cuff > 0)
+                    if entry is not None:
+                        entry["loft"] = BEANIE_CLEAR_MM                        # (it lies on the crown)
                     fitted = True
                     if bool(p.get("fold", True)) and cuff > 0:
                         p["fold"] = cuff
@@ -4014,4 +4238,6 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             e.setdefault("dir", [1, 0, 0])
             e.setdefault("face", [0, 0, 1])
             e.setdefault("sink", 1.2)
+    for hat in domes:
+        _ears_on_beanie(out, hat)
     return out

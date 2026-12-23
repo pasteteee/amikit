@@ -1454,7 +1454,8 @@ _EXACT_ANG = {"axis (from the magic ring to the last round)": "root_axis", "axis
               "its top (round-start line) faces": "front", "front face looks": "face", "it stands out": "dir",
               "the cord leaves": "dir", "curling toward": "toward", "rounds grow": "dir", "pressed toward": "sink_dir"}
 _EXACT_NUM = [(r"pressed in ([-\d.]+) mm", "sink"), (r"seam blends over ([\d.]+) rounds", "conform_span"),
-              (r"padded with stuffing ([\d.]+) mm thick", "pad"), (r"sewn in ([\d.]+) mm deep", "inset"),
+              (r"padded with stuffing ([\d.]+) mm thick", "pad"), (r"its top ([\d.]+) mm above the base", "loft"),
+              (r"sewn in ([\d.]+) mm deep", "inset"),
               (r"raised ([-\d.]+) mm", "lift"), (r"rim brought forward ([\d.]+) mm", "cup"),
               (r"curls ([-\d.]+)°", "curl_deg"), (r"cord ([\d.]+) mm thick", "thickness_mm"),
               (r"links ([\d.]+) mm", "link_mm"), (r"^turned ([-\d.]+)°$", "roll"),
@@ -2197,7 +2198,7 @@ def _our_assembly(spec, doc, by_name, log):
                 e["wear"] = True
                 if st.get("dir"):
                     e["dir"] = st["dir"]
-                _apply_exact(e, ex, ("dir", "front", "pad"))
+                _apply_exact(e, ex, ("dir", "front", "pad", "loft"))
                 entries.append(e)
                 toy = None
                 continue
