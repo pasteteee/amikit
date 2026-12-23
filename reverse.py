@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import yarns
+from . import panel, yarns
 from .rounds import TALL, counts as round_counts
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1663,7 +1663,7 @@ def parse_our_assembly(lines, by_name, parts):
             st["on_no"] = int(mn_.group(1)) if mn_ else None
         if "is the base" in rest or "is the base" in title:
             st["kind"] = "root"
-            m2 = re.search(r"magic ring is (at the bottom|at the top|at the front|at the back)", rest)
+            m2 = re.search(r"(?:magic ring|first row) is (at the bottom|at the top|at the front|at the back)", rest)
             st["start_at"] = {"at the bottom": "down", "at the top": "up", "at the front": "front",
                               "at the back": "back"}.get(m2.group(1) if m2 else "at the bottom", "down")
         elif "onto the" in title:
@@ -2088,6 +2088,17 @@ def to_spec(text, log=None, name=None):
                 part["_make"] = p["make"]
                 parts.append(part)
                 continue
+        flat_rows = "Worked flat in turned rows: make" in " ".join(p.get("pre", []))
+        if flat_rows:
+            part = panel.part_of(p, log)
+            if part is None:
+                continue
+            own = {k: part[k] for k in ("end", "stuff") if k in part}      # (said with its rows)
+            part = {**finish_part(part, p, []), **own}
+            part["name_en"] = hd
+            part["_make"] = p["make"]
+            parts.append(part)
+            continue
         try:
             mplain = re.search(r"\d+ plain in ([a-z][\w ]*?) \(same rounds", " ".join(p.get("pre", [])))
             part = piece_part(p, colours, log, main=mplain.group(1).replace(" ", "_") if mplain else None)

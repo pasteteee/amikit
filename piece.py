@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+from .panel import PanelShape, expand_rows
 from .rounds import TALL, expand
 from .profile import solve
 
@@ -142,9 +143,11 @@ class PieceDef:
         # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
         crown = padded_crown(self.counts, loops, self.w, self.h, self.start) \
             if d.get("_worn") and not self.closed and self.stuff == "none" else 0
-        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed,
-                           stuffing=f"light:{crown}" if crown else self.stuff,
-                           oval_len=self.oval, loops=loops, start=self.start)
+        self.panel = PanelShape(expand_rows(d["rounds"]), self.w, self.h, self.stuff, self.closed, self.thick) \
+            if self.start == "panel" else None
+        r, z, info = self._panel_profile() if self.panel is not None else \
+            solve(self.counts, self.w, self.h, closed=self.closed, stuffing=f"light:{crown}" if crown else self.stuff,
+                  oval_len=self.oval, loops=loops, start=self.start)
         self.crown = crown                     # rounds with that stuffing under them (0: none)
         self.solve_info = info
         self.rb, self.zb = r, z
@@ -188,6 +191,12 @@ class PieceDef:
         # a last round of shells (scallops): its stitches rise and fall along the round
         self.shell = self._shell_setup() if self.rounds[-1].loop == "shell" else None
         self.opening, self.opening_errors = self._opening_setup(d.get("opening"))
+
+    def _panel_profile(self):
+        """Half width and height of a panel's boundaries: what `solve` gives for a round piece."""
+        t = np.arange(self.N + 1 + self.closed, dtype=float)
+        r = np.asarray(self.panel.half(t), float)
+        return r, np.asarray(self.panel.z(t), float), {"converged": True, "energy": 0.0, "r_rest": r}
 
     def _opening_setup(self, op):
         """`opening: {"from": k, "stitches": g}`: after round k the piece is worked in turned rows that leave the g
@@ -336,7 +345,11 @@ class PieceDef:
             r, z, th = self._ring_rz(t, th)
         else:
             r = self.r_t(t); z = self.z_t(t)
-        if self.spoon > 0:
+        if self.panel is not None:
+            x, y, z = self.panel.points(t, th)
+            if self.sculpt:
+                x, y = self._apply_sculpt(x, y, t, th, sculpt_sign)
+        elif self.spoon > 0:
             x, y = self._spoon(r, th, t)
         else:
             x, y = self._section(r, th)

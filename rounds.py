@@ -21,6 +21,7 @@ A piece's rounds are written as a list of short steps (the DSL an LLM writes):
     "dc 24"                a round of tall stitches (hdc | dc | tr); inc / dec as in any round, count optional
     "mr 12 dc"             magic ring with 12 tall stitches
     "seed"                 (sc, dc) around: a pebbled texture; keeps the count, which must be even
+    "panel 12"             (first step) two pieces worked flat in turned rows and sewn together: see amikit/panel.py
     "loops 24"             a round of loop stitch: every stitch leaves a long loop on the right side; count optional
 
 Each round yields a list of output stitches and the operations that made them, staggered the way designers stagger
@@ -163,6 +164,9 @@ def expand(steps, oval_turns=0.0) -> list[Round]:
     oval_turns: for chain-oval pieces, where the two turns of the oval sit, as a fraction of the round from the
     round's first stitch (0 = the first stitch is at a turn; 0.25 = it is in the middle of a long side). The
     engine counts stitches from the centre front, so a side-axis oval has its turns at 0.25 / 0.75."""
+    if steps and str(steps[0]).strip().lower().startswith("panel"):
+        from .panel import expand as expand_panel                  # two panels worked in rows, sewn together
+        return expand_panel(steps)
     rounds: list[Round] = []
     cur = 0
 
@@ -271,7 +275,7 @@ def expand(steps, oval_turns=0.0) -> list[Round]:
 def op_cp(o):
     """(consumed, produced) of a round operation."""
     base = {"sc": (1, 1), "inc": (1, 2), "inc3": (1, 3), "dec": (2, 1), "skip": (1, 0), "sl": (1, 1),
-            "pop": (1, 1)}
+            "pop": (1, 1), "add": (0, 1), "leave": (1, 0)}
     if o in base:
         return base[o]
     m = re.fullmatch(r"shell(\d+)(sc|hdc|dc|tr)", o)

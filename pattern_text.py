@@ -22,6 +22,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from . import cloth, yarns
+from .panel import check_rows as check_panel, half_colours, row_text as panel_row_text
 from .piece import LEAN, SPOON_CURL_DEG
 from .rounds import HEIGHTS, TALL, compress, check
 from .toy import LOOP_MM, METAL, TASSEL_STRANDS, WOOD, default_seat
@@ -1238,7 +1239,10 @@ def pattern_model(toy):
             if i == 1:
                 rd["start"] = r.start
                 rd["chain"] = r.chain
-            if r.loop in ("rib", "shell", "seed"):
+            if pdef.start == "panel":
+                half = ops[:len(ops) // 2]
+                rd["text_ru"], rd["text_en"] = panel_row_text(half, "ru"), panel_row_text(half, "en")
+            elif r.loop in ("rib", "shell", "seed"):
                 rd["text_ru"] = special_round_text(r, "ru"); rd["text_en"] = special_round_text(r, "en")
             else:
                 rd["text_ru"] = tall_text(round_body(ops, cols, "ru"), r.loop, "ru")
@@ -1320,7 +1324,8 @@ def pattern_model(toy):
             **({"fibre": toy.yarn_of(pdef)} if toy.yarn_of(pdef) != yarns.toy_yarn(yarn) else {}),
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
-            "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
+            "start": pdef.start, "chain": pdef.rounds[0].chain,
+            **({"halves": half_colours(charts[0])} if pdef.start == "panel" else {}), "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
             **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
             **({"loop_mm": pdef.loop_mm} if any(r.loop == "loops" for r in pdef.rounds) else {}),
@@ -2385,8 +2390,65 @@ def _fold_of(toy, pid):
     return int(next((q.get("fold", 0) for q in toy.spec.get("parts", []) if q.get("id") == pid), 0) or 0)
 
 
+def _panel_lines(part, lang):
+    """The rows of a stuffed panel (amikit/panel.py): made twice, sewn together."""
+    ru = lang == "ru"
+    rows, key = part["rounds"], "text_" + lang
+    n1 = rows[0]["n"] // 2
+    c0 = yarn_ru(part["colour"]) if ru else colour_word(part["colour"], "en")
+    two = 2 * part["make"]
+    L = [f"Вяжется плоско, поворотными рядами: свяжите {two} {_plural_ru(two, 'одинаковую половинку', 'одинаковые половинки', 'одинаковых половинок')}"
+         + (f" (по 2 на каждую из {part['make']} деталей)" if part["make"] > 1 else "")
+         + ". В конце каждого ряда 1 цеп. п. (в счёт не входит), поверните работу. В сборке «ряд» этой детали — ряд с "
+           "тем же номером, а петли считаются по обеим половинкам вместе." if ru else
+         f"Worked flat in turned rows: make {two} equal halves"
+         + (f" (2 for each of the {part['make']} pieces)" if part["make"] > 1 else "")
+         + ". At the end of every row ch 1 (not counted) and turn. In the assembly a round of this piece is the row of "
+           "that number, and its stitches are counted through both halves.", ""]
+    halves = part["halves"]
+    two_ways = halves["front"] != halves["back"]
+    if two_ways:
+        for side, who in (("front", "Передняя половинка" if ru else "Front half"),
+                          ("back", "Задняя половинка" if ru else "Back half")):
+            L.append(f"{who}: " + ", ".join(
+                f"Р{a}–{b} {yarn_ru(c)}" if ru else f"rows {a}-{b} in {colour_word(c, 'en')}" for c, a, b in halves[side])
+                + ".")
+        L.append("")
+    w0 = "" if two_ways else f"{c0} " if ru else f"with {c0}: "
+    L.append(f"{_label(lang, 1)}: {w0}наберите {n1 + 1} цеп. п.; начиная со 2-й петли от крючка: {n1} сбн ({n1})" if ru
+             else f"{_label(lang, 1)}: {w0}ch {n1 + 1}; starting in the 2nd ch from hook: {n1} sc ({n1})")
+    k = 1
+    while k < len(rows):
+        j = k
+        while j + 1 < len(rows) and rows[j + 1][key] == rows[k][key] and rows[j + 1]["change_to"] is None:
+            j += 1
+        r = rows[k]
+        a, b = r["round"], rows[j]["round"]
+        if r["change_to"] and not two_ways:
+            L.append(f"{change_ru(r['change_to'])}; последний протяг Р{a - 1} сделайте уже новой нитью." if ru else
+                     f"Change to {colour_word(r['change_to'], 'en')} (pull it through on the last yarn-over of R{a - 1}).")
+        tail = "" if a == b else (f" — {_rounds_ru(b - a + 1)}" if ru else f" — {b - a + 1} rows")
+        L.append(f"{_label(lang, a, b)}: {r[key]}{tail}")
+        k = j + 1
+    way = STUFF_RU if ru else STUFF_EN
+    if part["closed"]:
+        L.append("Сложите половинки изнанкой внутрь (вторую переверните) и сшейте по краю"
+                 + (f"; когда останется отверстие 4–5 см, набейте деталь ({way[part['stuff']]}) и зашейте его."
+                    if part["stuff"] != "none" else " по всему контуру. Деталь не набивается.") if ru else
+                 "Lay the halves wrong sides together (turn the second one over) and sew them together round the edge"
+                 + (f"; when a gap of 4–5 cm is left, stuff the piece ({way[part['stuff']]}) and sew the gap up."
+                    if part["stuff"] != "none" else ", all the way round. This piece is not stuffed."))
+    else:
+        L.append("Сложите половинки изнанкой внутрь (вторую переверните) и сшейте по краю, последний ряд оставьте открытым."
+                 if ru else "Lay the halves wrong sides together (turn the second one over) and sew them together round "
+                            "the edge, but leave the last row open.")
+    return L
+
+
 def _round_lines(part, lang, breaks=()):
     """Round lines with identical consecutive rounds merged (never across a round in `breaks`)."""
+    if part["start"] == "panel":
+        return _panel_lines(part, lang)
     key = "text_" + lang
     rows = part["rounds"]
     lines = []
@@ -2926,7 +2988,7 @@ def _part_section(part, model, lang):
                  f"≈ {_num(sz['length'] / 10, lang)} см в длину; всего {_rounds_ru(nr)}.")
     else:
         L.append(f"Size before assembly: about {_num(sz['diameter'] / 10, lang)} cm at the widest, "
-                 f"{_num(sz['length'] / 10, lang)} cm long; {nr} rounds.")
+                 f"{_num(sz['length'] / 10, lang)} cm long; {nr} {'rows' if part['start'] == 'panel' else 'rounds'}.")
     if part["start"] == "ch" and sz.get("chain_lies"):
         ax = sz["chain_lies"]
         if part["applique"]:
@@ -2956,7 +3018,7 @@ def _part_section(part, model, lang):
             L.append(f"Each piece is two circles (front and back): make {n2} circles — {make} as below"
                      + (" (with the colours)" if part["multicolour"] or any(r["change_to"] for r in part["rounds"]) else "")
                      + f" and {make} plain in {colour_word(mc, 'en')} (same rounds, no colour changes).")
-    if part["multicolour"]:
+    if part["multicolour"] and part["start"] != "panel":
         if ru:
             s = ("Разноцветные ряды расписаны по петлям от маркера начала ряда; держите начало ряда на "
                  f"{LINE_RU[part['ref']]} детали (в готовой игрушке).")
@@ -2975,7 +3037,7 @@ def _part_section(part, model, lang):
     lines = _round_lines(part, lang, breaks=(stuff_after,) if stuff_after else ())
     for ln in lines:
         L.append(ln)
-        if stuff_after and _range_ends_at(ln, stuff_after, lang):
+        if stuff_after and part["start"] != "panel" and _range_ends_at(ln, stuff_after, lang):
             L.append("")
             L.append(_stuff_note(part, lang))
             L.append("")
@@ -3414,7 +3476,9 @@ def _finish_notes(part, lang):
     if part["closed"] and part["flatten"] > 0:
         out.append(f"Сплющите деталь{th_ru} (в сечении — овал).<!-- press the piece flat by {pct} % -->" if ru else
                    f"Press the piece flat{th_en} (oval cross-section).<!-- press the piece flat by {pct} % -->")
-    if part["closed"]:
+    if part["closed"] and part["start"] == "panel":
+        pass                                            # (its halves are sewn together: said with its rows)
+    elif part["closed"]:
         if ru:
             out.append(("Добейте набивку, если нужно. " if part["stuff"] != "none" else "")
                        + "Закрепите нить, оставив хвостик ~15 см; иглой пропустите его "
@@ -3693,9 +3757,11 @@ def _assembly(model, lang):
             L[-1] += fine_text(st, lang)
             continue
         if st["kind"] == "root":
-            L.append(f"{n}. **{title}** — основа сборки; кольцо амигуруми {pn(part, 'gen')} — "
-                     f"{WHERE2_RU[st['start_at']]}." if ru else
-                     f"{n}. **{title}** is the base; its magic ring is {WHERE_EN[st['start_at']]}.")
+            rows_ = any(p["id"] == part and p["start"] == "panel" for p in model["parts"])      # (it has no ring)
+            L.append(f"{n}. **{title}** — основа сборки; {'первый ряд' if rows_ else 'кольцо амигуруми'} "
+                     f"{pn(part, 'gen')} — {WHERE2_RU[st['start_at']]}." if ru else
+                     f"{n}. **{title}** is the base; its {'first row' if rows_ else 'magic ring'} is "
+                     f"{WHERE_EN[st['start_at']]}.")
             L[-1] += fine_text(st, lang)
             continue
         parent = st["on"]
@@ -5075,6 +5141,9 @@ def self_check(model):
         op = part.get("opening")
         for r in part["rounds"]:
             if part.get("motif"):              # motif rows: checked by amikit.motif.check_rows
+                break
+            if part["start"] == "panel":
+                errs = check_panel(part["rounds"])
                 break
             if sum(c for _, c in r["colour_runs"]) != r["n"]:
                 errs.append(f"R{r['round']}: colour runs sum to {sum(c for _, c in r['colour_runs'])}, not {r['n']}")

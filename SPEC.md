@@ -103,6 +103,12 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `mr N dc` (a magic ring of tall stitches) · `seed` (sc and dc by turns: a pebbled texture, keeps an even count) ·
   `loops N` (a round of loop stitch, N optional: a long loop hangs from every stitch; their length is the part's
   `loop_mm`, default 14).
+- `rounds` that start with `panel N`: two equal halves worked flat in turned rows, sewn together round the edge and
+  stuffed (an old side-view elephant, a cuddle cat). Row 1 has N sc; then `even k`, or changes at an edge as seen from the
+  front of the piece: `L+1` left, `R-1` right, `B+1` both, `E+2` spread along the row, also together, `x3`, `every 2`
+  (`"L+1 R-1 x3"` = three rows that lean to the left). 1-2 st are increases / decreases, 3 or more are chained on or left
+  unworked. The flat sides look along az 0 and 180, the seams lie at az +-90; positions count rows as rounds. A colour
+  zone with `az: [-90, 90]` colours the front half only. `end: open` leaves the last row unsewn (the top of a leg).
 - `end`: `closed` (finished by decreasing and pulling the hole shut) or `open` (left open and sewn on by the
   opening).
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a
