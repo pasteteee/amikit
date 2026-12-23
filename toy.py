@@ -302,8 +302,11 @@ PATCH_HEM_MM = 3.4              # ... this far in from it
 PATCH_TURN_MM = 0.9             # the edge itself turns down over this width ...
 PATCH_EDGE_MM = 0.35            # ... to this far under the surface it is sewn to,
 PATCH_BULGE = 0.06              # and each of its loops stands out this share of a stitch's width
+PATCH_UNDER_MM = 0.3            # a band laid over a patch stands this far clear of it,
+PATCH_UNDER_REL = 0.38          # ... if it is no little thing: at least this much of the band's own radius
 PATCH_OVER_FROM = 0.03          # a patch lies on another one if this share of either does (two sewn edge to edge do not)
 HANG_OVER_COS = 0.75            # a piece of the head pointing down at least this steeply hangs over a collar
+BAND_ROUND = 0.85               # a piece is round to it when it is this much as thick one way as the other
 BAND_SLIDE_STEP = 6.0           # ... it slides along its piece from under another one, this many mm a pass at most
 LAY_PASSES = 30                 # a ring of fabric laid round a piece settles on what is under it in this many passes
 SHELL_ROLL_MM = 3.6             # a draped skirt's shell edging rolls outward on itself: the roll's radius at a shell
@@ -3554,7 +3557,9 @@ class Toy:
                     over.add(o.name)
             others = [o for o in others if o.name not in over]
         if band_par is not None:
-            P = self._hug_band(P, band_par, lift, ng, float(p.counts[0]) * float(p.w))
+            length = float(p.counts[0]) * float(p.w)
+            on = self._on_section(inst, band_par, P0, lift, length)
+            P = self._hug_band(P, band_par, lift, ng, length) if on is None else on.reshape(-1, 3)
         ring = bool(e.get("around")) and not split and getattr(inst, "neck", None) is None \
             and getattr(inst, "fall", None) is None
         for _ in range(LAY_PASSES if ring else 5):
@@ -3585,6 +3590,8 @@ class Toy:
                 break
             if ring:
                 P = self._keep_fabric(P.reshape(P0.shape), P0).reshape(-1, 3)
+        if ring:
+            P = self._over_patches(inst, e, P)
         if getattr(inst, "neck", None) is not None and inst.neck.get("own_side") and p.M >= 2:
             # (a band's edges go straight on under the head, as stiff as its rounds are: turned out by it they stood off the
             # neck in little beaks)
@@ -3639,6 +3646,21 @@ class Toy:
         inst.push = (tg, ng, P - P0 + ext)
         inst.invalidate()
 
+    def _over_patches(self, inst, e, P):
+        """The points P of a band laid round a piece, over what was sewn flat on that piece before it (a penguin's wings):
+        the thick ones came up through it. Little ones (the bobbles of a sheep's wool) it goes between."""
+        host = self.inst.get(e.get("on"))
+        names = [q.get("name") for q in self.entries]
+        before = set(names[:names.index(inst.name)]) if inst.name in names else set()
+        flat = [o for o in self.inst.values() if o.name in before and o.app is not None and o.app[0] is host
+                and o.along is None and getattr(o, "drape", None) is None and o.name not in self._sewn_over(inst.name)
+                and float(o.p.max_radius()) >= PATCH_UNDER_REL * float(inst.p.max_radius())]
+        if not flat:
+            return P
+        off, Q, N = host.signed_distance(P)
+        up = np.max([o.top(Q, N) for o in flat], axis=0)
+        return P + np.where(up > 0, np.maximum(up + 0.5 * inst.p.thick + PATCH_UNDER_MM - off, 0.0), 0.0)[:, None] * N
+
     @staticmethod
     def _keep_fabric(P, P0):
         """One pass of what the fabric itself does while it is laid over other pieces: its rounds keep their
@@ -3673,6 +3695,48 @@ class Toy:
             return others
         worn = {q.get("name") for q in self.entries if q.get("wear") and q.get("on") != e.get("on")}
         return [o for o in others if o.name not in worn]
+
+    @staticmethod
+    def _on_section(inst, par, P0, lift, length_mm):
+        """A band round a piece that is not round (a slice of toast, a loaf's oval body): it goes on stitch by stitch along the
+        piece's own rounds. Worked as a circle it went through a slice's thin sides and was torn there. `P0`: its points as
+        worked, a row of them for each step along it. None: the piece is round, or the band too long for it."""
+        d, C = inst.R[:, 2], inst.origin
+        ts = np.linspace(0.02, par.p.M - 0.02, 8 * int(par.p.M) + 1)
+        mid = np.array([par.to_world(par.p.anchor(t, **par.lp)[None])[0] for t in ts])
+        k = int(np.argmin(np.linalg.norm(mid - C, axis=1)))
+        axis = _norm(mid[min(k + 4, len(ts) - 1)] - mid[max(k - 4, 0)])
+
+        def spoke(az):
+            v = par.base(np.array([ts[k]]), np.array([par.theta(az)]))[0] - mid[k]
+            return v - (v @ axis) * axis
+        r = [float(np.linalg.norm(spoke(a))) for a in np.arange(0.0, 360.0, 15.0)]
+        if min(r) > BAND_ROUND * max(r):
+            return None
+        u, v = _norm(spoke(0.0)), spoke(90.0)
+        v = _norm(v - (v @ u) * u)
+        rel = P0[0] - C
+        az = np.degrees(np.arctan2(rel @ v, rel @ u))
+        th = np.array([par.theta(a) for a in az])
+        T, TH = np.meshgrid(ts, th, indexing="ij")
+        X = par.base(T, TH)
+        along = (X - C) @ d
+        want = ((P0 - C) @ d)
+        t = np.empty(want.shape)
+        for i in range(len(th)):
+            # (from the band's own round out as far as the piece goes on one way: its ends are domes)
+            q = along[:, i] if along[-1, i] >= along[0, i] else -along[:, i]
+            step = np.diff(q) > 0
+            lo = k - int(np.argmin(step[:k][::-1])) if not step[:k].all() else 0
+            hi = k + int(np.argmin(step[k:])) if not step[k:].all() else len(ts) - 1
+            w = want[:, i] if along[-1, i] >= along[0, i] else -want[:, i]
+            t[:, i] = np.interp(w, q[lo:hi + 1], ts[lo:hi + 1]) if hi > lo else ts[k]
+        TH = np.broadcast_to(th, t.shape)
+        P = par.base(t, TH) + lift * par.base_normal(t, TH)
+        ring = P[0]
+        if float(np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1).sum()) < 0.8 * length_mm:
+            return None
+        return P
 
     @staticmethod
     def _hug_band(P, band_par, lift, ng, length_mm):
