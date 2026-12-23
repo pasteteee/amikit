@@ -9,14 +9,22 @@ def test_sleepy_has_closed_eyes_and_a_wrapped_tail():
         s = stylekit.build("sleepy", sp)
         assert not any(f["type"] == "safety_eye" for f in s["face"])
         assert sum(1 for f in s["face"] if str(f.get("id", "")).startswith("sleep_eye")) == 2
-    tail = next(p for p in stylekit.build("sleepy", "cat")["parts"] if p["id"] == "tail")
-    assert tail["bend"]["deg"] >= 180
+    assert_wrapped(stylekit.build("sleepy", "cat"))
+
+
+def assert_wrapped(spec):
+    """The tail lies along the toy's side: its tip is beside the body, not in it, and further to the front than its seam."""
+    from amikit.toy import Toy
+    toy = Toy(spec)
+    tail, body = toy.inst["tail"], toy.inst["body"]
+    tip, seam = tail.point(1.0, 0.0)[0], tail.point(tail.p.N - 0.5, 0.0)[0]
+    assert 0.0 < float(body.signed_distance(tip[None])[0][0]) < 20.0
+    assert tip[0] > 0.8 * float(body.samples(per_round=1, per_stitch=0.5)[0][:, 0].max())
+    assert tip[2] > seam[2] + 10.0
 
 
 def test_fox_bushy_tail_stays_wrapped():
-    spec = starter.make("fox", "sleepy", breed="red_fox")["spec"]
-    tail = next(p for p in spec["parts"] if p["id"] == "tail")
-    assert tail["bend"]["toward"] == [-1, 0, 0]
+    assert_wrapped(starter.make("fox", "sleepy", breed="red_fox")["spec"])
 
 
 def test_fox_gets_no_octopus():

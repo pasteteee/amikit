@@ -1779,10 +1779,10 @@ def op_ears(spec, op):
     if op.get("kind") in wild.EAR_KINDS:
         return wild.op_side_round_ears(spec, op)
     rs = roles(spec)
+    if op.get("kind") == "none":                          # a sloth's are lost in its fur
+        return _remove_parts(spec, rs.get("inner_ear", []) + rs.get("ear", []))
     if not rs.get("ear"):
         raise ValueError("this toy has no ears")
-    if op.get("kind") == "none":                          # a sloth's are lost in its fur
-        return _remove_parts(spec, rs.get("inner_ear", []) + rs["ear"])
     # the piece the ears are sewn on: the head, or the body of a one-piece toy (mochi, food, loaf); on a one-piece
     # toy a new ear kind keeps its seam's place (the head's crown shares do not apply to a body worked bottom up)
     heads = rs.get("head") or []

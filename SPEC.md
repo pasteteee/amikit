@@ -248,7 +248,10 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `sink` 1.2 and (without its own `dir` / `face`) lies ON the head: on the crown (round 3, az 0) across it, its face
   turned up and forward; off the centre (az 55) diagonally along the slope - never a crest standing up (sewn in
   by the knot with no air gap)
-  (`"flat": true` = the old flat bow of turned rows pinched in the middle);
+  (`"flat": true` = the old flat bow of turned rows pinched in the middle). An entry with only `on` leaves the place to the
+  preset, part key `where`: `"head"` (on its top), `"ear_L"` / `"ear_R"` (in front of that ear, clear of the eye) or
+  `"neck"` (a small one under the chin; on a toy in one piece right under its face, as small as the room over the table
+  asks for, and by the left ear where the face ends at the table);
   `{"preset": "beanie", "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at": {"round": 1}}` — a
   round, full hat worked from the crown with a ribbed cuff of `cuff` rounds, folded up (fewer on a small hat);
   `wear: true` puts it ON the head (it is not sunk into it). It is made for the head as that is built: its cuff goes

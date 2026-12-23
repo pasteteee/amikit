@@ -1228,7 +1228,7 @@ def _notes_text(p):
 
 def finish_part(part, p, log):
     """End, stuffing, flattening, bend from the piece's notes."""
-    t = _notes_text(p).lower()
+    t = _notes_text(p).lower().replace("pack stuffing firmly into the sculpted zones", "")      # (not how the whole is stuffed)
     counts = [int(re.sub(r"\D", "", s.split()[-1])) for s in part["rounds"]]
     closed_words = re.search(r"pull (it )?tight|close (the )?(hole|opening|gap)|weave .*?(front loops|through)|"
                              r"стяните|cinch", t)

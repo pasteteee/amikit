@@ -368,6 +368,9 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   below the head. Closer loops merge into a bib, and triangle wings on the head's lower rim read as a moustache.
   **Side bow on the head:** two loops (`ch 5, 12`; pad 5) ~20° apart, roll ±25, raised knot. Check that it doesn't
   pass through an ear (a flat bow at an ear round pierced it with no flag; on a collar it was approved).
+- **Ready-made bow:** `{"id": "tie", "preset": "bow", "colour": "red", "where": "neck"}` + the entry
+  `{"part": "tie", "on": "body"}` without `at`: a small plump bow under the chin on any build (a lying toy, a ghost, a toy
+  in one piece). `"where": "ear_L"` or `"ear_R"` puts a big one in front of the ear, `"head"` on the crown.
 - **Bandana / kerchief:** preset `bandana`; a loose one: `triangle` motif (width 16-26), `drape: true`, `roll: 180`, ~2 rounds
   under the mouth.
 - **Collar tag, bell, heart:** preset `collar` with `"charm": "tag"`: it hangs from the band's lower edge over the chest.

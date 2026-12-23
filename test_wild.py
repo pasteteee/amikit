@@ -245,7 +245,7 @@ class Pattern(unittest.TestCase):
         cls.text, cls.spec = {}, {}
         for breed, style in (("lion", "chibi"), ("giant_panda", "classic"), ("giant_panda", "micro"),
                              ("giant_panda", "weighted"), ("tiger", "chibi"), ("holstein_friesian", "chibi"),
-                             ("highland_cattle", "food"), ("hamster", "chibi")):
+                             ("highland_cattle", "food"), ("raccoon", "food"), ("hamster", "chibi")):
             spec = _make(breed, style)
             with tempfile.TemporaryDirectory() as tmp:
                 write_patterns(Toy(spec), tmp)
@@ -289,6 +289,13 @@ class Pattern(unittest.TestCase):
     def test_no_colour_is_called_by_a_number(self):
         for key, (text, _) in self.text.items():
             self.assertFalse(re.findall(r"\bin (?:black|white|sand|cream)\d", text), key)
+
+    def test_packed_cheeks_are_not_a_firmly_stuffed_piece(self):
+        key = ("raccoon", "food")
+        body = next(p for p in self.spec[key]["parts"] if p["id"] == "body")
+        self.assertIn("pack stuffing firmly into the sculpted zones", self.text[key][0])
+        back = next(p for p in to_spec(self.text[key][0])[0]["parts"] if p["id"] == "body")
+        self.assertEqual(back["stuff"], body["stuff"])
 
     def test_the_face_reads_back(self):
         for key in (("giant_panda", "micro"), ("giant_panda", "weighted"), ("tiger", "chibi")):

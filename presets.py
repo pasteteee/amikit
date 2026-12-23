@@ -11,6 +11,7 @@ make a toy cute by construction. Opt-in: a spec without "preset" keys is untouch
     {"id": "ear", "preset": "ear", "kind": "floppy", "hang": true}      # soft dog ear that lies on the head and hangs
     {"id": "ear", "preset": "ear", "kind": "pointed", "inner": "pink"}  # + the inside in pink, shaped like the ear
     {"id": "bow", "preset": "bow", "colour": "pink"}                    # puffy 3D bow: two stuffed loops + knot
+    {"id": "tie", "preset": "bow", "where": "neck"}                     # + its entry only says `on` (BOW_PLACES)
     {"id": "bandana", "preset": "bandana", "colour": "red"}             # neckband + triangle bib + tie, no gap
     {"id": "skirt", "preset": "skirt", "waist": 42}                     # bell skirt; its waist round is chosen
     {"id": "scarf", "preset": "scarf", "colour": "mustard", "stripe": "cream"}  # band + long hanging end + fringe
@@ -52,7 +53,7 @@ PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "
                "lens_colour", "lens", "pad_colour", "pocket_colour", "leaf_colour", "stem_colour",
                "center_colour", "metal_colour", "sleeve_colour", "lid_colour", "cap_colour", "handle_colour",
                "seed_colour", "length_mm", "bead", "sign_detail", "spots", "depth_mm", "button", "badge", "points",
-               "gem_colour")
+               "gem_colour", "where")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
@@ -113,6 +114,10 @@ PINAFORE_WAIST_FRAC = 0.50  # a pinafore's waist (when at.round is not given): h
 PINAFORE_CHEST_FRAC = 0.74  # ... its bodice reaches this share of the body's rounds (the armpits)
 BOW_SPAN_REL = 0.56       # a bow at most this share of the head's width from loop end to loop end
 BOW_FLATTEN = 0.25        # pressed only a little: front-to-back depth >= 0.4 of the bow's width
+BOW_PLACES = ("head", "neck", "ear_L", "ear_R")          # where one without a place of its own is sewn on (part key `where`)
+BOW_NECK_REL = 0.3        # at the neck: worked with this share of the body's widest round
+BOW_LITTLE = {12: ("mr 6", "12", "even 1", "9", "6", "9", "12", "even 1", "6"),      # little ones, by their widest round
+              9: ("mr 5", "9", "6", "9", "5")}
 LOP_REACH = 0.95          # a lop ear has at least this share of the head's rounds: sewn high on the side of
                           # the head it hangs down to about the chin (a shorter one is a stubby bear ear)
 LOP_RELAX_MM = 3.5         # a lop ear gives in to gravity this soon after its seam
@@ -1579,9 +1584,10 @@ def _sewn_on_piece(spec, on):
             yield e, q
 
 
-def _low_face(spec, on, height, w):
+def _low_face(spec, on, height, w, hangs=BALL_MUZZLE):
     """How high up (mm) the face on piece `on` ends: the lowest of its eyes, mouth, cheeks, and the lower half of a muzzle
-    sewn on there, which hangs down over what is under it. None: it has no face. `height(round)`: of a round of the piece."""
+    sewn on there, which hangs down over what is under it (`hangs`: counted as so much of its half height). None: it has no
+    face. `height(round)`: of a round of the piece."""
     low = []
     for f in spec.get("face", []):
         name = _face_name(f)
@@ -1594,7 +1600,7 @@ def _low_face(spec, on, height, w):
                        - BALL_NECK_GAP)
     for e, q in _sewn_on_piece(spec, on):
         if any(k in str(e["part"]).lower() for k in SNOUTS) and abs(float(e["at"].get("az", 0.0))) <= 55:
-            low.append(height(float(e["at"]["round"])) - BALL_MUZZLE * _seam_half(q, w))
+            low.append(height(float(e["at"]["round"])) - hangs * _seam_half(q, w))
     return min(low, default=None)
 
 
@@ -3353,7 +3359,7 @@ def wings_preset(p, entry, spec):
     else:
         at.setdefault("az", _az(WING_ROOT[0] + info["a0"]))
         if "round" not in at:
-            at["round"] = round(body["round"](WING_ROOT[1] * body["neck"]) if body else 0.72 * N_b, 1)
+            at["round"] = round(body["round"](WING_ROOT[1] * body["back"]) if body else 0.72 * N_b, 1)
         aside, high = abs(float(at["az"])), None
         if body and isinstance(at["round"], (int, float)):
             high = body["at"](at["round"])
@@ -3560,26 +3566,40 @@ PACK_ONE_PIECE = 0.74    # on a toy in one piece, all belly, it is this much sma
 PACK_FLOOR_MM = 2.0     # what is on the back (its lower edge, a tail moved out of its way) stays so far off the floor
 
 
+def _wears_head(spec, on):
+    """Is a head sewn on this piece? (else the toy is all in one piece)"""
+    return any(e.get("on") == on and "head" in str(e.get("part")).lower() for e in spec.get("assembly", []))
+
+
+BACK_ONE_PIECE = 1.75    # the back of a toy in one piece ends this many of its radii up: over that a tall one is all head
+
+
 def _standing_body(spec, info):
     """An upright body as it is built, from its base up: {"tall": its height, "neck": how high up its back comes out from
-    under the head sewn on it (its height without one), "round": the round at a height, "wide": its radius there, "at":
-    the height of a round} (mm). None: it is not worked from its base up, or cannot be built."""
+    under the head sewn on it (its height without one), "back": how high up something can be worn on its back, "round": the
+    round at a height, "wide": its radius there, "at": the height of a round} (mm). None: it does not stand, or cannot be
+    built."""
     def outline(part):
         return _built_outline(json.dumps([{k: v for k, v in part.items() if k in ("rounds", "end", "stuff")},
                                           spec.get("yarn", {})], sort_keys=True))
     asm = spec.get("assembly", [])
     root = next((e for e in asm if e.get("part") == info["on"]), {})
     built = outline(info["part"])
-    if built is None or "on" in root or float((root.get("axis") or [0, 1, 0])[1]) <= 0:
+    way = int(np.sign(float((root.get("axis") or [0, 1, 0])[1])))
+    if built is None or "on" in root or way == 0:
         return None
     t, r, z = built
+    if way < 0:                                 # (a ghost, worked from the top of its head down)
+        t, r, z = t[::-1], r[::-1], z[-1] - z[::-1]
     neck = tall = float(z[-1])
+    back = min(tall, BACK_ONE_PIECE * info["R_max"])
     parts = {q.get("id"): q for q in spec.get("parts", [])}
     for e in asm:
         head = parts.get(e.get("part"), {})
         if (e.get("on") != info["on"] or "head" not in str(e["part"]).lower() or "rounds" not in head
                 or e.get("attach", "end") != "end" or (e.get("at") or {}).get("round") != "end"):
             continue
+        back = tall
         h = outline(head)
         if h is None:
             continue
@@ -3590,8 +3610,9 @@ def _standing_body(spec, info):
         if inside.any():
             neck = min(neck, float(z[int(np.argmax(inside))]))
     rise = np.maximum.accumulate(z)
-    return {"tall": tall, "neck": neck, "round": lambda y: float(np.interp(y, rise, t)) + 0.5,
-            "wide": lambda y: float(np.interp(y, rise, r)), "at": lambda q: float(np.interp(float(q) - 0.5, t, z))}
+    return {"tall": tall, "neck": neck, "back": min(back, neck), "round": lambda y: float(np.interp(y, rise, t)) + 0.5,
+            "wide": lambda y: float(np.interp(y, rise, r)),
+            "at": lambda q: float(np.interp(float(q) - 0.5, t[::way], z[::way]))}       # (np.interp wants rounds that go up)
 
 
 def _pack_rounds(wide, tall, w, h, yarn):
@@ -3665,10 +3686,10 @@ def backpack_preset(p, entry, spec):
         r0 = float((entry.get("at") or {}).get("round", 0.50 * N_b))
         path = [[r0, 12.0], [r0, 50.0], [r0, 95.0], [r0, 150.0]]
     else:
-        headless = "end" not in info["part"] or info["part"]["end"] == "closed"
+        headless = info["part"].get("end", "closed") == "closed" or not _wears_head(spec, info["on"])
         if headless:
             wide *= PACK_ONE_PIECE
-        top = (0.86 if headless else 1.0) * body["neck"]        # (a toy in one piece narrows to its top)
+        top = (0.86 if headless else 1.0) * body["back"]        # (a toy in one piece narrows to its top)
         steps, high = _pack_rounds(wide, min(PACK_SQUARE * wide, PACK_TALL * top * sz), w, h, info["yarn"])
         low = _make_room(spec, info["on"], body, max(top - high, PACK_FLOOR_MM))
         if top - low < 0.9 * high:
@@ -3704,7 +3725,7 @@ def _pack_straps(spec, info, body, low, high, wide, headless):
     stays at the side: its face is in front."""
     from .rounds import counts
     parts = {q.get("id"): q for q in spec.get("parts", [])}
-    top = min(low + high, body["neck"])
+    top = min(low + high, body["back"])
 
     def corner(y):
         return 180.0 - float(np.degrees(np.arcsin(np.clip(0.3 * wide / max(body["wide"](y), 1.0), 0.0, 0.9))))
@@ -3879,6 +3900,69 @@ def _top_place(spec, info):
         r = ears[0][0] + (2.5 if at == "start" else -2.5)
         return {"round": round(r, 1), "az": 0.0}, False
     return {"round": at}, True
+
+
+def _bow_place(p, entry, spec):
+    """Sew a ready-made bow without a place of its own on where its part key `where` says: on the `head`'s top, in front of
+    an ear (`ear_L`, `ear_R`), or at the `neck` under the chin; on a toy in one piece that is right under its face, where a
+    bow is worked as small as the room over the table asks for (by an ear where there is none). Without the key: on a head its
+    top, on a body the neck."""
+    where = p.get("where") or ("head" if "head" in str(entry.get("on") or "head").lower() else "neck")
+    if where not in BOW_PLACES:
+        raise ValueError(f"part {p['id']}: a bow's where is one of {', '.join(BOW_PLACES)} (got {where!r})")
+    on, sewn = str(entry.get("on") or ""), spec.get("assembly", [])
+    if where == "neck" and "head" in on.lower():                    # (the neck of a head is on what it is sewn to ...)
+        entry["on"] = next((e["on"] for e in sewn if e.get("part") == on and "on" in e), on)
+    elif where != "neck" and on:                                    # (... and a body's ears are on its head)
+        entry["on"] = next((e["part"] for e in sewn if e.get("on") == on and "head" in str(e.get("part")).lower()), on)
+    info = _host_info(spec, entry, default_on="body" if where == "neck" else "head")
+    entry["on"], N, a0, big, size = info["on"], info["N"], info["a0"], info["M"], _size_key(p)
+
+    def worked(M):
+        # (a tube of 12 stitches or fewer loses and gains them slowly: two plump loops, no sausage)
+        p.setdefault("rounds", list(BOW_LITTLE[M]) if M in BOW_LITTLE else
+                     bow_rounds(M, int(p.get("loop", 1)), int(p.get("knot", M // 3))))
+        p.pop("max", None)
+
+    def half(M):
+        return 0.55 * M * info["sw"] / np.pi                        # half the height of the bow (mm)
+    M = float(p.get("max") or (BOW_NECK_REL if where == "neck" else BOW_MAX_REL) * big) * size
+    M = 9 if M < 10.5 else _mult(M, 6, 12)
+    if where != "neck":
+        worked(M)
+        if where == "head":
+            at = _top_place(spec, info)[0]
+            entry["at"] = at if "az" in at else {"round": 3.0 if at["round"] == "start" else N - 2.0, "az": a0}
+        else:
+            r, a = _by_the_ear(spec, info, 0.4 * BOW_SPAN_REL * info["R_max"] * size)
+            entry["at"] = {"round": r, "az": _az((a if where == "ear_L" else -a) + a0)}
+        return
+    if info["horizontal"]:
+        ball = _ball_neck(spec, entry, 1)
+        worked(min(M, 12) if ball is None else min(BOW_LITTLE))
+        if ball is None:                                            # (a head on a lying body: under its chin)
+            nb = _neck_band(dict(p, neck=0.5), entry, spec)
+            entry.update(at={"round": round((len(nb["cp"]) if nb["rr"] == "end" else nb["rr"]) - 0.5, 1), "az": 0},
+                         dir=[1, 0, 0], face=[0, 0, 1])
+        else:
+            entry["at"] = {"round": ball["chin"] or ball["at"]["round"], "az": 180}
+        return
+    body = _standing_body(spec, info)
+    if body is None:
+        worked(M)
+        entry["at"] = {"round": round(0.8 * N, 1), "az": a0}
+        return
+    chin, little = body["neck"], min(BOW_LITTLE)
+    if not _wears_head(spec, info["on"]):
+        face = _low_face(spec, info["on"], body["at"], info["sw"], hangs=1.0)
+        chin = 0.8 * body["tall"] if face is None else face
+        if chin < 2 * half(little) - 1.0:                           # (a face that ends right by the table)
+            p["where"] = "ear_L"
+            return _bow_place(p, entry, spec)
+        M = max(m for m in {M, *BOW_LITTLE} if m == little or m <= M and chin >= 2 * half(m))
+    worked(M)
+    low = max(chin - half(M) - min(2.0, max(0.0, 0.5 * chin - half(M))), half(M))
+    entry["at"] = {"round": round(body["round"](low), 1), "az": a0}
 
 
 def head_top_preset(p, entry, spec):
@@ -4682,6 +4766,10 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 existing = {f.get("id") for f in out.get("face", [])}
                 out.setdefault("face", []).extend(f for f in face if f["id"] not in existing)
         elif kind == "bow":
+            if not p.get("colour") and "main" not in out.get("colours", {}):
+                p["colour"] = "pink"                        # (the toy has no shade for a piece without a colour)
+            if p.get("colour") in _PRESET_PALETTE:
+                _ensure_colour(out, p["colour"])
             if p.get("flat") is True or "flat" in p and isinstance(p["flat"], dict):
                 # the old flat bow (turned rows pinched in the middle), only when asked for
                 if p.get("flat") is True:
@@ -4689,6 +4777,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 p.setdefault("pinch", float(p.get("pinch", 0.72)))
                 flat_bows.add(p["id"])
             else:
+                entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
+                if entry is not None and "at" not in entry:
+                    _bow_place(p, entry, out)
                 # a puffy 3D bow: one closed tube with a pinched middle (two stuffed loops + a knot), pressed
                 # flat front to back, sewn on by its knot with its loops lying across the head (entry `across`)
                 # (at least BOW_MIN_MAX stitches round: a thinner tube reads as a sausage, not as two loops)
