@@ -136,7 +136,7 @@ class ReverseTests(unittest.TestCase):
                       {"part": "muzzle", "on": "body", "at": {"round": 12, "az": 0}}])
         en, ru, spec2 = self._texts(spec)
         self.assertIn("Put it on before you sew on the Muzzle: sew it on over the band.", en)
-        self.assertIn("их пришивают поверх ободка", ru)
+        self.assertIn("Наденьте его до того, как пришить мордочку: её пришивают поверх ободка.", ru)
         e = next(e for e in spec2["assembly"] if e.get("around"))
         self.assertEqual(e.get("under"), ["muzzle"])
         toy = Toy(spec)

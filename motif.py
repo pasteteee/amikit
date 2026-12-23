@@ -30,7 +30,8 @@ Kinds (what a crocheter does):
   lobed        into a magic ring: (ch 3, k tall stitches, ch 3, sl st) x lobes (clover, flower, cloud), then optional
                sc rounds around it (sc in the chain spaces, the sl sts skipped);
   petal        a chain; graded stitches rising up one side, a fan of tall stitches in the last chain (a rounded tip),
-               back down the other side (a broad petal, an oval wing).
+               back down the other side (a broad petal, an oval wing); `border`: rounds of sc all round it, 3 increases
+               over the tip in each (a butterfly's wing with an edge of another colour).
   peak         a foundation row as long as the piece of the hat's edge it is sewn to, then turned rows of sc that get
                shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim);
   square       `rounds`: from the middle out, rounds of sc with 3 sc in each of the four corners (a comforter's blanket:
@@ -675,6 +676,14 @@ def gen_rows(m):
         fan = [f"inc:{tall}:{FAN[tall]}"]                         # the rounded tip: a fan in the last chain
         rows.append(row("round", a + fan + a[::-1], pre=[("chain", (N,)), ("hook", (2,))], post=[("join", ())],
                         segments=[a + fan, a[::-1]], mid=[("other", ())], around_chain=N))
+        B = int(m.get("border", 0))
+        if not 0 <= B <= 3:
+            raise MotifError("petal: border 0..3")
+        for k in range(B):
+            tip = ["sc"] * (FAN[tall] + 3 * k)                    # over the fan: 3 increases a round keep it flat
+            for i in range(3):
+                tip[int((i + 0.5) * len(tip) / 3)] = "inc:sc:2"
+            rows.append(row("round", ["sc"] * (N - 2) + tip + ["sc"] * (N - 2), post=[("join", ())], border=True))
         return rows
     if kind == "mask":
         N = int(m.get("chain", 8)); R = int(m.get("rounds", 3)); lobe = m.get("tall", "dc")
@@ -1119,7 +1128,9 @@ def layout(kind, m, rows, w, h):
         closed = [not half] * len(rows)
         if half:
             Rt = max(np.abs(curves[-1](np.linspace(0, 1, 50))[1]).max(), 1e-6)
-            sew = {"base": ((0.0, -Rt), (0.0, Rt), (-1.0, 0.0))}
+            sew = {"base": ((0.0, -Rt), (0.0, Rt), (-1.0, 0.0)),
+                   # by one end of the straight edge, which runs out from there as a wing's upper edge: the curve below
+                   "corner": ((-0.8 * h, -Rt), (0.8 * h, -Rt), (0.0, 1.0))}
             return curves, closed, sew, (-Rt / 2, 0.0)
         ox, oy = curves[-1](np.linspace(0, 1, 200))
         k = int(np.argmin(ox))
@@ -1196,10 +1207,23 @@ def layout(kind, m, rows, w, h):
         for x, o in zip(xs[::-1], b):                                # ... and down the other side
             tops.append([x, HT[o] * h]); base.append([x, 0.0])
         s = list(_stitch_s(len(tops)))
+        P = np.array(tops, float)
         s += [0.0]; tops.append([0.1 * w, 0.0]); base.append([0.5 * w, 0.0])     # the join at the base
         curves = [_Curve(s, base, True), _Curve(s, tops, True)]
+        P = np.vstack([[(0.1 * w, 0.0)], P])                         # (from the join round the tip and back to it)
+        for rr in rows[1:]:                                          # the border: a stitch height out all round
+            nn, sb = _outward_normals(P, True), np.arange(len(P)) / len(P)
+            at, j = [], 0
+            for o in rr["ops"]:
+                c, p = op_cp(o)
+                at += [j + (i + 0.5) / p + 0.5 for i in range(p)]
+                j += c
+            out = np.array([b_ + n_ * h for b_, n_, _ in (_interp_base(P, nn, sb, jj) for jj in at)])
+            P = np.vstack([[P[0] - (0.3 * h, 0.0)], out])
+            P[[1, -1]] = 0.5 * P[[1, -1]] + 0.25 * P[0] + 0.25 * P[[2, -2]]      # (it narrows softly to its base)
+            curves.append(_Curve([0.0] + list(_stitch_s(len(out))), P, True))
         sew = {"base": ((0.0, -0.6 * h), (0.0, 0.6 * h), (1.0, 0.0))}
-        return curves, [True], sew, (xt / 2, 0.0)
+        return curves, [True] * len(rows), sew, (xt / 2, 0.0)
     raise MotifError(kind)
 
 
@@ -1608,7 +1632,7 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
                           "rounds": n_rows - 1})
     elif kind == "petal":
         for tall in ("dc", "tr", "hdc", "sc"):
-            cands.append({"kind": kind, "chain": first_chain, "tall": tall})
+            cands.append({"kind": kind, "chain": first_chain, "tall": tall, **({"border": n_rows - 1} if n_rows > 1 else {})})
     elif kind == "mask":
         for e in eds:
             R = n_rows - 1 - (1 if e else 0)

@@ -693,9 +693,7 @@ def op_accessory(spec, op):
         r, a = _place(spec, host, "top")
         rf, _ = _place(spec, host, "forehead")
         entry = {"part": "bow", "on": host, "at": {"round": round((r + rf) / 2, 1), "az": 35}}
-    elif neck:
-        if not body or body == host:
-            raise ValueError("this toy has no neck for a collar or scarf")
+    elif neck:                                  # (on a toy in one piece the preset finds the place under its face)
         if kind in ("bell_collar", "collar"):
             part = {"id": "collar", "preset": "collar", "rows": 1, "colour": colour or "red"}
             if kind == "bell_collar":
@@ -704,7 +702,7 @@ def op_accessory(spec, op):
             part = {"id": "scarf", "preset": "scarf", "colour": colour or "red", "stripe": op.get("stripe", "cream")}
         else:
             part = {"id": "bandana", "preset": "bandana", "colour": colour or "red"}
-        entry = {"part": part["id"], "on": body, "at": {"round": "end"}}
+        entry = {"part": part["id"], "on": body or host, "at": {"round": "end"}}
     elif kind in ("flower", "crown", "sprout"):
         part = {"id": "ornament", "preset": "head_top", "kind": kind}
         if colour:
