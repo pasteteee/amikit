@@ -107,7 +107,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   stuffed (an old side-view elephant, a cuddle cat). Row 1 has N sc; then `even k`, or changes at an edge as seen from the
   front of the piece: `L+1` left, `R-1` right, `B+1` both, `E+2` spread along the row, also together, `x3`, `every 2`
   (`"L+1 R-1 x3"` = three rows that lean to the left). 1-2 st are increases / decreases, 3 or more are chained on or left
-  unworked. The flat sides look along az 0 and 180, the seams lie at az +-90; positions count rows as rounds. A colour
+  unworked. `"even 1 pop 6 from 2"` / `"R+1 pop 6"`: one even row with a popcorn every 6 stitches (a lamb's fleece). The
+  flat sides look along az 0 and 180, the seams lie at az +-90; positions count rows as rounds. A colour
   zone with `az: [-90, 90]` colours the front half only. `end: open` leaves the last row unsewn (the top of a leg).
   Part key `seam_front: true`: the right edge lies at az 0 and the flat sides at az +-90 (an animal in side view with its
   head to the front; ears, legs and eyes can then be mirrored). Part key `gusset: 8`: a strip 8 stitches wide sewn between

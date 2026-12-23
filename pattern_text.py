@@ -2419,6 +2419,9 @@ def _panel_lines(part, lang):
     if part.get("seam_front"):
         L[0] += (" На готовой детали швы проходят посередине спереди и сзади." if ru else
                  " The seams run down the middle of its front and its back.")
+    if any(r["loop"] == "popcorn" for r in rows):
+        L[0] += (" Попкорны выталкивайте на лицевую сторону: у второй половинки она другая, чем у первой." if ru else
+                 " Push the popcorns out to the right side: on the second half it is the other side than on the first.")
     halves = part["halves"]
     two_ways = halves["front"] != halves["back"]
     if two_ways:

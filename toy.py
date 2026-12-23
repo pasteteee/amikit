@@ -19,6 +19,7 @@ from scipy.spatial import cKDTree
 
 from . import yarns
 from .piece import LOOP_MM, PieceDef, brim_round, pointed, stitch_height, LEAN, RIB_CODE, RIB_DEEP, _smoothstep
+from .rounds import op_cp
 
 DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
 TASSEL_STRANDS = (5, 11)      # how many strands of a tassel are inside, how many outside
@@ -5269,9 +5270,12 @@ class Toy:
         pops = []
         for r_i, rd_ in enumerate(p.rounds, 1):
             if rd_.loop == "popcorn":
-                for k_, o_ in enumerate(rd_.ops):
+                # (a panel's row starts at its left edge, not at the middle of the front)
+                k_, a0_ = 0, (-np.pi if p.panel.seam_front else -np.pi / 2) if p.panel is not None else 0.0
+                for o_ in rd_.ops:
                     if o_ == "pop":
-                        pops.append((r_i - 0.35, 2 * np.pi * (k_ + 0.5 - LEAN * (r_i - 0.5)) / rd_.n, rd_.n))
+                        pops.append((r_i - 0.35, a0_ + 2 * np.pi * (k_ + 0.5 - LEAN * (r_i - 0.5)) / rd_.n, rd_.n))
+                    k_ += op_cp(o_)[1]
         pops = np.array(pops) if pops else None
         ribbed_loops = getattr(p, "motif", None) is None and sum(1 for r_ in p.rounds if r_.loop in ("blo", "flo")) >= 3
         patch = inst.app is not None and not chenille and not p.closed and getattr(inst, "drape_thick", 0.0) <= 0

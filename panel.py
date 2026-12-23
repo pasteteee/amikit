@@ -12,6 +12,8 @@ Opt-in: a part whose `rounds` start with "panel N" instead of "mr N" / "ch N":
     "B-1 x4 every 2"  such a row, then a plain one, repeated
     1-2 st at an edge are increases / decreases in the edge stitches; 3 or more are chained on / left unworked (a head
     that starts over the back, the top of a leg).
+    "even 1 pop 6 from 2"  one even row (worked back, 2, 4, 6 ...) with a popcorn every 6 stitches, starting 2 later:
+                      a lamb's fleece
     `end: open`       the last row is not sewn together (the top of a leg that is sewn on open)
 
 The outline comes from the rows, a stitch wide and a round high each. The two layers bulge between their seams as a
@@ -34,6 +36,8 @@ from scipy.sparse.linalg import spsolve
 PUFF = {"firm": 0.64, "medium": 0.54, "light": 0.42, "none": 0.12}  # (2 / pi: a strip sewn into a round tube)
 CHAIN_FROM = 3                 # so many stitches at an edge are chained on / left, not increased / decreased
 SOFT_ROWS = 0.8                # how far (rows) stuffing smooths the outline
+CORNER_ROWS = 2.5              # the corners of the first and the last row are round over so many rows,
+CORNER_SHARE = 0.3             # and take at most this share of the width at each side
 SEAM = 0.45                    # half the thickness of a seam, in fabric thicknesses
 _EDGE = re.compile(r"([lrbe])([+-]\d+)")
 
@@ -74,6 +78,17 @@ def row_ops(prev, left, right, spread, first_right):
     return oa + ops + ob
 
 
+def with_popcorns(ops, every, start):
+    """A row with a popcorn every so many stitches, two stitches or more from its edges, on plain stitches only."""
+    n = sum({"inc": 2, "inc3": 3, "leave": 0}.get(o, 1) for o in ops)
+    out, i = [], 0
+    for o in ops:
+        hit = o == "sc" and 2 <= i < n - 2 and (i - start) % every == every - 1
+        out.append("pop" if hit else o)
+        i += {"inc": 2, "inc3": 3, "leave": 0}.get(o, 1)
+    return out
+
+
 def expand_rows(steps):
     """-> list of {"n", "left", "right", "ops"}: the rows of one panel."""
     rows = []
@@ -89,6 +104,13 @@ def expand_rows(steps):
 
     for i, step in enumerate(steps):
         s = str(step).strip().lower()
+        m = re.fullmatch(r"(.+?)\s+pop\s+(\d+)(?:\s+from\s+(\d+))?", s)
+        pop = None
+        if m:
+            s, pop = m.group(1), (int(m.group(2)), int(m.group(3) or 0))
+            if pop[0] < 2:
+                raise ValueError("popcorns need at least one sc between them (every >= 2)")
+        first = len(rows)
         m = re.fullmatch(r"panel\s+(\d+)", s)
         if m:
             if i:
@@ -101,6 +123,7 @@ def expand_rows(steps):
         if m:
             for _ in range(int(m.group(1))):
                 add()
+            _pop_row(rows, first, pop, step)
             continue
         m = re.fullmatch(r"((?:[lrbe][+-]\d+\s*)+)(?:x\s*(\d+))?(?:\s*every\s+(\d+))?", s)
         if not m:
@@ -115,7 +138,16 @@ def expand_rows(steps):
             if t < times - 1:
                 for _ in range(int(m.group(3) or 1) - 1):
                     add()
+        _pop_row(rows, first, pop, step)
     return rows
+
+
+def _pop_row(rows, first, pop, step):
+    if pop is None:
+        return
+    if len(rows) != first + 1 or len(rows) % 2:
+        raise ValueError(f"{step!r}: popcorns are worked in one even row at a time")
+    rows[-1]["ops"] = with_popcorns(rows[-1]["ops"], *pop)
 
 
 def expand(steps):
@@ -125,7 +157,9 @@ def expand(steps):
         rows = expand_rows(steps)
     except ValueError as err:
         raise RoundError(str(err)) from None
-    return [Round(n=2 * r["n"], ops=r["ops"] * 2, start="panel" if i == 0 else None, chain=r["n"] + 1 if i == 0 else 0)
+    return [Round(n=2 * r["n"], ops=r["ops"] + (r["ops"][::-1] if "pop" in r["ops"] else r["ops"]),
+                  start="panel" if i == 0 else None, chain=r["n"] + 1 if i == 0 else 0,
+                  loop="popcorn" if "pop" in r["ops"] else "both")
             for i, r in enumerate(rows)]
 
 
@@ -187,6 +221,13 @@ class PanelShape:
         th = np.linspace(-np.pi / 2, np.pi / 2, 33)
         s = 0.5 + 0.5 * np.sin(th)
         y0, y1 = fl(t), fr(t)
+        # (the corners of a wide first or last row are not filled to the point: they come out round)
+        for end, there in ((0.0, True), (float(N), closed)):
+            if there:
+                turn = min(CORNER_ROWS, N / 4)
+                far = np.clip(1 - np.abs(t - end) / turn, 0, 1)
+                cut = (1 - np.sqrt(1 - far ** 2)) * np.minimum(turn * h, CORNER_SHARE * (y1 - y0))
+                y0, y1 = y0 + cut, y1 - cut
         u = _membrane(y0, y1, t * h, s, free_end=not closed)
         k = PUFF.get(str(stuffing).partition(":")[0], 0.5) if isinstance(stuffing, str) else \
             float(np.clip(12.0 * float(stuffing), 0.1, 0.64))
@@ -254,8 +295,26 @@ def row_text(ops, lang):
         else:
             runs.append([o, 1])
     out = []
+    pops = []
+    for i, (o, k) in enumerate(runs):               # "5 sc, popcorn, 5 sc, popcorn" -> (5 sc, popcorn) x2
+        if o == "pop" and runs[i - 1][0] == "sc":
+            before = runs[i - 1][1]
+            if pops and pops[-1][0] == before and pops[-1][2] == i - 2:
+                pops[-1][1:] = [pops[-1][1] + 1, i]
+            else:
+                pops.append([before, 1, i])
+    ends = {i: (b, times) for b, times, i in pops}
+    inside = {j for b, times, i in pops for j in range(i - 2 * times + 1, i)}
     for i, (o, k) in enumerate(runs):
-        if o == "add" and i == 0:
+        if i in inside:
+            continue
+        if o == "pop" and i not in ends:
+            out.append("попкорн" if ru else "popcorn")
+        elif o == "pop":
+            b, times = ends[i]
+            word = f"{WORDS[lang]['sc'].format(k=b)}, {'попкорн' if ru else 'popcorn'}"
+            out.append(f"({word}) ×{times}" if times > 1 else word)
+        elif o == "add" and i == 0:
             out.append(f"наберите {k + 1} цеп. п., {k} сбн по цепочке, начиная со 2-й п. от крючка" if ru else
                        f"ch {k + 1}, {k} sc along the chain from the 2nd ch from hook")
         elif o == "add":
@@ -275,6 +334,7 @@ _ITEM = [(re.compile(r"ch \d+, (\d+) sc along the chain from the 2nd ch from hoo
          (re.compile(r"sl st across (\d+) st \(not counted\)"), "leave"),
          (re.compile(r"leave the last (\d+) st unworked"), "leave"),
          (re.compile(r"3 sc in one st(?: [×x](\d+))?"), "inc3"),
+         (re.compile(r"popcorn"), "pop"),
          (re.compile(r"(\d+) sc"), "sc"),
          (re.compile(r"inc(?: [×x](\d+))?"), "inc"),
          (re.compile(r"dec(?: [×x](\d+))?"), "dec")]
@@ -285,10 +345,15 @@ def parse_row(text):
     s = re.sub(r"\s*\(\d+\)\s*$", "", text.strip())
     ops = []
     while s:
+        m = re.match(r"\((\d+) sc, popcorn\) [×x](\d+)", s)
+        if m:
+            ops += (["sc"] * int(m.group(1)) + ["pop"]) * int(m.group(2))
+            s = s[m.end():].lstrip(" ,")
+            continue
         for rx, op in _ITEM:
             m = rx.match(s)
             if m:
-                ops += [op] * int(m.group(1) or 1)
+                ops += [op] * int((m.group(1) if rx.groups else None) or 1)
                 s = s[m.end():].lstrip(" ,")
                 break
         else:
@@ -320,6 +385,16 @@ def steps_of(rows_ops):
             steps.append(f"even {run[1]}" if run[0] == "" else run[0] + (f" x{run[1]}" if run[1] > 1 else ""))
     d = {"inc": 1, "inc3": 2, "dec": -1, "add": 1, "leave": -1}
     for i, ops in enumerate(rows_ops[1:], 1):
+        pop, at = "", 0
+        if "pop" in ops:
+            where = []
+            for o in ops:
+                if o == "pop":
+                    where.append(at)
+                at += {"inc": 2, "inc3": 3, "leave": 0}.get(o, 1)
+            every = where[1] - where[0] if len(where) > 1 else at
+            pop = f" pop {every} from {(where[0] + 1) % every}"
+            ops = ["sc" if o == "pop" else o for o in ops]
         lead = [o for o in ops[:next((j for j, o in enumerate(ops) if o == "sc"), len(ops))]]
         tail = [o for o in ops[len(ops) - next((j for j, o in enumerate(ops[::-1]) if o == "sc"), 0):]]
         a, b = sum(d[o] for o in lead), sum(d[o] for o in tail)
@@ -331,7 +406,11 @@ def steps_of(rows_ops):
         left, right = (b, a) if first_right else (a, b)
         key = " ".join(f"{n}{v:+d}" for n, v in (("L", left), ("R", right), ("E", e)) if v)
         prev += a + b + e
-        if run and run[0] == key:
+        if pop:
+            put()
+            run = None
+            steps.append((key or "even 1") + pop)
+        elif run and run[0] == key:
             run[1] += 1
         else:
             put(); run = [key, 1]

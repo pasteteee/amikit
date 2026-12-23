@@ -89,6 +89,18 @@ class PanelTests(unittest.TestCase):
         back = Toy(to_spec(text)[0])
         self.assertEqual(back.chart(back.inst["body"]), Toy(cushion(SIDE, colours=zones)).chart(back.inst["body"]))
 
+    def test_popcorns_in_a_panel_row(self):
+        rounds = ["panel 20", "even 1 pop 6", "even 1", "R+1 pop 6 from 3", "even 3", "L-1 pop 5", "even 1", "L-2 pop 5 from 3"]
+        model, text = written(cushion(rounds, seam_front=True))
+        self.assertIn("(5 sc, popcorn) ×3, 2 sc (20)", text)
+        self.assertEqual([p.get("check") for p in model["parts"] if p.get("check")], [])
+        back, _ = to_spec(text)[:2]
+        self.assertEqual([r.ops for r in expand(back["parts"][0]["rounds"])], [r.ops for r in expand(rounds)])
+        with self.assertRaises(RoundError):
+            expand(["panel 20", "even 2 pop 6"])
+        with self.assertRaises(RoundError):
+            expand(["panel 20", "even 1", "even 1 pop 6"])
+
 
 if __name__ == "__main__":
     unittest.main()
