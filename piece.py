@@ -17,6 +17,10 @@ from .rounds import expand
 from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
+# ribbing (fpdc, bpdc): its posts stand out of the fabric and sink into it by this much (in stitch reliefs), and the
+# sixteenths that mark its rounds for render.stitch_yarn (one more: the round shows its wrong side)
+RIB_DEEP = 0.95
+RIB_CODE = 4
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
 SPOON_CURL_DEG = 110.0  # a `curl: 1` ear's side edges turn this far forward: past square, rolled in (its section a U)
 SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
@@ -240,9 +244,9 @@ class PieceDef:
         return r * np.cos(th), r * np.sin(th)
 
     def tall_rounds(self):
-        """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging. (The posts
-        of ribbing and popcorns are pressed together: they read as Vs.)"""
-        return [i for i, r in enumerate(self.rounds) if r.loop == "shell"]
+        """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging, ribbing.
+        (The posts of a popcorn are pressed together: they read as Vs.)"""
+        return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib")]
 
     def flat_points(self, t, th):
         """The piece laid flat (a sewn-on applique): polar coordinates by distance along the fabric."""

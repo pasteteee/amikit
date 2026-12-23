@@ -181,7 +181,7 @@ class LieTests(unittest.TestCase):
 
 class PostTests(unittest.TestCase):
     def test_which_rounds_stand_on_posts(self):
-        """Double crochets of a motif and the shells of an edging; single crochet, ribbing and popcorns do not."""
+        """Double crochets of a motif, the shells of an edging, ribbing; single crochet and popcorns do not."""
         def motif(**m):
             return MotifDef("x", {"motif": m}, YARN).tall_rounds()
         self.assertEqual(motif(kind="heart"), [0])
@@ -190,7 +190,7 @@ class PostTests(unittest.TestCase):
         self.assertEqual(motif(kind="circle", rounds=4, edging={"kind": "shell", "k": 5, "every": 4}), [4])
         cup = PieceDef("x", {"rounds": ["mr 6", "inc 6 to 24", "even 1", "popcorn every 4", "rib 24 x2", "shells 5 every 4"],
                              "end": "open"}, YARN)
-        self.assertEqual(cup.tall_rounds(), [len(cup.rounds) - 1])
+        self.assertEqual([cup.rounds[i].loop for i in cup.tall_rounds()], ["rib", "rib", "shell"])
 
     def test_the_model_file_names_them(self):
         """The site's viewer draws the posts too: it reads from the file which rounds have them (a file from before has no

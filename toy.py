@@ -17,7 +17,7 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
 from . import yarns
-from .piece import PieceDef, stitch_height, LEAN, _smoothstep
+from .piece import PieceDef, stitch_height, LEAN, RIB_CODE, RIB_DEEP, _smoothstep
 
 DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
 MAT = {"yarn": 0, "plastic": 1, "thread": 2, "felt": 3, "wood": 5, "metal": 6, "button": 7}      # (4: the floor)
@@ -3934,10 +3934,10 @@ class Toy:
                 # relief of every stitch drawn per pixel (render.py), sharper than the mesh can carry
                 m["NB"] = vertex_normals(m["V"] - m["ROFF"], m["F"])
             ff = getattr(m.get("inst"), "fold_from", None)
-            if ff is not None and "UV" in m and len(m["UV"]) == len(m["V"]):
-                # a folded cuff's turned-up rounds show their other side: the surface there looks the other way
-                # (left as worked, its normals looked INTO the hat and the cuff was lit as a dark glossy band)
-                turned = np.asarray(m["UV"])[:, 1] > ff + 0.35
+            if ff is not None and "ROW" in m and len(m["ROW"]) == len(m["V"]):
+                # a folded cuff's turned-up rounds show their other side, from the fold on: the surface there looks the
+                # other way (left as worked, its normals looked INTO the hat and the cuff was lit as a dark glossy band)
+                turned = np.asarray(m["ROW"]) > ff - 0.5
                 for k in ("N", "NB"):
                     if k in m:
                         m[k] = np.where(turned[:, None], -m[k], m[k])
@@ -4660,17 +4660,20 @@ class Toy:
             else:
                 H = stitch_height(fu, Vv)
             rib = p.rounds[min(b, p.N) - 1].loop == "rib"
+            fold = getattr(inst, "fold_from", None)
+            turned_up = fold is not None and b > fold                  # (a cuff's rounds, worn wrong side out)
+            shown = H                                                  # the relief of the side that is seen
             if rib:
-                # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between. They grow out
-                # of the plain round next to them: sunk right from its edge, every other one left a slit there
-                fr = np.mod(U, 1.0)
-                odd = np.mod(np.floor(U), 2) == 1
+                # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between, each where its
+                # post is drawn (render.stitch_yarn); from the wrong side it is the other way round. They grow out of
+                # the plain round next to them: sunk right from its edge, every other one left a slit there
                 full = np.ones_like(Vv)
                 for beside, edge in ((b - 1, Vv), (b + 1, 1.0 - Vv)):
                     if 1 <= beside <= p.N and p.rounds[beside - 1].loop != "rib":
                         full = full * _smooth01(edge / 0.35)
-                H = H + full * (np.where(odd, 0.3 + 0.1 * np.sin(np.pi * fr),
-                                         0.55 + 0.45 * np.sin(np.pi * fr) ** 0.7) - H)
+                post = RIB_DEEP * np.cos(np.pi * (U + LEAN * T - 0.5))
+                shown = H + full * (0.45 + (-post if turned_up else post) - H)
+                H = H + full * (0.45 + post - H)
             if getattr(p, "motif", None) is not None:
                 amp = 0.22 * w * relief
             else:
@@ -4691,7 +4694,9 @@ class Toy:
                 # referenced to the original underlying fabric.
                 amp = amp * (1.27 if inst.app is not None else 1.88)
             roff = Nn * (amp * (H - 0.45))[..., None]
-            fold = getattr(inst, "fold_from", None)
+            if fold is not None and b <= fold:
+                # (the wall lies flat under its cuff, or its posts come out through the hollows of the cuff's)
+                roff = roff * (1.0 - 0.8 * _smooth01((T - (2 * fold - p.M)) / 0.5))[..., None]
             if fold is not None and b in (fold, fold + 1):
                 # (the fabric's outside turns inwards at the fold of a cuff, its stitches with it: they lie flat there,
                 # or the two sides part along the fold)
@@ -4740,21 +4745,29 @@ class Toy:
             C = cc[j]
             charted.append(cc)
             # (-1 below: the chain ring the piece is started from, seen along its edge; -2: a magic ring, no edge)
-            below = p.counts[min(b - 1, p.N) - 1] if b > 1 else (-1 if p.start == "ring" else -2)
+            # (half a stitch more: that round is ribbing, and its posts reach into this one; not out from under a cuff)
+            under = (2 * fold - p.M, fold) if fold is not None and not rib else (0, 0)
+            of = lambda i: p.counts[i - 1] + 0.5 * (p.rounds[i - 1].loop == "rib" and not under[0] < i <= under[1])
+            below = of(min(b - 1, p.N)) if b > 1 else (-1 if p.start == "ring" else -2)
             # (-1 above: a free edge, the round's own loops show; -2: closed, there is no edge)
-            above = p.counts[min(b + 1, p.N) - 1] if b < bands[-1] else (-2 if p.closed else -1)
-            # (a popcorn is five double crochets closed together: their posts, not one V, run over the ball)
-            posts = 0
+            above = of(min(b + 1, p.N)) if b < bands[-1] else (-2 if p.closed else -1)
+            # (a popcorn is five double crochets closed together: their posts, not one V, run over the ball; the posts of
+            # ribbing stand out and sink in by turns)
+            posts = (RIB_CODE + int(turned_up)) if rib else 0
             if pops is not None and not chenille and rd.loop == "popcorn" and b <= p.N:
                 posts = 2 if sum(1 for t0, _, _ in pops if abs(t0 - (b - 0.5)) < 0.3) * 3 >= n else 1
             cnts.append(np.tile([b - 1.0 + posts / 16.0, below, n, above], (nu * nv, 1)))
             rows.append(np.full(nu * nv, b - 1.0))
             verts.append(X.reshape(-1, 3)); cols.append(C.reshape(-1, 3)); nrmls.append(Nn.reshape(-1, 3))
+            if rib:
+                # (the columns of ribbing are the fabric's own shape, not the relief of a stitch: they have to catch
+                # the light, or a cuff is a flat band)
+                roff = roff * (1.0 - full)[..., None]
             # (ribbing: the posts are geometry, and the yarn of each post still has its stitches - without them a
             # cuff rendered as a smooth glossy band of plastic)
-            amps.append(np.broadcast_to(0.55 * amp if rib else amp, T.shape).reshape(-1))
+            amps.append(np.broadcast_to(0.85 * amp if rib else amp, T.shape).reshape(-1))
             roffs.append(roff.reshape(-1, 3))
-            uvs.append(np.stack([U + LEAN * T, T], -1).reshape(-1, 2)); hs.append(H.reshape(-1))
+            uvs.append(np.stack([U + LEAN * T, T], -1).reshape(-1, 2)); hs.append(shown.reshape(-1))
             ts.append(T.reshape(-1))
             ii = np.arange(nu * nv).reshape(nu, nv) + base_idx
             a = ii[:-1, :-1]; bq = ii[1:, :-1]; c = ii[1:, 1:]; d = ii[:-1, 1:]

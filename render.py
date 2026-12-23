@@ -9,6 +9,8 @@ import moderngl
 from PIL import Image
 from scipy.spatial import cKDTree
 
+from .piece import RIB_CODE
+
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
@@ -218,7 +220,7 @@ void main(){
     if(v_row > -0.5){
       // a stitch is one yarn: the strand on top here has its own stitch's colour, so a colour change runs along the
       // strands (the Vs' feet reach into the round below) and is never a blur between two mesh vertices
-      float n = (who.y < -0.5) ? v_cnt.y : ((who.y < 0.5) ? v_cnt.z : v_cnt.w);
+      float n = floor(((who.y < -0.5) ? v_cnt.y : ((who.y < 0.5) ? v_cnt.z : v_cnt.w)) + 0.1);
       vec3 cell = texelFetch(chart, ivec2(int(mod(who.x + 0.5, n)), int(v_row + who.y + 0.5)), 0).rgb;
       cell = rubbed(cell, v_tint, mix(0.72, 1.06, smoothstep(0.25, 0.80, sy.x))) * v_shade;
       ycol = mix(v_col, cell, detail);
@@ -548,6 +550,12 @@ PLAIN_TALL = 1.5                # a plain stitch is drawn at most this many roun
 # the post of a tall stitch (all in rounds): its two strands (half as wide as W) turn round each other at the distance R
 # from its middle, TURN radians a round, the one behind DEEP lower; they part FORK below its top
 POST = {"R": 0.19, "W": 0.32, "TURN": 3.0, "DEEP": 0.34, "FORK": 0.50}
+# the posts of ribbing are cords of yarn, by turns in front of the fabric (FRONT rounds in radius, up to FILL times more in
+# a band stretched wide, or it was a ladder) and behind it (BACK, SUNK lower). Each is hooked round the one below it: its
+# foot reaches PAST the border over that one's top, which is TUCKed under it, and both are drawn in there (WAIST). The yarn
+# is wound LAID times round a post, LAY turns per round of its girth, with a furrow between two turns (FURROW: 1 = none)
+RIBS = {"FRONT": 0.67, "BACK": 0.42, "FILL": 1.3, "SUNK": 0.46, "PAST": 0.42, "TUCK": 0.45, "WAIST": 0.10, "LAID": 2.0,
+        "LAY": 0.85, "FURROW": 0.20}
 
 STITCH_GLSL = """
 // Deterministic hash for per-stitch hand-made variation & fine cotton fibre grain
@@ -583,7 +591,9 @@ vec2 strand_fibre(float across, float along, float tw, float seed){
 // mesh's relief, piece.stitch_height), their feet pulled into the round below between the tops of its Vs.
 // uv = (stitches along the round, rounds): one V per stitch of the pattern, never more or fewer.
 // cnt = (this round's index, stitches of the round below, of this round, of the round above; the index's sixteenths: how
-// many posts more than one each stitch has, a popcorn's double crochets): with them the strands of
+// many posts more than one each stitch has, a popcorn's double crochets; or, from RIB_CODE on, ribbing: its first post
+// stands out, the next one sinks in; one more, and it is the other way round. A neighbour that is ribbing has half a
+// stitch more than it has): with them the strands of
 // the neighbour rounds are drawn where that round really has them, through the border between two rounds. A count of
 // -1: there is no such round; round index -1: nothing is known (a rim, a tube), every round is taken alike.
 // turned: worked flat in turned rows. cell = (a stitch's width over its height on the surface, its height over a plain
@@ -592,10 +602,12 @@ vec2 strand_fibre(float across, float along, float tw, float seed){
 // who = (stitch, round offset) of the strand that lies on top here: the yarn's colour is that stitch's.
 vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 who){
   float asp = cell.x, tall = clamp(cell.y, 1.0, 8.0);
-  float wound = smoothstep(1.55, 1.95, tall);
   bool known = cnt.x > -0.5;
   float row0 = known ? floor(cnt.x + 0.01) : floor(uv.y + 1e-4);
-  float posts = known ? 1.0 + floor(fract(cnt.x + 0.01) * 16.0) : 1.0;            // (a popcorn: several posts a stitch)
+  float code = known ? floor(fract(cnt.x + 0.01) * 16.0) : 0.0;
+  bool rib = code > RIB_CODE - 0.5;
+  float posts = rib ? 1.0 : 1.0 + code;                                // (a popcorn: several posts a stitch)
+  float wound = rib ? 0.0 : smoothstep(1.55, 1.95, tall);
   float y0 = uv.y - row0;
   float h = 0.0, top = -1.0, tone = 1.0, ply = 0.5, fib = 0.5, sec = 0.0;
   who = vec2(floor(uv.x), 0.0);
@@ -604,8 +616,11 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
     float y = y0 - float(dr);
     // worked flat, the work is turned after every row: every other row shows its other side, its feet up
     if(turned && mod(row0 + float(dr) + 0.5, 2.0) > 1.0) y = 1.0 - y;
-    if(y < STITCH_BOT - STITCH_W || y > STITCH_END + STITCH_W) continue;
     float n = (dr < 0) ? cnt.y : ((dr == 0) ? cnt.z * posts : cnt.w);
+    bool ribs = (dr == 0) ? rib : (known && fract(n) > 0.25);
+    n = floor(n + 0.1);
+    float past = max(-y, y - 1.0) * tall / RIBS_PAST;                  // (a post's foot and top past the round's border)
+    if(ribs ? past > 1.6 : (y < STITCH_BOT - STITCH_W || y > STITCH_END + STITCH_W)) continue;
     if(known && n < 0.5) continue;                                     // no such round (a rim, the magic ring)
     float k = known ? n / cnt.z : 1.0;
     float u = (uv.x - STITCH_LEAN * uv.y) * k + STITCH_LEAN * uv.y;    // the same place, in that round's stitches
@@ -619,6 +634,35 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
       float r2 = (hash21(idh + vec2(19.7, 7.3)) - 0.5) * STITCH_HAND;
       float r3 = (hash21(idh + vec2(3.1, 41.9)) - 0.5) * STITCH_HAND;
       float x = (u - id.x - 0.5) * A;
+      if(ribs){
+        // a post of ribbing: a cord, its yarn wound aslant round it (all in plain rounds)
+        float B = A * tall, sunk = mod(id.x + code, 2.0);
+        float R = mix(RIBS_FRONT * clamp(B, 0.3, RIBS_FILL), RIBS_BACK * min(B, 1.0), sunk) * (1.0 + r2 * 0.05)
+                  * (1.0 - RIBS_WAIST * (0.5 + 0.5 * cos(6.2831853 * clamp(y, 0.0, 1.0))));
+        float zc = 1.0 - RIBS_SUNK * sunk - RIBS_TUCK * smoothstep(-0.32, 0.12, (y - 1.0) * tall);
+        float q = (x * tall + r1 * 0.03) / R, ex = max(past, 0.0);
+        float dd = q * q + ex * ex;
+        gap = min(gap, dd);
+        if(dd >= 2.56) continue;
+        if(dd >= 1.0){
+          float hs = 0.34 * zc * (1.0 - smoothstep(1.0, 1.6, sqrt(dd))) * STITCH_SHADE;
+          if(hs > hole){ hole = hs; if(top < 0.0) who = vec2(id.x, float(dr)); }
+          continue;
+        }
+        float girth = R * asin(clamp(q, -1.0, 1.0));
+        // (the wraps meet those of the next round's post at the border)
+        float ph = RIBS_LAY * girth - (rib ? RIBS_LAID : 0.5 * RIBS_LAID * tall) * (dr < 0 ? y - 1.0 : y);
+        float f = 2.0 * fract(ph) - 1.0, es = 1.0 - f * f, e = sqrt(1.0 - dd);
+        float r5 = hash21(vec2(floor(ph) + 0.5, idh.x + 3.0)) - 0.5;
+        vec2 pf = strand_fibre(f, 0.83 * y * tall + 0.55 * girth, 1.0, r5 * 3.0);
+        float hst = zc * (0.34 + 0.66 * e * mix(RIBS_FURROW, 1.0, es)) * (1.0 + r3 * 0.05);
+        if(hst > top){
+          top = hst; ply = pf.x; fib = pf.y; sec = e * mix(0.35, 1.0, es); tone = 1.0 + r1 * 0.045 + r5 * 0.05;
+          who = vec2(id.x, float(dr));
+        }
+        h = (h > 0.0) ? smax(h, hst, STITCH_BLEND) : hst;
+        continue;
+      }
       if(abs(x) > 0.5 * A + STITCH_W * 2.4 / tall) continue;
       for(int lg = 0; lg < 2; lg++){
         float s = (lg == 0) ? -1.0 : 1.0;
@@ -680,9 +724,10 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
       }
     }
   }
-  // the front loops of the round below lie across under the feet of this round's Vs and show between them
-  if(!known || cnt.y > 0.5){
-    float k = known ? cnt.y / cnt.z : 1.0;
+  // the front loops of the round below lie across under the feet of this round's Vs and show between them (ribbing is
+  // hooked round the posts below, not into those loops: they lie behind it)
+  if(!rib && (!known || cnt.y > 0.5)){
+    float k = known ? floor(cnt.y + 0.1) / cnt.z : 1.0;
     float u = (uv.x - STITCH_LEAN * uv.y) * k + STITCH_LEAN * uv.y;
     float xs = fract(u) - 0.5, yb = y0 - STITCH_LOOPY, bw = STITCH_LOOPW / tall;
     float db = (yb * yb) / (bw * bw);
@@ -768,7 +813,7 @@ for _k, _v in THREAD.items():
 for _k, _v in sorted(STITCH.items(), key=lambda kv: -len(kv[0])):      # (longest name first: W is the start of WFOOT)
     STITCH_GLSL = STITCH_GLSL.replace("STITCH_" + _k, repr(float(_v)))
     _FS = _FS.replace("STITCH_" + _k, repr(float(_v)))
-for _n, _t in (("RIM_", RIM), ("POST_", POST)):
+for _n, _t in (("RIM_", RIM), ("POST_", POST), ("RIBS_", RIBS), ("RIB_", {"CODE": float(RIB_CODE)})):
     for _k, _v in _t.items():
         STITCH_GLSL = STITCH_GLSL.replace(_n + _k, repr(float(_v)))
 from .chenille import PILE_GLSL

@@ -6,6 +6,7 @@ import numpy as np
 import trimesh
 from scipy.spatial import cKDTree
 
+from .piece import RIB_CODE
 from .toy import vertex_normals
 
 
@@ -362,15 +363,18 @@ YARN_ROWS, YARN_TURNED, YARN_STRAND = 1.0, 2.0, 3.0
 
 def _yarn_kind(part):
     """What a crocheted mesh is made of, for the viewer: its yarn (yarns.KINDS; cotton goes without saying), which of its
-    rounds, from 0, are of tall stitches standing on posts, and [round, posts] where a popcorn shows several."""
+    rounds, from 0, are of tall stitches standing on posts, which of those are ribbing, and [round, posts] where a popcorn
+    shows several."""
     out, kind = {}, part.get("yarn")
     if part["mat"] == 0 and kind and kind != "cotton":
         out["yarn"] = kind
     if part.get("TALL") is not None:
         out["tall"] = [int(i) for i in part["TALL"]]
-        rows = np.unique(part["CNT"][:, 0])                              # (the round and the sixteenths: render.stitch_yarn)
-        if (rows % 1 > 0).any():
-            out["popcorn"] = [[int(r), 1 + round(r % 1 * 16)] for r in rows[rows % 1 > 0]]
+        marked = [(int(r), round(r % 1 * 16)) for r in np.unique(part["CNT"][:, 0]) if r % 1 > 0]     # (render.stitch_yarn)
+        for name, found in (("popcorn", [[r, 1 + k] for r, k in marked if k < RIB_CODE]),
+                            ("rib", [r for r, k in marked if k >= RIB_CODE])):
+            if found:
+                out[name] = found
     return out
 
 
