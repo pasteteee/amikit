@@ -1,6 +1,6 @@
 """Command line: toy spec -> renders (+ reference sheet), pattern, GLB.
 
-    python -m amikit.build <spec.json> <out_dir> [--ref image.png] [--fast] [--glb] [--chenille]
+    python -m amikit.build <spec.json> <out_dir> [--ref image.png] [--fast] [--glb] [--chenille] [--previews]
 """
 from __future__ import annotations
 import argparse
@@ -15,9 +15,14 @@ from .render import Renderer, sheet
 
 
 def build(spec_path, out, ref=None, fast=False, views=("front", "34", "side", "back"), ref_az=None,
-          *, renderer=None, glb=False, chenille=False):
-    """For sequential batches pass a Renderer owned by the current thread."""
+          *, renderer=None, glb=False, chenille=False, previews=(), site_glb=None):
+    """For sequential batches pass a Renderer owned by the current thread.
+
+    previews: views to render on a clear backdrop too (preview_<view>.png, as amikit.preview) and site_glb: where to
+    write the web viewer's GLB. Both reuse this build's mesh and lighting, which cost more than the pictures."""
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("preview_*.png"):
+        old.unlink()                                # they showed the spec of the last build
     t0 = time.time()
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8-sig"))
     if chenille:
@@ -37,9 +42,15 @@ def build(spec_path, out, ref=None, fast=False, views=("front", "34", "side", "b
         im = r.render(float(ref_az))
         im.save(out / "view_ref.png")
         tiles = [im] + tiles
+    if previews:
+        from .preview import write_previews
+        write_previews(r, out, previews)
     t2 = time.time()
     refim = Image.open(ref).convert("RGB") if ref else None
     sheet(tiles, ref=refim).save(out / "sheet.png", compress_level=2)
+    if site_glb:
+        from .export import to_glb
+        to_glb(parts, str(site_glb))
     if glb:
         from .export import to_glb
         to_glb(parts, out / "model.glb", ao=r.AO, high_quality=True, stitch_aspect=r.ASP)
@@ -89,7 +100,10 @@ if __name__ == "__main__":
     ap.add_argument("--ref"); ap.add_argument("--fast", action="store_true")
     ap.add_argument("--glb", action="store_true", help="also export the shaded model.glb")
     ap.add_argument("--chenille", action="store_true", help="plush yarn with rounded loop geometry")
+    ap.add_argument("--previews", action="store_true", help="also the transparent previews (preview_34.png, "
+                                                             "preview_front.png), sharing this build's lighting")
     ap.add_argument("--ref-az", type=float, help="also render at the reference picture's angle (deg, 0 = front, "
                                                     "+ = toy's left side toward the camera)")
     a = ap.parse_args()
-    build(a.spec, a.out, a.ref, a.fast, ref_az=a.ref_az, glb=a.glb, chenille=a.chenille)
+    build(a.spec, a.out, a.ref, a.fast, ref_az=a.ref_az, glb=a.glb, chenille=a.chenille,
+          previews=("34", "front") if a.previews else ())

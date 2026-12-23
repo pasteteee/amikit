@@ -117,7 +117,7 @@ class VariabilityPresetsTest(unittest.TestCase):
 
     # ------------------------------------------------------------------ CAPS & keep
     def test_caps_and_keep_presets(self):
-        self.assertEqual(presets.CAPS["hats"], ("mushroom", "frog", "witch", "bucket", "santa", "grad"))
+        self.assertEqual(presets.CAPS["hats"], ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet"))
         self.assertEqual(presets.CAPS["wings"], ("bat", "angel", "bee", "fairy"))
         self.assertEqual(presets.CAPS["glasses"], ("round", "sunglasses"))
         self.assertTrue(presets.CAPS["headphones"])

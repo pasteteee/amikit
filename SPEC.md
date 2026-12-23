@@ -216,6 +216,16 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   is honoured up to 6 stitches over what that edge needs). With `depth_back` different from `depth` the hat is
   worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
   pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
+  `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
+  bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
+  without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward);
+  `{"id": "floaty", "preset": "swim_ring", "kind": "lifebuoy" | "donut" | "watermelon" | "plain"}` with
+  `{"part": "floaty", "on": "body"}` (optional `at.round`) — a stuffed tube closed into a ring round the belly
+  (`hoop`, below), its length counted from the body at that round. `segments` 4 = a lifebuoy's accent blocks,
+  `sprinkles` = a donut's thread colours, `size` the tube's thickness, `colour` / `accent`;
+  `{"id": "swing", "preset": "swing", "rope_colour": "brown"}` with `{"part": "swing", "on": "body"}` — a flat
+  stuffed plank under the seat and one long cord sewn to both its ends, tied into a hanging loop above the head
+  (`width` in stitches, `height_mm`, `rise_mm`). Arms stretched out (`dir [1, 0.15, 0.35]`) then hold the ropes;
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` — a chain ring and `rows` ribbed rounds, `around: true`; an entry on a lying
   body (a loaf) is moved round the head's base, as a bandana's band. Optional `"charm": {"kind": "bell" | "heart" |
@@ -387,6 +397,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`contact` = allowed press-in as a fraction of its radius, default 0.3). The flag says how far it turned.
   `avoid_toward` (world vector) swings it that way instead of outward (front legs in front of a round belly:
   `[0, 0, 1]`); `max_turn` (deg, default 90) limits the swing.
+- `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
+  way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
+  (a baby ray, a fish) riding on another. `across: true` is the bow: sewn by its knot, loops following the parent.
 - `front`: override the piece's front reference (world vector). `roll`: spin the piece about its axis (deg).
 - `seam: "flat"`: the opening is pressed flat and sewn as a line — what designers do with most arms, legs of
   sitting toys, ears and tails (arms then hang along the body instead of sticking out as stubs). `seam_line`
@@ -427,6 +440,12 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   distance from its stitches, length and centre errors, change from the sewn design, the pattern round trip),
   `compare.png` (sewn above, no-sew below).
 
+- `"hoop": true` with `around: true` (a tube with `bend.deg` 360): the tube closed into a ring lies round the parent at
+  `at.round`, touching it by its inner side; az on the tube: 90 its top, 180 its outer side, 0 against the body. The
+  pattern has it slid on and its two ends sewn together. Written by preset `swim_ring`.
+- a `cord` entry with `"to": {"round", "az"}`: a rope sewn at both ends, from `at` to `to`; the cord's `rise_mm` = how far
+  it runs straight up from each end, `loop_mm` = the hanging loop tied at its top (0: none). Written by preset `swing`.
+
 ### Wired limbs — `bend.then`
 
 - `"bend": {"deg": 60, "at": 30, "over": 3, "toward": [0, -1, 0], "then": [{"deg": 110, "at": 16, "over": 3,
@@ -435,7 +454,7 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   further bend has its own `at` / `over` / `deg` and a `twist` in degrees about the limb's own axis, measured from
   the first bend's direction in the frame the earlier bends have already turned (0 = same plane, 180 = back the
   other way). Mirrored copies mirror the twists. Children sewn to the piece follow it. Not combined with `drape`
-  or `coil`.
+  or `coil`. The pattern writes every bend of the chain and `reverse` reads it back.
 
 ### Pieces that are not worked in rounds
 

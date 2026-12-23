@@ -1291,6 +1291,9 @@ def finish_part(part, p, log):
         mo = re.search(r"bend spreads over ([\d.,]+) rounds", t)
         if mo:
             part["bend"]["over"] = float(mo.group(1).replace(",", "."))
+        th = re.findall(r"<!-- then ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) -->", t)
+        if th:
+            part["bend"]["then"] = [dict(zip(("deg", "at", "over", "twist"), map(float, x))) for x in th]
         mc = re.search(r"<!-- coil ([\d.]+)(?: pitch ([\d.]+))? -->", t)
         if mc:
             part["bend"]["coil"] = float(mc.group(1))
@@ -1419,7 +1422,7 @@ def ang_vec(m):
 
 
 _EXACT_ANG = {"axis (from the magic ring to the last round)": "root_axis", "axis": "dir",
-              "round-start line faces": "front", "seam line": "seam_line", "inner side of the bend faces": "bend",
+              "round-start line faces": "front", "hoop axis": "dir", "seam line": "seam_line", "inner side of the bend faces": "bend",
               "its top (round-start line) faces": "front", "front face looks": "face", "it stands out": "dir",
               "the cord leaves": "dir", "curling toward": "toward", "rounds grow": "dir", "pressed toward": "sink_dir"}
 _EXACT_NUM = [(r"pressed in ([-\d.]+) mm", "sink"), (r"seam blends over ([\d.]+) rounds", "conform_span"),
@@ -1555,7 +1558,7 @@ def _title_ids(title, by_name):
 
 def _lookup(name, by_name):
     k = name.lower().strip()
-    k = re.sub(r"^(left|right)\s+", "", k)
+    k = re.sub(r"^((left|right)|no\. \d+)\s+", "", k)
     if k in by_name:
         return by_name[k]
     k2 = k.rstrip("s")
@@ -1600,6 +1603,8 @@ def parse_our_assembly(lines, by_name, parts):
             pm = re.match(r"(left|right)\s+(.+)$", parent_nm.lower())
             st["on_side"] = ("L" if pm.group(1) == "left" else "R") if pm else None
             st["on_part"] = _lookup(pm.group(2) if pm else parent_nm, by_name)
+            mn_ = re.match(r"no\. (\d+)\s", parent_nm.lower())
+            st["on_no"] = int(mn_.group(1)) if mn_ else None
         if "is the base" in rest or "is the base" in title:
             st["kind"] = "root"
             m2 = re.search(r"magic ring is (at the bottom|at the top|at the front|at the back)", rest)
@@ -1611,6 +1616,13 @@ def parse_our_assembly(lines, by_name, parts):
             st["kind"] = "worn"
         elif "Lay the bow by its knot on this point" in rest:
             st["kind"] = "across"
+        elif "by the middle of its underside" in rest:
+            st["kind"] = "across"
+            st["lies"] = True
+        elif re.search(r"as a closed hoop: it sits level with round [\d.]+ of the", rest):
+            st["kind"] = "around"
+            st["hoop"] = True
+            st["ring_round"] = float(re.search(r"level with round ([\d.]+) of the", rest).group(1))
         elif re.search(r"the chain ring \(\d+ st\) lies along (?:round|the edge of the last round)", rest):
             st["kind"] = "around"
             mr = re.search(r"lies along round ([\d.]+) of the", rest)
@@ -1731,6 +1743,12 @@ def parse_our_assembly(lines, by_name, parts):
                 mk = re.search(rx, rest)
                 if mk:
                     st["cord"][key] = float(mk.group(1))
+            mo_ = re.search(r"Sew its other end to the same piece: (.+?)\. The rope", rest)
+            if mo_:
+                st["to_pos"] = parse_pos(mo_.group(1))
+                mr_ = re.search(r"rope: straight up ([\d.]+) mm, loop ([\d.]+) mm", rest)
+                if mr_:
+                    st["cord"]["rise_mm"], st["cord"]["loop_mm"] = float(mr_.group(1)), float(mr_.group(2))
             mt = re.search(r"curls [-\d.]+° toward \(([-\d., ]+)\)", rest)
             if mt:
                 st["toward"] = [float(x) for x in mt.group(1).split(",")]
@@ -1792,6 +1810,7 @@ def parse_our_face(lines):
         title, rest = m.group(1), m.group(2)
         host = (re.search(r"\(on the ([\w ]+? \([\w ]+\))\)", rest) or re.search(r"\(on the ([\w ]+?)\)", rest)
                 or re.search(r"\(on (?:the )?([\w ]+?)[,)]", rest))
+        host = re.search(r"\(on the (no\. \d+ [\w ]+?)[,)]", rest) or host
         it = {"title": title, "text": rest, "host": host.group(1) if host else None}
         it["pair"] = bool(re.search(r"\(2, symmetric|both sides|\(2: one on each|2 ovals|symmetric:", rest))
         it["on_pair"] = "one on each" in rest
@@ -2065,7 +2084,7 @@ def _our_assembly(spec, doc, by_name, log):
             toy = None
             continue
         on_part = st.get("on_part")
-        on_name = _entry_name_for(on_part, entries, st.get("on_side"))
+        on_name = _numbered(on_part, st.get("on_no"), entries) or _entry_name_for(on_part, entries, st.get("on_side"))
         if on_name is None:
             log.append(f"assembly: parent {on_part!r} of {pid} not placed — skipped")
             continue
@@ -2085,6 +2104,8 @@ def _our_assembly(spec, doc, by_name, log):
             _apply_exact(e, ex, ("dir", "front", "shift"))
             if st.get("fall"):
                 e["fall"] = True
+            if st.get("hoop"):
+                e["hoop"] = True
             if st.get("under"):
                 e["under"] = [u for u in st["under"] if u]
             entries.append(e)
@@ -2109,7 +2130,7 @@ def _our_assembly(spec, doc, by_name, log):
                 n = parent.p.counts[min(max(pos["count_round"], 1), parent.p.N) - 1]
                 e["at"] = {"round": pos["round"], "az": round(az_of(pos, ref, plus, n), 2)}
             if st["kind"] == "across":
-                e["across"] = True
+                e["across"] = "body" if st.get("lies") else True
                 _apply_exact(e, ex, ("dir", "face", "sink"))
                 entries.append(e)
                 toy = None
@@ -2156,6 +2177,11 @@ def _our_assembly(spec, doc, by_name, log):
                 if st.get("dir"):
                     e["dir"] = st["dir"]
                 _apply_exact(e, ex, ("roll", "lift", "dir", "toward"))
+                if st["kind"] == "cord" and st.get("to_pos"):
+                    ref, plus = _frame_words(parent)
+                    q = st["to_pos"]
+                    n = parent.p.counts[min(max(q["count_round"], 1), parent.p.N) - 1]
+                    e["to"] = {"round": q["round"], "az": round(az_of(q, ref, plus, n), 2)}
                 if st["kind"] == "cord":
                     for k in ("curl_deg", "thickness_mm", "link_mm"):
                         if k in ex:
@@ -2235,6 +2261,12 @@ def _apply_exact(e, ex, keys):
             e[k] = ex[k]
 
 
+def _numbered(part, no, entries):
+    """The entry of copy `no` of a part ('no. 2 baby head'), None when the text gave no number."""
+    want = f"{part}_no_{no}"
+    return next((want for e in entries if e.get("name") == want), None) if no else None
+
+
 def _entry_name_for(on_part, entries, on_side):
     for e in reversed(entries):
         if e["part"] == on_part or e.get("name") == on_part:
@@ -2283,6 +2315,8 @@ def _our_face(spec, doc, by_name, log):
         hs = re.match(r"(left|right) ", it.get("host") or "")
         host_side = ("L" if hs.group(1) == "left" else "R") if hs else None
         host_name = _entry_name_for(host_pid, spec["assembly"], None)
+        mn_ = re.match(r"no\. (\d+) ", it.get("host") or "")
+        host_name = _numbered(host_pid, int(mn_.group(1)) if mn_ else None, spec["assembly"]) or host_name
         # one of several copies named in the text ("on the top honeycomb cell" -> entry top_honeycomb_cell)
         slug = re.sub(r"[^a-z0-9]+", "_", (it.get("host") or "").lower()).strip("_")
         if slug and any(e.get("name") == slug for e in spec["assembly"]):

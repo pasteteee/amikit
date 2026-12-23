@@ -648,6 +648,8 @@ def _bend_info(inst):
             drape["twist"] = float(tw[1])          # as built (its default follows the inner colour): always stated
         drape["_twist"] = float(tw[1]) if tw else None
     return {"deg": deg, "at": at, "over": over, "rounds": [a0, a1], "take_rounds": round(take, 1),
+            "then": [{"deg": float(t["deg"]), "at": float(t.get("at", p.N / 2)), "over": float(t.get("over", 2.0)),
+                      "twist": float(t.get("twist", 0.0))} for t in b.get("then") or []],
             "coil": coil, "drape": drape, "pitch_mm": b.get("pitch_mm"),
             # which end is free (piece.py): sewn by its opening -> the part before `at` bends (toward round 1);
             # a root or a piece sewn by its start -> the part after `at` bends (toward the last round)
@@ -1259,13 +1261,13 @@ def pattern_model(toy):
     for e in toy.entries:
         if not e.get("_mirror"):
             n_entries[e["part"]] = n_entries.get(e["part"], 0) + 1
-    seen = {}
+    seen, copy_no = {}, _copy_numbers(toy)
     for e in toy.entries:
         if e.get("_mirror"):
             continue
         seen[e["part"]] = seen.get(e["part"], 0) + 1
         common = {"part": e["part"], "name": e.get("name", e["part"]), "mirror": bool(e.get("mirror")),
-                  "on_name": e.get("on"), "entry_no": seen[e["part"]], "entries": n_entries[e["part"]],
+                  "on_name": e.get("on"), "on_no": copy_no.get(e.get("on")), "entry_no": seen[e["part"]], "entries": n_entries[e["part"]],
                   "side": side_of(toy, e.get("name", e["part"])),
                   "on_side": side_of(toy, e["on"]) if e.get("on") else None}
         if e.get("on"):
@@ -1320,7 +1322,12 @@ def pattern_model(toy):
             tw_ = e.get("toward", cd["cord"].get("toward"))
             if tw_ is not None:
                 fine["toward"] = [float(x) for x in tw_]
-            steps.append({**common, "kind": "cord", "on": parent.p.id, "fine": fine,
+            to = {}
+            if e.get("to"):
+                q = e["to"]
+                to = {"to": position(parent, q.get("round", "end"), q.get("az", 0.0)),
+                      "rise_mm": float(cd["cord"].get("rise_mm", 0)), "loop_mm": float(cd["cord"].get("loop_mm", 0))}
+            steps.append({**common, **to, "kind": "cord", "on": parent.p.id, "fine": fine,
                           "at": position(parent, at.get("round", "end"), at.get("az", 0.0)),
                           "chains": chains, "length_mm": L_mm, "colour": c, "slip_back": slip,
                           "ring": bool(cd["cord"].get("ring")), "metal": metal})
@@ -1372,8 +1379,10 @@ def pattern_model(toy):
             st["at"] = position(parent, at.get("round", "end"), 0.0)
             st["dir"] = _direction(inst, {"attach": "start"})
             st["fine"] = {}
+            if e.get("hoop"):
+                st["hoop"] = True
             if "dir" in e:              # (default: straight down along the parent's own axis — nothing to state)
-                st["fine"]["dir"] = [float(x) for x in inst.R[:, 2]]
+                st["fine"]["dir"] = [float(x) for x in inst.R[:, 1 if e.get("hoop") else 2]]
             if "front" in e or e.get("roll"):
                 st["fine"]["front"] = [float(x) for x in inst.R[:, 0]]
             if "shift" in e:
@@ -1389,6 +1398,7 @@ def pattern_model(toy):
         elif e.get("across"):
             # a puffy bow: sewn on by its knot (the narrowest middle round), its loops lying across the parent
             st["kind"] = "across"
+            st["lies"] = e["across"] == "body"
             st["knot_round"] = int(getattr(inst, "knot_round", max(1, pdef.N // 2)))
             P_, _, T_ = inst.samples(per_round=3, per_stitch=1.0)
             sd, _, _ = parent.signed_distance(P_)
@@ -1524,12 +1534,15 @@ def pattern_model(toy):
 
     # face ---------------------------------------------------------------------------------------------------
     face_steps = []
+    toy_copies = _copy_numbers(toy)
     for f, hosts, variants in face:
         host = hosts[0]
         it = {"type": f["type"], "on": host.p.id, "pair": len(hosts) == 2, "colour": f.get("colour", "black"),
               "on_side": side_of(toy, host.name) if len(hosts) == 1 else None,
               "on_pair": len(hosts) == 2 and hosts[0] is not hosts[1]}
-        if len(hosts) == 1 and not it["on_side"] and                 sum(1 for o in toy.inst.values() if o.p.id == host.p.id) > 1:
+        if not it["on_pair"] and not it["on_side"] and host.name in toy_copies:
+            it["on_no"] = toy_copies[host.name]
+        if (len(hosts) == 1 or "on_no" in it) and not it["on_side"] and                 sum(1 for o in toy.inst.values() if o.p.id == host.p.id) > 1:
             it["on_inst"] = host.name        # one of several copies (three honeycomb cells): say which one
         if "at" in f:
             it["at"] = position(host, f["at"]["round"], f["at"].get("az", 0.0))
@@ -2215,6 +2228,9 @@ def _round_lines(part, lang, breaks=()):
         else:
             lines.append(f"{_label(lang, 1)}: with {c0}: ch {c} and join into a ring with a sl st in the first ch (do "
                          f"not twist); {c} sc, one in each ch of the ring ({c})")
+        if len(r1["colour_runs"]) > 1:
+            lines.append(("   цвета ряда 1 по порядку: " if lang == "ru" else "   colours of round 1 in order: ")
+                         + r1[key])
     else:
         if lang == "ru":
             lines.append(f"{_label(lang, 1)}: {c0}: {r1['n']} сбн в КА ({r1['n']})")
@@ -2813,6 +2829,18 @@ def _bend_text(part, lang):
     if bi.get("coil"):
         return _coil_text(part, lang)
     deg = abs(bi["deg"]); a0, a1 = bi["rounds"]; wst = bi["width_st"]
+    if abs(deg - 360.0) <= 1.0 and bi.get("drape") is None:
+        # a tube closed into a ring (a swim ring): nothing is gathered, its two open ends are sewn to each other
+        if ru:
+            return (f"Изгиб ≈ 360° около {_num(bi['at'], lang)}-го ряда"
+                    f"<!-- изгиб занимает {_num(bi['over'], lang)} р. -->. Согните "
+                    + ("набитую " if part["stuff"] != "none" else "") + "трубочку в кольцо и сшейте её концы — последний "
+                    "ряд с первым, петля в петлю" + (", доложив набивку в шов" if part["stuff"] != "none" else "") + ".")
+        return (f"Bend ≈ 360° around round {_num(bi['at'], lang)}"
+                f"<!-- the bend spreads over {_num(bi['over'], lang)} rounds -->. Curve the "
+                + ("stuffed " if part["stuff"] != "none" else "") + "tube into a ring and sew its two ends together, the last "
+                "round to the first, stitch to stitch" + (", topping up the stuffing at the join"
+                                                           if part["stuff"] != "none" else "") + ".")
     where = pos_text(bi["inner_pos"], lang)
     mirror = bool(part.get("pair"))
     if bi.get("drape") is not None:
@@ -2864,6 +2892,7 @@ def _bend_text(part, lang):
             s += (f"На внутренней стороне стяните вместе {a0}-й и {a1}-й ряды (в складку уйдёт "
                   f"{_rounds_ru(a1 - a0)}): иглой с нитью цвета детали сделайте 3–4 стежка через петли этих двух "
                   f"рядов на ширину ≈ {wst} п., затяните до нужного угла и спрячьте нить внутри.")
+        s += _then_text(bi, lang)
         if mirror:
             s += " Вторую деталь сгибайте зеркально."
         return s
@@ -2882,8 +2911,26 @@ def _bend_text(part, lang):
         s += (f"On the inner side draw rounds {a0} and {a1} together ({a1 - a0} rounds go into the fold): with the "
               f"needle and matching yarn make 3–4 stitches through the loops of both rounds over about {wst} st, "
               "pull to the angle and hide the end inside.")
+    s += _then_text(bi, lang)
     if mirror:
         s += " Bend the second piece as a mirror image."
+    return s
+
+
+def _then_text(bi, lang):
+    """The further bends of a chain (`bend.then`): each one's angle, round and which way it goes from the first."""
+    s = ""
+    for t in bi.get("then") or []:
+        tw = (t["twist"] + 180.0) % 360.0 - 180.0
+        a = abs(round(tw))
+        way_ru = ("в ту же сторону" if a == 0 else "в противоположную сторону" if a == 180
+                  else f"повернув на {a}° {'по' if tw > 0 else 'против'} часовой стрелки от первого сгиба")
+        way_en = ("the same way" if a == 0 else "the opposite way" if a == 180
+                  else f"turned {a}° {'clockwise' if tw > 0 else 'anticlockwise'} from the first bend")
+        note = f"<!-- then {_num(t['deg'], 'en', 1)} {_num(t['at'], 'en', 2)} {_num(t['over'], 'en', 2)} {_num(t['twist'], 'en', 1)} -->"
+        s += (f" Затем так же согните на ≈ {_num(t['deg'], lang, 0)}° около {_num(t['at'], lang)}-го ряда {way_ru}{note}."
+              if lang == "ru" else
+              f" Then bend it in the same manner by about {_num(t['deg'], lang, 0)}° around round {_num(t['at'], lang)}, {way_en}{note}.")
     return s
 
 
@@ -3147,6 +3194,17 @@ def _ends_ru(st):
     return " и ".join(pos_text(p, "ru") for p in st["ends"])
 
 
+def _copy_numbers(toy):
+    """entry name -> its number among the entries of one part ('no. 2'): what a step, a parent or a face item calls
+    a copy whose name says nothing else. Only parts used by several entries have numbers."""
+    n, order = {}, {}
+    for e in toy.entries:
+        if not e.get("_mirror"):
+            n[e["part"]] = n.get(e["part"], 0) + 1
+            order[e.get("name", e["part"])] = (e["part"], n[e["part"]])
+    return {name: k for name, (part, k) in order.items() if n[part] > 1}
+
+
 def _step_title(st, lang, pn):
     """'Ножка (передняя)' / 'Подушечка (№ 2)' / 'Внутренняя часть ушка → левое ушко'."""
     ru = lang == "ru"
@@ -3166,6 +3224,8 @@ def _parent_text(st, lang, pn, case="nom"):
     os_ = st.get("on_side") or (on[-1] if on.endswith(("_L", "_R")) else None)
     base = on[:-2] if on.endswith(("_L", "_R")) else on
     q = qualifier(base, parent, lang, side_ok=False) if base and base != parent else ""
+    if not q and not os_ and st.get("on_no"):
+        q = f"№ {st['on_no']}" if lang == "ru" else f"no. {st['on_no']}"
     if os_ and not st["mirror"]:
         side = "left" if os_ == "L" else "right"
         if lang == "ru":
@@ -3275,11 +3335,20 @@ def _assembly(model, lang):
                 L.append(f"{n}. **{title}**{cnt_ru}: {col} провяжите цепочку из {st['chains']} цеп. п. "
                          f"(≈ {st['length_mm']:.0f} мм)"
                          + (", затем вернитесь по ней сс, начиная со 2-й петли от крючка" if st["slip_back"] else "")
-                         + f". Пришейте начало к {_parent_text(st, lang, pn, 'dat')}: {at}.")
+                         + f". Пришейте начало к {_parent_text(st, lang, pn, 'dat')}: {at}."
+                         + (f" Второй конец пришейте к той же детали: {pos_text(st['to'], lang)}. Верёвка "
+                            f"поднимается по бокам игрушки, наверху сложите её середину и завяжите узлом петельку ≈ "
+                            f"{st['loop_mm']:.0f} мм для подвешивания; следите, чтобы обе стороны были одной длины."
+                            f"<!-- верёвка: прямо {st['rise_mm']:.0f} мм -->" if st.get("to") else ""))
             else:
                 L.append(f"{n}. **{title}**{cnt_en}: with {col}, ch {st['chains']} (≈ {st['length_mm']:.0f} mm)"
                          + (", then sl st back along the chain starting in the 2nd ch from hook" if st["slip_back"] else "")
-                         + f". Sew its start to the {_parent_text(st, lang, pn)}: {at}.")
+                         + f". Sew its start to the {_parent_text(st, lang, pn)}: {at}."
+                         + (f" Sew its other end to the same piece: {pos_text(st['to'], lang)}. The rope goes up past "
+                            f"both sides of the toy; at the top fold its middle and tie it into a hanging loop of ≈ "
+                            f"{st['loop_mm']:.0f} mm, both sides the same length."
+                            f"<!-- rope: straight up {st['rise_mm']:.0f} mm, loop {st['loop_mm']:.0f} mm -->"
+                            if st.get("to") else ""))
             L[-1] += fine_text(st, lang)
             continue
         dirt = _dir_text(st["dir"], lang)
@@ -3299,6 +3368,29 @@ def _assembly(model, lang):
                          f"{pn(part)}: the seam runs along {_foot_text(cf, lang, ' of the ' + pn(part))}. Top up the "
                          "neck with stuffing before closing the seam so the head does not wobble.")
             L[-1] += fine_text(st, lang)
+            continue
+        if st["kind"] == "around" and st.get("hoop"):
+            rr = _num(st["ring_round"], lang)
+            if ru:
+                s = (f"{n}. **{title} → {par_nom}**{cnt_ru}. Наденьте {pn(part, 'acc')} на {pn(parent, 'acc')} целым "
+                     f"кольцом: оно сидит на уровне {rr}-го ряда {pn(parent, 'gen')}, шов кольца — сзади. Пришейте его к "
+                     f"{pn(parent, 'dat')} несколькими стежками спереди, сзади и по бокам изнутри кольца, чтобы не "
+                     "сползало (или оставьте съёмным).")
+            else:
+                s = (f"{n}. **{title} → {par_nom}**{cnt_en}. Slide the {pn(part)} over the {pn(parent)} as a closed "
+                     f"hoop: it sits level with round {rr} of the {pn(parent)}, the hoop's seam at the back. Tack it to "
+                     f"the {pn(parent)} with a few stitches at the front, back and sides from inside the hoop so it does "
+                     "not slip (or leave it removable).")
+            f = st["fine"]
+            bits = []
+            if "dir" in f:
+                bits.append(("ось кольца смотрит " if ru else "hoop axis ") + ang_text(f["dir"], lang))
+            if "front" in f:
+                bits.append(("начало ряда смотрит " if ru else "round-start line faces ") + ang_text(f["front"], lang))
+            if "shift" in f:
+                bits.append((f"сдвиг вдоль детали {_mm(f['shift'], lang)}" if ru else
+                             f"ring moved {_mm(f['shift'], lang)} along the piece"))
+            L.append(s + _exact(bits, lang))
             continue
         if st["kind"] == "around":
             rr = _num(st["ring_round"], lang)
@@ -3508,6 +3600,13 @@ def _assembly(model, lang):
                 if gap >= 3:
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
+        elif st["kind"] == "across" and st.get("lies"):
+            if ru:
+                s += (f"Положите деталь на эту точку серединой нижней стороны и пришейте её снизу, не сминая; место "
+                      f"касания — {_foot_text(fp, lang, of_ru)}.")
+            else:
+                s += (f"Lay the piece on this point by the middle of its underside and sew it on from below, keeping "
+                      f"its shape; it touches {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "across":
             k_ = st["knot_round"]
             if ru:
@@ -3781,8 +3880,10 @@ def _face(model, lang):
             sd = "left" if it["on_side"] == "L" else "right"
             host_name = (ru_decline(QUAL_RU[sd][_G[_g(it["on"])]] + " " + part_name(it["on"], "ru"), "prep") if ru
                          else f"{sd} {host_name}")
-        if it.get("on_inst") and qualifier(it["on_inst"], it["on"], lang):
-            q_ = qualifier(it["on_inst"], it["on"], lang)
+        q_ = qualifier(it["on_inst"], it["on"], lang) if it.get("on_inst") else ""
+        if it.get("on_inst") and not q_ and it.get("on_no"):
+            q_ = f"№ {it['on_no']}" if ru else f"no. {it['on_no']}"
+        if q_:
             host_name = (ru_decline(q_ + " " + part_name(it["on"], "ru"), "prep") if ru
                          else f"{q_} {part_name(it['on'], lang)}")
         host = ("на " + host_name) if ru else ("on the " + host_name)
