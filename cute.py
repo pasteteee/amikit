@@ -226,7 +226,7 @@ def measure(toy, parts=None):
     f["head_wh"] = round(W / Hv, 3)
     hv = V[V[:, 1] >= chin]
     f["head_fill"] = round(_front_fill(hv), 3)
-    loose = ("fringe@", "thread@", "satin@", "eye@", "nose@", "felt@", "strap@")
+    loose = ("fringe@", "thread@", "satin@", "eye@", "nose@", "felt@", "strap@", "button@", "bead@")
     solid = [m for m in parts if not m["name"].startswith(loose)]
     ears = roles.get("ear", [])
     ear_names = {e.name for e in ears} | {n for n in toy.inst if n.startswith("inner_ear")}

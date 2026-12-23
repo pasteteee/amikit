@@ -10,6 +10,8 @@ comes from its written rows. Opt-in: a part with a "motif" key instead of "round
     {"id": "heart", "motif": {"kind": "heart"}}
     {"id": "disc", "motif": {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}}}
     {"id": "mask", "motif": {"kind": "mask", "chain": 8, "rounds": 3}}
+    {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}
+    {"id": "blanket", "motif": {"kind": "square", "rounds": 20}}
 
 Kinds (what a crocheter does):
   triangle     foundation chain, turned rows of sc (hdc, dc), a decrease at one or both ends of every row (`every`
@@ -29,8 +31,13 @@ Kinds (what a crocheter does):
                sc rounds around it (sc in the chain spaces, the sl sts skipped);
   petal        a chain; graded stitches rising up one side, a fan of tall stitches in the last chain (a rounded tip),
                back down the other side (a broad petal, an oval wing).
+  peak         a foundation row as long as the piece of the hat's edge it is sewn to, then turned rows of sc that get
+               shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim);
+  square       `rounds`: from the middle out, rounds of sc with 3 sc in each of the four corners (a comforter's blanket:
+               its border is its last rounds); without it a foundation chain of `width` stitches and turned rows all
+               of the same length (`rows` of them, else as many as make it square).
 heart `rounds`: sc rounds around the heart (into the stitches only; 2 incs per lobe, 3 sc in the point).
-`edging` (circle, hexagon, half_circle, mask): a last round/row of shells ("shell": skip, k dc in one st, skip,
+`edging` (circle, hexagon, half_circle, mask, a square in rounds): a last round/row of shells ("shell": skip, k dc in one st, skip,
 sl st per `every` stitches), picots ("picot": `every` sc then a ch-3 picot), chain points ("point": ch k worked back
 with graded stitches, skip 1, sl sts: bat-wing spikes) or feather tips ("feather": sc, hdc... rising to 2 tall in one
 st, sl st).
@@ -46,6 +53,7 @@ import re
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator, Akima1DInterpolator
+from scipy.ndimage import gaussian_filter1d
 
 from .rounds import Round, expand
 
@@ -53,21 +61,24 @@ HT = {"sl": 0.3, "sc": 1.0, "hdc": 1.5, "dc": 2.0, "tr": 2.6}       # stitch hei
 ST_EN = {"sc": "sc", "hdc": "hdc", "dc": "dc", "tr": "tr", "sl": "sl st"}
 ST_RU = {"sc": "сбн", "hdc": "пссн", "dc": "ссн", "tr": "сс2н", "sl": "сс"}
 TURN_CH = {"sc": 1, "hdc": 2, "dc": 3, "tr": 4}
+LOBE_WIDE, LOBE_TURN = 0.94, math.radians(104)     # a petal: its width as a share of its room, how far round its posts go
+HEART_UNIT, HEART_WIDE = 0.2, 0.88                 # a heart: the size (in rounds) of its curve's unit, its width
 KIND_EN = {"triangle": "triangle", "leaf": "pointed leaf", "hexagon": "hexagon", "circle": "circle",
            "half_circle": "half circle", "crescent": "crescent", "heart": "heart", "mask": "two-lobed mask",
            "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal",
-           "folded_leaf": "pointed leaf with a sc border, folded into a cup",
+           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak", "square": "square",
            "bat_wing": "bat wing: a fan of rows with pointed fingers and hollow arches"}
 KIND_RU = {"triangle": "треугольник", "leaf": "заострённый листик", "hexagon": "шестиугольник", "circle": "круг",
            "half_circle": "полукруг", "crescent": "полумесяц", "heart": "сердечко", "mask": "маска из двух долей",
            "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток",
-           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком",
+           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк", "square": "квадрат",
            "bat_wing": "крыло летучей мыши: веер рядов с острыми пальцами и вогнутыми арками"}
 KINDS = tuple(KIND_EN)
-EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask")
+EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask", "square")
 MOTIF_KEYS = {"kind", "width", "ends", "every", "stitch", "chain", "tall", "tip", "rounds", "rows", "edging", "sew",
               "point_up", "points", "length", "lobes", "stitches",
               "border", "fold", "cup", "layers", "fingers", "point"}
+SQUARE_ROW = 1.11            # a square of sc needs so many rows a stitch of its width (a round is 0.9 of a stitch high)
 ARCH_LADDER = ["sl", "sc", "hdc", "dc", "tr"]        # a bat wing's arches: tall at the fingers, low between them
 FOLD_RANGE = (0.4, 0.95)                             # a folded leaf's `fold` is kept within this
 LADDER = ["sc", "hdc", "dc", "tr"]
@@ -495,6 +506,39 @@ def gen_rows(m):
             rows.append(row("row", ops, pre=turn))
             n = rows[-1]["n"]
         return rows
+    if kind == "peak":
+        W = int(m.get("width", 18)); R = int(m.get("rows", 5))
+        if W < 6 or not 2 <= R <= 14:
+            raise MotifError("peak: width >= 6, rows 2..14")
+        rows.append(row("row", ["sc"] * W, pre=[("chain", (W + 1,)), ("hook", (2,))]))
+        for k in range(1, R):
+            # half an ellipse: hardly shorter at the hat's edge, rounded off at the tip
+            n = rows[-1]["n"]
+            off = int(round((n - W * math.sqrt(1.0 - (k / (R + 0.35)) ** 2)) / 2))
+            off = min(max(off, 0), 2, max((n - 4) // 2, 0))
+            end = [f"tog:sc:{off + 1}"] if off else []
+            rows.append(row("row", end + ["sc"] * (n - 2 * (off + 1 if off else 0)) + end, pre=[("turn", (1,))]))
+        return rows
+    if kind == "square" and m.get("rounds"):
+        for r_ in range(1, int(m["rounds"]) + 1):
+            # (a round starts in the middle of a side, so the corner stitch is always the middle one of the last 3)
+            rows.append(row("round", ["sc"] * 8, pre=[("mr", ())]) if r_ == 1 else
+                        row("round", (["sc"] * (r_ - 1) + ["inc:sc:3"] + ["sc"] * (r_ - 2)) * 4))
+        if m.get("edging"):
+            rows.append(_edging_rows(rows[-1]["n"], m["edging"], "round"))
+            rows[-1]["post"] = [("join", ())]
+        return rows
+    if kind == "square":
+        if m.get("edging"):
+            raise MotifError("square: an edging goes round a square worked in `rounds`")
+        W = int(m.get("width", 30)); st = m.get("stitch", "sc")
+        if W < 4 or st not in TURN_CH:
+            raise MotifError("square: width >= 4, stitch sc / hdc / dc / tr")
+        R = int(m["rows"]) if m.get("rows") else max(1, int(round(W * SQUARE_ROW / HT[st])))
+        for k in range(R):
+            pre = [("chain", (W + TURN_CH[st],)), ("hook", (TURN_CH[st] + 1,))] if k == 0 else [("turn", (TURN_CH[st],))]
+            rows.append(row("row", [st] * W, pre=pre))
+        return rows
     if kind == "leaf":
         N = int(m.get("chain", 9)); tall = m.get("tall", "dc"); tip = m.get("tip", "picot")
         if N < 4:
@@ -863,6 +907,22 @@ def layout(kind, m, rows, w, h):
         sew = {"base": ((0.0, lo0), (0.0, -lo0), (1.0, 0.0)),
                "side": ((0.0, lo0), (tot, lo0), (0.0, 1.0))}
         return curves, closed[1:], sew, (tot / 2, 0.0 if ends == "both" else lo0 + W0 * w / 4)
+    if kind == "peak":
+        widths = [rows[0]["n"]] + [r["n"] for r in rows]
+        s = np.linspace(0.0, 1.0, 49)
+        for k, n in enumerate(widths):
+            # (pulled in at both ends, every row runs a little toward the seam there: a round tip, not a cut corner)
+            low = 0.5 * (k / len(rows)) ** 2 * np.clip(1.0 - np.minimum(s, 1.0 - s) * n / 4.0, 0.0, 1.0) ** 2
+            curves.append(_Curve(s, np.stack([(k - low) * h, (s - 0.5) * n * w], -1), False))
+            closed.append(False)
+        half = widths[0] * w / 2
+        return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * h / 2, 0.0)
+    if kind == "square" and not m.get("rounds"):
+        half, H = rows[0]["n"] * w / 2, HT[m.get("stitch", "sc")] * h
+        for k in range(len(rows) + 1):
+            curves.append(_Curve([0, 1], [[k * H, -half], [k * H, half]], False))
+            closed.append(False)
+        return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * H / 2, 0.0)
     if kind == "leaf":
         N = int(m.get("chain", 9)); r = rows[0]
         Lc = (N - 1) * w
@@ -989,7 +1049,7 @@ def layout(kind, m, rows, w, h):
         inward = -mid / max(np.linalg.norm(mid), 1e-9)
         sew = {"base": (tuple(A0), tuple(B0), tuple(inward))}
         return curves, [False] * len(rows), sew, (0.0, 0.0)
-    if kind in ("circle", "hexagon", "mask", "half_circle", "star"):
+    if kind in ("circle", "hexagon", "square", "mask", "half_circle", "star"):
         half = kind == "half_circle"
         main = [r for r in rows if not r.get("edging") and not r.get("lobes")]
         curves.append(_Curve([0, 1], [[0, 0], [0, 0]], not half) if kind != "mask" else None)
@@ -1007,6 +1067,10 @@ def layout(kind, m, rows, w, h):
                 a0 = 0.0 if not m.get("point_up") else np.pi / 6
                 v = [[R * math.cos(a0 + k * np.pi / 3), R * math.sin(a0 + k * np.pi / 3)] for k in range(6)]
                 curves.append(_Curve(np.arange(6) / 6, v, True, linear=True))
+            elif kind == "square":                           # a round is as far out as half its side is long
+                R = i * (w + h) / 2
+                v = [[R, R], [-R, R], [-R, -R], [R, -R]]
+                curves.append(_Curve((np.arange(4) + 0.5 + 0.25 / i) / 4, v, True, linear=True))
             elif half:
                 R = n * w / np.pi
                 s = np.linspace(0, 1, 49)
@@ -1034,6 +1098,10 @@ def layout(kind, m, rows, w, h):
                         b_, n_, s_ = _interp_base(bp, nn, sb, jj)
                         S.append(s_); P.append(b_ + n_ * op_height(o) * h)
                     j += c
+            elif kind == "star":
+                pt = next(o for o in r["ops"] if o.startswith("pt:"))[3:].split(".")
+                curves.append(_star_outline(len(r["ops"]) // 3, nb * w / (2 * np.pi), pt, w, h))
+                continue
             else:
                 S, P = _bump_knots(bp, nn, r["ops"], h, sb, closed=not half, w=w)
             if half:                                     # an open row: its ends sit on the ends of the row below
@@ -1056,6 +1124,8 @@ def layout(kind, m, rows, w, h):
         ox, oy = curves[-1](np.linspace(0, 1, 200))
         k = int(np.argmin(ox))
         sew = {"base": ((ox[k], oy[k] - w), (ox[k], oy[k] + w), (1.0, 0.0))}
+        if kind == "square":                             # along its lower side
+            sew = {"base": ((-R, -R), (-R, R), (1.0, 0.0))}
         return curves, closed, sew, (0.0, 0.0)
     if kind == "crescent":
         N = int(m.get("chain", 12)); r = rows[0]
@@ -1083,45 +1153,24 @@ def layout(kind, m, rows, w, h):
         sew = {"base": ((inner[len(inner) // 2 - 1][0], -w), (inner[len(inner) // 2 - 1][0], w), (1.0, 0.0))}
         return curves, [False], sew, (Hm / 2, 0.0)
     if kind in ("heart", "lobed"):
-        # stitches worked into a magic ring stand out from it like spokes: each takes an angular slot, its top one
-        # stitch height from the ring (a chain post a bit less, a ch-1 space a narrow empty slot)
-        r = rows[0]
-        r0 = 0.3 * h
+        # stitches worked into a magic ring stand out from it like spokes, each in its share of the round: a slip stitch
+        # takes less room than a post, a heart's chain space hardly any
+        r0, ops = 0.3 * h, rows[0]["ops"]
         if kind == "heart":
-            posts = [("ch3", 1.9)] + [(o, HT.get(o, 0)) for o in r["ops"]] + [("ch3", 1.9)]
-        else:
-            Hp = 0.9 * HT[m.get("tall", "dc")]
-            posts = [(o, Hp if o.startswith("ch:") else HT[o]) for o in r["ops"]]
-        slots = []
-        for o, H in posts:
-            if kind == "heart" and o.startswith("ch:"):
-                slots.append((o, 0.55, 0.0))
-            elif o == "sl":
-                slots.append((o, 0.6, HT["sl"]))
-            else:
-                slots.append((o, 1.0, H))
-        tot = sum(sz for _, sz, _ in slots)
-        a0 = 0.0
+            ops = ["ch3", *ops, "ch3"]
+        room = np.array([0.55 if kind == "heart" and o.startswith("ch:") else 0.6 if o == "sl" else 1.0 for o in ops])
+        mids = (np.cumsum(room) - room / 2) / room.sum()
         if kind == "lobed":                                     # the first lobe's middle at the top
-            L = int(m.get("lobes", 4)); per = len(slots) // L
-            a0 = 2 * np.pi * (sum(sz for _, sz, _ in slots[:per - 2]) + slots[0][1]) / 2 / tot
-        S, P = ([0.0], [[r0 + 0.3 * h, 0.0]]) if kind == "heart" else ([], [])   # the heart's notch (sl st in ring)
-        st_s = []                                               # the counted stitches (the next round works in them)
-        acc = 0.0
-        for o, sz, H in slots:
-            mid = (acc + sz / 2) / tot
-            acc += sz
-            if o.startswith("ch:") and kind == "heart":
-                continue
-            ang = 2 * np.pi * mid - a0
-            rr = r0 + H * h
-            if kind == "heart" and o == "tr" and abs(mid - 0.5) < 0.04:   # the point: the tr between the ch-1 spaces
-                rr += 0.5 * h
-            S.append(mid); P.append([rr * math.cos(ang), rr * math.sin(ang)])
-            if o in HT:
-                st_s.append(mid)
-        curves = [_Curve([0, 1], [[0, 0], [0, 0]], True), _Curve(S, P, True)]
-        _ring_rounds(curves, rows[1:], st_s, h, notch=kind == "heart")
+            L = int(m.get("lobes", 4)); per = len(ops) // L
+            a0 = np.pi * (room[:per - 2].sum() + room[0]) / room.sum()
+        st_s = [mid for mid, o in zip(mids, ops) if o in HT]    # the counted stitches (the next round's)
+        if kind == "heart":
+            curve = _heart_outline(h)
+        else:
+            curve = _lobed_outline(mids, L, per, a0, r0 + HT["sl"] * h, r0 + HT[m.get("tall", "dc")] * h)
+        curves = [_Curve([0, 1], [[0, 0], [0, 0]], True), curve]
+        _ring_rounds(curves, rows[1:], st_s, h, notch=kind == "heart",
+                     petal=r0 + HT[m.get("tall", "dc")] * h if kind == "lobed" else None)
         ox, oy = curves[-1](np.linspace(0, 1, 200))
         k = int(np.argmin(ox))
         yk = oy[k] if kind == "lobed" else 0.0
@@ -1154,6 +1203,59 @@ def layout(kind, m, rows, w, h):
     raise MotifError(kind)
 
 
+def _heart_outline(h):
+    """The outer edge of a heart worked into a ring, from its notch round to its point and back: its tall stitches fan
+    out over two round lobes, the treble between the chain spaces pulls the point out."""
+    a = np.linspace(0.0, 2 * np.pi, 401)
+    x = 13 * np.cos(a) - 5 * np.cos(2 * a) - 2 * np.cos(3 * a) - np.cos(4 * a)
+    P = np.stack([x, HEART_WIDE * 16 * np.sin(a) ** 3], -1) * HEART_UNIT * h
+    s = np.linspace(0.0, 1.0, 401)
+    P = np.stack([np.interp(s, _poly_s(P, False), P[:, i]) for i in (0, 1)], -1)[:-1]
+    # (yarn makes no sharp corners: its point is one stitch wide)
+    P = gaussian_filter1d(P, 0.38 * h / float(np.linalg.norm(P[1] - P[0])), axis=0, mode="wrap")
+    return _Curve(s[:-1], P, True, linear=True)
+
+
+def _lobed_outline(mids, lobes, per, a0, dent, R):
+    """The outer edge of petals worked into one ring (stitches at the shares `mids`, `per` to a petal, the last one the
+    slip stitch between two): the posts of a petal fan out and its two sides curl round, so their tops lie round a circle
+    that all but touches the petals beside it. (Each in its own slot as far from the ring as it is tall, they made the
+    blade of a fan.)"""
+    side = LOBE_WIDE * math.sin(math.pi / lobes)
+    c = R / (1.0 + side)
+    S, P = [], []
+    for k in range(lobes):
+        first, last = mids[k * per], mids[k * per + per - 2]
+        for f in np.linspace(0.0, 1.0, 8 * (per - 2) + 1):
+            a, b = 2 * math.pi * k / lobes, LOBE_TURN * (2.0 * f - 1.0)
+            S.append(first + (last - first) * f)
+            P.append([c * (math.cos(a) + side * math.cos(a + b)), c * (math.sin(a) + side * math.sin(a + b))])
+        S.append(mids[k * per + per - 1])                     # the dent
+        a = 2 * math.pi * S[-1] - a0
+        P.append([dent * math.cos(a), dent * math.sin(a)])
+    return _Curve(S, P, True, linear=True)
+
+
+def _star_outline(points, R, seq, w, h):
+    """The outer edge of a star: points of the stitches `seq` (worked back along a chain, from its tip) round a disc of
+    radius R. The tall stitches at the foot of a point fill its room on the disc, and its end is round: a chain turned
+    back on itself. (Drawn as a triangle on one side of the chain it was the spine of a starfish.)"""
+    tip = 0.42 * h
+    dent = (R + 0.3 * h) * np.array([math.cos(math.pi / points), math.sin(math.pi / points)])
+    end = R + len(seq) * w + 0.3 * h - tip                    # (the middle of its round end)
+    q = np.linspace(0.0, 1.0, 24)
+    side = np.stack([dent[0] + (end - dent[0]) * q, tip + (dent[1] - tip) * (1.0 - q) ** 0.85], -1)
+    a = np.linspace(np.pi / 2, -np.pi / 2, 13)[1:-1]
+    one = np.vstack([side * [1, -1], np.stack([end + tip * np.cos(a), -tip * np.sin(a)], -1), side[::-1]])
+    along = _poly_s(one, False)
+    S, P = [], []
+    for k in range(points):
+        c, s = math.cos(2 * math.pi * (k + 0.5) / points), math.sin(2 * math.pi * (k + 0.5) / points)
+        S.append((k + along[:-1]) / points)
+        P.append(one[:-1] @ np.array([[c, s], [-s, c]]))
+    return _Curve(np.concatenate(S), np.vstack(P), True, linear=True)
+
+
 def _rotate(curves, ang):
     c, s = math.cos(ang), math.sin(ang)
     Rm = np.array([[c, -s], [s, c]])
@@ -1162,12 +1264,13 @@ def _rotate(curves, ang):
             cv.vals = cv.vals @ Rm.T
 
 
-def _ring_rounds(curves, rows, base_s, h, notch=False):
+def _ring_rounds(curves, rows, base_s, h, notch=False, petal=None):
     """Rounds worked around a piece made into a ring (heart, lobed): every stitch stands one stitch height out from
     the stitches it is worked into (along the outward normal), sc in a chain space between the stitches around it;
-    a skipped stitch keeps its dent, the heart's notch stays (the posts are not worked)."""
+    a skipped stitch keeps its dent, the heart's notch stays (the posts are not worked).
+    petal: how far out the petals reach, whose first round goes round each of them (they grow, and stay round)."""
     sb = np.asarray(base_s, float)
-    for r in rows:
+    for i_row, r in enumerate(rows):
         prev = curves[-1]
         bx, by = prev(sb)
         bp = np.stack([bx, by], -1)
@@ -1198,7 +1301,11 @@ def _ring_rounds(curves, rows, base_s, h, notch=False):
         if notch:
             x0, y0 = prev(np.array([0.0]))
             XS.append(0.0); XP.append(out(np.array([x0[0], y0[0]]), 0.6 * h))
-        curves.append(_Curve(S + XS, P + XP, True))
+        if petal and i_row == 0:
+            grid = np.linspace(0, 1, 401)[:-1]
+            curves.append(_Curve(grid, np.stack(prev(grid), -1) * (1.0 + h / petal), True, linear=True))
+        else:
+            curves.append(_Curve(S + XS, P + XP, True))
         sb = np.array(S)
     return curves
 
@@ -1285,6 +1392,11 @@ class MotifDef:
                 wb[i] = float(np.abs(o3[1][near]).max()) if near.any() else 0.0
             wb[1:-1] = (wb[:-2] + 2 * wb[1:-1] + wb[2:]) / 4
             self._fold_x, self._fold_w = xb, np.maximum(wb, 0.4 * self.h)
+
+    def tall_rounds(self):
+        """The rows (from 0) with stitches of two rounds' height and more: they stand on posts."""
+        return [i for i, r in enumerate(self.rows)
+                if any(o.startswith("pt:") or op_height(o) >= HT["dc"] for o in r["ops"])]
 
     # ---- profile-like helpers
     def _curve_pts(self, b, s):
@@ -1441,6 +1553,11 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
             for every in (1, 2, 3):
                 cands.append({"kind": kind, "width": W, "stitch": st, "ends": ends, "every": every})
         cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
+    elif kind == "peak":
+        cands.append({"kind": kind, "width": sum(op_cp(o)[1] for o in rows_ops[0]), "rows": n_rows})
+    elif kind == "square":
+        cands += [{"kind": kind, "rounds": n_rows - (1 if e else 0), **({"edging": e} if e else {})} for e in eds]
+        cands.append({"kind": kind, "width": len(rows_ops[0]), "stitch": rows_ops[0][0], "rows": n_rows})
     elif kind == "leaf":
         for tall in ("hdc", "dc", "tr", "sc"):
             for tip in ("picot", "none"):

@@ -28,6 +28,7 @@ preset decides the body plan; the species only changes ears, face, colours and t
 | **Small cute animal, bird or bug with the face on one round body** (the approved "bean": cats, dogs, chick, duck, penguin, bee, ladybug, dino) | ONE body piece carries the face (no neck, no snowman); tiny identical limbs; one prop held at the belly (§1a) | `catsdogs/c1_ginger_yarn`, `showcase10/07_bee_buzz`, `showcase10/09_penguin_beanie` |
 | Sitting chibi animal with a big separate head (bear, bunny, puppy) | head + open body; head sunk with `sink_dir: "axis"`; body ends narrower than the head | bears `seo100/classic_teddy_bear`, `diverse8/g_panda_bamboo`; dogs `pets10/06_snowball_samoyed_puppy`, `seo100/corgi_puppy`; cats `seo100/tabby_cat`; bunnies `seo100/chubby_bunny` |
 | Lying "loaf" animal (cat loaf, dachshund, fawn, seal) | closed body lying along Z (`axis [0,0,1]`), flatten 0.35-0.5, head pressed on the front-top | `seo100/cat_loaf`, `pets10/05_mocha_dachshund_loaf`, `seo100/baby_deer`, `simple10/07_seal_pup` |
+| Comforter (lovey): a head on a small blanket | root = a flat `square` (or `circle`) motif with `drape: true`; head and arms sewn on its middle (§4) | — |
 | One soft mass: capybara, mochi, ghost, hamster | ONE piece; the face on the upper front | `seo100/capybara_orange`, `seo100/little_ghost`, `seo100/chubby_bunny` |
 | Round creature: bat, spider, monster, pufferfish | one 60-st ball, face on the equator | `seo100/halloween_bat`, `seo100/fluffy_monster`, `seo100/pufferfish` |
 | Object or food with a face (bun, egg, heart, star, moon, pickle, fruit) | one closed piece shaped by its counts + one iconic prop or detail | `simple10/*`, `seo100/puffy_heart`, `seo100/sleepy_moon`, `seo100/fried_egg` |
@@ -134,6 +135,10 @@ collection.
 - **Mochi bunny:** `mr 6 -> 66` flat base, blo round, 7 even, `dec 6 every 2 to 48`, close; ball feet.
 - **Rubber duck in one piece:** start at the head top (mr, `axis [0,-1,-0.12]`), 6-st decrease neck, body
   increases, `blo` + `dec 6 to 6` flat base.
+- **Comforter blanket:** `square` with 22-26 `rounds`, the last 2-3 in a second colour or a `shell` edging, root entry
+  `drape: true`, `drop_mm` 30-40 (more = steeper folds). Head 42-54 st at `{"middle": true}`, open, `sink_dir: "axis"`;
+  arms unstuffed or light, sewn close to the head and lying on the blanket; feet or knots at the corners
+  (`{"corner": "front_left", "in_mm": 6}`). For a baby: embroidered eyes, no safety eyes, beads or buttons.
 - A standing crocheted toy should be at most ~2:1 tall:wide. A 3:1 reference was built 2:1 so it stands (say so).
 - **Gauge:** DK gives ~12 cm toys. Concepts at 16-20 cm need a thicker yarn (worsted/aran gauge in `yarn`).
 
@@ -306,8 +311,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   pompom at `round: start`. Back-tilted placements bury the cuff.
 - **Hat on a frog with eye bumps:** a worn cap centred behind the bumps (round end-2, az 180, dir [0,-1,0.12]).
   Strawberry hat: `mr 6, inc 6 to 24, inc 6 to 48 every 2, even 2`, calyx = 6-point star applique on top.
-- **Cowboy hat:** crown from `ch 7` to 40, 2 band rounds, `flo 40`, +12/round to 72, tilted back. A brim cannot
-  curl yet, so add a sheriff star.
+- **Cowboy hat:** crown from `ch 7` to 40, 2 band rounds, `flo 40`, +12/round to 72, tilted back. Named a cowboy or
+  sheriff hat, it is shaped like one: the brim up at the sides, a crease in the crown (part key `"brim": "western"`).
 - **Pumpkin costume hat:** `mr .. 72 every 2, even 1, 66` (tucks the rim), worn, pad 3, leaf as a padded applique
   on its front.
 - **Halo:** two mirrored chain cords (curl ~232, ~64 mm) from the front of the crown. A ring reads as a jar lid.
@@ -463,7 +468,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - No gravity sag of stuffed parts; `drape` only on unstuffed open pieces. Curled-up poses (a head on a tail) can't
   be posed.
 - No joining two pieces into one (a puffy heart shows a crease). One `bend` per piece (no S-neck).
-- No brim that curls up. `bend` on a worn piece bends the brim end, not the tip.
+- A brim curls up only as a cowboy hat's (`"brim": "western"`). `bend` on a worn piece bends the brim end, not the
+  tip.
 - An unstuffed closed piece still renders ~3 cm thick. A root `bend` does not visibly curve a capsule.
 - **`opening` / ring-zone pattern bugs:**
   - `opening` allows no shaping after the window. Older engines print a false ERRORS line, so check the pattern.

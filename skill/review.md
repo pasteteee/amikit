@@ -44,6 +44,10 @@ Open `compare.png` (concept row on top, then the base and the variants, all four
    - it stands on its body.
 
    Several of these produce **no flag**. Only looking finds them.
+
+   What is **not** a mistake: the pictures show the toy settled (`soft.py`), as real stuffing sits. A head leaning up
+   to about 4 degrees, a left arm that hangs unlike the right one, a base pressed flat and slightly uneven outlines are
+   there on purpose. Do not turn or shift pieces in the spec to straighten them: the spec and the pattern are exact.
 8. **Dignity at thumbnail size.**
    - Nostrils that read as a second pair of eyes.
    - A door under a smile that reads as a mouth.
@@ -107,6 +111,7 @@ part bright red for one build to see where it really is.
 | A same-colour part is invisible | no contrast and no shadow | contrast trim, or recolour to check where it is |
 | Animal reads as another animal | wrong identity cue | fix the cue (recipes §5, §7) before polishing |
 | Every toy has the same face | copy-pasted face | sleepy arcs, a wink, a cat "w", an open smile, a safety nose |
+| Toy looks like a robot | tube limbs held straight out, parts of one size, hard discs for cheeks | short limbs that taper, arms resting on the tummy or hanging free (free ones bend by themselves), rubbed `blush`, a pear body |
 
 ## 4. How much to trust each number
 

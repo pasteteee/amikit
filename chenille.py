@@ -47,7 +47,8 @@ vec3 pileTexture(vec3 p){
   vec3 bent = p + vec3(.15,-.13,.08)*clump;
   float tuft = (pileNoise(bent*4.7)-.5)*(1.-smoothstep(.18,.55,px));
   float fine = (pileNoise(bent*vec3(12.,6.5,13.))-.5)*(1.-smoothstep(.06,.23,px));
-  return vec3(.165*clump+.10*tuft+.044*fine, 1.+.37*clump+.58*tuft+.68*fine, .5+tuft);
+  // velvet, not speckles: the nap is told by its light, the yarn's own colour hardly varies
+  return vec3(.12*clump+.055*tuft+.022*fine, 1.+.22*clump+.20*tuft+.16*fine, .5+tuft);
 }
 vec3 pileNormal(vec3 P, vec3 N, float h) {
   vec3 x=dFdx(P), y=dFdy(P), a=cross(y,N), b=cross(N,x);

@@ -129,7 +129,7 @@ def _do_build(spec):
     t0 = time.time()
     toy = _make_toy(spec)
     try:
-        parts = toy.build(ku=4, kv=3)
+        parts = toy.settled(ku=4, kv=3)
     except Exception as ex:  # noqa: BLE001
         raise ApiError(400, f"the toy does not build: {type(ex).__name__}: {ex}") from ex
     t1 = time.time()
@@ -144,7 +144,7 @@ def _do_build(spec):
     for p in parts:
         k = seen[p["name"]] = seen.get(p["name"], 0) + 1
         uniq.append(p if k == 1 else {**p, "name": f"{p['name']}#{k}"})
-    to_glb(uniq, str(CACHE / f"{key}.glb"), ao=r.AO[:r.n_obj])
+    to_glb(uniq, str(CACHE / f"{key}.glb"), ao=r.AO)
     t3 = time.time()
     pattern_url = _pattern(toy, key)
     t4 = time.time()
@@ -162,11 +162,11 @@ def _do_build(spec):
 
 def _do_render(spec):
     from .render import sheet
-    key = _spec_hash(spec, "render1")
+    key = _spec_hash(spec, "render2")
     png = CACHE / f"{key}_views.png"
     t0 = time.time()
     toy = _make_toy(spec)
-    parts = toy.build(ku=6, kv=5)
+    parts = toy.settled(ku=6, kv=5)
     t1 = time.time()
     r = _get_renderer()
     _set_scene(r, parts, ao_dirs=128)
