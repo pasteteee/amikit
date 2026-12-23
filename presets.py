@@ -1003,9 +1003,11 @@ BEANIE_OUTLINE = 2.3    # its outline is a superellipse of this power (2: an ell
 BEANIE_GRIP = 1.06      # its cuff stretches round the head by this much
 BEANIE_CUFF = 0.42      # ... and is at most this share of the hat's height
 BEANIE_FACELESS = 0.58  # on a head without a face its edge goes round this share of the head's height
-BEANIE_EAR = 0.3        # an ear comes out through its crown if that hides no more than this share of it ...
-BEANIE_ON_TOP = {"ear", "ears", "horn", "horns", "antler", "antlers", "antenna", "antennae", "bow", "flower"}   # ... or is
-#                         sewn on the hat, as these all are
+BEANIE_EAR = 0.15       # an ear comes out through a hat's crown if that hides no more than this share of it (of a round
+BEANIE_EAR_ROUND = 0.3  # one that stands on its rim: this) ...
+BEANIE_EAR_OUT = 0.6    # ... or if so much of it (of the head's radii) is still to be seen; others are sewn on the hat
+BEANIE_ON_TOP = {"ear", "ears", "horn", "horns", "antler", "antlers", "antenna", "antennae", "bow", "flower",
+                 "bump", "bumps"}          # (a frog's eyes: half under a hat they peeped out through slits)
 BEANIE_DEPTH_MM = (12.0, 90.0)   # a beanie's `depth` key is kept within this (mm)
 BEANIE_DOME_FROM = 0.6  # a beanie's crown increases every round up to this share of its girth, then every other
 BEANIE_POMPOM_REL = 0.6   # a beanie's pompom: this share of the hat's width (pompom: true) ...
@@ -1014,6 +1016,7 @@ SIZE_KEY_RANGE = (0.75, 1.35)   # a toy-sized preset's `size` key (what a resize
 BEANIE_EYE_GAP = 1.0    # a beanie's cuff ends this many round heights above the eyes' tops
 BEANIE_DIR = (0.0, -1.0, 0.08)   # a worn piece's default axis (start -> opening)
 BEANIE_BROW_GAP = 0.7   # ... and above the brows' highest stitch
+FACE_BELOW_EYES = ("mouth", "smile", "nose", "beak", "blush", "cheek", "tooth", "teeth", "tongue", "whisker")
 
 
 def _size_key(p):
@@ -1096,13 +1099,16 @@ BEANIE_HOVER_MM = 0.5   # a fitted hat's crown may stay this far over the skull'
 BEANIE_TILT_MIN = 2.0   # a hat's axis leans only when its front and nape edges ask for at least this many degrees
 
 
-def _beanie_line(spec, on, z_at, h):
-    """How far below the head's top (mm) a hat's edge may come at the forehead: a round above the eyes, clear of the
-    brows. `z_at(round)`: how far below the top a round of the head is. None: no face on this head."""
-    line = None
+def _beanie_line(spec, on, z_at, h, gap=BEANIE_EYE_GAP):
+    """How far below the head's top (mm) a hat's edge may come at the forehead: `gap` rounds above the eyes, clear of the
+    brows. A head whose eyes are elsewhere (a frog's, on its bumps): above its mouth and cheeks. `z_at(round)`: how far
+    below the top a round of the head is. None: no face on this head."""
+    eyes, others = [], []
     for f in spec.get("face", []):
         name = f"{f.get('id', '')} {f.get('type', '')}".lower()
-        if f.get("on") != on or not any(k in name for k in ("eye", "brow", "lash", "lid")):
+        ours = next((q for q, keys in ((eyes, ("eye", "brow", "lash", "lid")), (others, FACE_BELOW_EYES))
+                     if any(k in name for k in keys)), None)
+        if f.get("on") != on or ours is None:
             continue
         rnd = (f.get("at") or {}).get("round")
         if f.get("points"):
@@ -1112,50 +1118,46 @@ def _beanie_line(spec, on, z_at, h):
             top = z_at(float(rnd)) - 0.5 * max([float(q) for q in size if isinstance(q, (int, float))] or [8.0])
         else:
             continue
-        top -= h * (BEANIE_BROW_GAP if "brow" in name else BEANIE_EYE_GAP)
-        line = top if line is None else min(line, top)
-    return line
+        ours.append(top - h * (BEANIE_BROW_GAP if "brow" in name else gap))
+    return min(eyes or others, default=None)
 
 
 def _beanie_dome(spec, entry, M, cuff, fold=True, size=1.0):
     """A beanie for the head it is worn on, as it is built: a round, full dome that stands a little over the head on
     its stuffing, its (folded) cuff snug round the head above the eyes. -> (rounds, cuff, loft mm: the entry's `loft`).
     None: nothing to fit it to (it is not on a head's crown). `M`: at most so many stitches; `size`: a resize op."""
-    if entry is None or (entry.get("at") or {}).get("round", 1) not in (1, 1.0, "start"):
-        return None
-    on = entry.get("on", "head")
+    on = (entry or {}).get("on", "head")
     head = next((q for q in spec.get("parts", []) if q.get("id") == on), None)
-    if head is None or "rounds" not in head:
+    if entry is None or head is None or "rounds" not in head:
         return None
+    crown = _crown_of(spec, {"part": head, "on": on})
+    if (crown is None or len(crown["r"]) < 4 or crown["z"][-1] <= 0
+            or (entry.get("at") or {}).get("round", 1) not in (1, 1.0, "start", crown["at"])):
+        return None
+    if crown["at"] == "end" or not entry.get("at"):
+        entry["at"] = {"round": crown["at"]}
     y = spec.get("yarn", {})
     h, w = float(y.get("round_mm", 3.6)), float(y.get("stitch_mm", 4.0))
-    shape = _built_outline(json.dumps([{k: v for k, v in head.items() if k in ("rounds", "end", "stuff")}, y],
-                                      sort_keys=True))
-    if shape is None:
-        return None
-    t, r, z = shape
-    k = int(np.argmax(r))
-    if k < 3 or z[k] <= 0:
-        return None
+    r, z = crown["r"], crown["z"]
     d = np.asarray(entry.get("dir", BEANIE_DIR), float)
     lean = float(np.arctan2(np.hypot(d[0], d[2]), max(-d[1], 1e-6)))
     front = float(np.sign(d[2]) or 1.0) if abs(d[2]) >= abs(d[0]) else 0.0
 
-    line = _beanie_line(spec, on, lambda rnd: float(np.interp(rnd - 0.5, t, z)), h)
+    line = _beanie_line(spec, on, crown["depth"], h)
     # (eyes at the very top of the head leave no room for a hat: a little one, down to them)
-    line = max(min(BEANIE_FACELESS * z[-1] if line is None else line, z[k] + 0.5 * h), BEANIE_LINE_MIN * h)
+    line = max(min(BEANIE_FACELESS * crown["tall"] if line is None else line, z[-1] + 0.5 * h), BEANIE_LINE_MIN * h)
 
     def at(depth):
-        return float(np.interp(min(max(depth, 0.0), z[k]), z[:k + 1], r[:k + 1]))
+        return float(np.interp(depth, z, r))
     # its edge, along its own axis: that leans back, so its front edge is higher than its middle
-    mid = min((line + front * at(line) * np.sin(lean)) / np.cos(lean), z[k] + 0.5 * h)
+    mid = min((line + front * at(line) * np.sin(lean)) / np.cos(lean), z[-1] + 0.5 * h)
     grip = 2 * np.pi * (at(mid) + 0.5 * BEANIE_CLEAR_MM) / (w * BEANIE_GRIP)
     fit = max(24, 6 * int(round(grip / 6.0)))
     M = min(int(M), fit)
     if M < fit:
         # (a smaller hat than the head asks for sits on its crown, where the head is as wide as that)
         r_in = M * w * BEANIE_GRIP / (2 * np.pi) - 0.5 * BEANIE_CLEAR_MM
-        mid = max(float(np.interp(r_in, r[:k + 1], z[:k + 1])), 1.5 * h)
+        mid = max(float(np.interp(r_in, r, z)), 1.5 * h)
     M = max(24, 6 * int(round(M * size / 6.0)))
     R = M * w * BEANIE_GRIP / (2 * np.pi)
     loft = float(np.clip(BEANIE_TALL * R - mid, BEANIE_LOFT[0] * R, max(BEANIE_LOFT[1] * R, BEANIE_LOW * R - mid)))
@@ -1163,7 +1165,7 @@ def _beanie_dome(spec, entry, M, cuff, fold=True, size=1.0):
     while cuff > 1 and 2 * h * cuff > BEANIE_CUFF * (mid + loft):
         cuff -= 1
     steps, tall = _beanie_rounds_for(R, mid + loft, M, cuff, bool(fold), h, w, json.dumps(y, sort_keys=True))
-    return steps, cuff, round(max(tall - mid, BEANIE_CLEAR_MM), 1)
+    return steps, cuff, round(float(max(tall - mid, BEANIE_CLEAR_MM)), 1)
 
 
 @functools.lru_cache(maxsize=256)
@@ -1224,69 +1226,102 @@ def _beanie_rounds_for(R, tall, M, cuff, fold, h, w, yarn_key):
     return best[1], best[2]
 
 
-def _ears_on_beanie(spec, hat):
-    """What stands on the head under a beanie (`hat`: its part id). Long ears come out through its crown; of short ones
-    only two nubs did, so they are sewn on the hat instead, right where they would come out - as makers do it."""
+def _standing(spec, on, crown):
+    """What stands on the head `on` under a hat - ears, horns, a bow (not what hangs from the side of it): (entry, how far
+    from the axis and how far below the top it is sewn on, the way it goes from there (outward, down), how long it is, how
+    wide its seam is, how high its tip stands over the head's top), in mm."""
     import re
-    asm = spec.get("assembly", [])
     parts = {q.get("id"): q for q in spec.get("parts", [])}
-    entry = next((e for e in asm if e.get("part") == hat), None)
-    head = parts.get((entry or {}).get("on"))
-    if head is None or "loft" not in entry:
-        return
     y = spec.get("yarn", {})
-    h = float(y.get("round_mm", 3.6))
-
-    def outline(d):
-        return _built_outline(json.dumps([{q: v for q, v in d.items() if q in ("rounds", "end", "stuff", "_worn")}, y],
-                                         sort_keys=True)) if "rounds" in d else None
-    skull = outline(head)
-    dome = outline({"rounds": parts[hat]["rounds"], "end": "open", "stuff": "none", "_worn": True})
-    if skull is None or dome is None:
-        return
-    t, r, z = skull
-    th, rh, zh = dome
-    crown = len(expand_rounds(parts[hat]["rounds"])) - 2 * int(parts[hat].get("fold", 0) or 0)
-    zh = zh - float(entry["loft"])
-    moved = False
-    for e in asm:
+    for e in spec.get("assembly", []):
         at, part = e.get("at") or {}, parts.get(e.get("part"), {})
-        if (e.get("on") != head["id"] or e is entry or e.get("hang") or part.get("hang")
+        if (e.get("on") != on or e.get("hang") or part.get("hang") or (part.get("bend") or {}).get("drape")
                 or not BEANIE_ON_TOP & set(re.split(r"[^a-z]+", str(e.get("part")).lower()))
                 or not isinstance(at.get("round"), (int, float))):
             continue
-        r0, z0 = float(np.interp(at["round"] - 0.5, t, r)), float(np.interp(at["round"] - 0.5, t, z))
+        r0, z0 = crown["wide"](at["round"]), crown["depth"](at["round"])
         az = np.radians(float(at.get("az", 0.0)))
         d = np.asarray(e.get("dir", [np.sin(az), 1.0, np.cos(az)]), float)
-        if e.get("applique") or e.get("across"):
-            d = np.array([np.sin(az) * r0, float(z[int(np.argmax(r))]) - z0, np.cos(az) * r0])   # (straight out)
+        flat = bool(e.get("applique") or e.get("across"))
+        if flat:
+            d = np.array([np.sin(az) * r0, float(crown["z"][-1]) - z0, np.cos(az) * r0])   # (straight out)
         u = np.array([d[0] * np.sin(az) + d[2] * np.cos(az), -d[1]])
         if np.linalg.norm(u) < 1e-6 or u[1] > 0.2 * np.linalg.norm(u):
             continue                                 # (it hangs from the side of the head)
         u = u / np.linalg.norm(u)
+        own = None if flat or "rounds" not in part else _built_outline(json.dumps(
+            [{q: v for q, v in part.items() if q in ("rounds", "end", "stuff")}, y], sort_keys=True))
+        long, seam, tip = 0.0, 0.0, -z0
+        if own is not None and part.get("dish"):     # (a flat round ear stands on its rim)
+            r = 0.92 * (own[0][-1] - 1.0) * float(y.get("round_mm", 3.6))
+            long, seam, tip = 2 * r, 0.6 * r, r * (1.0 - u[1]) - z0
+        elif own is not None:
+            long, seam = float(own[2][-1]), float(own[1][-1])
+            tip = -long * u[1] - z0
+        yield e, r0, z0, u, long, seam, float(tip)
+
+
+def _ears_on_hat(spec, hat):
+    """What stands on the head under a hat (`hat`: its part id). Long ears come out through its crown; of short ones
+    only two nubs did, so they are sewn on the hat instead, right where they would come out - as makers do it."""
+    import re
+    from .piece import brim_round
+    asm = spec.get("assembly", [])
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    entry = next((e for e in asm if e.get("part") == hat), None)
+    head = parts.get((entry or {}).get("on"))
+    if head is None or "rounds" not in head or "rounds" not in parts[hat]:
+        return
+    y = spec.get("yarn", {})
+    crown = _crown_of(spec, {"part": head, "on": head["id"]})
+    fold = int(parts[hat].get("fold", 0) or 0)
+    dome = crown and _hat_on(crown, parts[hat]["rounds"], y, entry, fold)
+    if not dome:
+        return
+    th, rh, zh = dome
+    rounds = expand_rounds(parts[hat]["rounds"])
+    brim = brim_round([q.n for q in rounds], [q.loop for q in rounds])
+    top = len(rounds) - 2 * fold if brim is None else brim
+    under, through = [], set()
+    for e, r0, z0, u, long, seam, _ in _standing(spec, head["id"], crown):
         # where a line from its seam along it comes out through the crown
         side = (rh - r0) * u[1] - (zh - z0) * u[0]
-        out = [i for i in range(len(th) - 1) if side[i] * side[i + 1] <= 0 and th[i] < crown
+        out = [i for i in range(len(th) - 1) if side[i] * side[i + 1] <= 0 and th[i] < top
                and (rh[i] - r0) * u[0] + (zh[i] - z0) * u[1] > 0]
-        if not out:
+        pair = re.sub(r"_?(l|r|left|right|\d+)$", "", str(e["part"]).lower())
+        if e is entry or not out:
+            through.add(pair)
             continue
         i = out[-1]
         k = float(side[i] / (side[i] - side[i + 1])) if side[i] != side[i + 1] else 0.0
         hidden = float(np.hypot(rh[i] + k * (rh[i + 1] - rh[i]) - r0, zh[i] + k * (zh[i + 1] - zh[i]) - z0))
-        own = outline(part)
-        tall = 0.0 if e.get("applique") or e.get("across") or own is None else float(own[2][-1])
-        if hidden <= BEANIE_EAR * tall:
-            continue
-        e["on"] = hat
+        share = BEANIE_EAR_ROUND if parts.get(e["part"], {}).get("dish") else BEANIE_EAR
+        if hidden <= share * long or long - hidden >= BEANIE_EAR_OUT * crown["r"][-1]:
+            through.add(pair)
         # (all of its seam on the crown: half of an ear's rim over the cuff's edge was cut off by it)
-        rim = 0.0 if own is None or e.get("applique") or e.get("across") else float(own[1][-1]) / h
-        e["at"] = dict(at, round=round(float(np.clip(th[i] + k * (th[i + 1] - th[i]) + 0.5, 1.5,
-                                                     max(crown + 0.5 - rim, 0.5 * crown))), 1))
-        moved = True
+        low = top + 0.5 - seam / float(y.get("round_mm", 3.6))
+        under.append((e, pair, float(np.clip(th[i] + k * (th[i + 1] - th[i]) + 0.5, 1.5, max(low, 0.5 * top)))))
+    moved = [q for q in under if q[1] not in through]        # (both ears of a pair, or neither)
+    for e, _, at in moved:
+        e["on"] = hat
+        e["at"] = dict(e["at"], round=round(at, 1))
     if moved:
         # (it is put on before they are sewn on)
         asm.remove(entry)
-        asm.insert(next(i for i, e in enumerate(asm) if e.get("part") == head["id"]) + 1, entry)
+        asm.insert(next((i for i, e in enumerate(asm) if e.get("part") == head["id"]), -1) + 1, entry)
+    if brim is None:
+        return
+    # ears that hang from the side of the head come out from under a brim, not through it: they are sewn on lower
+    stand = [e for e, *_ in _standing(spec, head["id"], crown)]
+    low = float(np.interp(brim, th, zh)) + BRIM_OVER_EAR
+    down = np.arange(0.0, len(expand_rounds(head["rounds"]))) * (1.0 if crown["at"] == "start" else -1.0) * 0.25
+    for e in asm:
+        at = e.get("at") or {}
+        if (e.get("on") == head["id"] and "ear" in re.split(r"[^a-z]+", str(e["part"]).lower())
+                and isinstance(at.get("round"), (int, float)) and not any(e is q for q in stand)):
+            n = next((at["round"] + q for q in down if crown["depth"](at["round"] + q) >= low), None)
+            if n is not None and n != at["round"]:
+                e["at"] = dict(at, round=round(float(n), 1))
 
 
 def beanie_worn(spec, entry, front, back=None):
@@ -2200,7 +2235,8 @@ def expand_rounds(steps):
 # ---------------------------------------------------------------------------------------------------------------
 # Variability Presets Pack: hats, wings, glasses, headphones, backpack, head_top, keychain, held_prop
 
-HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet", "cap", "deerstalker", "helmet")
+HAT_KINDS = ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet", "cap", "deerstalker", "helmet", "straw",
+             "cowboy")
 CAP_KINDS = ("cap", "deerstalker", "helmet")
 WING_KINDS = ("bat", "angel", "bee", "fairy")
 GLASSES_KINDS = ("round", "sunglasses")
@@ -2226,6 +2262,7 @@ _PRESET_PALETTE = {
     "mint": "#9fd8c4",
     "yellow": "#f2cb46",
     "tan": "#d2a878",
+    "straw": "#e2c07c",
     "brown": "#6c4529",
     "sky": "#8fc7e8",
     "blue": "#4b83c3",
@@ -2300,23 +2337,6 @@ def _arm_round(spec, body_id, N_body):
     return round(float(np.clip(0.55 * N_body, 3.0, N_body - 2.0)), 1)
 
 
-def _conical_hat_rounds(M, spire_rounds=None):
-    """Pointed conical hat rounds from mr 6 up to M stitches (smooth +3/+6 taper, never a flat pancake)."""
-    M = _mult(M, 6, 24)
-    steps = ["mr 6"]
-    n = 6
-    while n + 3 <= M:
-        n += 3
-        steps.append(str(n))
-        if n < M and n in (9, 15, 21, 27, 33, 39):
-            steps.append(str(n))
-    if n < M:
-        steps.append(str(M))
-    if spire_rounds and len(steps) < int(spire_rounds):
-        steps.append(f"even {int(spire_rounds) - len(steps)}")
-    return steps
-
-
 def bonnet(p, entry, spec, info, col, sz):
     """A baby / mother-goose bonnet: a cap worked from the back of the head forward, open round the face, a ruffle of
     shells standing round the opening and a ribbon bow under the chin."""
@@ -2364,65 +2384,230 @@ def bonnet(p, entry, spec, info, col, sz):
     return steps, zones, extra, [], "wear"
 
 
-CAP_EYE_GAP = 2.0       # a peaked cap's edge stays this many rounds above the eyes: its peak hangs a little lower
 CAP_PUFF = 6            # a cap's crown is this many stitches wider than its edge: a soft, full hat, not a painted scalp
 CAP_LOFT = 0.30         # ... and stands this share of the head's radius over the top of it
+CAP_BACK = 0.3          # ... pushed back on the head by up to this (`dir`) where the eyes are high up
 CAP_REST = 0.65         # the share of a worn hat's rounds that comes to rest on the head (toy.py, _place_worn)
+CAP_TRIES = 12          # of the crowns whose edge looks right by their counts so many are solved, the best is taken
+HAT_LINE_MIN = 2.0      # a hat's edge comes down over the top of the head by at least this many rounds
+# how far above the eyes the edge of a hat goes (rounds: a brim hangs lower than the edge it grows from), and how far
+# below the seams of ears that hang from the side of the head (above them when negative; None: they hang from under its brim)
+HAT_LINE = {"witch": (3.4, None), "bucket": (4.9, None), "straw": (3.4, None), "cowboy": (3.4, None), "santa": (1.5, 0.6),
+            "mushroom": (2.3, 0.4), "grad": (4.4, -0.6), "helmet": (2.4, None), "cap": (3.2, 0.9), "deerstalker": (3.2, 0.9)}
+BRIM_FALL = 0.75        # a round of a sloping brim hangs this share of its height lower than the one before it
+BRIM_OVER_EAR = 4.0     # the seams of such ears are this far (mm) below the brim
+HAT_LEAN = {"grad": -0.2}                # its axis leans to the front by this (`dir`): the board is tipped to the viewer; others
+                                         # are pushed back a little
+HAT_EARS_APART = ("bonnet", "grad")      # the ears stay on the head: behind a bonnet's ruffle, under a graduation cap's board
+BOARD_OVER_EARS = 0.6   # that board is held up over ears that stand up to this many of the head's radii over its top
+GRAD_WIDE = 0.62        # the cap under it goes round the head where that is at least so wide (of the head's radius) ...
+GRAD_BAND = 0.42        # ... and shows at least so many radii of its side below the board
+MUSHROOM_TALL = 0.36    # a toadstool's cap stands this many of the head's radii over the top of it
+CONE_TIP = {"witch": 1.0, "santa": 1.1}      # a pointed hat stands this many of the head's radii over the top of it ...
+CONE_FLARE = {"witch": 1.25, "santa": 1.1}   # ... and widens faster and faster down to it (1: a straight cone)
 
 
-def _cap_line(spec, entry, info, gap, ear=0.9):
-    """How far below the head's top (mm) the edge of a cap goes at the forehead: `gap` rounds above the eyes, over the
-    brows, and `ear` rounds below the seams of ears that hang from the side of the head (they come out from under it)."""
-    h, w = info["rh"], info["sw"]
-    z = np.asarray(body_profile(info["part"]["rounds"], h, w), float)
+def _crown_of(spec, info):
+    """The top of the piece a hat goes on, as it is built: {"at": the end of its rounds that is up there, "r", "z": its
+    outline from there down to where it is widest (mm), "tall": its height, "depth", "wide": how far below the top a round
+    of it lies and how wide it is there}. A head is worked from the top down, a toy in one piece from its base up. None: it
+    cannot be built."""
+    piece = {k: v for k, v in info["part"].items() if k in ("rounds", "end", "stuff")}
+    built = _built_outline(json.dumps([piece, spec.get("yarn", {})], sort_keys=True))
+    if built is None:
+        return None
+    t, r, z = built
+    e = next((q for q in spec.get("assembly", []) if q.get("part") == info["on"]), {})
+    up = e.get("attach") == "start" if "on" in e else float((e.get("axis") or [0, 1, 0])[1]) >= 0
+    if up:
+        t, r, z = t[::-1], r[::-1], z[-1] - z[::-1]
+    order, k = np.argsort(t), int(np.argmax(r))
 
-    def depth(r):
-        return float(np.interp(float(r) - 1.0, range(len(z)), z))
-    r_eye, _, mm = _eye_info(spec, info["on"], info["N"])
-    line = depth(r_eye) - 0.5 * mm - gap * h
-    for f in spec.get("face", []):
-        if f.get("on") == info["on"] and f.get("type") == "stitch" and "brow" in str(f.get("id", "")).lower():
-            line = min(line, depth(min(float(q[0]) for q in f.get("points") or [[r_eye, 0]])) - 0.8 * h)
-    for e in spec.get("assembly", []):
+    def along(q):
+        return lambda rnd: float(np.interp(float(rnd) - 0.5, t[order], q[order]))
+    return {"at": "end" if up else "start", "r": r[:k + 1], "z": z[:k + 1], "tall": float(z[-1]),
+            "depth": along(z), "wide": along(r)}
+
+
+def _hat_line(spec, info, crown, gap, ear=0.9):
+    """How far below the head's top (mm) the edge of a hat goes at the forehead: `gap` rounds above the eyes, over the
+    brows, and `ear` rounds below the seams of ears that hang from the side of the head (None: wherever those are)."""
+    h, on, depth = info["rh"], info["on"], crown["depth"]
+    line = _beanie_line(spec, on, depth, h, gap)
+    line = BEANIE_FACELESS * crown["z"][-1] if line is None else line
+    stand = [e for e, *_ in _standing(spec, on, crown)]
+    for e in spec.get("assembly", []) if ear is not None else []:
         at = e.get("at") or {}
-        if (e.get("on") == info["on"] and "ear" in str(e["part"]).lower() and isinstance(at.get("round"), (int, float))
-                and 0.6 * line < depth(at["round"]) + ear * h < line):
+        if (e.get("on") == on and "ear" in str(e["part"]).lower() and isinstance(at.get("round"), (int, float))
+                and not any(e is q for q in stand) and 0.6 * line < depth(at["round"]) + ear * h < line):
             line = depth(at["round"]) + ear * h
-    return max(line, 3.0 * h)
+    return float(np.clip(line, HAT_LINE_MIN * h, crown["z"][-1]))
 
 
-def _cap_crown(spec, entry, line, puff=CAP_PUFF, loft=CAP_LOFT):
+def _short_of_room(spec, info, crown, kind):
+    """How many rounds of its brim or peak a hat has no room for: eyes high up on the head leave it none between them and
+    the lowest line a hat goes to."""
+    line = _beanie_line(spec, info["on"], crown["depth"], info["rh"], HAT_LINE[kind][0])
+    return 0 if line is None else max(0, int(np.ceil((HAT_LINE_MIN - line / info["rh"]) / BRIM_FALL)))
+
+
+def _cap_back(spec, info, crown, kind):
+    """How far back on the head a cap is pushed (its `dir`): enough for its peak to go out over eyes that are high up."""
+    fall = _short_of_room(spec, info, crown, kind) * BRIM_FALL * info["rh"]
+    return round(min(fall / float(np.interp(HAT_LINE_MIN * info["rh"], crown["z"], crown["r"])), CAP_BACK), 2)
+
+
+def _hat_lean(entry):
+    """(the angle a worn hat's axis leans by, radians; the share of that to the front: its edge is higher there than
+    behind). `dir` of its entry goes from its start to its opening."""
+    d = np.asarray((entry or {}).get("dir") or [0.0, -1.0, 0.0], float)
+    d = d / np.linalg.norm(d)
+    return float(np.arccos(np.clip(-d[1], -1.0, 1.0))), float(d[2])
+
+
+def _hat_rest(crown, r, z, on=None, lean=0.0):
+    """How far along its axis the start of a worn hat comes to rest below the head's top (r, z: its outline; negative:
+    above it). It is pulled down until its crown (`on`: the points of it, else the upper CAP_REST) lies on the head."""
+    from .toy import WORN_LEAN_DEG
+    on = slice(0, max(2, int(round(CAP_REST * len(r))))) if on is None else on
+    dr, dz = np.gradient(crown["r"]), np.gradient(crown["z"])
+    ln = np.maximum(np.hypot(dr, dz), 1e-9)
+    # (its fabric and the air under it stand off the head all round: over the top as well as at the sides)
+    out, up = crown["r"] + BEANIE_CLEAR_MM * dz / ln, crown["z"] - BEANIE_CLEAR_MM * dr / ln
+    c, s = np.cos(lean), np.sin(lean)
+    # (the axis of a hat worn at a lean goes through the head's middle)
+    u = np.clip((np.degrees(lean) - WORN_LEAN_DEG[0]) / (WORN_LEAN_DEG[1] - WORN_LEAN_DEG[0]), 0.0, 1.0)
+    mid = u * u * (3.0 - 2.0 * u) * crown["z"][-1] * s
+    side, along = np.concatenate([r[on], -r[on]]), np.concatenate([z[on], z[on]])
+
+    def clear(q):
+        across, down = np.abs((q + along) * s + side * c - mid * c), (q + along) * c - side * s + mid * s
+        return bool(np.all((across > out[-1]) | (np.interp(across, out, up) >= down)))
+    lo, hi = -float(z[-1]) - 2.0 * crown["r"][-1], 2.0 * float(crown["z"][-1])
+    for _ in range(24):
+        q = 0.5 * (lo + hi)
+        lo, hi = (q, hi) if clear(q) else (lo, q)
+    return lo
+
+
+def _hat_on(crown, steps, yarn, entry=None, fold=0):
+    """A hat of these rounds as it lies on the head (toy.py, _place_worn): (t, radius, depth below the head's top) along
+    its rounds, where it leans the depth of their middles. `fold`: as in the part. None: it cannot be built."""
+    from .piece import padded_crown
+    padded, flat = (_built_outline(json.dumps([dict({"rounds": steps, "end": "open", "stuff": "none"}, **q), yarn],
+                                              sort_keys=True)) for q in ({"_worn": True}, {}))
+    if padded is None or flat is None:
+        return None
+    t, r, z = padded
+    lean, loft = _hat_lean(entry)[0], (entry or {}).get("loft")
+    on = t <= max(CAP_REST * (t[-1] - fold), 2.0)
+    top = _hat_rest(crown, r, z, on, lean)
+    rounds = expand_rounds(steps)
+    k = padded_crown([q.n for q in rounds], [q.loop for q in rounds], float(yarn.get("stitch_mm", 4.0)),
+                     float(yarn.get("round_mm", 3.6)), rounds[0].start)
+    if loft is not None:
+        top = min(top, -float(loft) / np.cos(lean))
+    elif k:
+        # (the stuffing under its crown lifts that, not its edge)
+        top = min(top, _hat_rest(crown, *flat[1:], on, lean) + float(np.interp(k, t, flat[2]) - np.interp(k, t, z)))
+    return t, r, (z + top) * np.cos(lean)
+
+
+def _edge_middle(crown, entry, line):
+    """How far below the head's top the middle of a hat's edge is when that is at `line` in front."""
+    return line + float(np.interp(line, crown["z"], crown["r"])) * _hat_lean(entry)[1]
+
+
+def _edge_stitches(crown, line, w, least=30):
+    """The stitches that go round the head `line` mm below its top."""
+    return _mult(int(np.ceil(2 * np.pi * (np.interp(line, crown["z"], crown["r"]) + BEANIE_CLEAR_MM) / w - 1e-6)), 6, least)
+
+
+def _brim(M, more):
+    """The rounds of a brim that grows from an edge of `M` stitches, so many stitches more than that each."""
+    return [("" if k else "flo ") + str(M + q) for k, q in enumerate(more)]
+
+
+def _hat_edge(crown, steps, yarn, entry, after=()):
+    """(how far below the head's top the edge of a hat of these rounds comes to lie, how far its start), `after` them the
+    rounds of its brim (the edge is where that begins) or of its cuff (its edge is the end of that)."""
+    t, _, z = _hat_on(crown, steps + list(after), yarn, entry)
+    brim = any(str(q).startswith("flo") for q in after)
+    return float(np.interp(len(expand_rounds(steps)), t, z) if brim else z[-1]), float(z[0])
+
+
+def _cap_crown(spec, entry, crown, line, puff=CAP_PUFF, loft=CAP_LOFT, brim=(), rim=False):
     """A cap's crown for the head it is worn on: its edge goes round the head `line` mm below the top, above it the
-    crown is `puff` stitches wider, and it is a full round dome (`loft`). -> (rounds, stitches of its edge)."""
-    from .piece import PieceDef
+    crown is `puff` stitches wider, and it is a full round dome (`loft`). `brim`: how many stitches more than its edge
+    the rounds after it have; `rim`: it turns in under a sharp rim (back loops, all its decreases at once) and one more
+    round goes on from there, whose end is the edge - a toadstool. -> (rounds without those, stitches of its edge)."""
     from .rounds import counts
-    worn = beanie_worn(spec, entry, line)
     yarn = spec.get("yarn", {})
     h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
-    r_h, z_h = worn["r"], worn["z"]
-    M = _mult(worn["max"], 6, 30)
+    M = _edge_stitches(crown, line, w)
     W = M + int(puff)
+    lean, after = _hat_lean(entry)[0], ["even 1"] if rim else _brim(M, brim)
 
-    def miss(r, z):
-        # it is pulled down until its crown rests on the head, each round where the head is as wide as it is less the
-        # fabric: how far that leaves its edge from `line`, and its top from `loft`
-        on = slice(0, max(2, int(round(CAP_REST * len(r)))))
-        rest = np.interp(np.maximum(r[on] - BEANIE_CLEAR_MM, 0.0), r_h, z_h) - z[on]
-        top = float(rest[r[on] - BEANIE_CLEAR_MM <= r_h[-1]].min())
-        return abs(top + z[-1] - line) + 0.5 * abs(-top - loft * r_h[-1])
+    def miss(edge, top, much=0.5):
+        # how far its edge comes to lie from `line`, and its top from `loft`
+        return abs(edge - line) + much * abs(-top - loft * crown["r"][-1])
 
     def quick(steps):
-        return miss(np.asarray(counts(steps), float) * w / (2 * np.pi), np.asarray(body_profile(steps, h, w), float))
-
-    def as_built(steps):
-        pd = PieceDef("cap", {"rounds": steps, "end": "open", "stuff": "none", "_worn": True}, yarn)
-        t = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
-        return miss(np.asarray(pd.r_t(t), float), np.abs(np.asarray(pd.z_t(t), float) - float(pd.z_t(0.0))))
+        # (by its counts alone it is not yet as high as the stuffing under it makes it)
+        r, z = np.asarray(counts(steps), float) * w / (2 * np.pi), np.asarray(body_profile(steps, h, w), float)
+        top = _hat_rest(crown, r, z, lean=lean)
+        return miss(top + z[-1], top, 0.1)
     tried = [["mr 6", f"inc 6 to {top}"] + ([f"inc 6 to {W} every 2"] if W > top else [])
-             + ([f"even {even}"] if even else []) + ([f"dec 6 to {M}"] if W > M else [])
+             + ([f"even {even}"] if even else [])
+             + ([] if W == M else [f"blo {M}" if rim else f"dec 6 to {M}"])
              for top in range(_mult(int(round(0.5 * W)), 6, 18), W + 1, 6) for even in range(6)]
-    steps = min(sorted(tried, key=quick)[:4], key=as_built)
+    steps = min(sorted(tried, key=quick)[:CAP_TRIES], key=lambda q: miss(*_hat_edge(crown, q, yarn, entry, after)))
     return steps, counts(steps)[-1]
+
+
+def _cone_crown(spec, entry, crown, line, tip, flare, brim=()):
+    """A pointed hat for the head it is worn on: one easy curve from its tip, `tip` mm over the head's top (its `loft`),
+    down to the head, and on down the head to its edge `line` mm below the top. `brim`: how many stitches more than its
+    edge the rounds after it have (empty: its edge is a round of ribbing). -> (rounds, stitches of its edge)."""
+    from .library import counts_to_steps
+    yarn = spec.get("yarn", {})
+    h, w = float(yarn.get("round_mm", 3.6)), float(yarn.get("stitch_mm", 4.0))
+    dr, dz = np.gradient(crown["r"]), np.gradient(crown["z"])
+    ln = np.maximum(np.hypot(dr, dz), 1e-9)
+    r, z = crown["r"] + BEANIE_CLEAR_MM * dz / ln, crown["z"] - BEANIE_CLEAR_MM * dr / ln
+    on = z < line
+    r, z = np.append(r[on], np.interp(line, z, r)), np.append(z[on], line)
+    # the narrowest curve from the tip that the head has room under, and where it meets the head
+    r0 = 0.8 * 6 * w / (2 * np.pi)
+    k = int(np.argmax((r - r0) / (z + tip) ** flare))
+    zc = np.linspace(-tip, z[k], 60)
+    r = np.concatenate([[0.0], r0 + (r[k] - r0) * ((zc + tip) / (z[k] + tip)) ** flare, r[k + 1:]])
+    z = np.concatenate([[-tip], zc, z[k + 1:]])
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(r), np.diff(z)))])
+    M = _edge_stitches(crown, line, w, 24)
+    cuff = 0 if brim else 1
+    after = _brim(M, brim) or [f"rib {M} x1"]
+    worn = dict(entry, loft=tip)
+
+    def rounds_(n):
+        c = [6]
+        for q in np.interp((np.arange(1, n - 1) + 1) * (s[-1] - 2 * h * cuff) / n, s, r) * 2 * np.pi / w:
+            c.append(min(max(3 * int(round(q / 3)), c[-1]), M))
+        return counts_to_steps(c + [M])
+
+    def low(n):
+        """How far the edge of one of `n` rounds comes to lie below `line`."""
+        return _hat_edge(crown, rounds_(n), yarn, worn, after)[0] - line
+    n = max(5, int(round(s[-1] / h)) - 2 * cuff)
+    best = (low(n), n)
+    way = -1 if best[0] > 0 else 1               # (a round less, or one more, as long as that brings its edge nearer)
+    while n + way >= 5:
+        n += way
+        q = (low(n), n)
+        if abs(q[0]) >= abs(best[0]):
+            break
+        best = q
+    return rounds_(best[1]), M
 
 
 def cap_hat(p, entry, spec, info, col, sz, kind):
@@ -2437,14 +2622,14 @@ def cap_hat(p, entry, spec, info, col, sz, kind):
     p.setdefault("name_ru", names[kind][1])
     p.setdefault("end", "open")
     p.setdefault("stuff", "none")
-    if kind == "helmet":                             # (its brim passes over the ears, not through them)
-        line = float(p.pop("depth_mm", 0) or _cap_line(spec, entry, info, 2.4, -1.0)) * sz
-        steps, M = _cap_crown(spec, entry, line, 0, 0.24)
-    else:
-        line = float(p.pop("depth_mm", 0) or _cap_line(spec, entry, info, CAP_EYE_GAP)) * sz
-        steps, M = _cap_crown(spec, entry, line)
+    crown = _crown_of(spec, info)
+    line = float(p.pop("depth_mm", 0) or _hat_line(spec, info, crown, *HAT_LINE[kind])) * sz
+    line = _edge_middle(crown, entry, line)
+    back = _cap_back(spec, info, crown, kind)
+    entry.setdefault("dir", [0.0, -1.0, back])
+    # (a helmet's brim passes over the ears, not through them)
+    steps, M = _cap_crown(spec, entry, crown, line, *((0, 0.24, (0, 12, 24)) if kind == "helmet" else ()))
     n = len(expand_rounds(steps))
-    entry.setdefault("dir", [0.0, -1.0, 0.0])
     zones, extra, face = [], [], []
     rows = int(np.clip(round(0.105 * M * info["sw"] / info["rh"] * 0.62), 3, 7))
 
@@ -2457,7 +2642,7 @@ def cap_hat(p, entry, spec, info, col, sz, kind):
     if kind == "helmet":
         # (12 stitches more in each of two rounds: a brim that stands out; fewer hang down like a bell)
         wide = M + 24
-        steps = steps + [f"flo {M}", str(M + 12), str(wide)]
+        steps = steps + _brim(M, (0, 12, 24))
         peak("guard", 180.0, 2 * int(round(0.17 * wide)), rows, -0.5, 6, 8, "Helmet neck guard", "Назатыльник каски",
              n + 3)
         # a round badge in front
@@ -2475,11 +2660,11 @@ def cap_hat(p, entry, spec, info, col, sz, kind):
                          "layer": "clothing"})
         return steps, zones, extra, face, "wear"
     wide = 2 * int(round(0.16 * M))
-    peak("peak", 0.0, wide, rows, -0.34, 28, 10, "Cap peak", "Козырёк кепки")
+    peak("peak", 0.0, wide, rows, round(-0.18 + 1.2 * back, 2), 18, 12, "Cap peak", "Козырёк кепки")
     if p.get("band_colour"):
         zones.append({"rounds": [n - 1, n], "colour": _ensure_colour(spec, p["band_colour"])})
     if kind == "deerstalker":
-        peak("peak_back", 180.0, wide, rows, -0.45, 28, 10, "Back peak of the cap", "Задний козырёк кепки")
+        peak("peak_back", 180.0, wide, rows, -0.3, 22, 12, "Back peak of the cap", "Задний козырёк кепки")
         bow = {"id": f"{pid}_bow", "name_en": "Bow on the cap", "name_ru": "Бантик кепки", "colour": accent,
                "rounds": ["mr 6", "12", "even 3", "6", "12", "even 3", "6"], "end": "closed", "stuff": "light",
                "flatten": BOW_FLATTEN, "layer": "clothing", "group": pid}
@@ -2606,9 +2791,28 @@ def swing_preset(p, entry, spec):
     return steps, [], [(rope, rope_e)], []
 
 
+def _hat_band(spec, face, pid, rounds, colour, gold):
+    """A hat's ribbon worked in (`rounds`, a zone) and the buckle embroidered on it in front."""
+    lo, hi = rounds
+    face.append({"id": f"{pid}_buckle", "type": "stitch", "on": pid, "colour": _ensure_colour(spec, gold), "thickness_mm": 1.8,
+                 "points": [[lo - 0.35, -9], [lo - 0.35, 9], [hi - 0.15, 9], [hi - 0.15, -9], [lo - 0.35, -9]],
+                 "layer": "clothing"})
+    return {"rounds": [lo, hi], "colour": colour}
+
+
+def _cowboy_crown(crown, line, info):
+    """An oval lid and straight walls (part key `brim: western` creases it): -> (rounds, stitches of its edge, loft mm)."""
+    M = _edge_stitches(crown, line, info["sw"], 36)
+    c = max((q for q in range(4, 13) if (M - 8 - 2 * q) % 8 == 0 and M - 8 - 2 * q > 0), key=lambda q: -abs(q - M / 8.0))
+    loft = 0.34 * crown["r"][-1]
+    walls = max(3, int(round((line + loft) / info["rh"])) - 1)
+    steps = [f"ch {c}"] + [str(n) for n in range(2 * c + 8, M + 1, 8)] + [f"blo {M}", f"even {walls}"]
+    return steps, M, round(loft, 1)
+
+
 def hat_preset(p, entry, spec):
-    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad, bonnet, cap, deerstalker, helmet.
-    Returns (rounds, colours, extra_parts_entries, face_items, mode) where mode is 'wear' or 'seat'."""
+    """Variability preset `hat`: mushroom, frog, witch, bucket, santa, grad, bonnet, cap, deerstalker, helmet, straw,
+    cowboy. Returns (rounds, colours, extra_parts_entries, face_items, mode) where mode is 'wear' or 'seat'."""
     pid = p["id"]
     kind = str(p.get("kind") or "bucket").lower()
     if kind not in HAT_KINDS:
@@ -2618,76 +2822,72 @@ def hat_preset(p, entry, spec):
     sz = _size_key(p)
     defaults_col = {"mushroom": "red", "frog": "green", "witch": "purple", "bucket": "cream",
                     "santa": "red", "grad": "black", "bonnet": "blue", "cap": "blue", "deerstalker": "tan",
-                    "helmet": "red"}
+                    "helmet": "red", "straw": "straw", "cowboy": "brown"}
     col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
     p["colour"] = col
     p.setdefault("layer", "clothing")
     p.setdefault("group", pid)
     if kind == "bonnet":
         return bonnet(p, entry, spec, info, col, sz)
-    entry.setdefault("at", {"round": "start"})
+    crown = _crown_of(spec, info)
+    if crown is None:
+        raise ValueError(f"part {pid}: no hat can be fitted to {info['on']!r}")
+    entry.setdefault("at", {"round": crown["at"]})
     if kind in CAP_KINDS:
         return cap_hat(p, entry, spec, info, col, sz, kind)
     extra, face, zones = [], [], []
+    names = {"mushroom": ("Mushroom hat", "Шляпка-мухомор"), "frog": ("Frog hat", "Шапочка-лягушка"),
+             "witch": ("Witch hat", "Шляпа ведьмы"), "bucket": ("Bucket hat", "Панамка"), "santa": ("Santa hat", "Колпак Санты"),
+             "grad": ("Graduation cap", "Академическая шапочка"), "straw": ("Straw hat", "Соломенная шляпа"),
+             "cowboy": ("Cowboy hat", "Ковбойская шляпа")}
+    p.setdefault("name_en", names[kind][0])
+    p.setdefault("name_ru", names[kind][1])
+    p.setdefault("end", "open")
+    p.setdefault("stuff", "none")
+    entry.setdefault("dir", [0.0, -1.0, HAT_LEAN.get(kind, 0.06)])
+    # (`size`: a smaller hat sits higher; a bigger one has more of it over the head and round it, never over the eyes)
+    line = float(p.pop("depth_mm", 0) or (_hat_line(spec, info, crown, *HAT_LINE[kind]) if kind in HAT_LINE else 0))
+    line = _edge_middle(crown, entry, line * min(sz, 1.0))
+    wide = max(3, int(round(0.36 * info["R_max"] * sz / rh)))           # rounds of a wide brim
 
     if kind == "mushroom":
-        # Wide domed toadstool cap (worn) + cream ribbed underside gills ring + white satin spots
+        # a toadstool's cap: a wide dome, a sharp rim, its underside (the gills) worked on inward, white satin spots
         spot_col = _ensure_colour(spec, p.get("spot_colour") or p.get("accent") or "white")
         gill_col = _ensure_colour(spec, p.get("trim_colour") or "cream")
-        M_cap = _mult(int(round((hm + 12) * sz)), 6, 48)
-        top = max(24, _mult(int(round(0.62 * M_cap)), 6, 24))
-        steps = ["mr 6", f"inc 6 to {top}"]
-        if M_cap > top:
-            steps.append(f"inc 6 to {M_cap} every 2")
-        steps += ["even 2", f"dec 6 to {max(36, M_cap - 6)}"]
-        M_rim = max(36, M_cap - 6)
-        n_cap = len(expand_rounds(steps))
-        p.setdefault("name_en", "Mushroom hat")
-        p.setdefault("name_ru", "Шляпка-мухомор")
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "none")
-        # Ribbed gills ring around the lower rim of the mushroom cap
-        gills = {"id": f"{pid}_gills", "name_en": "Mushroom hat gills", "name_ru": "Пластинки шляпки-мухомора",
-                 "rounds": [f"ring {M_rim}", f"rib {M_rim} x1"], "colour": gill_col,
-                 "end": "open", "stuff": "none", "layer": "clothing", "group": pid}
-        gills_e = {"part": gills["id"], "on": pid, "at": {"round": "end"}, "around": True,
-                   "dir": [0.0, -1.0, 0.06], "neck": False}
-        extra.append((gills, gills_e))
-        # Embroidered satin spots across the mushroom dome
-        n_spots = int(np.clip(int(p.get("spots", 5)), 3, 8))
-        spot_d = round(float(np.clip(0.16 * info["R_max"] * 2.0 * sz, 6.0, 12.0)), 1)
-        r_mid = round(max(2.5, 0.52 * n_cap), 1)
-        r_hi = round(max(2.0, 0.30 * n_cap), 1)
+        entry.setdefault("loft", round(MUSHROOM_TALL * sz * float(crown["r"][-1]), 1))
+        steps, M = _cap_crown(spec, entry, crown, line, _mult(int(round(0.2 * hm * sz)), 6, 12), MUSHROOM_TALL * sz, rim=True)
+        rounds = expand_rounds(steps)
+        n = next(i for i, q in enumerate(rounds) if q.loop == "blo")
+        zones.append({"rounds": [n + 1, len(rounds) + 1], "colour": gill_col})
+        n_spots = int(np.clip(int(p.get("spots", 9)), 3, 12))
+        spot_d = float(np.clip(0.30 * info["R_max"] * sz, 6.0, 13.0))
+        upper = int(round(0.4 * n_spots))
         for k in range(n_spots):
-            az_s = round((k * (360.0 / n_spots) + 18.0) % 360.0 - 180.0, 1)
-            rr_s = r_mid if k % 2 == 0 else r_hi
+            low = k >= upper
+            j, of = (k - upper, n_spots - upper) if low else (k, upper)
+            size = spot_d * (1.0 if (k % 2 == 0) == low else 0.74)
             face.append({"id": f"{pid}_spot{k + 1}", "type": "satin", "on": pid,
-                         "at": {"round": rr_s, "az": az_s}, "width_mm": spot_d,
-                         "height_mm": round(spot_d * 0.9, 1), "shape": "oval",
+                         "at": {"round": round(max(2.5, ((0.82 if j % 2 else 0.74) if low else (0.4 if j % 2 else 0.48)) * n), 1),
+                                "az": round((j * 360.0 / of + (-9.0 if low else 24.0) + 180.0) % 360.0 - 180.0, 1)},
+                         "width_mm": round(size, 1), "height_mm": round(0.9 * size, 1), "shape": "oval",
                          "colour": spot_col, "layer": "clothing"})
-        entry.setdefault("dir", [0.0, -1.0, 0.06])
-        return steps, zones, extra, face, "wear"
+        return steps + ["even 1"], zones, extra, face, "wear"
 
     if kind == "frog":
-        # Rounded green cap + 2 cute protruding frog-eye domes with safety eyes on top
+        # a round green cap with a ribbed edge and the frog's two eyes on top of it: domes with safety eyes
         eye_col = _ensure_colour(spec, p.get("eye_colour") or "black")
         _ensure_colour(spec, "white")
-        M_cap = _mult(int(round((hm + 6) * sz)), 6, 36)
-        fit = _beanie_fit(spec, entry, M_cap, 1)
-        ev, cuff = (2, 1)
-        if fit is not None:
-            M_cap, ev, cuff = fit
-            M_cap = _mult(int(round(M_cap * sz)), 6, 36)
-        steps = beanie_rounds(M_cap, cuff=max(1, cuff), even=max(1, ev), fold=False)
+        M_cap = _mult(hm + 6, 6, 36)
+        dome_ = _beanie_dome(spec, entry, M_cap, 1, fold=False, size=sz)
+        if dome_ is None:
+            steps = beanie_rounds(_mult(int(round(M_cap * sz)), 6, 36), cuff=1, even=1, fold=False)
+        else:
+            steps, entry["loft"] = dome_[0], dome_[2]
         n_cap = len(expand_rounds(steps))
-        p.setdefault("name_en", "Frog hat")
-        p.setdefault("name_ru", "Шапочка-лягушка")
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "none")
-        # Protruding frog eye domes (mirrored pair on top of hat)
+        # its two eyes (a mirrored pair on top of the hat)
         M_dome = _mult(int(round(0.28 * hm * sz)), 6, 12)
         dome = {"id": f"{pid}_eye_dome", "name_en": "Frog hat eye bump", "name_ru": "Глазик шапочки-лягушки",
-                "rounds": ["mr 6", f"inc 6 to {M_dome}", "even 1", f"dec 6 to 6"],
+                "rounds": ["mr 6", f"inc 6 to {M_dome}", "even 1", "dec 6 to 6"],
                 "colour": col, "end": "closed", "stuff": "firm", "layer": "clothing", "group": pid}
         n_dome = len(expand_rounds(dome["rounds"]))
         r_dome = round(max(2.0, min(n_cap - 2.0, 0.42 * n_cap)), 1)
@@ -2700,122 +2900,107 @@ def hat_preset(p, entry, spec):
                      "at": {"round": round(max(1.5, 0.42 * n_dome), 1), "az": 0.0},
                      "size_mm": e_mm, "white_mm": round(e_mm + 3.0, 1),
                      "mirror": True, "colour": eye_col, "layer": "clothing"})
-        entry.setdefault("dir", [0.0, -1.0, 0.06])
         return steps, zones, extra, face, "wear"
 
     if kind == "witch":
-        # Conical pointed spire + contrasting hatband + wide flared brim
+        # one piece from the tip down: a cone made for this head, a ribbon worked in, a wide level brim; the tip bent over
         band_col = _ensure_colour(spec, p.get("band_colour") or p.get("accent") or ("gold" if col == "black" else "orange"))
-        M_crown = _mult(int(round(0.64 * hm * sz)), 6, 24)
-        steps = _conical_hat_rounds(M_crown)
-        n_spire = len(expand_rounds(steps))
-        zones.append({"rounds": [max(2, n_spire - 1), n_spire], "colour": band_col})
-        p.setdefault("name_en", "Witch hat")
-        p.setdefault("name_ru", "Шляпа ведьмы")
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "light")
-        p.setdefault("bend", {"deg": 28.0, "at": round(0.45 * n_spire, 1), "over": max(2, n_spire // 4),
-                              "toward": [0.35, 0.0, -1.0]})
-        # Wide flared brim worked outward from the base of the cone
-        M_brim = max(M_crown + 18, _mult(int(round(1.65 * M_crown)), 6, M_crown + 18))
-        brim = {"id": f"{pid}_brim", "name_en": "Witch hat brim", "name_ru": "Поля шляпы ведьмы",
-                "rounds": [f"ring {M_crown}", f"inc 6 to {M_brim}"], "colour": col,
-                "end": "open", "stuff": "none", "layer": "clothing", "group": pid}
-        brim_e = {"part": brim["id"], "on": pid, "at": {"round": "end"}, "around": True,
-                  "dir": [0.0, -1.0, 0.06], "neck": False}
-        extra.append((brim, brim_e))
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.0, 1.0, -0.06])
-        entry.setdefault("seat", "curve")
-        entry.setdefault("sink", 2.0)
-        return steps, zones, extra, face, "seat"
+        tip = round(CONE_TIP[kind] * info["R_max"] * sz, 1)
+        # (12 stitches more in each of the first two rounds: a brim that stands out level, not a bell)
+        brim = [12, 24] + [24 + 6 * k for k in range(1, wide - 1)]
+        steps, M = _cone_crown(spec, entry, crown, line, tip, CONE_FLARE[kind], brim)
+        entry.setdefault("loft", tip)
+        n = len(expand_rounds(steps))
+        zones.append({"rounds": [n - 1, n], "colour": band_col})
+        if p.get("buckle", True):
+            zones[-1] = _hat_band(spec, face, pid, (n - 1, n), band_col, "silver" if band_col == "gold" else "gold")
+        p.setdefault("bend", {"deg": 36.0, "at": round(0.5 * n, 1), "over": max(2.0, round(0.3 * n, 1)),
+                              "toward": [-0.8, 0.0, -0.5],
+                              "then": [{"deg": 62.0, "at": round(0.22 * n, 1), "over": max(2.0, round(0.22 * n, 1)), "twist": 170.0}]})
+        return steps + _brim(M, brim), zones, extra, face, "wear"
 
     if kind == "bucket":
-        # Flat-top cylinder crown + sloped flared brim
+        # a flat top with an edge, short walls and a brim that slopes down
         trim_col = _ensure_colour(spec, p.get("trim_colour") or p.get("band_colour") or col)
-        M_crown = _mult(int(round((hm + 6) * sz)), 6, 36)
-        fit = _beanie_fit(spec, entry, M_crown, 0)
-        ev = 3
-        if fit is not None:
-            M_crown, ev, _ = fit
-            M_crown = _mult(int(round(M_crown * sz)), 6, 36)
-            ev = max(2, ev)
-        steps = ["mr 6", f"inc 6 to {M_crown}", f"blo {M_crown}", f"even {ev}"]
-        n_cr = len(expand_rounds(steps))
+        M = _edge_stitches(crown, line, sw)
+        lid = max(M - 12, 24)
+        walls = max(3, int(round((line + BEANIE_CLEAR_MM + 0.06 * info["R_max"]) / rh)))
+        steps = ["mr 6", f"inc 6 to {lid}", f"blo {lid}"]
+        n = len(expand_rounds(steps)) + walls - 1
+        grow = (M - lid) // 6
+        steps += [str(lid + 6 * min(grow, int(np.ceil(k * grow / (walls - 1) - 1e-9)))) for k in range(1, walls)]
         if trim_col != col:
-            zones.append({"rounds": [n_cr, n_cr], "colour": trim_col})
-        p.setdefault("name_en", "Bucket hat")
-        p.setdefault("name_ru", "Панамка")
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "none")
-        M_brim = max(M_crown + 18, _mult(int(round(1.38 * M_crown)), 6, M_crown + 18))
-        brim = {"id": f"{pid}_brim", "name_en": "Bucket hat brim", "name_ru": "Поля панамки",
-                "rounds": [f"ring {M_crown}", f"inc 6 to {M_brim} every 2"], "colour": col,
-                "end": "open", "stuff": "none", "layer": "clothing", "group": pid}
-        brim_e = {"part": brim["id"], "on": pid, "at": {"round": "end"}, "around": True,
-                  "dir": [0.0, -1.0, 0.05], "neck": False}
-        extra.append((brim, brim_e))
-        entry.setdefault("dir", [0.0, -1.0, 0.05])
+            zones.append({"rounds": [n, n], "colour": trim_col})
+        wide = max(2, wide - _short_of_room(spec, info, crown, kind))
+        steps += [f"flo {M + 6}"] + [str(M + 6 + 6 * k) for k in range(1, wide - 1)] + ["even 1"]
         return steps, zones, extra, face, "wear"
 
     if kind == "santa":
-        # Conical red hat + white ribbed cuff + white yarn pompom tip (sized to sit cleanly between ears)
+        # one piece from the tip down, its white ribbed edge folded up, the tip hanging over with its pompom
         trim_col = _ensure_colour(spec, p.get("trim_colour") or p.get("pompom_colour") or "white")
-        M_crown = _mult(int(round(0.58 * hm * sz)), 6, 24)
-        steps = _conical_hat_rounds(M_crown) + [f"rib {M_crown} x1"]
-        n_hat = len(expand_rounds(steps))
-        zones.append({"rounds": [n_hat, n_hat], "colour": trim_col})
-        p.setdefault("name_en", "Santa hat")
-        p.setdefault("name_ru", "Колпак Санты")
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "light")
-        p.setdefault("bend", {"deg": 58.0, "at": round(0.45 * n_hat, 1), "over": max(2, n_hat // 4),
-                              "toward": [0.60, -0.18, -0.78]})
-        pom_d = round(float(np.clip(0.36 * M_crown * sw / np.pi, 14.0, 24.0)), 1)
-        face.append({"id": f"{pid}_pompom", "type": "pompom", "on": pid,
-                     "at": {"round": 1, "az": 0.0}, "size_mm": pom_d,
+        tip = round(CONE_TIP[kind] * info["R_max"] * sz, 1)
+        steps, M = _cone_crown(spec, entry, crown, line, tip, CONE_FLARE[kind])
+        entry.setdefault("loft", tip)
+        n = len(expand_rounds(steps))
+        zones.append({"rounds": [n + 1, n + 2], "colour": trim_col})
+        p.setdefault("fold", 1)
+        p.setdefault("notes", "Turn the last round of the ribbing up to the outside: a folded cuff.")
+        p.setdefault("bend", {"deg": 98.0, "at": round(0.38 * n, 1), "over": max(3.0, round(0.44 * n, 1)),
+                              "toward": [0.9, 0.0, -0.35]})
+        face.append({"id": f"{pid}_pompom", "type": "pompom", "on": pid, "at": {"round": 1, "az": 0.0},
+                     "size_mm": round(float(np.clip(0.42 * info["R_max"] * sz, 11.0, 24.0)), 1),
                      "colour": trim_col, "layer": "clothing"})
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.0, 1.0, -0.05])
-        entry.setdefault("seat", "curve")
-        entry.setdefault("sink", 2.0)
-        return steps, zones, extra, face, "seat"
+        return steps + [f"rib {M} x2"], zones, extra, face, "wear"
 
-    # kind == "grad": snug cap + flat 2-layer crocheted mortarboard top + golden chain tassel
+    if kind == "straw":
+        # a round crown, a ribbon and a wide brim
+        band_col = _ensure_colour(spec, p.get("band_colour") or p.get("accent") or "red")
+        brim = [12, 24] + [24 + 6 * k for k in range(1, wide)]
+        steps, M = _cap_crown(spec, entry, crown, line, 0, 0.30 * sz, brim)
+        n = len(expand_rounds(steps))
+        zones.append({"rounds": [n - 1, n], "colour": band_col})
+        return steps + _brim(M, brim) + ["even 1"], zones, extra, face, "wear"
+
+    if kind == "cowboy":
+        # an oval lid, straight walls and a wide brim, shaped by hand: creased on top, turned up at the sides
+        band_col = _ensure_colour(spec, p.get("band_colour") or p.get("accent") or "cream")
+        steps, M, loft = _cowboy_crown(crown, line, info)
+        n = len(expand_rounds(steps))
+        zones.append({"rounds": [n - 1, n], "colour": band_col})
+        if p.get("buckle", True):
+            zones[-1] = _hat_band(spec, face, pid, (n - 1, n), band_col, "gold")
+        p.setdefault("brim", "western")
+        entry.setdefault("loft", loft)
+        steps = steps + [f"flo {M}"] + [str(M + 12 * k) for k in range(1, wide)]
+        return steps, zones, extra, face, "wear"
+
+    # kind == "grad": a snug cap with a flat top + a stiff square board sewn on it by its middle, a button and a tassel
     tassel_col = _ensure_colour(spec, p.get("tassel_colour") or p.get("accent") or "gold")
-    M_cap = _mult(int(round((hm + 6) * sz)), 6, 36)
-    fit = _beanie_fit(spec, entry, M_cap, 0)
-    ev = 2
-    if fit is not None:
-        M_cap, ev, _ = fit
-        M_cap = _mult(int(round(M_cap * sz)), 6, 36)
-        ev = max(1, ev)
-    steps = beanie_rounds(M_cap, cuff=0, even=ev, fold=False)
-    p.setdefault("name_en", "Graduation cap")
-    p.setdefault("name_ru", "Академическая шапочка")
-    p.setdefault("end", "open")
-    p.setdefault("stuff", "none")
-    M_board = _mult(int(round(1.08 * M_cap)), 6, 36)
-    R_board = M_board * sw / (2.0 * np.pi)
+    # (with the eyes high up on a wide, flat head its edge went round the very top, and the board hid the whole cap)
+    wide = float(np.interp(GRAD_WIDE * info["R_max"], crown["r"], crown["z"]))
+    line = max(line, min(wide, line + rh))
+    M = _edge_stitches(crown, line, sw)
+    lid = max(M - 6, 24)
+    tips = [q[-1] - _hat_lean(entry)[1] * q[1] * np.cos(np.radians(float((q[0].get("at") or {}).get("az", 0.0))))
+            for q in _standing(spec, info["on"], crown)]
+    loft = max([q + 1.0 for q in tips if q < BOARD_OVER_EARS * info["R_max"]] + [GRAD_BAND * info["R_max"] - line])
+    entry.setdefault("loft", round(float(loft), 1))
+    walls = max(3, int(round((line + loft) / rh)))
+    steps = ["mr 6", f"inc 6 to {lid}", f"blo {lid}"] + ([f"even {walls - 2}"] if walls > 2 else []) + [str(M)]
+    half = 0.86 * info["R_max"] * min(sz, 1.15)                 # half its side (motif.py: a round is (stitch + round) / 2)
     board = {"id": f"{pid}_board", "name_en": "Mortarboard top", "name_ru": "Верх академической шапочки",
-             "rounds": ["mr 6", f"inc 6 to {M_board}", f"blo {M_board}", f"dec 6 to 6"],
-             "colour": col, "end": "closed", "stuff": "none", "layer": "clothing", "group": pid}
-    board_e = {"part": board["id"], "on": pid, "at": {"round": "start"},
-               "dir": [0.0, 1.0, 0.0], "sink": 1.5}
-    extra.append((board, board_e))
-    # Golden chain tassel draped from center button over the edge of the mortarboard
+             "motif": {"kind": "square", "rounds": max(4, int(round(2 * half / (sw + rh)))), "layers": 2}, "colour": col,
+             "layer": "clothing", "group": pid}
+    extra.append((board, {"part": board["id"], "on": pid, "at": {"round": "start"}, "applique": True, "stiff": True,
+                          "roll": 45.0}))
+    # (it hangs over the edge of the board beside the face, down to the cheek)
     tassel = {"id": f"{pid}_tassel", "name_en": "Graduation tassel", "name_ru": "Кисточка шапочки",
-              "cord": {"length_mm": round(float(np.clip(1.45 * R_board, 28.0, 56.0)), 1),
-                       "thickness_mm": 2.2, "curl_deg": 105.0, "slip_back": False,
-                       "toward": [0.0, -1.0, 0.2]},
+              "cord": {"length_mm": round(1.0 * half + 0.45 * info["R_max"], 1), "thickness_mm": 2.2, "slip_back": False,
+                       "tassel": round(float(np.clip(0.42 * info["R_max"], 9.0, 16.0)), 1)},
               "colour": tassel_col, "layer": "clothing", "group": pid}
-    tassel_e = {"part": tassel["id"], "on": board["id"], "at": {"round": "start"},
-                "dir": [0.95, 0.06, 0.25]}
-    extra.append((tassel, tassel_e))
-    face.append({"id": f"{pid}_button", "type": "satin", "on": board["id"],
-                 "at": {"round": 1.0, "az": 0.0}, "width_mm": 4.5, "height_mm": 4.5,
-                 "shape": "oval", "colour": tassel_col, "layer": "clothing"})
-    entry.setdefault("dir", [0.0, -1.0, 0.04])
+    extra.append((tassel, {"part": tassel["id"], "on": board["id"], "at": {"round": "start"}, "dir": [0.94, 0.0, 0.34]}))
+    face.append({"id": f"{pid}_button", "type": "button", "on": board["id"], "at": {"round": 1.0, "az": 0.0}, "size_mm": 6.0,
+                 "colour": tassel_col, "layer": "clothing"})
     return steps, zones, extra, face, "wear"
 
 
@@ -3502,7 +3687,7 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
     lop_parts = set()
     wing_parts = set()
     worn_parts = set()
-    domes = []                   # beanies fitted to their heads: ears stand on them or come out through them
+    domes = []                   # hats fitted to their heads: ears stand on them or come out through them
     around_parts = set()
     bow_parts = set()
     flat_bows = set()
@@ -3974,6 +4159,8 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 p["colours"] = h_zones + list(p.get("colours") or [])
             if mode == "wear":
                 worn_parts.add(p["id"])
+            if str(p.get("kind") or "bucket").lower() not in HAT_EARS_APART:
+                domes.append(p["id"])
             have = {q.get("id") for q in parts} | {q.get("id") for q in new_parts}
             for q, qe in extra:
                 if q is not None and q["id"] not in have:
@@ -4239,5 +4426,5 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             e.setdefault("face", [0, 0, 1])
             e.setdefault("sink", 1.2)
     for hat in domes:
-        _ears_on_beanie(out, hat)
+        _ears_on_hat(out, hat)
     return out

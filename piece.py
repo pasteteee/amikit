@@ -84,18 +84,21 @@ CROWN_DISC = 0.85       # rounds that widen by this share of their height lie ne
 CROWN_DISC_ROUNDS = 4   # ... and so many of them from the magic ring are a disc
 
 
+def pointed(counts, w, h):
+    """A piece that starts as a cone (a wizard's hat, a roof), not as a disc of rounds that lie nearly flat."""
+    wide = [(n - m) * w / (2 * np.pi) for m, n in zip(counts, counts[1:])]
+    return next((i for i, dr in enumerate(wide) if dr < CROWN_DISC * h), len(wide)) + 1 < CROWN_DISC_ROUNDS
+
+
 def padded_crown(counts, loops, w, h, start="mr"):
     """How many rounds of a worn piece have stuffing under them: the crown of a hat worked as a disc, down to its brim
     (0: none). A lid stays flat and a box stays square on purpose: a disc that ends in a fold (a back-loop round right
-    after its last increase - a top hat, a pillbox). So does a cone - a wizard's hat, a roof."""
-    if start != "mr":
-        return 0
-    wide = [(n - m) * w / (2 * np.pi) for m, n in zip(counts, counts[1:])]
-    disc = next((i for i, dr in enumerate(wide) if dr < CROWN_DISC * h), len(wide)) + 1
-    if disc < CROWN_DISC_ROUNDS:
+    after its last increase - a top hat, a pillbox; not a toadstool's cap, that goes on inward under it). So does a cone
+    - a wizard's hat, a roof."""
+    if start != "mr" or pointed(counts, w, h):
         return 0
     fold = next((i for i, lp in enumerate(loops) if i >= 2 and lp in ("blo", "flo")), len(counts))
-    if fold < len(counts) and counts[fold - 1] > counts[fold - 2]:
+    if fold < len(counts) and counts[fold - 1] > counts[fold - 2] and counts[fold] >= counts[fold - 1]:
         return 0
     return fold
 

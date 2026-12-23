@@ -5,6 +5,7 @@ base touches the floor in a single point. That is right for the counts and for e
 lathe, like a robot standing to attention. A crocheted toy is a bag of fibrefill sewn by hand:
 
     limbs     a free arm hangs in a soft curve and a leg turns out a little, never both sides alike
+    cloth     a brim waves, a tutu runs in frills, the empty tip of a pointed hat flops over
     stuffing  the filling is a little uneven, so outlines are not perfect and rounds are not dead level
     weight    the filling sinks: a pear belly over a narrow neck, and a base that lies flat on the floor
     pose      the head leans and looks a little to one side, the body leaning the other way
@@ -47,6 +48,10 @@ ARM_BEND, LEG_BEND, UNLIKE = 16.0, 8.0, (0.7, 1.3)
 LIMB_WIDTHS = 1.25
 LIMB_CLEAR_MM = 1.6
 
+# a pointed hat with nothing in its tip, degrees: how far it flops over for every width it is tall above the head, with
+# the weight of a pompom on it, at most
+TIP_FLOP, TIP_POMPOM, TIP_MOST = 55.0, 25.0, 100.0
+
 # a hat's brim and a tutu, in shares of their width at the edge. A brim hangs at the sides and behind, lifts over the face
 # and runs in a few easy waves {waves round the brim: their height}; a tutu runs in frills this many widths long
 BRIM_HANG, BRIM_LIFT = 0.24, 0.05
@@ -72,7 +77,7 @@ def settle(toy, parts):
     height = max(float(m["V"][:, 1].max()) for m in solid)
     width = max(float(np.ptp(m["V"][:, 0]) + np.ptp(m["V"][:, 2])) / 2 for m in main)
 
-    limbs = _limbs(kin, parts, solid, rng) + _loose_edges(toy, kin, parts)
+    limbs = _limbs(kin, parts, solid, rng) + _tips(toy, kin, parts) + _loose_edges(toy, kin, parts)
     space = [_stuffing(width, height, rng)]
     if body is not None:
         space.append(_belly(body, neck=head is not None))
@@ -344,6 +349,39 @@ def _bend(seam, ax, length, towards, angle):
         return seam + (along * length - b * np.sin(a))[:, None] * ax \
             + (across * length + b * np.cos(a))[:, None] * towards + rest
     return f
+
+
+def _tips(toy, kin, parts):
+    """[(piece, bend)] for every pointed hat with nothing in its tip (Toy.soft_tip): it flops over to one side. (One that
+    is bent on purpose, `bend`, is left as it is.)"""
+    from .piece import PieceDef
+    out = []
+    for m in parts:
+        inst = m.get("inst")
+        p = getattr(inst, "p", None)
+        tip = toy.soft_tip(inst) if isinstance(p, PieceDef) and not p.bend else None
+        if tip is None:
+            continue
+        foot, ax, tall, width = tip
+        foot = foot + toy.ground_shift * WORLD_Y
+        mine = [o for o in parts if kin.within(kin.owner(o["name"]), inst.name)]
+        heavy = any(o["name"].startswith("pompom") for o in mine)
+        deg = min(TIP_FLOP * tall / width + TIP_POMPOM * heavy, TIP_MOST)
+        end = m["V"][(m["V"] - foot) @ ax > 0.5 * tall]
+        others = cKDTree(np.vstack([o["V"] for o in parts if not any(o is q for q in mine)] + [np.full((1, 3), 1e6)]))
+        name = f"{toy.spec.get('name', '')}/{inst.name}"
+        side = 1.0 if np.random.default_rng(zlib.crc32(name.encode())).uniform() < 0.5 else -1.0
+
+        def flop(way, deg):
+            # (most of it near the tip, where the hat is narrow)
+            way = _norm(way - (way @ ax) * ax)
+            low, high = (_bend(foot + k * tall * ax, ax, (1.0 - k) * tall, way, np.radians(q * deg))
+                         for k, q in ((0.0, 0.45), (0.45, 0.55)))
+            return lambda P: low(high(P))
+        ways = [side * WORLD_X - 0.4 * WORLD_Z, -side * WORLD_X - 0.4 * WORLD_Z, -WORLD_Z]
+        out.append((inst.name, max((flop(w, k * deg) for k in (1.0, 0.6) for w in ways),
+                                   key=lambda f: min(float(others.query(f(end))[0].min()), 2 * LIMB_CLEAR_MM))))
+    return out
 
 
 def _loose_edges(toy, kin, parts):

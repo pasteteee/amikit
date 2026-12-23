@@ -1,4 +1,4 @@
-"""Variability Presets Pack tests: hats (6), wings (4), glasses (2), headphones, backpack,
+"""Variability Presets Pack tests: hats, wings (4), glasses (2), headphones, backpack,
 head_top (5), keychain (2), and held_prop (8).
 
 Each preset & kind is tested on real chibi / classic starter toys:
@@ -21,6 +21,7 @@ import numpy as np
 
 from . import presets, starter
 from .pattern_text import write_patterns
+from .piece import brim_round
 from .toy import Toy
 
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -118,7 +119,7 @@ class VariabilityPresetsTest(unittest.TestCase):
     # ------------------------------------------------------------------ CAPS & keep
     def test_caps_and_keep_presets(self):
         self.assertEqual(presets.CAPS["hats"], ("mushroom", "frog", "witch", "bucket", "santa", "grad", "bonnet",
-                                                "cap", "deerstalker", "helmet"))
+                                                "cap", "deerstalker", "helmet", "straw", "cowboy"))
         self.assertEqual(presets.CAPS["wings"], ("bat", "angel", "bee", "fairy"))
         self.assertEqual(presets.CAPS["glasses"], ("round", "sunglasses"))
         self.assertTrue(presets.CAPS["headphones"])
@@ -147,7 +148,7 @@ class VariabilityPresetsTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=part):
                 presets.expand(spec, keep=())
 
-    # ------------------------------------------------------------------ 1. Hats (6 kinds)
+    # ------------------------------------------------------------------ 1. Hats
     def test_all_hat_kinds_on_chibi_and_classic(self):
         for idx, kind in enumerate(presets.HAT_KINDS):
             base = self.chibi if idx % 2 == 0 else self.classic
@@ -164,20 +165,21 @@ class VariabilityPresetsTest(unittest.TestCase):
                 self.assertGreater(float(hat_m["V"][:, 1].max()), head_mid_y)
                 # Check kind-specific sub-elements
                 part_ids = {p["id"] for p in toy.spec["parts"]}
+                if kind in ("mushroom", "witch", "bucket", "straw", "cowboy"):
+                    # one piece, with its brim or its gills worked on
+                    self.assertEqual({q for q in part_ids if q.startswith("hat_")}, set())
                 if kind == "mushroom":
-                    self.assertIn("hat_gills", part_ids)
+                    p = toy.inst["hat"].p
+                    self.assertEqual([z["rounds"][1] for z in p.zones if z["colour"] == "cream"], [p.N])
                     self.assertGreaterEqual(
                         sum(1 for f in toy.spec.get("face", []) if str(f.get("id") or "").startswith("hat_spot")), 3)
                 elif kind == "frog":
                     self.assertIn("hat_eye_dome", part_ids)
                     self.assertIn("hat_eye_dome_L", toy.inst)
                     self.assertIn("hat_eye_dome_R", toy.inst)
-                elif kind == "witch":
-                    self.assertIn("hat_brim", part_ids)
-                    self.assertIn("hat_brim", toy.inst)
-                elif kind == "bucket":
-                    self.assertIn("hat_brim", part_ids)
-                    self.assertIn("hat_brim", toy.inst)
+                elif kind in ("witch", "bucket", "straw", "cowboy"):
+                    p = toy.inst["hat"].p
+                    self.assertIsNotNone(brim_round(p.counts, [q.loop for q in p.rounds]))
                 elif kind == "santa":
                     self.assertTrue(any(f.get("type") == "pompom" and f.get("on") == "hat"
                                         for f in toy.spec.get("face", [])))
@@ -185,6 +187,7 @@ class VariabilityPresetsTest(unittest.TestCase):
                     self.assertIn("hat_board", part_ids)
                     self.assertIn("hat_tassel", part_ids)
                     self.assertIsNotNone(_mesh_of(meshes, "hat_tassel"))
+                    self.assertIsNotNone(_mesh_of(meshes, "tassel@hat_tassel"))
 
     # ------------------------------------------------------------------ 2. Wings (4 kinds)
     def test_all_wing_kinds(self):
