@@ -33,6 +33,7 @@ WEARER = {"duck": {"main": "#f7dc62"}, "cat": {"main": "#f0b27a", "light": "#fbf
 class Costume(Style):
     id = "costume"
     number = 11
+    charm = ("tilt",)            # worn hoods and babies are fitted to a level head
     species = ("cat", "pig", "bear", "bunny", "dog", "duck")
     costumes = tuple(COSTUMES)
 

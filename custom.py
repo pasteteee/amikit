@@ -148,7 +148,7 @@ _EAR_WORD = re.compile(r"(?<![a-z])ears?[lr]?(?![a-z])")
 
 
 def role_of(pid):
-    s = pid.lower()
+    s = pid.lower().replace("handle", "")          # a cup's handle is not a hand
     for role, keys in ROLE_RULES:
         if any(k in s for k in keys) and (role != "ear" or _EAR_WORD.search(s)):
             return role

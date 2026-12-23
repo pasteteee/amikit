@@ -1740,16 +1740,20 @@
      "colour": "white"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
+     "op": "marking",
+     "kind": "fox_face",
+     "colour": "white"
     },
     {
      "op": "marking",
      "kind": "socks",
      "colour": "charcoal"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0
     },
     {
      "op": "marking",
@@ -1759,11 +1763,13 @@
     {
      "op": "ears",
      "kind": "pointed",
-     "inner": "charcoal"
+     "size": 1.15,
+     "inner": "white"
     },
     {
-     "op": "muzzle",
-     "length": "long"
+     "op": "marking",
+     "kind": "ear_tips",
+     "colour": "charcoal"
     }
    ]
   },
@@ -2560,7 +2566,37 @@
     "capybara",
     "капибара"
    ],
-   "ops": []
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#a8784c"
+    },
+    {
+     "op": "ears",
+     "kind": "round",
+     "size": 0.45
+    },
+    {
+     "op": "muzzle",
+     "length": "medium",
+     "width": 1.4
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#8a5e3a"
+    },
+    {
+     "op": "nose",
+     "colour": "#4a3020",
+     "size": 1.3
+    },
+    {
+     "op": "eyes",
+     "size": 0.75
+    }
+   ]
   },
   "giraffe": {
    "species": "giraffe",

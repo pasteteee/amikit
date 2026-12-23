@@ -416,10 +416,10 @@
     "puppet": {
       "priority": 20, "name": "Finger puppet", "name_ru": "Пальчиковая", "refs": "20-puppet",
       "size_cm": [6, 7, 9], "yarn": "DK", "level": 1, "hours": "1",
-      "plan": "an OPEN unstuffed tube that fits a finger (18-20 st, 2 cm wide) with the face near the top, closed rounded top; ears, snout and arms sewn on",
+      "plan": "one OPEN unstuffed tube: a round 24-st head that narrows to an 18-st body for the finger, the lower part worked as a bright jumper; ears, snout and arms sewn on",
       "proportions": {"tube_width_cm": 2.0, "head_share": 0.4, "width_to_height": "0.3-0.4"},
       "pieces": {
-        "tube": ["mr 6", "12", "18", "even 18"],
+        "tube": ["mr 6", "12", "18", "24", "even 5", "18", "even 7"],
         "ear": ["mr 4", "6", "8"],
         "snout": ["mr 6", "12", "even 1"]
       },
@@ -451,6 +451,399 @@
       "concept_look": "a reversible mood octopus amigurumi: two colours, one side happy and one side grumpy, eight short curled tentacles",
       "catalog_examples": [],
       "lab_examples": ["diverse8b/h_octopus_curl.json"]
+    },
+    "sleepy": {
+      "priority": 22,
+      "name": "Sleepy",
+      "name_ru": "Спящий клубочком",
+      "refs": "style-library (sleeping curled)",
+      "size_cm": [8, 10, 13],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "2.5-3",
+      "plan": "the loaf body asleep: closed eyes stitched as arcs (no safety eyes), the tail wrapped snugly round the rump",
+      "proportions": {
+        "width_to_height": "1.4-1.8",
+        "head_share": 0.5,
+        "body": "54 st, even 10, flatten 0.35"
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 10", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 4", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "tail": ["mr 6", "10", "12", "even 22", "10"],
+        "paw": ["mr 6", "even 1"]
+      },
+      "ears": "pointed preset (max 15) for cats, small; dog loafs use floppy hang",
+      "eyes": {
+        "type": "sleeping satin arcs",
+        "size_mm": [8, 10],
+        "round_frac": 0.55,
+        "az": [22, 26]
+      },
+      "face": "closed eyes, tiny nose, small mouth",
+      "colours": "coat colours + markings (calico patches, tabby stripes) as patch zones; the bread variant uses crust tan + crumb cream",
+      "details": ["head at body round ~22, sink ~25 mm", "belly line from a flat cut plane, not a plain az band"],
+      "avoid": ["open safety eyes (then it is a loaf)", "a tail that stops at the hip"],
+      "concept_look": "an amigurumi animal asleep curled up in a ball: low round body, eyes closed, tail wrapped round the rump",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "sprawl": {
+      "priority": 23,
+      "name": "Sprawl",
+      "name_ru": "Лежит, лапки врозь",
+      "refs": "style-library (lying)",
+      "size_cm": [8, 10, 13],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "2.5-3",
+      "plan": "the loaf body lying flat, front legs reaching forward beside the face, hind legs stretched back, all on the floor",
+      "proportions": {
+        "width_to_height": "1.4-1.8",
+        "head_share": 0.5,
+        "body": "54 st, even 10, flatten 0.35"
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 10", "dec 6 to 42 every 2", "dec 6 to 6"],
+        "head": ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 4", "dec 6 to 36 every 2", "dec 6 to 6"],
+        "tail": ["mr 6", "10", "12", "even 22", "10"],
+        "paw": ["mr 6", "10", "even 8"]
+      },
+      "ears": "pointed preset (max 15) for cats, small; dog loafs use floppy hang",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [8, 10],
+        "round_frac": 0.55,
+        "az": [22, 26]
+      },
+      "face": "open eyes, tiny nose, small happy mouth",
+      "colours": "coat colours + markings (calico patches, tabby stripes) as patch zones; the bread variant uses crust tan + crumb cream",
+      "details": ["head at body round ~22, sink ~25 mm", "belly line from a flat cut plane, not a plain az band"],
+      "avoid": ["legs tucked under (then it is a loaf)", "legs pointing down into the floor"],
+      "concept_look": "an amigurumi animal lying flat on its belly with all four legs stretched out, front legs forward and hind legs back",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "lovey": {
+      "priority": 24,
+      "name": "Lovey",
+      "name_ru": "Комфортер",
+      "refs": "style-library (lovey)",
+      "size_cm": [17, 20, 25],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "4-5",
+      "plan": "only the head is stuffed (the big chibi head, ears and face, two little paws in front); it sits in the middle of a round blanket worked in flat rounds; embroidered eyes, no safety eyes",
+      "proportions": {
+        "head": "the classic head",
+        "blanket": "44 st x 44 rows, ~17 cm in DK"
+      },
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"]
+      },
+      "ears": "the species ears of the classic style",
+      "eyes": {
+        "type": "embroidered",
+        "size_mm": [6, 8],
+        "round_frac": 0.5,
+        "az": [20, 26]
+      },
+      "face": "embroidered eyes, nose and mouth (baby-safe)",
+      "colours": "head in the animal colours; blanket in the light colour",
+      "details": ["blanket under the head, corners free"],
+      "avoid": ["safety eyes or buttons (a baby toy)", "a stuffed body (then it is classic)"],
+      "concept_look": "an amigurumi lovey baby comforter: a cute animal head sewn in the middle of a soft square crochet blanket",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "jointed": {
+      "priority": 25,
+      "name": "Jointed",
+      "name_ru": "На шарнирах",
+      "refs": "style-library (jointed standing)",
+      "size_cm": [15, 20, 25],
+      "yarn": "DK",
+      "level": 3,
+      "hours": "6-8",
+      "plan": "a soft round sitting toy (the chibi with a smaller head); plump bean limbs worked closed, each fixed through one point near its top with a button on the outside, so the limbs swing",
+      "proportions": {
+        "body": "the classic body",
+        "limbs": "the classic limbs, closed"
+      },
+      "pieces": {
+        "button": ["mr 6", "inc 6 to 12"]
+      },
+      "ears": "the species ears of the classic style",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [8, 10],
+        "round_frac": 0.5,
+        "az": [20, 26]
+      },
+      "face": "the classic face",
+      "colours": "the classic colours plus a button colour",
+      "details": ["limbs closed both ends", "one joint per limb"],
+      "avoid": ["limbs sewn along a seam (then it is classic)"],
+      "concept_look": "a jointed amigurumi teddy standing upright, arms and legs attached with buttons so they can move",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "fluffy": {
+      "priority": 26,
+      "name": "Fluffy",
+      "name_ru": "Пушистый",
+      "refs": "style-library (fur)",
+      "size_cm": [10, 12, 15],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "4-5",
+      "plan": "the chibi toy (big head, small sitting body, big eyes), worked in acrylic or wool and brushed out so a soft halo hides the stitches; muzzle, inner ears and paws brushed lightly",
+      "proportions": {
+        "head": "the chibi head",
+        "coat": "brushed, amount 1.0"
+      },
+      "pieces": {
+        "head": ["mr 6", "inc 6 to 60", "even 10", "dec 6 to 6"]
+      },
+      "ears": "the chibi ears, brushed lightly",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [12, 14],
+        "round_frac": 0.45,
+        "az": [22, 26]
+      },
+      "face": "the chibi face",
+      "colours": "one main colour, a light muzzle",
+      "details": ["brush after sewing, before the eyes are fixed - or use safety eyes put in first"],
+      "avoid": ["brushing the face patch and the inner ears hard"],
+      "concept_look": "a fluffy brushed amigurumi kitten with a big round head and big shiny eyes, soft fur halo hiding the stitches",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "friends": {
+      "priority": 27,
+      "name": "Kawaii friends",
+      "name_ru": "Милые друзья",
+      "refs": "27-friends",
+      "size_cm": [8, 10, 13],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "3-5",
+      "plan": "one plump plain shape with the face low on it and ONE idea on top: a spotted cap, curly tentacles, a swirl shell",
+      "proportions": {
+        "pieces_max": 10,
+        "head_share": 0.6
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 48", "blo 48", "even 6", "42", "even 3", "36"]
+      },
+      "ears": "none",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [10, 12],
+        "round_frac": 0.55,
+        "az": [24, 28]
+      },
+      "face": "a smile between the eyes, rosy cheeks, no nose",
+      "colours": "2-4 colours",
+      "details": ["the cap, the frill or the shell is the only sewn-on idea"],
+      "avoid": ["a second accessory", "small eyes"],
+      "concept_look": "a small kawaii amigurumi mushroom, jellyfish, snail, tooth with a pocket, potted cactus or pair of dumplings in a steamer with a big smile and rosy cheeks",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "flatface": {
+      "priority": 28,
+      "name": "Flat face (magnet, brooch, charm, bookmark, cushion)",
+      "name_ru": "Мордочка: магнит, брошь, подвеска, закладка, подушка",
+      "refs": "28-flatface",
+      "size_cm": [5, 6, 7],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "1",
+      "plan": "only the face: a plump disc from the middle of the front, three rounds of wall, a flat back for a magnet, a pin or a loop",
+      "proportions": {
+        "pieces_max": 5,
+        "head_share": 1.0
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 42", "even 3", "blo 42", "dec 6 to 6"]
+      },
+      "ears": "on the rim of the disc",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 8],
+        "round_frac": 0.35,
+        "az": [80, 90]
+      },
+      "face": "eyes level with the middle of the disc, tiny nose, smile, cheeks",
+      "colours": "2-3 colours",
+      "details": ["the back is flat (blo round): magnet, pin back or loop"],
+      "avoid": ["a body", "long loose parts"],
+      "concept_look": "a small crocheted animal face, plump in front and flat behind, as a fridge magnet or brooch",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "snacks": {
+      "priority": 29,
+      "name": "Snacks (play food with a face)",
+      "name_ru": "Вкусняшки с мордочкой",
+      "refs": "29-snacks",
+      "size_cm": [6, 8, 10],
+      "yarn": "DK",
+      "level": 1,
+      "hours": "1-2",
+      "plan": "one plump body that is the food itself, a face low between wide-set eyes, one or two clear signs (leaf cap, nori, straw)",
+      "proportions": {
+        "pieces_max": 5,
+        "head_share": 1.0
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"]
+      },
+      "ears": "none",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 8],
+        "round_frac": 0.5,
+        "az": [26, 34]
+      },
+      "face": "wide-set eyes, a tiny smile between them, cheeks",
+      "colours": "2-4 colours",
+      "details": ["sold as a set for a play kitchen", "seeds and sprinkles are short stitches"],
+      "avoid": ["many small sewn pieces"],
+      "concept_look": "a small kawaii crochet food with a tiny smile and rosy cheeks",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "playset": {
+      "priority": 30,
+      "name": "Play sets and fidgets",
+      "name_ru": "Наборы и фиджеты",
+      "refs": "30-playset",
+      "size_cm": [8, 12, 16],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "3-6",
+      "plan": "a toy that does something in the hand: lines up by size, stacks, snaps or squeezes, and still has a face",
+      "proportions": {
+        "pieces_max": 9,
+        "head_share": 0.5
+      },
+      "pieces": {
+        "ring": ["ring 42", "48", "54", "60", "66", "even 2", "60", "54", "48", "42"]
+      },
+      "ears": "small, on the head only",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 11],
+        "round_frac": 0.5,
+        "az": [24, 34]
+      },
+      "face": "wide-set eyes, a tiny smile, cheeks",
+      "colours": "a bright yarn for every ring or segment: leftovers",
+      "details": ["matryoshkas are stuffed and closed, in sizes L, M and S"],
+      "avoid": ["loose small parts for babies"],
+      "concept_look": "a colourful crochet toy to play with: nesting doll, stacking rings, snapping spider, caterpillar or palm with a cute face",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "ornaments": {
+      "priority": 31,
+      "name": "Christmas ornaments",
+      "name_ru": "Ёлочные игрушки",
+      "refs": "31-ornaments",
+      "size_cm": [5, 7, 9],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "1-3",
+      "plan": "one ball or cone that is the whole character, colour changes instead of sewn clothes, one soft sign on top and a hanging loop",
+      "proportions": {
+        "pieces_max": 8,
+        "head_share": 0.8
+      },
+      "pieces": {
+        "body": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 6"]
+      },
+      "ears": "small",
+      "eyes": {
+        "type": "safety eyes with highlight",
+        "size_mm": [7, 9],
+        "round_frac": 0.5,
+        "az": [27, 31]
+      },
+      "face": "wide-set eyes, a tiny smile, cheeks",
+      "colours": "red, white, green and gold",
+      "details": ["a yarn loop at the balance point"],
+      "avoid": ["heavy stuffing"],
+      "concept_look": "a small round crochet Christmas ornament with a cute face and a hanging loop",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "home": {
+      "priority": 32,
+      "name": "Home decor with a face",
+      "name_ru": "Декор для дома",
+      "refs": "32-home",
+      "size_cm": [10, 20, 60],
+      "yarn": "DK",
+      "level": 2,
+      "hours": "2-6",
+      "plan": "a useful thing first (garland, mobile, basket, coaster), a small face makes it a friend",
+      "proportions": {
+        "pieces_max": 10,
+        "head_share": 0.3
+      },
+      "pieces": {
+        "charm": ["mr 6", "inc 6 to 30", "even 4", "dec 6 to 6"]
+      },
+      "ears": "only on the basket",
+      "eyes": {
+        "type": "safety or satin eyes",
+        "size_mm": [5, 9],
+        "round_frac": 0.5,
+        "az": [30, 34]
+      },
+      "face": "a small smile and cheeks",
+      "colours": "soft nursery colours",
+      "details": ["a cot mobile hangs out of reach of the baby"],
+      "avoid": ["small loose parts within reach"],
+      "concept_look": "soft crochet home decor with a small smiling face",
+      "catalog_examples": [],
+      "lab_examples": []
+    },
+    "micro": {
+      "priority": 33,
+      "name": "Micro (thread, 3 cm)",
+      "name_ru": "Микро из ниток, 3 см",
+      "refs": "33-micro",
+      "size_cm": [2.5, 3, 4],
+      "yarn": "DK",
+      "level": 3,
+      "hours": "2-3",
+      "plan": "the fewest stitches that still read as the animal: a 24-st head as big as the body, stub limbs, bead eyes, a bright scarf",
+      "proportions": {
+        "pieces_max": 7,
+        "head_share": 0.5
+      },
+      "pieces": {
+        "head": ["mr 6", "12", "18", "24", "even 4", "18", "12"],
+        "body": ["mr 6", "12", "18", "even 3", "15", "12"]
+      },
+      "ears": "8-12 st",
+      "eyes": {
+        "type": "2-3 mm beads",
+        "size_mm": [2, 3],
+        "round_frac": 0.6,
+        "az": [30, 34]
+      },
+      "face": "bead eyes low on the head, a thread nose and smile",
+      "colours": "2-4 colours of thread",
+      "details": ["embroidery thread and a 1 mm hook"],
+      "avoid": ["more than 7 pieces"],
+      "concept_look": "a tiny thread crochet animal with a big head and a bright scarf",
+      "catalog_examples": [],
+      "lab_examples": []
     }
   }
 }

@@ -743,6 +743,10 @@ def op_stance(spec, op):
 
     # 1. drop the sitting limbs, the old body's accessories and markings; keep the head and the tail pieces
     keep_on_body = {head} | set(rs.get("tail", []))
+    # a toy that already stands carries its head on a neck: removing that neck must not take the head with it
+    for e in spec.get("assembly", []):
+        if e["part"] == head and e.get("on"):
+            e["on"] = body
     names = _names(spec)
     for e in list(spec.get("assembly", [])):
         if names.get(e.get("on"), e.get("on")) == body and e["part"] not in keep_on_body:
@@ -924,11 +928,27 @@ def _tail_piece_for_hair(spec):
     return "tail"
 
 
+def _add_tail_piece(spec):
+    """A style made without a tail (pocket, jellycat, spooky ...) when the animal is its tail (a fox, a squirrel):
+    a plain piece low on the back of the body, which op_tail_shape then shapes. Returns the new piece id."""
+    body = body_of(spec)
+    if not body or "rounds" not in _part(spec, body):
+        raise ValueError("this toy has no body to sew a tail on")
+    c = counts(_part(spec, body)["rounds"])
+    _add_part(spec, {"id": "tail", "rounds": ["mr 6", "even 6"], "colour": _part(spec, body).get("colour", "main"),
+                     "end": "open", "name_ru": "хвост", "name_en": "tail"},
+              {"part": "tail", "on": body, "at": {"round": round(0.3 * len(c) + 1, 1), "az": 180},
+               "dir": [0, 0.35, -1]})
+    return "tail"
+
+
 def op_tail_shape(spec, op):
     kind = op.get("kind")
     pids = roles(spec).get("tail")
     if not pids and _tail_piece_for_hair(spec):
         pids = ["tail"]
+    if not pids and op.get("add"):
+        pids = [_add_tail_piece(spec)]
     if not pids:
         raise ValueError("this toy has no tail")
     B, smm, rmm = _tail_scale(spec)
@@ -939,6 +959,8 @@ def op_tail_shape(spec, op):
         p = _part(spec, pid)
         colour = colour_name(spec, op["colour"]) if op.get("colour") else p.get("colour", "main")
         keep = {key: p[key] for key in ("id", "name_ru", "name_en") if key in p}
+        # a tail the style wrapped round the body (sleepy: >= 180 deg) stays wrapped in its new shape
+        wrap = dict(p["bend"]) if (p.get("bend") or {}).get("deg", 0) >= 180 else None
         p.clear()
         p.update(keep)
         p.update({"colour": colour, "end": "open"})
@@ -1053,7 +1075,13 @@ def op_tail_shape(spec, op):
             n = len(counts(p["rounds"]))
             p["colours"] = [{"rounds": [1, max(1, int(round(0.22 * n)))], "colour": colour_name(spec, op["tip"]),
                              "id": "tail_tip"}]
-        if entry is not None:
+        if wrap is not None and p.get("rounds"):
+            n = len(counts(p["rounds"]))
+            p["bend"] = {"deg": wrap["deg"] if B <= 40 else 110, "at": max(1.0, n - 3.0), "over": max(2.0, n - 7.0),
+                         "toward": wrap.get("toward", [-1, 0, 0])}
+            if entry is not None and B > 40:     # a fat tail sits further out, clear of the body it hugs
+                entry["dir"] = [1.0, -0.1, -0.15]
+        elif entry is not None:
             for key in ("dir", "bend_toward", "seam", "seam_line", "pinch", "front", "avoid", "roll"):
                 entry.pop(key, None)
             entry["dir"] = d

@@ -38,6 +38,7 @@ def _ghost_body(spec, M=48, tall=13, colour="main"):
 class Spooky(Style):
     id = "spooky"
     number = 16
+    charm = ("smile", "blush")
     species = ("ghost", "cat", "bat", "monster", "bunny")
 
     def build(self, species, palette=None, prop=None, bow=None, mood="happy", **opts):

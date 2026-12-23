@@ -65,6 +65,11 @@ SPECIES_WORDS = {
     "koala": ("koala", "коала"),
     "capybara": ("capybara", "капибара"),
     "dino": ("dino", "dinosaur", "trex", "динозавр", "дино"),
+    "sloth": ("sloth", "ленивец"),
+    "hedgehog": ("hedgehog", "ёжик", "ежик", "ёж"),
+    "axolotl": ("axolotl", "аксолотль"),
+    "highland": ("highland cow", "highland cattle", "хайлендская корова", "шотландская корова"),
+    "strawberrycow": ("strawberry cow", "клубничная корова"),
 }
 
 # a model without a class in a style starts from the closest anatomy, in this order (then cat / bear / bunny / dog)
@@ -80,19 +85,19 @@ NEAREST = {
     "owl": ("chick", "bird"), "parrot": ("chick", "bird"), "elephant": ("bear",), "whale": ("blob",),
     "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "pony": ("dog",), "goat": ("dog", "bear"), "giraffe": ("dog",),
     "turtle": ("frog",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
-    "mouse": ("bear",), "dino": ("frog",),
+    "mouse": ("bear",), "dino": ("frog",), "highland": ("cow",), "strawberrycow": ("cow",),
 }
 # words for the NEAREST keys that are not species words already
 EXTRA_WORDS = {
-    "dragon": ("dragon", "дракон", "дракончик"), "axolotl": ("axolotl", "аксолотль"),
+    "dragon": ("dragon", "дракон", "дракончик"),
     "hamster": ("hamster", "хомяк", "хомячок", "джунгарик"), "guinea": ("guinea pig", "морская свинка"),
     "chinchilla": ("chinchilla", "шиншилла"), "ferret": ("ferret", "хорёк", "хорек"),
     "tiger": ("tiger", "тигр", "тигрёнок"), "leopard": ("leopard", "леопард"), "lynx": ("lynx", "рысь"),
     "wolf": ("wolf", "волк", "волчонок"), "raccoon": ("raccoon", "енот"), "red panda": ("red panda", "малая панда"),
-    "otter": ("otter", "выдра"), "sloth": ("sloth", "ленивец"), "monkey": ("monkey", "обезьянка", "обезьяна"),
+    "otter": ("otter", "выдра"), "monkey": ("monkey", "обезьянка", "обезьяна"),
     "sheep": ("sheep", "овечка", "овца", "барашек", "баран"), "lamb": ("lamb", "ягнёнок", "ягненок"),
     "goat": ("goat", "kid goat", "коза", "козочка", "козлёнок", "козленок", "козёл", "козел"), "alpaca": ("alpaca", "альпака", "лама"),
-    "deer": ("deer", "олень", "оленёнок"), "hedgehog": ("hedgehog", "ёжик", "ежик", "ёж"),
+    "deer": ("deer", "олень", "оленёнок"), 
     "squirrel": ("squirrel", "белка", "бельчонок"), "unicorn": ("unicorn", "единорог"), "horse": ("horse", "pony",
     "лошадка", "пони"), "giraffe": ("giraffe", "жираф"), "turtle": ("turtle", "черепаха"), "seal": ("seal",
     "тюлень"), "shark": ("shark", "акула"), "fish": ("fish", "рыбка"), "owl": ("owl", "сова", "совёнок"),
@@ -188,7 +193,9 @@ def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
     for n in FALLBACK_ORDER:
         if n in have:
             return n, True
-    return (have[0], True) if have else (None, False)
+    # nothing related in this style (a fox in the reversible octopus): no starter, so the site does not offer
+    # an octopus as a fox
+    return None, False
 
 
 # ------------------------------------------------------------------------------------------------ breeds
@@ -332,7 +339,11 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     if breed and FARM.get(breeds()[breed]["species"], breeds()[breed]["species"]) not in (
             sp, asked, FARM.get(asked or "", asked)):
         breed = None    # a cat breed asked on a dog: ignored
-    want = (breed_ops(breed, site=False) if breed else []) + list(ops or [])
+    # a class that draws this animal itself needs no preset (its ops turn a koala into a sloth, a mouse into a hedgehog)
+    if not breed and asked == "fox" and sp != "fox":
+        breed = "red_fox"      # a plain "fox" in a style that only has a cat: the cat must turn into a fox
+    preset = breed if breed and NATIVE.get(breed) != sp else None
+    want = (breed_ops(preset, site=False) if preset else []) + list(ops or [])
     from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
     farm_kind = _farm_animal(asked)
     if farm_kind and sp != farm_kind:
@@ -346,6 +357,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
+NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox"}   # preset -> class
 FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat",
         "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
 
