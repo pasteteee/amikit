@@ -1029,7 +1029,7 @@ class Toy:
                   "pinch", "pinch_rounds", "avoid_toward", "offset_mm", "along", "inset", "seat", "drape",
                   "drape_over", "thick", "drop_mm",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "loft", "join", "join_fit", "lay",
-                  "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
+                  "hoop", "to", "across", "across_round", "below", "beside", "hug", "lie", "neck", "hang",
                   "under", "droop", "curl", "stiff"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "white_mm", "white_at", "glints",
@@ -1526,7 +1526,8 @@ class Toy:
                 e["face"] = [float(v) for v in _norm(0.75 * nP + 0.25 * WORLD_Z)]
             else:
                 a = np.array(e.get("dir", WORLD_X), float)
-        a = a - (a @ nP) * nP
+        if e.get("across_round") is None:      # (held by one round, its length runs the way `dir` says)
+            a = a - (a @ nP) * nP
         if np.linalg.norm(a) < 0.2:
             a = np.cross(nP, WORLD_Z)
             if np.linalg.norm(a) < 0.2:
@@ -1547,7 +1548,9 @@ class Toy:
         if e.get("across") == "body":
             # a whole creature worked from side to side (a baby ray, a fish on its belly): it keeps its own shape
             # and rests on the parent by the middle of its underside, pressed in `sink` mm
-            t = np.full(48, 0.5 * M)
+            # (`across_round`: by the underside of that round instead: a horse's head on its neck, muzzle forward)
+            k = e.get("across_round")
+            t = np.full(48, 0.5 * M if k is None else min(max(float(k), 0.0), M))
             X = inst.base(t, 2 * np.pi * np.arange(48) / 48)
             c = X.mean(axis=0)
             inst.origin = P - c - nP * (float(((X - c) @ nP).min()) + float(e.get("sink", 0.12 * p.max_radius())))

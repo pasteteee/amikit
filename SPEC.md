@@ -523,7 +523,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `[0, 0, 1]`); `max_turn` (deg, default 90) limits the swing.
 - `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
   way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
-  (a baby ray, a fish) riding on another. `across: true` is the bow: sewn by its knot, loops following the parent.
+  (a baby ray, a fish) riding on another. `across_round: 17` rests it by the underside of that round instead of the
+  middle (a horse's head on its neck, the muzzle reaching forward); `dir` is then kept as written. `across: true` is the bow: sewn by its knot, loops following the parent.
 - `front`: override the piece's front reference (world vector). `roll`: spin the piece about its axis (deg).
 - `seam: "flat"`: the opening is pressed flat and sewn as a line — what designers do with most arms, legs of
   sitting toys, ears and tails (arms then hang along the body instead of sticking out as stubs). `seam_line`

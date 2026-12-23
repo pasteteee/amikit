@@ -1672,6 +1672,10 @@ def parse_our_assembly(lines, by_name, parts):
             st["kind"] = "worn"
         elif "Lay the bow by its knot on this point" in rest:
             st["kind"] = "across"
+        elif re.search(r"by the underside of its round [\d.]+ and sew it on", rest):
+            st["kind"] = "across"
+            st["lies"] = True
+            st["lies_round"] = float(re.search(r"underside of its round ([\d.]+)", rest).group(1))
         elif re.search(r"by the middle of its (?:underside|side)\b", rest):
             st["kind"] = "across"
             st["lies"] = True
@@ -2234,6 +2238,8 @@ def _our_assembly(spec, doc, by_name, log):
                 e["at"] = {"round": pos["round"], "az": round(az_of(pos, ref, plus, n), 2)}
             if st["kind"] == "across":
                 e["across"] = "body" if st.get("lies") else True
+                if st.get("lies_round") is not None:
+                    e["across_round"] = st["lies_round"]
                 _apply_exact(e, ex, ("dir", "face", "sink"))
                 entries.append(e)
                 toy = None

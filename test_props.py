@@ -5,6 +5,7 @@ wearers of 2026-12: each builds without flags and its written pattern rebuilds t
 """
 from __future__ import annotations
 
+import numpy as np
 import copy
 import unittest
 
@@ -94,6 +95,19 @@ class TestLaidOn(PropsBase):
         X, _, _ = toy.inst["baby"].samples(per_round=3, per_stitch=1.0)
         self.assertAlmostEqual(float(((X - P) @ n).min()), -2.0, delta=0.8)
         self.assertIn("by the middle of its underside", self.pattern(spec))
+        self.assert_rebuilds(spec)
+
+    def test_across_round_rests_on_that_round_and_reads_back(self):
+        """A horse's head lies on its neck by the back rounds, the muzzle reaching past it."""
+        spec = _ball(self.BABY, assembly=[{"part": "baby", "on": "body", "at": {"round": 5, "az": 0}, "sink": 2,
+                                           "across": "body", "across_round": 3, "dir": [1, 0, 0.2], "face": [0, 1, 0]}])
+        toy = Toy(copy.deepcopy(spec))
+        P, _ = toy.inst["body"].point(5.0, 0.0)
+        baby = toy.inst["baby"]
+        side = np.array([1, 0, 0.2]) / np.linalg.norm([1, 0, 0.2])
+        X, _, _ = baby.samples(per_round=3, per_stitch=1.0)
+        self.assertGreater(float(((X - P) @ side).max()), 1.5 * abs(float(((X - P) @ side).min())))
+        self.assertIn("by the underside of its round 3", self.pattern(spec))
         self.assert_rebuilds(spec)
 
     def test_a_copy_used_as_a_parent_is_called_by_its_number(self):

@@ -1522,6 +1522,7 @@ def pattern_model(toy):
             st["lies"] = e["across"] == "body"
             if st["lies"]:
                 st["pose"] = _side_pose(parent, inst, at)
+                st["lies_round"] = e.get("across_round")
             st["knot_round"] = int(getattr(inst, "knot_round", max(1, pdef.N // 2)))
             P_, _, T_ = inst.samples(per_round=3, per_stitch=1.0)
             sd, _, _ = parent.signed_distance(P_)
@@ -4146,6 +4147,14 @@ def _assembly(model, lang):
                 if gap >= 3:
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
+        elif st["kind"] == "across" and st.get("lies") and st.get("lies_round") is not None:
+            r_ = _num(float(st["lies_round"]), lang)
+            if ru:
+                s += (f"Приложите деталь к этой точке нижней стороной ряда {r_} и пришейте, не сминая; место касания — "
+                      f"{_foot_text(fp, lang, of_ru)}.")
+            else:
+                s += (f"Set the piece on this point by the underside of its round {r_} and sew it on, keeping its shape; "
+                      f"it touches {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "across" and st.get("lies") and st["pose"] != "lies":
             if ru:
                 s += (f"{SIDE_POSE_RU[st['pose']]}, и пришейте там, где она касается, не сминая; место касания — "
