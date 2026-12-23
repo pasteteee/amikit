@@ -230,10 +230,9 @@ class Chibi(Style):
             if bow == self.options["bow"]:       # a bow that suits the coat unless one was asked for
                 bow = CHIBI_BOW.get(sp.id, bow)
             self.colour("bow", bow)
-            # a small puffy bow tie: one tube pinched in the middle, two plump loops
-            self.part("bow", colour="bow", rounds=["mr 6", "12", "even 1", "9", "6", "9", "12", "even 1", "6"],
-                      stuff="light", flatten=0.35)
-            self.place("bow", on="body", at={"round": nb - 2.6, "az": 0}, across=True, sink=1.5)
+            # a small bow tie right under the chin, wherever a bigger head has that (presets.py)
+            self.part("bow", preset="bow", where="neck", colour="bow")
+            self.place("bow", on="body")
         return spec
 
 

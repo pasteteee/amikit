@@ -6,7 +6,8 @@ under an eye, thread colours), so the written pattern says exactly where each co
 
 Called from custom.py:
   eye_contrast(spec)        after a coat colour or an eye colour changes: a dark bead on a dark coat gets a white
-                            felt rim (`white_mm`), stitched (closed) eyes and smiles on a dark coat a light thread
+                            felt rim (`white_mm`), then thread_contrast
+  thread_contrast(spec)     after the other ops: closed eyes and smiles in a thread that shows on the coat under them
   muzzle_patch(spec, op)    `colour muzzle` / `marking muzzle` on a toy with no separate muzzle piece
   front_patch(spec, k, op)  `marking chest|belly` on a one-piece toy whose face is on the body: below the face
   MARKINGS                  marking kinds handled here: bib, cap, cheek_patch
@@ -14,6 +15,7 @@ Called from custom.py:
 from __future__ import annotations
 
 import copy
+import re
 
 import numpy as np
 
@@ -23,6 +25,10 @@ from .rounds import counts
 MARKINGS = ("bib", "cap", "cheek_patch", "fox_face", "merle", "brindle", "tortie", "roan", "leopard", "cheetah", "wrinkles")
 DARK_L = 40.0           # a coat darker than this (CIE L*) hides a dark bead / dark thread
 LIGHT_THREAD = "#d8d2c8"    # stitched features on a dark coat: a pale grey-cream thread
+DARK_THREAD = "#1f1613"     # and on any other coat, where their own colour is too near to it
+LINE_L = 28.0           # a line of thread closer to the coat's lightness than this is lost on it
+LID_SAG = 0.31          # how far the middle of a closed lid hangs, of its width
+PATCH_LID = ((1.7, 85), (1.2, 125), (1.0, 180), (1.2, 235), (1.7, 275))        # a closed lid on a panda's eye patch
 
 
 # ------------------------------------------------------------------------------------------- helpers
@@ -53,6 +59,14 @@ def _host_id(spec, on):
     return on
 
 
+CLOSED_EYE = re.compile(r"eye(?!brow|lash)|closed_eye|sleep_eye|lid")      # (their ids)
+
+
+def closed_eye(f):
+    """An eye stitched as a line, a sleeping or a smiling one (a brow is none)."""
+    return f.get("type") == "stitch" and bool(f.get("points")) and CLOSED_EYE.match(str(f.get("id", ""))) is not None
+
+
 def eye_items(spec):
     """Every eye on the toy, whatever it is made of: safety eyes / beads (`at`), embroidered satin eyes and stitched
     (closed, sleepy) eyes - the stitch lines a weighted or sleeping toy has instead of beads."""
@@ -62,7 +76,7 @@ def eye_items(spec):
         if t in ("safety_eye", "eye") or (t == "satin" and f.get("role") == "eye"):
             if "at" in f:
                 out.append(f)
-        elif t == "stitch" and str(f.get("id", "")).startswith(("eye", "closed_eye", "sleep_eye", "lid")) and f.get("points"):
+        elif closed_eye(f):
             out.append(f)
     return out
 
@@ -73,6 +87,32 @@ def _at(f):
         return float(f["at"]["round"]), abs(float(f["at"].get("az", 0.0)))
     P = np.array(f["points"], float)
     return float(P[:, 0].mean()), float(np.abs(P[:, 1]).mean())
+
+
+def eye_place(f):
+    """Where an eye item is on its piece, {"round", "az"}, on its own side of the face."""
+    if "at" in f:
+        return f["at"]
+    r, az = _at(f)
+    return {"round": round(r, 2), "az": round(float(np.copysign(az, np.mean([q[1] for q in f["points"]]))), 2)}
+
+
+def closed_lid(spec, on, at, width_mm, down=1):
+    """The points of a closed eye round `at` on the piece `on`: a lash line `width_mm` wide that hangs in the middle, the calm
+    lid of a sleeper. `down` = +1 where the rounds count down the face (a head worked crown first), else -1."""
+    pc, r, az = _Piece(spec, on), float(at["round"]), float(at.get("az", 0.0))
+    k = pc.deg_per_mm(r)
+    return [[round(r + down * LID_SAG * width_mm / pc.rh * (0.55 - x * x), 2), round(az + 0.5 * width_mm * k * x, 2)]
+            for x in (-1.0, -0.55, 0.0, 0.55, 1.0)]
+
+
+def lid_width(spec):
+    """The width (mm) of the toy's closed eyes, None when its eyes are open."""
+    f = next(iter(eye_items(spec)), None)
+    if f is None or f.get("type") != "stitch":
+        return None
+    a = [q[1] for q in f["points"]]
+    return (max(a) - min(a)) / _Piece(spec, _host_id(spec, f["on"])).deg_per_mm(_at(f)[0])
 
 
 def _on_face(spec, f):
@@ -186,8 +226,6 @@ def eye_contrast(spec):
         if host not in {p["id"] for p in spec.get("parts", [])}:
             continue
         r, a = _at(f)
-        if not f.get("mirror") and "points" in f:          # (each closed eye lies on its own side of a half-dark face)
-            a = float(np.mean([q[1] for q in f["points"]]))
         found = [c for c in (_zone_colour_at(spec, host, r, s) for s in ((a, -a) if f.get("mirror") else (a,))) if c]
         if not found:
             continue
@@ -208,19 +246,33 @@ def eye_contrast(spec):
                 f["lift_mm"] = 0.7
             elif f.get("lift_mm") == 0.7:
                 f.pop("lift_mm")
-        elif f.get("type") == "stitch":
-            if lightness(spec, coat) < DARK_L and lightness(spec, f.get("colour", "black")) < DARK_L + 10:
-                f["colour"] = custom.colour_name(spec, LIGHT_THREAD)
-    # the rest of the stitched face on a dark face piece (smile, nose line) - not on a light muzzle
+    thread_contrast(spec)
+
+
+def thread_contrast(spec):
+    """Stitched features in a thread that shows on the coat under them: a closed eye in a pale thread on a dark coat, in a
+    nearly black one on a grey or a brown coat; the smile and the line under the nose in a pale one on a dark face piece (not
+    on a light muzzle)."""
+    ids = {p["id"] for p in spec.get("parts", [])}
+    eyes = {id(f) for f in eye_items(spec) if f.get("type") == "stitch"}
     for f in spec.get("face", []):
-        if f.get("type") != "stitch" or f in eyes or not f.get("points"):
-            continue
         host = _host_id(spec, f.get("on"))
-        if host not in {p["id"] for p in spec.get("parts", [])}:
+        if f.get("type") != "stitch" or not f.get("points") or host not in ids:
             continue
-        r, a = float(f["points"][0][0]), abs(float(f["points"][0][1]))
-        coat = _zone_colour_at(spec, host, r, a)
-        if coat and lightness(spec, coat) < DARK_L - 10 and lightness(spec, f.get("colour", "black")) < DARK_L:
+        line = lightness(spec, f.get("colour", "black"))
+        if id(f) in eyes:
+            # (each closed eye lies on its own side of a half-dark face)
+            r, a = _at(f)[0], float(np.mean([q[1] for q in f["points"]]))
+            found = [lightness(spec, c) for c in (_zone_colour_at(spec, host, r, s) for s in ((a, -a) if f.get("mirror") else (a,)))
+                     if c]
+            if not found or abs(min(found) - line) >= LINE_L:
+                continue
+            thread = DARK_THREAD if min(found) - lightness(spec, DARK_THREAD) >= LINE_L else LIGHT_THREAD
+            if abs(min(found) - lightness(spec, thread)) > abs(min(found) - line):
+                f["colour"] = custom.colour_name(spec, thread)
+            continue
+        coat = _zone_colour_at(spec, host, float(f["points"][0][0]), abs(float(f["points"][0][1])))
+        if coat and lightness(spec, coat) < DARK_L - 10 and line < DARK_L:
             f["colour"] = custom.colour_name(spec, LIGHT_THREAD)
 
 

@@ -857,10 +857,8 @@ def op_accessory(spec, op):
         for pid in [p["id"] for p in spec["parts"] if p["id"] == "bow"]:
             _remove_part(spec, pid)
     if kind == "bow":
-        part = {"id": "bow", "preset": "bow", "colour": colour or "pink"}
-        r, a = _place(spec, host, "top")
-        rf, _ = _place(spec, host, "forehead")
-        entry = {"part": "bow", "on": host, "at": {"round": round((r + rf) / 2, 1), "az": 35}}
+        part = {"id": "bow", "preset": "bow", "colour": colour or "pink", "where": "ear_L"}
+        entry = {"part": "bow", "on": host}
     elif neck:                                  # (on a toy in one piece the preset finds the place under its face)
         if kind in ("bell_collar", "collar"):
             part = {"id": "collar", "preset": "collar", "rows": 1, "colour": colour or "red"}

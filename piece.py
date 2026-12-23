@@ -378,10 +378,10 @@ class PieceDef:
                 zz = zt - z
                 if drape_twist:
                     # a pressed strip folds only across its width: below the seam it twists (over `drape_twist`
-                    # mm) until its weak axis (+x, or -x if nearer) lies along the bend direction
-                    tgt = bend_phi if np.cos(bend_phi) >= 0 else bend_phi - np.pi
+                    # mm) until its weak axis (+x, or -x if `near` is false) lies along the bend direction
+                    tw_len, tw_frac, near = drape_twist
+                    tgt = bend_phi if near else bend_phi - np.pi
                     tgt = (tgt + np.pi) % (2 * np.pi) - np.pi
-                    tw_len, tw_frac = drape_twist
                     beta = tw_frac * tgt * _smoothstep(zz / max(tw_len, 1e-6))
                     cb, sb = np.cos(beta), np.sin(beta)
                     xt, yt = cb * x - sb * y, sb * x + cb * y

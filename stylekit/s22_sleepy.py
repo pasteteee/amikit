@@ -7,7 +7,7 @@ first project. Built on the loaf body (s09) so the shared numbers stay in one pl
 """
 from __future__ import annotations
 
-from ..coats import eye_contrast, lightness
+from ..coats import closed_lid, eye_contrast, face_frame, lightness
 from .base import Style, register
 from ._s0610_common import nrounds, species_of
 from .s09_loaf import Loaf
@@ -21,24 +21,24 @@ TAILS = {
     "bunny": ["mr 6", "12", "even 2", "8"],         # a pompom tail
 }
 WRAP = {"cat", "dog", "fox"}
+LID, LID_THREAD = 1.25, 1.9     # a closed eye: its width, of the bead's; how thick its line is (mm)
 
 
 def close_eyes(spec: dict, colour: str = "dark") -> None:
-    """Safety eyes -> two sleeping arcs stitched in their place (curving down: a calm, closed lid)."""
+    """Safety eyes -> two sleeping arcs stitched in their place (they hang in the middle: a calm, closed lid)."""
     eyes = [f for f in spec.get("face", []) if f.get("type") == "safety_eye"]
+    down = face_frame(spec)[3]
     spec["face"] = [f for f in spec.get("face", []) if f.get("type") != "safety_eye"]
     colours = spec.setdefault("colours", {})
     if colour not in colours or lightness(spec, colour) > 45.0 or lightness(spec, "main") - lightness(spec, colour) < 30.0:
         colour = "lash"                          # a pale or a ginger coat's own "dark" does not show on it
         colours.setdefault(colour, "#3a2a24")
     for e in eyes:
-        r, az = float(e["at"]["round"]), float(e["at"]["az"])
-        w = max(3.0, e.get("size_mm", 9) * 0.55)
         for sg in ((1, -1) if e.get("mirror") else (1,)):
-            a = sg * az
-            spec["face"].append({"type": "stitch", "on": e["on"], "colour": colour, "thickness_mm": 1.2,
+            at = {"round": e["at"]["round"], "az": sg * float(e["at"]["az"])}
+            spec["face"].append({"type": "stitch", "on": e["on"], "colour": colour, "thickness_mm": LID_THREAD,
                                  "id": f"sleep_eye_{'l' if sg > 0 else 'r'}",
-                                 "points": [[r + 0.2, a - w], [r - 0.5, a], [r + 0.2, a + w]]})
+                                 "points": closed_lid(spec, e["on"], at, LID * e.get("size_mm", 9), down)})
 
 
 @register

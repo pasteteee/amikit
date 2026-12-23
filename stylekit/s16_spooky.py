@@ -136,16 +136,6 @@ class Spooky(Style):
             else:
                 C.add_pumpkin(spec, "body", 23.8, 0, size=0.75)
         if bow:
-            # Place bow cleanly clear of ears/horns on every species
-            if sp == "cat":
-                C.add_bow(spec, "body", 8.8, -32)
-            elif sp == "bat":
-                C.add_bow(spec, "body", 8.2, -32)
-            elif sp == "monster":
-                C.add_bow(spec, "body", 8.5, -46)
-            elif sp == "bunny":
-                C.add_bow(spec, "body", 7.0, -48)
-            else:
-                C.add_bow(spec, "body", 6.5, -28)
+            C.add_bow(spec, "body")
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)

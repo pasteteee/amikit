@@ -976,11 +976,11 @@ def _add_tail_piece(spec):
     return "tail"
 
 
-def _long_tail(spec, pid, k):
+def _long_tail(spec, pid, k, full=False):
     """The long tail of a cat or a monkey in place of a stub or of none: out beside the body and up in a curl, on a
-    lying body along its side."""
+    lying body along its side. `full` = a plume's width."""
     B, smm, rmm = _tail_scale(spec)
-    w = _even((0.2 if k > 1.0 else 0.25) * B, 8)
+    w = _even((0.34 if full else 0.2 if k > 1.0 else 0.25) * B, 8)
     n = max(9, int(round(1.05 * k * B * smm / 3.14159 / rmm)))
     p, entry = _part(spec, pid), _entries(spec, pid)[0]
     for key in ("bend", "colours", "flatten", "taper", "preset"):
@@ -1212,8 +1212,8 @@ def _tail_dispatch(spec, op):
     base = {k: v for k, v in op.items() if k not in extra and k != "add"}
     if op.get("add"):
         pid = next(iter(roles(spec).get("tail", [])), None) or _add_tail_piece(spec)
-        if op.get("kind") == "long" and len(counts(_part(spec, pid).get("rounds", ["mr 6"]))) < 8:
-            _long_tail(spec, pid, float(op.get("length", 1.0)))      # (a bear's stub does not stretch to one)
+        if op.get("kind") in ("long", "plume") and len(counts(_part(spec, pid).get("rounds", ["mr 6"]))) < 8:
+            _long_tail(spec, pid, float(op.get("length", 1.0)), op["kind"] == "plume")      # (a stub does not stretch to one)
             if op.get("colour"):
                 _part(spec, pid)["colour"] = colour_name(spec, op["colour"])
             base = {}

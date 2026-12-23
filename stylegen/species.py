@@ -40,7 +40,7 @@ PALETTE = {
     "penguin": dict(main="#46536b", light="#faf8f4", inner="#faf8f4", nose="#f2993c", dark="#2c3445"),
     "koala": dict(main="#9da5b0", light="#f5f3ef", inner="#f5f3ef", nose="#3b3d44", dark="#2f3138"),
     "mouse": dict(main="#bdb7be", light="#f7f4f6", inner="#f7b2c6", nose="#f28aa8", dark="#4a424d"),
-    "capybara": dict(main="#b58557", light="#8a5e3c", inner="#8a5e3c", nose="#3e271b", dark="#3e271b"),
+    "capybara": dict(main="#c49a6c", light="#8a5e3c", inner="#8a5e3c", nose="#3e271b", dark="#3e271b"),
     "dino": dict(main="#7ec492", light="#f5e9a8", inner="#f2b24a", nose="#487556", dark="#395944",
                  spike="#f2b24a"),
     "sloth": dict(main="#a58c72", light="#f1e3cc", inner="#a58c72", nose="#3a2a24", dark="#6b4a35"),

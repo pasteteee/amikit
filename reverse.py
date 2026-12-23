@@ -1477,7 +1477,7 @@ _EXACT_ANG = {"axis (from the magic ring to the last round)": "root_axis", "axis
               "its top (round-start line) faces": "front", "front face looks": "face", "it stands out": "dir",
               "the cord leaves": "dir", "curling toward": "toward", "rounds grow": "dir", "pressed toward": "sink_dir"}
 _EXACT_NUM = [(r"pressed in ([-\d.]+) mm", "sink"), (r"seam blends over ([\d.]+) rounds", "conform_span"),
-              (r"padded with stuffing ([\d.]+) mm thick", "pad"), (r"its top ([\d.]+) mm above the base", "loft"),
+              (r"padded with stuffing ([\d.]+) mm thick", "pad"), (r"its top ([-\d.]+) mm above the base", "loft"),
               (r"sewn in ([\d.]+) mm deep", "inset"),
               (r"raised ([-\d.]+) mm", "lift"), (r"rim brought forward ([\d.]+) mm", "cup"),
               (r"curls ([-\d.]+)°", "curl_deg"), (r"cord ([\d.]+) mm thick", "thickness_mm"),
@@ -1910,8 +1910,9 @@ def parse_our_face(lines):
                 float(ms.group(1)) if ms else 10)
             it["shape"] = "triangle" if "triangle" in rest else "oval"
             it["pos"] = parse_pos(rest)
-        elif tl.startswith("embroidery"):
+        elif tl.startswith(("embroidery", "closed eye")):
             it["type"] = "stitch"
+            it["id"] = "closed_eye" if tl.startswith("closed eye") else None
             mc = re.search(r"in ([\w ]+?) thread", title + rest)
             it["colour"] = mc.group(1).strip().replace(" ", "_") if mc else "black"
             it["points"] = _pt_list(rest)
@@ -1998,6 +1999,9 @@ def parse_our_face(lines):
             it["colour"] = mc.group(1).strip().replace(" ", "_") if mc else "black"
             ms = re.search(r"trim to a ball about ([\d.]+) mm", rest)
             it["size_mm"] = float(ms.group(1)) if ms else 35.0
+            ms = re.search(r"so the pompom sinks about ([\d.]+) mm", rest)
+            if ms:
+                it["sink"] = float(ms.group(1))
             it["pos"] = parse_pos(rest.split("Sew it on by the tie:")[-1].split("<!--")[0])
             mx = re.search(r"Exact: (.+?)\.\s*-->", rest)
             if mx:
@@ -2456,7 +2460,7 @@ def _our_face(spec, doc, by_name, log):
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed",
-                  "holes", "material", "thread"):
+                  "holes", "material", "thread", "id"):
             if k in it and it[k] is not None:
                 f[k] = it[k]
         if f["type"] in ("safety_eye", "safety_nose") and f.get("colour") == "black":

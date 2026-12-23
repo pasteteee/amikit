@@ -60,6 +60,14 @@ class Micro(Style):
                 {"on": "head", "at": {"round": 7.3, "az": 0}, "dir": [0, 0, 1]})
             F.append({"type": "satin", "on": "snout", "at": {"round": 0.9, "az": 90}, "width_mm": 1.2, "height_mm": 2,
                       "shape": "oval", "colour": "dark", "strands": 5, "mirror": True, "id": "nostril"})
+        elif sp.id == "capybara":               # a broad brown snout, the eyes just above its corners
+            eye.update(at={"round": 5.9, "az": 36})
+            add("snout", "snout", "мордашка", ["ch 3", "12", "even 1"], "light",
+                {"on": "head", "at": {"round": 7.9, "az": 0}, "dir": [0, 0, 1]})
+            F.append({"type": "satin", "on": "snout", "at": {"round": 1.0, "az": 72}, "width_mm": 1.1, "height_mm": 1.8,
+                      "shape": "oval", "colour": "nose", "strands": 5, "mirror": True, "id": "nostril"})
+            F.append({"type": "stitch", "on": "snout", "colour": "nose", "thickness_mm": 0.8, "id": "mouth",
+                      "points": [[1.5, 180], [1.9, 158], [1.7, 134]], "mirror": True})
         else:
             if sp.nose != "none":
                 F.append({"type": "satin", "on": "head", "at": {"round": 7.0, "az": 0}, "width_mm": 3.6,
@@ -99,7 +107,10 @@ class Micro(Style):
                 {"on": "head", "at": {"round": 3.4, "az": 72}, "dir": [0.8, 1, 0], "face": [0.12, 0.2, 1], "attach": "edge",
                  "sink": 7.0, "mirror": True}, stuff="none", dish=0.5,
                 colours=[] if sp.id == "panda" else [{"rounds": [1, 1], "colour": "inner"}])
+        elif sp.id == "capybara":                         # (a tiny round button)
+            add("ear", "ear", "ушко", ["mr 6", "even 1"], "main",
+                {"on": "head", "at": {"round": 3.2, "az": 80}, "dir": [0.7, 1, 0], "mirror": True}, stuff="none", flatten=0.6)
         else:
             add("ear", "ear", "ушко", ["mr 6", "8", "even 1"], "main",
                 {"on": "head", "at": {"round": 3.0, "az": 80}, "dir": [0.7, 1, 0], "mirror": True}, stuff="none", flatten=0.5,
-                colours=[] if sp.id == "capybara" else [{"inner": True, "colour": "inner", "from": 1, "width": 0.5}])
+                colours=[{"inner": True, "colour": "inner", "from": 1, "width": 0.5}])

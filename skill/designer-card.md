@@ -164,7 +164,8 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | --- | --- | --- |
 | Pinafore (bodice + skirt + straps + buttons) | `{"id": "dress", "preset": "pinafore", "colour": "pink"}` | `{"part": "dress", "on": "body"}` - no `at.round`: waist half way up, bodice to the chest, skirt above the knees |
 | Bandana (band + triangle bib + knot, 0 mm gap) | `{"id": "bandana", "preset": "bandana", "colour": "red"}` (writes `bandana_bib`, `bandana_tie`) | upright `{"part": "bandana", "on": "body", "at": {"round": "end"}}`; loaf `{"part": "bandana", "on": "head", "at": {"round": "end"}}` |
-| Bow (puffy 3D loops + knot, lies on the head) | `{"id": "bow", "preset": "bow", "colour": "pink"}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 55}}` (on the side of the crown, diagonal on the slope; round 3 az 0 lies across the crown; no `dir` / `face`) |
+| Bow (a strip in rows, wrapped in its middle) | `{"id": "bow", "preset": "bow", "colour": "pink", "where": "ear_L"}` (`"head"`, `"neck"`, `"ear_L"`, `"ear_R"`; `size` 1.0) | `{"part": "bow", "on": "head"}` - no `at`: it finds its place, clear of the eyes; at the neck: `"on": "body"` |
+| Bow, plump (two stuffed loops + knot) | `{"id": "bow", "preset": "bow", "colour": "pink", "max": 18}` | `{"part": "bow", "on": "head", "at": {"round": 5, "az": 55}}` (on the side of the crown, diagonal on the slope; round 3 az 0 lies across the crown; no `dir` / `face`) |
 | Beanie with ribbed cuff | `{"id": "hat", "preset": "beanie", "cuff": 2, "colour": "red"}` (leave `max` and `rounds` out: it is made round and full for the head, its cuff above the eyes, short ears sewn on it; `"pompom": true` ties a fluffy yarn pompom on top - never crochet the pompom) | `{"part": "hat", "on": "head", "at": {"round": 1}}` (auto `wear`) |
 | Any other hat | `{"id": "hat", "preset": "hat", "kind": "cap", "colour": "blue"}` (`cap`, `deerstalker` = the detective's, `helmet`, `witch`, `santa`, `straw`, `bucket`, `cowboy`, `mushroom`, `frog`, `grad`, `bonnet`; made for the head in one piece, its edge above the eyes - never a loose half circle in front of a beanie, never a brim as a part of its own) | `{"part": "hat", "on": "head"}` (a toy in one piece: `"on": "body"`) |
 | Paddle feet (penguin, duck, chick) | `{"id": "foot", "preset": "foot", "colour": "orange"}` (plump, lightly stuffed) | `{"part": "foot", "on": "body", "at": {"round": <low>, "az": 30}, "dir": [0.3, -0.1, 1], "mirror": true}` |
@@ -172,7 +173,7 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` (`"charm": "bell"`, `"heart"` or `"tag"` hangs one on its front) | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
 | Wings (angel, fairy, bee, bat) | `{"id": "wings", "preset": "wings", "kind": "angel"}` (made for the body: they show from the front) | `{"part": "wings", "on": "body"}` - no `at`, no `mirror` |
 | Flower, crown, halo, sprout, orange on the head | `{"id": "top", "preset": "head_top", "kind": "crown"}` | `{"part": "top", "on": "head"}` - no `at`: it goes where the ears and eyes leave room |
-| Backpack, headphones, glasses | `{"id": "pack", "preset": "backpack"}`, `"headphones"`, `"glasses"` | `{"part": "pack", "on": "body"}` (headphones and glasses on the head) |
+| Backpack, headphones, glasses | `{"id": "pack", "preset": "backpack"}`, `"headphones"`, `"glasses"` (`"kind": "sunglasses"`; leave `colour` out: the rim takes one that shows on the coat) | `{"part": "pack", "on": "body"}` (headphones and glasses on the head) |
 | Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "colour": "purple"}` (size from the body) | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>}, "mirror": true}` (on the back, az 125) |
 | Striped scarf with a hanging fringed end | `{"id": "scarf", "preset": "scarf", "colour": "mustard", "stripe": "cream"}` (writes `scarf_tail` + fringe) | `{"part": "scarf", "on": "body", "at": {"round": "end"}}` |
 
@@ -180,7 +181,8 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
   over the legs (flag `skirt covers/swallows legs`).
 - On a quadruped loaf (horizontal body) nothing goes `around` the body: neckwear sits on the head's neck.
 - On a toy in one piece (mochi, mini, a loaf or a food with its face on the body) every accessory goes `"on": "body"`
-  without a round: the collar, bandana and scarf presets then sit under the face, never write a round for them there.
+  without a round: the collar, bandana and scarf presets then sit under the face, never write a round for them there. One
+  that lies on its belly wears a hat on its back over the eyes, and no bonnet.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
@@ -237,5 +239,5 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Bandana bib apart from the band (`N mm gap between it and <band>`), straps like a bra | the bandana / pinafore preset (§9) |
 | `skirt covers/swallows legs` | drop the skirt's `at.round` (waist at 0.52 of the body) or raise it |
 | `hanging ear sticks out N deg` | preset `ear` kind `lop` (or `hang: true`), `front [0,-1,0.45]`, sewn on the head's upper side |
-| `flat piece floats up to N mm` | a puffy part instead (bow preset) or sew it lower on the curve, not at the pole |
+| `flat piece floats up to N mm` | the bow preset without an `at` (it finds a place it lies on), or sew it lower on the curve, not at the pole |
 | Two builds in a row worse | go back to the best build and try a different single change |

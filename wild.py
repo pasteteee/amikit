@@ -83,6 +83,17 @@ def _downward(spec, pc):
     return 1 if custom.surface_place(spec, pc.id, "bottom")["round"] > 0.5 * pc.N else -1
 
 
+def _back(spec, pc):
+    """Where the back is on a piece: (its az, the first and the last round of it). Behind a toy that sits or stands; on top
+    of a body that lies on its belly, and behind the head where the two are one piece."""
+    if pc.id not in roles(spec).get("body", []) or not custom.lying(spec) or custom.flat_face(spec):
+        return 180.0, 1.0, float(pc.N)
+    if pc.face is None:
+        return 0.0, 1.0, float(pc.N)
+    er, head = pc.face[0], custom.BEHIND_EYES / pc.rh
+    return (0.0, 1.0, er - head) if er > 0.5 * pc.N else (0.0, er + head, float(pc.N))
+
+
 def _stripe(r, wide, point, slant):
     """Half the outline of a stripe along the rounds, two rounds thick at the angle `wide` and running out to a point
     at `point`, `slant` rounds lower there: (its upper edge, its lower edge)."""
@@ -102,10 +113,11 @@ def _stripes(spec, colour):
         pc = coats._Piece(spec, pid)
         if any("runs" in z for z in pc.p.get("colours", [])):
             continue
-        front = _free_side(spec, pc)
+        top, first, last = _back(spec, pc)
+        front = _free_side(spec, pc) if top else 62.0
         lean = 1.3 * _downward(spec, pc)
-        zones, r, spine = [], 3.4, True
-        while r < pc.N - 1.5:
+        zones, r, spine = [], first + 2.4, True
+        while r < last - 1.5:
             if pc.c[int(r)] * pc.sw > 60.0:                      # (no stripe on the few stitches of the poles)
                 stray = rng.uniform(-7.0, 7.0)
                 if spine:
@@ -116,6 +128,7 @@ def _stripes(spec, colour):
                     up, low = _stripe(r, front + stray, 146.0, -lean)
                     zones += [up + low[::-1], [[q, -a] for q, a in up + low[::-1]]]
             r, spine = r + 3.0, not spine
+        zones = [[[q, round(a + top - 180.0, 1)] for q, a in z] for z in zones]
         coats._zones_add(spec, pid, "stripes", [{"id": "stripes", "colour": colour, "shape": z} for z in zones])
     for pid in rs.get("tail", []):
         _rings(spec, pid, colour)
@@ -172,6 +185,7 @@ def _giraffe(spec, op):
             continue
         wide = float(np.clip(0.115 * max(pc.c) * pc.sw, 14.0, 34.0))      # a patch and a gap, mm round the piece
         tall = max(4.0, round(0.86 * wide / pc.rh))                       # ... and rounds
+        belly = 180.0 - _back(spec, pc)[0]
         zones, row, r = [], 0, 1.0 + 0.5 * tall
         while r < pc.N - 0.2 * tall:
             round_mm = pc.c[int(np.clip(r - 1, 0, pc.N - 1))] * pc.sw
@@ -179,7 +193,7 @@ def _giraffe(spec, op):
             for j in range(n):
                 a = (j + 0.5 * (row % 2)) * 360.0 / n + rng.uniform(-0.05, 0.05) * 360.0 / n
                 a = (a + 180.0) % 360.0 - 180.0
-                if pc.in_face(r, a, 1.6) or (pc.face is None and abs(a) < 48.0):
+                if pc.in_face(r, a, 1.6) or (pc.face is None and abs((a - belly + 180.0) % 360.0 - 180.0) < 48.0):
                     continue
                 turn = rng.uniform(0, 2 * np.pi)
                 t = turn + np.arange(5) * 2 * np.pi / 5
@@ -199,20 +213,22 @@ def _fawn(spec, op):
     d = custom._eye_d(spec)
     n = 0
     rs = roles(spec)
-    for pid in rs.get("body", []) + rs.get("head", []):
+    for pid in [] if custom.flat_face(spec) else rs.get("body", []) + rs.get("head", []):
         pc = coats._Piece(spec, pid)
         size = min(0.46 * d, 0.05 * max(pc.c) * pc.sw)
         step = 2.5 * size
-        rows = np.arange(2.5, pc.N - 1.0, step / pc.rh)
+        top, first, last = _back(spec, pc)
+        front = _free_side(spec, pc) if top else 62.0
+        rows = np.arange(first + 1.5, last - 1.0, step / pc.rh)
         for i, r in enumerate(rows):
             round_mm = pc.c[int(np.clip(r - 1, 0, pc.N - 1))] * pc.sw
             if round_mm < 9.0 * size:
                 continue
             for j in (0, 1, 2):
                 off = (0.62 + j + 0.5 * (i % 2)) * step * 360.0 / round_mm
-                a = 180.0 - off
-                if a < _free_side(spec, pc) + 14.0:
+                if off > 166.0 - front:
                     break
+                a = abs(top - off)
                 n += 1
                 k = 1.0 - 0.16 * j
                 spec.setdefault("face", []).append(
@@ -343,6 +359,11 @@ def _sloth(spec, op):
 
 def _panda(spec, op):
     dark, white = colour_name(spec, op["colour"]), colour_name(spec, "#fbfaf6")
+    old = next((e for e in spec.get("assembly", []) if e["part"] == "eye_patch"), None)
+    for f in coats.eye_items(spec) if old else ():
+        if f["on"] == "eye_patch":                           # (closed eyes on the patches it had: back on the face for now)
+            r, az = old["at"]["round"], old["at"]["az"]
+            f.update(on=old["on"], points=[[r + 0.3, az - 3], [r - 0.4, az], [r + 0.3, az + 3]])
     _without(spec, ["eye_patch"])
     face = facemap.Face(spec)
     face.part["colours"] = [z for z in face.part.get("colours", []) if z.get("colour") != dark]
@@ -378,10 +399,12 @@ def _panda(spec, op):
             f["lift_mm"] = round(lift + 0.7, 2)
             k = spec["face"].index(f)
             spec["face"][k:k + 1] = [rim, f, glint]
-        elif f.get("type") == "stitch":                      # closed eyes: pale lines, on the patches themselves
+        elif f.get("type") == "stitch":                      # closed eyes: pale lines ...
             f.update(colour=white)
-            if rows >= 2:
-                f.update(on="eye_patch", points=[[1.7, -95], [1.1, -35], [1.1, 35], [1.7, 95]], mirror=True)
+    lids = [f for f in eyes if f.get("type") == "stitch"]
+    if lids and rows >= 2:                                   # ... on the patches themselves, one for the pair
+        lids[0].update(id="eye", on="eye_patch", points=[list(q) for q in coats.PATCH_LID], mirror=True)
+        spec["face"] = [f for f in spec["face"] if not any(f is q for q in lids[1:])]
     _dark_ears(spec, dark)
 
 

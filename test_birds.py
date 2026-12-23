@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 from amikit import birds, custom, edit, starter
 from amikit.pattern_text import write_patterns
 from amikit.reverse import to_spec
@@ -160,6 +162,53 @@ class TestHeadOps(unittest.TestCase):
         ids = [f.get("id") or f.get("type") for f in spec["face"]]
         eye = next(i for i, f in enumerate(spec["face"]) if f.get("type") == "safety_eye")
         self.assertLess(ids.index("eye_disc"), eye)
+
+
+class TestWhereACatStandsIn(unittest.TestCase):
+    """Most styles have no bird: there a cat or a bear is made into one."""
+    STYLES = ("realistic", "clothes", "loaf", "pocket", "jellycat", "classic", "spooky", "blind", "sleepy", "sprawl", "flatface",
+              "micro")
+
+    def _bird(self, breed, style):
+        return starter.make(starter.breeds()[breed]["species"], style, breed=breed)["spec"]
+
+    def test_nothing_of_the_cat_is_left_on_its_head(self):
+        for style in self.STYLES:
+            with self.subTest(style=style):
+                spec = self._bird("robin", style)
+                self.assertFalse([p["id"] for p in spec["parts"] if custom.role_of(p["id"]) in ("ear", "inner_ear")])
+                self.assertFalse([f["id"] for f in spec["face"] if str(f.get("id")).startswith(birds.FUR_MARKS)])
+                self.assertIsNotNone(_part(spec, "beak"))
+                self.assertIsNotNone(_part(spec, "wing"))
+                self.assertEqual(_part(spec, "foot") is None and _part(spec, "leg") is None, style == "flatface")
+
+    def test_the_wings_of_a_lying_bird_are_along_its_sides(self):
+        """(they stood up beside it like a cat's arms)"""
+        for style in ("loaf", "sleepy"):
+            with self.subTest(style=style):
+                toy = Toy(self._bird("robin", style))
+                wing, body = (toy.inst[name].samples()[0] for name in ("wing_L", "body"))
+                self.assertGreater(float(wing[:, 0].mean()), 0.8 * float(body[:, 0].max()))
+                self.assertLess(float(wing[:, 1].max()), float(body[:, 1].max()))
+                self.assertLess(float(wing[wing[:, 0] > np.median(wing[:, 0])][:, 2].mean()), float(body[:, 2].mean()) + 10.0)
+                tip = toy.inst["wing_L"].point(1, 0)[0]
+                seam = toy.inst["wing_L"].point("end", 0)[0]
+                self.assertGreater(float(seam[2] - tip[2]), 12.0)                   # (its tip toward the tail)
+
+    def test_an_embroidered_eye_goes_over_its_disc(self):
+        spec = self._bird("eagle_owl", "weighted")
+        eye, disc = (next(f for f in spec["face"] if f.get("id") == q) for q in ("eye", "eye_disc"))
+        self.assertEqual((eye["type"], disc["type"]), ("satin", "felt"))
+        self.assertLess(spec["face"].index(disc), spec["face"].index(eye))
+        self.assertGreater(eye["lift_mm"], 1.0)
+
+    def test_a_flat_bill_is_under_the_eyes(self):
+        """(on a toy of few big stitches it is wider than the room between them: it lay over them)"""
+        from amikit.test_accessories import open_eyes
+        for breed in ("pekin_duck", "mallard"):
+            for style in ("weighted", "chibi"):
+                with self.subTest(breed=breed, style=style):
+                    self.assertGreater(min(open_eyes(Toy(self._bird(breed, style)), "beak")), 0.9)
 
 
 class TestValidation(unittest.TestCase):
