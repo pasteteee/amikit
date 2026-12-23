@@ -16,6 +16,7 @@ from functools import lru_cache
 
 import numpy as np
 from scipy.interpolate import RectBivariateSpline
+from scipy.spatial import cKDTree
 
 GRID_MM, GRID_MOST = 4.5, 45    # the points of the sheet are this far apart; at most so many along one side
 DROP_MM = 40.0                  # how high the middle is held when the entry does not say
@@ -27,6 +28,9 @@ SHEAR, BEND = 0.35, 0.5         # how hard the fabric resists going askew and cr
 SHORT = 0.985                   # two points two steps apart may come this close (a share of the flat distance)
 GRIP = 0.45                     # how much of a slide the table takes away
 RIPPLE_MM = 0.7                 # the unevenness the folds start from
+PRESSED = 70                    # what lies on it presses it down: so many moments more
+UNDER_MM, BESIDE = 1.5, 5.0     # seen from above, a piece is over the points this close to it; farther from it they may
+#                                 stand so many mm higher for every mm (a fold beside an arm stays)
 SPREAD = 3                      # past the edge the sheet goes straight on for so many points of the grid
 
 
@@ -36,6 +40,9 @@ class Cloth:
 
     def __init__(self, xg, yg, Q, centre):
         self.centre = np.asarray(centre, float)
+        self.lay(xg, yg, Q)
+
+    def lay(self, xg, yg, Q):
         self.lim = (float(xg[0]), float(xg[-1])), (float(yg[0]), float(yg[-1]))
         self.sheet = [RectBivariateSpline(xg, yg, Q[..., c]) for c in range(3)]
         self.low = float(Q[..., 1].min())                           # (between its points the sheet stays on the table too)
@@ -72,6 +79,33 @@ def fall(rim, drop, hold, thick, seed=0):
     return _fallen(rim.tobytes(), float(drop), float(hold), float(thick), int(seed))
 
 
+def press(rim, fallen, hold, thick, S):
+    """The fallen sheet with something lying on it: no part of it comes higher than the underside of the solids whose
+    points are S (x, y, height). Its threads keep their length, so a fold that stood in the way moves aside."""
+    xg, yg, Q = fallen
+    return xg, yg, _pressed(np.asarray(rim, float).tobytes(), xg.tobytes(), yg.tobytes(), Q.tobytes(), float(hold),
+                            float(thick), np.round(np.asarray(S, float), 3).tobytes())
+
+
+@lru_cache(maxsize=16)
+def _pressed(rim, xg, yg, Q, hold, thick, S):
+    xg, yg = np.frombuffer(xg), np.frombuffer(yg)
+    X, Y = np.meshgrid(xg, yg, indexing="ij")
+    held = np.hypot(X, Y) <= hold
+    on = _inside(np.frombuffer(rim).reshape(-1, 2), X, Y) | held
+    P, S = np.frombuffer(Q).reshape(*X.shape, 3).copy(), np.frombuffer(S).reshape(-1, 3)
+    tree = cKDTree(S[:, :2])
+    height = np.append(S[:, 2], np.inf)
+
+    def under(P):
+        d, i = tree.query(P[..., :2].reshape(-1, 2), k=16, distance_upper_bound=4 * UNDER_MM)
+        most = (height[i] + BESIDE * np.maximum(np.where(np.isfinite(d), d, 0.0) - UNDER_MM, 0.0)).min(axis=1)
+        return np.where(held, np.inf, most.reshape(X.shape) - 0.6 * thick)
+    Q = _come_to_rest(P, on, held, xg[1] - xg[0], thick, PRESSED, under)
+    Q.setflags(write=False)
+    return Q
+
+
 @lru_cache(maxsize=16)               # (a pattern read back is built once for every step of its assembly)
 def _fallen(rim, drop, hold, thick, seed):
     rim = np.frombuffer(rim).reshape(-1, 2)
@@ -84,16 +118,26 @@ def _fallen(rim, drop, hold, thick, seed):
     on = _inside(rim, X, Y) | (r <= hold)
     held = r <= hold
     P = np.stack([X, Y, drop + np.where(held, 0.0, _ripple(X, Y, seed))], -1)
+    out = xg, yg, _come_to_rest(P, on, held, step, thick, STEPS)
+    for a in out:
+        a.setflags(write=False)
+    return out
+
+
+def _come_to_rest(P, on, held, step, thick, steps, under=None):
+    """The sheet P (changed in place) falls for so many moments and lies still. under: how high its points may be."""
     free = (on & ~held).astype(float)
     threads = _threads(P, on, free, step)
-    low = 0.5 * thick
-    speed = np.zeros_like(P)
-    for _ in range(STEPS):
+    low, speed, most = 0.5 * thick, np.zeros_like(P), np.inf
+    for _ in range(steps):
         old = P.copy()
         speed *= STILL
         speed[..., 2] -= PULL_MM
         P += speed * free[..., None]
+        if under is not None:
+            most = np.maximum(under(P), low)
         for _ in range(SWEEPS):
+            np.minimum(P[..., 2], most, out=P[..., 2])
             _pull(threads)
         down = P[..., 2] < low
         P[down, 2] = low
@@ -101,13 +145,10 @@ def _fallen(rim, drop, hold, thick, seed):
         speed = P - old
     for _ in range(REST_SWEEPS):
         _pull(threads)
-        np.maximum(P[..., 2], low, out=P[..., 2])
+        np.clip(P[..., 2], low, most, out=P[..., 2])
     Q = _spread(P, on)
     np.maximum(Q[..., 2], low, out=Q[..., 2])
-    out = xg, yg, Q
-    for a in out:
-        a.setflags(write=False)
-    return out
+    return Q
 
 
 def _inside(rim, X, Y):

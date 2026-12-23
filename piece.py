@@ -239,6 +239,11 @@ class PieceDef:
             return _stadium(r, self.oval, th)
         return r * np.cos(th), r * np.sin(th)
 
+    def tall_rounds(self):
+        """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging. (The posts
+        of ribbing and popcorns are pressed together: they read as Vs.)"""
+        return [i for i, r in enumerate(self.rounds) if r.loop == "shell"]
+
     def flat_points(self, t, th):
         """The piece laid flat (a sewn-on applique): polar coordinates by distance along the fabric."""
         if self.shell is not None:

@@ -403,7 +403,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   fabric gives way under it, leaving a rim of the parent's colour around it, as on a real ear.
   `offset_mm: [dx, dy]` moves it in its own plane (dx toward the toy's front/side, dy up; mirrored for pairs) — e.g.
   to centre an inner ear on a flattened ear.
-  `lift` (mm, default 0.6) raises it off the parent.
+  `lift` (mm, default 0.6) raises it off the parent. It is sewn down along its edge: the edge turns down to the fabric,
+  the middle puffs up by half a mm (each petal of a flower by itself).
+  A patch on a patch (`"on": "flower"`, `at: {"round": "start"}` for a flower's middle) lies on it and follows the piece
+  both are sewn to. Where two patches of one piece overlap (a cheek on a face mask, a rose on its leaf) the one with the
+  larger `lift` + 0.8 x `pad` lies on top, of two alike the later entry.
 - `attach: "edge"`: a flat disc (two circles joined, or one folded) sewn by a short arc of its edge, standing
   out along `dir`, its face looking along `face` (default front `[0,0,1]`): round mouse ears, flat wings.
   Rendered with a back layer in the part's main colour (zones show on the front only).
@@ -435,7 +439,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   held only by its middle, `drop_mm` (default 40) over the table, where the head is sewn on; the rest comes down in
   folds and its corners lie on the table (`cloth.py`: the cloth keeps its size, it does not stretch). It lies right
   side up; `front: [1, 0, 1]` turns a corner to the front. Counts and rows are those of the flat
-  piece; the pattern says how to lay it out.
+  piece; the pattern says how to lay it out. What is sewn on it by its end (arms) lies on it: a fold in its way is
+  pressed down, and a `dir` that would take it through the table is turned up until it lies on the blanket (the pattern
+  states the direction used). A patch (`applique`) lies in the blanket's folds.
   ```json
   {"part": "blanket", "drape": true, "drop_mm": 34}
   {"part": "head", "on": "blanket", "at": {"middle": true}, "dir": [0, 1, 0.05], "sink": 3, "sink_dir": "axis"}

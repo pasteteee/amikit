@@ -423,7 +423,7 @@ void main(){
       float gw = max(1.2 * fwidth(g1), 0.10);
       float gl = max(1.0 - smoothstep(1.0 - gw, 1.0 + gw, g1), 0.9 * (1.0 - smoothstep(1.0 - 2.0 * gw, 1.0 + 2.0 * gw, g2)));
       col += vec3(1.0, 0.98, 0.95) * 0.048 * exp(-2.0 * max(g1 - 1.0, 0.0));
-      col = mix(col, vec3(4.2, 4.15, 4.05), gl * smoothstep(2.0, 1.0, rho));
+      col = mix(col, vec3(4.2, 4.15, 4.05), gl * (1.0 - smoothstep(1.0, 2.0, rho)));
     }
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
@@ -541,6 +541,13 @@ STITCH = {"FOOT": 0.100, "TOP": 0.310, "BOT": 0.02, "END": 0.82, "W": 0.262, "WF
           "GAIN": 1.24, "RELIEF": 2.0, "WRAP": 0.36, "CAV": 0.40, "CAVLO": 0.10, "CAVHI": 0.74, "EDGE": 0.62,
           "RICH": 0.60, "BOUNCE": 0.42, "SHEEN": 0.20, "PDLO": 0.10, "PDHI": 0.24, "POLE": 0.30, "PLO": 0.12,
           "PHI": 0.62, "LEAN": 0.10, "HAND": 2.2}
+# the loops along a free edge: LONG half the length of one (in stitches), W half its width, IN how far its middle lies in
+# from the edge, SLANT how much further in its one end lies (all in rounds), DIVE how deep that end goes under the loop before
+RIM = {"LONG": 0.74, "W": 0.215, "IN": 0.24, "SLANT": 0.13, "DIVE": 0.72}
+PLAIN_TALL = 1.5                # a plain stitch is drawn at most this many rounds tall, however far it is stretched
+# the post of a tall stitch (all in rounds): its two strands (half as wide as W) turn round each other at the distance R
+# from its middle, TURN radians a round, the one behind DEEP lower; they part FORK below its top
+POST = {"R": 0.19, "W": 0.32, "TURN": 3.0, "DEEP": 0.34, "FORK": 0.50}
 
 STITCH_GLSL = """
 // Deterministic hash for per-stitch hand-made variation & fine cotton fibre grain
@@ -585,7 +592,7 @@ vec2 strand_fibre(float across, float along, float tw, float seed){
 // who = (stitch, round offset) of the strand that lies on top here: the yarn's colour is that stitch's.
 vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 who){
   float asp = cell.x, tall = clamp(cell.y, 1.0, 8.0);
-  float tallst = smoothstep(1.35, 2.0, tall);
+  float wound = smoothstep(1.55, 1.95, tall);
   bool known = cnt.x > -0.5;
   float row0 = known ? floor(cnt.x + 0.01) : floor(uv.y + 1e-4);
   float posts = known ? 1.0 + floor(fract(cnt.x + 0.01) * 16.0) : 1.0;            // (a popcorn: several posts a stitch)
@@ -630,19 +637,31 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
         // a strand is fullest from its middle up; its foot is squeezed where it comes through the round below
         // (in a round drawn in, where a stitch is narrower than its yarn, the strands are squeezed: thinner to see,
         // or its two sides would close into one smooth ribbon)
-        float W = STITCH_W / tall * clamp(min(0.22 + 0.80 * A * tall, 1.06 * A * tall), 0.30, 1.0 + 0.22 * tallst) * (1.0 + r2 * 0.08)
+        float W = STITCH_W / tall * clamp(min(0.22 + 0.80 * A * tall, 1.06 * A * tall), 0.30, 1.0) * (1.0 + r2 * 0.08)
                   * mix(STITCH_WFOOT, 1.0, smoothstep(0.0, 0.55 / tall, t)) * (1.0 + r4 * 0.05);
-        // the post of a tall stitch (a double crochet of a shell) is wound: it swells once per wrap
-        float wrap = tallst * (0.5 + 0.5 * cos(6.2831853 * (y * tall * 0.72 + s * 0.25 + r1 * 0.2)));
-        W *= 1.0 - 0.16 * wrap;
+        // the strand's own line: its foot comes out of the fabric, its top bends back under the next round
+        float zc = 1.0 - STITCH_DIVE * (1.0 - smoothstep(-0.12, 0.50, t * tall)) - STITCH_TUCK * smoothstep(-0.40, 0.18, (t - 1.0) * tall);
+        zc -= STITCH_CROSS * float(lg) * (1.0 - smoothstep(0.0, 0.6, t * tall));    // one foot lies over the other
         float ex = (t < 0.0) ? -al : max(al - L, 0.0);
+        al *= tall;
+        if(wound > 0.0){
+          // a tall stitch (a double crochet of a shell, a treble of a heart) stands on a post: its two strands are wound
+          // round each other and part only near its top. All in plain rounds
+          float Y = y * tall, end = tall - 1.0 + STITCH_END, part = end - POST_FORK, B = A * tall;
+          float ph = POST_TURN * (part - Y) + r1 * 0.25, R = min(POST_R, 0.19 * B);
+          float o = clamp((Y - part) / POST_FORK, 0.0, 1.0), wide = STITCH_TOP * B - R;
+          float xc = s * (Y < part ? R * cos(ph) : R * cos(r1 * 0.25) + wide * o * o * (3.0 - 2.0 * o));
+          float sl = s * (Y < part ? R * POST_TURN * sin(ph) : wide * 6.0 * o * (1.0 - o) / POST_FORK);
+          float zp = 1.0 - STITCH_DIVE * (1.0 - smoothstep(-0.12, 0.50, Y)) - STITCH_TUCK * smoothstep(-0.40, 0.18, Y - end)
+                     - POST_DEEP * (0.5 - 0.5 * s * sin(ph)) * (1.0 - o);
+          ac = mix(ac, (x * tall - xc) * s / sqrt(1.0 + sl * sl) / tall, wound);
+          W = mix(W, min(POST_W, 0.32 * B) * (1.0 + r2 * 0.08) * (1.0 + r4 * 0.05) / tall, wound);
+          ex = mix(ex, max(max(-Y, Y - end), 0.0) / tall, wound);
+          al = mix(al, Y, wound); zc = mix(zc, zp, wound);
+        }
         float dd = (ac * ac + ex * ex) / (W * W);
         gap = min(gap, dd);
         if(dd >= 2.56) continue;
-        // the strand's own line: its foot comes out of the fabric, its top bends back under the next round
-        float zc = 1.0 - STITCH_DIVE * (1.0 - smoothstep(-0.12, 0.50, t * tall))
-                   - STITCH_TUCK * smoothstep(-0.40, 0.18, (t - 1.0) * tall) - 0.22 * wrap;
-        zc -= STITCH_CROSS * float(lg) * (1.0 - smoothstep(0.0, 0.6, t * tall));    // one foot lies over the other
         if(dd >= 1.0){
           // beside a strand its shade falls off softly into the hole, in the nearest strand's colour
           float hs = 0.34 * zc * (1.0 - smoothstep(1.0, 1.6, sqrt(dd))) * STITCH_SHADE;
@@ -650,7 +669,7 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
           continue;
         }
         float e = sqrt(1.0 - dd);                                      // a round strand in section
-        vec2 pf = strand_fibre(ac / W, al * tall, s, r1 * 3.0 + r3);
+        vec2 pf = strand_fibre(ac / W, al, s, r1 * 3.0 + r3);
         float hst = zc * (0.34 + 0.66 * e) * (1.0 + r3 * 0.05);
         if(hst > top){
           // (which strand lies on top is decided by the strands, not by their plies: a torn edge is no yarn)
@@ -661,33 +680,50 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
       }
     }
   }
-  // the front loops of the round below lie across under the feet of this round's Vs and show between them; at a free
-  // edge (no round above) this round's own loops lie along the rim like a small braid
-  // (the same along the chain a piece is started from when nothing is worked below it: a hem's, a collar's first edge)
-  for(int e2 = 0; e2 < 3; e2++){
-    float dr = (e2 == 0) ? -1.0 : 0.0;
-    float n = (e2 == 0) ? cnt.y : cnt.z * posts;
-    if(known && n < 0.5) continue;
-    if(e2 == 1 && !(known && cnt.w < -0.5 && cnt.w > -1.5)) continue;
-    if(e2 == 2 && !(known && cnt.y < -0.5 && cnt.y > -1.5)) continue;
-    float yb = (e2 == 0) ? y0 - STITCH_LOOPY : ((e2 == 1) ? y0 - 1.0 + 0.07 / tall : y0 - 0.07 / tall);
-    float k = known ? n / cnt.z : 1.0;
+  // the front loops of the round below lie across under the feet of this round's Vs and show between them
+  if(!known || cnt.y > 0.5){
+    float k = known ? cnt.y / cnt.z : 1.0;
     float u = (uv.x - STITCH_LEAN * uv.y) * k + STITCH_LEAN * uv.y;
-    float xs = fract(u) - 0.5;
-    float bw = ((e2 == 0) ? STITCH_LOOPW : STITCH_LOOPW * 1.25) / tall;
-    yb -= (e2 == 0) ? 0.0 : xs * 0.20 / tall;                                 // each loop slants over the next one
+    float xs = fract(u) - 0.5, yb = y0 - STITCH_LOOPY, bw = STITCH_LOOPW / tall;
     float db = (yb * yb) / (bw * bw);
-    if(db >= 1.0) continue;
-    float swell = 0.80 + 0.20 * cos(6.2831853 * xs);
-    vec2 pf = strand_fibre(yb / bw, xs, 1.0, hash21(vec2(floor(u), row0 + dr)));
-    float hb = (e2 == 0 ? STITCH_LOOPH : 0.92) * swell * (0.45 + 0.55 * sqrt(1.0 - db));
-    // (not in the fork of a V, where its own two feet close over it)
-    if(e2 == 0) hb *= smoothstep(0.10, 0.30, abs(fract(uv.x) - 0.5));
-    if(hb > top){
-      top = hb; ply = mix(1.0, pf.x, 0.5); fib = mix(0.5, pf.y, 0.4); sec = sqrt(1.0 - db); tone = 0.99;
-      who = vec2(floor(u), dr);
+    if(db < 1.0){
+      float swell = 0.80 + 0.20 * cos(6.2831853 * xs);
+      vec2 pf = strand_fibre(yb / bw, xs, 1.0, hash21(vec2(floor(u), row0 - 1.0)));
+      float hb = STITCH_LOOPH * swell * (0.45 + 0.55 * sqrt(1.0 - db));
+      hb *= smoothstep(0.10, 0.30, abs(fract(uv.x) - 0.5));  // (not in the fork of a V, where its own two feet close over it)
+      if(hb > top){
+        top = hb; ply = mix(1.0, pf.x, 0.5); fib = mix(0.5, pf.y, 0.4); sec = sqrt(1.0 - db); tone = 0.99;
+        who = vec2(floor(u), -1.0);
+      }
+      h = (h > 0.0) ? smax(h, hb, STITCH_BLEND) : hb;
     }
-    h = (h > 0.0) ? smax(h, hb, STITCH_BLEND) : hb;
+  }
+  // at a free edge (no round above) this round's own loops lie along the rim, each coming out from under the one before
+  // it: a small cord (the same along the chain a piece is started from when nothing is worked below it)
+  for(int e2 = 0; e2 < 2; e2++){
+    float free = (e2 == 0) ? cnt.w : cnt.y;
+    if(!known || free > -0.5 || free < -1.5) continue;
+    float in_ = ((e2 == 0) ? 1.0 - y0 : y0) * tall;                      // how far in from the edge, in plain rounds
+    if(in_ > 0.44) continue;
+    float u = uv.x * posts;
+    for(int c = -1; c <= 1; c++){
+      float id = floor(u) + float(c);
+      float r = (hash21(vec2(mod(id, cnt.z * posts), row0 + 7.0)) - 0.5) * STITCH_HAND;
+      float q = (u - id - 0.5) / RIM_LONG;
+      if(abs(q) >= 1.0) continue;
+      float W = RIM_W * (1.0 + 0.08 * r) * pow(1.0 - q * q, 0.40);
+      float ac = in_ - RIM_IN - RIM_SLANT * min(cell.x * tall, 1.0) * q;
+      float dd = ac * ac / (W * W);
+      if(dd >= 1.0) continue;
+      float e = sqrt(1.0 - dd);
+      float zc = 1.02 - RIM_DIVE * (1.0 - smoothstep(-0.95, 0.15, q)) - 0.10 * smoothstep(0.5, 1.0, q);
+      vec2 pf = strand_fibre(ac / W, q * RIM_LONG * cell.x * tall, 1.0, r * 3.0);
+      float hb = zc * (0.30 + 0.70 * e);
+      if(hb > top){
+        top = hb; ply = pf.x; fib = pf.y; sec = e; tone = 1.0 + r * 0.04; who = vec2(id, 0.0);
+      }
+      h = (h > 0.0) ? smax(h, hb, STITCH_BLEND) : hb;
+    }
   }
   // in a wide gap (a stretched round, the posts of a shell) the yarn at the back of the stitch shows, in half shade: a
   // hole is dark only where it is narrow
@@ -732,6 +768,9 @@ for _k, _v in THREAD.items():
 for _k, _v in sorted(STITCH.items(), key=lambda kv: -len(kv[0])):      # (longest name first: W is the start of WFOOT)
     STITCH_GLSL = STITCH_GLSL.replace("STITCH_" + _k, repr(float(_v)))
     _FS = _FS.replace("STITCH_" + _k, repr(float(_v)))
+for _n, _t in (("RIM_", RIM), ("POST_", POST)):
+    for _k, _v in _t.items():
+        STITCH_GLSL = STITCH_GLSL.replace(_n + _k, repr(float(_v)))
 from .chenille import PILE_GLSL
 from . import fuzz, yarns
 _FS = _FS.replace("PLUSH", str(yarns.KINDS.index("plush")))
@@ -897,7 +936,7 @@ class Renderer:
         V = []; N = []; C = []; H = []; M = []; F = []; YARN = []; off = 0
         self._eye_spans_new = []
         NB = []; UV = []; AMP = []
-        CNT = []; ROW = []; TINT = []; BASE = []; charts = []; n_rows = 0; ROWMM = []
+        CNT = []; ROW = []; TINT = []; BASE = []; charts = []; n_rows = 0; ROWMM = []; POSTS = []
         for p in parts:
             # the stitches themselves (toy._mesh_piece): the counts of a vertex's round and its neighbours, the row of
             # its round in the chart of stitch colours, what is rubbed on the yarn (a blush), the chart's own colour
@@ -912,6 +951,7 @@ class Renderer:
                 # (-2: no chart, and worked flat in turned rows)
                 ROW.append(np.full(n_p, -2.0 if p.get("TURNED") else -1.0)); BASE.append(p["C"])
             ROWMM.append(np.full(n_p, float(p.get("ROW_MM", 0.0))))
+            POSTS.append(np.isin(np.floor(CNT[-1][:, 0] + 0.01), p.get("TALL", ())))
             TINT.append(p["TINT"] if "TINT" in p else np.zeros((n_p, 4)))
             V.append(p["V"]); N.append(p["N"]); C.append(p["C"]); H.append(p["H"])
             M.append(np.full(len(p["V"]), float(p["mat"]))); F.append(p["F"] + off); off += len(p["V"])
@@ -976,7 +1016,10 @@ class Renderer:
         self.ASP = asp.astype("f4")
         # how tall a stitch is against a plain round of its yarn (a shell's double crochets: 2 and more)
         plain = np.concatenate(ROWMM + [np.zeros(len(self.V) - sum(map(len, ROWMM)))])
-        self.TALL = np.where((plain > 0) & (hgt > 0), hgt / np.maximum(plain, 1e-6), 1.0).astype("f4")
+        tall = np.where((plain > 0) & (hgt > 0), hgt / np.maximum(plain, 1e-6), 1.0)
+        # (a plain round stretched tall over a brim is still made of Vs: only tall stitches stand on posts)
+        posts = np.concatenate(POSTS + [np.zeros(len(self.V) - sum(map(len, POSTS)), bool)])
+        self.TALL = np.where(posts, tall, np.minimum(tall, PLAIN_TALL)).astype("f4")
         C = np.concatenate(C)
         # inverse of the measured transfer curve (calibrate.py): dark yarns otherwise come out lifted by the
         # studio's ambient and sheen; applied to everything but the floor

@@ -333,9 +333,17 @@ YARN_ROWS, YARN_TURNED, YARN_STRAND = 1.0, 2.0, 3.0
 
 
 def _yarn_kind(part):
-    """What a crocheted mesh is made of, for the viewer (yarns.KINDS); cotton goes without saying."""
-    kind = part.get("yarn")
-    return {"yarn": kind} if part["mat"] == 0 and kind and kind != "cotton" else {}
+    """What a crocheted mesh is made of, for the viewer: its yarn (yarns.KINDS; cotton goes without saying), which of its
+    rounds, from 0, are of tall stitches standing on posts, and [round, posts] where a popcorn shows several."""
+    out, kind = {}, part.get("yarn")
+    if part["mat"] == 0 and kind and kind != "cotton":
+        out["yarn"] = kind
+    if part.get("TALL") is not None:
+        out["tall"] = [int(i) for i in part["TALL"]]
+        rows = np.unique(part["CNT"][:, 0])                              # (the round and the sixteenths: render.stitch_yarn)
+        if (rows % 1 > 0).any():
+            out["popcorn"] = [[int(r), 1 + round(r % 1 * 16)] for r in rows[rows % 1 > 0]]
+    return out
 
 
 def _groove_shade(part):

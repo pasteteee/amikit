@@ -8,6 +8,7 @@ import copy
 import unittest
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .motif import MotifDef
 from .pattern_text import pattern_model, render_markdown
@@ -52,6 +53,13 @@ def sheet(toy, n=60):
     t, th = np.meshgrid(np.linspace(0.02, i.p.N - 0.02, n), np.linspace(0, 2 * np.pi, 4 * n, endpoint=False), indexing="ij")
     flat = i.p.local_points(t, th)
     return (flat - middle(i))[..., :2], i.to_world(flat)
+
+
+def cloth_before(spec):
+    """The blanket's points before anything is sewn on it."""
+    spec = copy.deepcopy(spec)
+    spec["assembly"] = spec["assembly"][:2]
+    return sheet(Toy(spec))[1].reshape(-1, 3)
 
 
 def there_and_back(spec):
@@ -125,25 +133,59 @@ class FallTests(unittest.TestCase):
         self.assertGreater(np.mean(N[:, 1] > 0), 0.97)           # (only the edge of a fold tucks under)
 
     def test_a_patch_falls_with_it(self):
-        """A heart sewn on the flat blanket lies on top of it in the same folds, as big as it was made, its top away from
-        who looks at the toy."""
+        """A heart sewn on the flat blanket lies on top of it in the same folds, its edge turned down to the fabric, as big
+        as it was made, its top away from who looks at the toy."""
         spec = patched()
         toy = Toy(spec)
         blanket, heart = toy.inst["blanket"], toy.inst["heart"]
         t, th = np.meshgrid(np.linspace(0.1, heart.p.N, 9), np.linspace(0, 2 * np.pi, 48, endpoint=False), indexing="ij")
         at = heart.base(t, th)
-        height = blanket.signed_distance(at.reshape(-1, 3))[0]
-        self.assertGreater(height.min(), 0.4)
-        self.assertLess(height.max(), 0.8)
-        x, y = heart.p.flat_points_m(t, th)
-        flat = np.linalg.norm(np.diff(np.stack([x, y], -1), axis=0), axis=-1).sum(0)
-        long = np.linalg.norm(np.diff(at, axis=0), axis=-1).sum(0) / flat
-        self.assertAlmostEqual(long.mean(), 1.0, delta=0.08)     # (askew the fabric gives a little)
-        self.assertLess(np.abs(long - 1).max(), 0.35)
+        height = blanket.signed_distance(at.reshape(-1, 3))[0].reshape(t.shape)
+        inside = heart.from_edge(t, th) > 1.0
+        self.assertGreater(height[inside].min(), 0.4)
+        self.assertLess(height.max(), 1.4)
+        self.assertLess(np.abs(height[-1]).max(), 0.6)
+        flat, laid = (np.linalg.norm(P - np.roll(P, 1, axis=0), axis=-1) for P in (
+            np.stack(heart.p.flat_points_m(t[-1], th[-1]), -1), at[-1]))
+        self.assertAlmostEqual(laid.sum() / flat.sum(), 1.0, delta=0.08)     # (askew the fabric gives a little)
+        self.assertLess(np.abs(laid / flat - 1).max(), 0.35)
         self.assertGreater(at[-1, 24, 2], at[-1, 0, 2] + 4)      # (its point, half a round from its notch, is in front)
         spec["assembly"][-1]["front"] = [0, 0, 1]
         at = Toy(spec).inst["heart"].base(t, th)
         self.assertGreater(at[-1, 0, 2], at[-1, 24, 2] + 4)
+
+    def test_arms_lie_on_it(self):
+        """A fold that stands where an arm lies is pressed down under it: it used to come out over the arm, and the arm's
+        end came out behind it. Pressed or not, the blanket is as big as it was crocheted."""
+        spec = comforter(foot_at={"corner": "front_left", "out_mm": 20})
+        spec["parts"][2].update(id="arm", rounds=["mr 6", "12", "even 4", "dec 2 to 10", "even 5"])
+        spec["assembly"][2].update(part="arm", dir=[0.5, -0.45, 0.85])
+        toy = Toy(spec)
+        self.assertEqual(toy.flags, [])
+        flat, at = sheet(toy)
+        cloth, free = at.reshape(-1, 3), cloth_before(spec)
+        came_out = 0
+        for name in ("arm_L", "arm_R"):
+            arm = toy.inst[name]
+            P, _, T = arm.samples()
+            lying = P[T < arm.p.M - 4]
+            self.assertAlmostEqual(lying[:, 1].min(), 2.0, delta=1.0)        # (it pointed through the table)
+            for X, pressed in ((cloth, True), (free, False)):
+                d, i = cKDTree(lying[:, [0, 2]]).query(X[:, [0, 2]], k=12, distance_upper_bound=2.0)
+                under = np.append(lying[:, 1], np.inf)[i].min(axis=1)
+                over = np.where(np.isfinite(under), X[:, 1] - under, -9.0)
+                if pressed:
+                    self.assertLess(over.max(), 0.6, name)
+                else:
+                    came_out = max(came_out, float(over.max()))
+        self.assertGreater(came_out, 3.0)                        # (there was a fold in the way)
+        for axis in (0, 1):
+            way = np.linalg.norm(np.diff(at, axis=axis), axis=-1).sum(axis)
+            made = np.linalg.norm(np.diff(flat, axis=axis), axis=-1).sum(axis)
+            self.assertLess(np.abs(way[made > 30] / made[made > 30] - 1).max(), 0.08)
+        again = np.linalg.norm(sheet(Toy(there_and_back(spec)[0]))[1] - at, axis=-1)
+        self.assertLess(again.mean(), 0.3)                       # (read back from the text it lies in the same folds)
+        self.assertLess(again.max(), 3.0)
 
     def test_front_turns_it(self):
         toy = Toy(comforter(front=[1, 0, 1], foot_at={"corner": "front", "in_mm": 6}))
