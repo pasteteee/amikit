@@ -98,7 +98,7 @@ class HeroSpecies(unittest.TestCase):
 
 
 class Charm(unittest.TestCase):
-    """Every style's last touch: a tilted head, an open smile, a puffy bow; and a fox is a fox in every style."""
+    """Every style's last touch: a tilted head, an open smile, a bow under the chin; and a fox is a fox in every style."""
 
     def test_soften(self):
         spec = stylekit.build("classic", "cat")
@@ -106,7 +106,8 @@ class Charm(unittest.TestCase):
         self.assertGreater(head["dir"][0], 0.03)
         mouth = next(f for f in spec["face"] if f.get("id") == "mouth")
         self.assertGreaterEqual(max(abs(p[1]) for p in mouth["points"]), 12)
-        self.assertNotIn("flat", next(p for p in spec["parts"] if p["id"] == "bow"))
+        bow = next(p for p in spec["parts"] if p["id"] == "bow")
+        self.assertEqual((bow["preset"], bow["where"]), ("bow", "neck"))
         import copy
         from amikit.stylekit.charm import soften
         self.assertEqual(soften(copy.deepcopy(spec)), spec)          # twice changes nothing

@@ -154,10 +154,8 @@ class Pocket(Style):
                   "mirror": True})
 
         if bow:
-            P.append({"id": "bow", "colour": "bow", "flat": {"width_st": 6, "rows": 3}, "pinch": 0.85})
-            # placed cleanly in front of the ear base so it is never OOR or sitting on the ear
-            bow_r = 5.0 if not is_bean else round(NB - 4.0, 1)
-            A.append({"part": "bow", "on": head, "at": {"round": bow_r, "az": 38}, "lift": 0.3})
+            P.append({"id": "bow", "preset": "bow", "where": "ear_L", "colour": "bow"})
+            A.append({"part": "bow", "on": head})
         set_yarn(spec, yarn)
         return spec
 

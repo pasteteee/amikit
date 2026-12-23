@@ -65,7 +65,7 @@ class Classic(Style):
         info = animal(sp, sp_, L, pal=pal)
         if bow and accent:
             col = sp.colour("accent", ACCENTS.get(accent, accent))
-            # a neat proportional bow tie snugly seated on the chest below the chin (zero float / head clip)
-            sp.part(id="bow", flat={"width_st": 6, "rows": 3}, colour=col, pinch=0.90)
-            sp.place(part="bow", on=info["body"], at={"round": round(info["neck"] * 2) / 2, "az": 0}, lift=0.3)
+            # a neat bow tie on the chest right under the chin (presets.py)
+            sp.part(id="bow", preset="bow", where="neck", colour=col)
+            sp.place(part="bow", on=info["body"])
         return sp.s

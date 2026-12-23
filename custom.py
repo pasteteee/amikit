@@ -8,7 +8,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
   {"op": "colour",  "target": T, "colour": C}
         T = all | coat | head | body | muzzle | ears | inner_ears | tail | legs | front_legs | hind_legs | nose |
             eyes | <part id>. `all` = every animal piece in this colour and its markings removed (start a pet from
-            a clean coat); `coat` = every piece and zone in the head's colour (the main colour). `muzzle` on a face
+            a clean coat); `coat` = every piece and zone in the head's colour (the main colour); what it wears keeps
+            its own colours (name such a part by its id). `muzzle` on a face
             without one: a cat, a dog, a bear or a mouse gets a small plump one sewn on with its nose and mouth on it,
             any other animal a patch of colour round the nose.
   {"op": "spot",    "colour": C, "near": "eye_L" | "eye_R" | "eyes", "place": around|under|over|outer|inner,
@@ -38,6 +39,7 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         spots: `count` from 12 up = round embroidered dots all over (a Dalmatian), fewer = patches of crochet sewn on (a
             cow, a spaniel); `size` small|medium|large or `size_mm`, `seed` = another way to strew them.
         stripes on a cat = a tabby: the forehead, the cheeks, the back and a ringed tail.
+        collar = the rounds at the neck (a collie, a Dutch rabbit); a toy in one piece and a sleeper have none to show.
         points = a Siamese's; calico: `colour` and `dark` = its two colours of patches.
   {"op": "ears",    "kind": pointed|round|floppy|long|folded|pendant|button|rose|curl|side|petal|none, "size": 1.0,
                     "length": f, "colour": C, "inner": C}
@@ -67,6 +69,8 @@ import json
 import re
 
 import numpy as np
+
+from .presets import WORN_NAME, WORN_PRESETS
 
 # ------------------------------------------------------------------------------------------------- colours
 PALETTE = {   # name: (hex, Russian name) - the yarn shades a maker can buy, used to name a photo's colours
@@ -167,7 +171,7 @@ _EAR_WORD = re.compile(r"(?<![a-z])ears?[lr]?(?![a-z])")
 
 def role_of(pid):
     s = pid.lower().replace("handle", "")          # a cup's handle is not a hand
-    if any(w in s for w in ("button", "hood", "costume")):
+    if any(w in s for w in ("button", "hood", "costume")) or WORN_NAME.search(s):
         return None                                # nor is the button of a jointed arm an arm, a hood's ear the wearer's
     for role, keys in ROLE_RULES:
         if any(k in s for k in keys) and (role != "ear" or _EAR_WORD.search(s)):
@@ -175,10 +179,15 @@ def role_of(pid):
     return None
 
 
+def is_worn(p):
+    """Whether a part is something the toy wears or holds, not a piece of the animal: its colours and ears are its own."""
+    return p.get("layer") in ("accessory", "clothing") or p.get("preset") in WORN_PRESETS
+
+
 def roles(spec):
     out = {}
     for p in spec.get("parts", []):
-        r = role_of(p["id"])
+        r = None if is_worn(p) else role_of(p["id"])
         if r:
             out.setdefault(r, []).append(p["id"])
     return out
@@ -417,9 +426,13 @@ def _spot(spec, op):
         cw, ch = (2.6 * d, 2.4 * d) if place == "around" else (1.2 * d, 0.9 * d)
         w, h = min(float(w), cw), min(float(h), ch)
         r = d / 2
-        # tucked against the eye (the eye overlaps its edge a little), not a spot's height away from it
+        # tucked against the eye (the eye overlaps its edge a little), not a spot's height away from it; beside a closed eye
+        # it leaves the whole line clear
+        from . import coats
+        lid = coats.lid_width(spec)
+        x = r + 0.3 * w if lid is None else 0.5 * lid + 0.5 * w + 0.5
         off = {"around": [0, 0], "under": [0, -(r + 0.25 * h)], "over": [0, r + 0.25 * h],
-               "outer": [r + 0.3 * w, 0], "inner": [-(r + 0.3 * w), 0]}.get(place)
+               "outer": [x, 0], "inner": [-x, 0]}.get(place)
         if off is None:
             raise ValueError(f"place: around, under, over, outer, inner (got {place!r})")
         o2 = op.get("offset_mm", [0, 0])
@@ -1237,18 +1250,39 @@ def change_size(spec, pid, factor):
 
 
 # --------------------------------------------------------------------------------------------- ops
+BEHIND_EYES = 18.0      # where the head of a toy that lies on its belly ends, behind its eyes (mm)
+
+
 def _face_half(spec, colour):
-    """The head of a toy in one piece: every round from just under the mouth to the end its face is on, one clean change
-    of colour round the whole piece."""
+    """The head of a toy in one piece, one clean change of colour round the whole piece: every round from the end its face is
+    on to just under the mouth; on a toy that lies on its belly, to a little behind the eyes."""
     from .coats import face_frame
     from .rounds import counts
-    host, _, _, down, _, low = face_frame(spec)
+    host, er, _, down, _, low = face_frame(spec)
     p = _part(spec, host)
     N = len(counts(p["rounds"]))
-    edge = min(max(int(round(low + down)), 1), N)
+    if lying(spec) and not flat_face(spec):
+        back = int(round(BEHIND_EYES / float(spec.get("yarn", {}).get("round_mm", 3.6))))
+        a, b = (int(round(er)) - back, N) if er > 0.5 * N else (1, int(round(er)) + back)
+    else:
+        a, b = (1, int(round(low + down))) if down > 0 else (int(round(low + down)), N)
     zones = [z for z in p.get("colours", []) if z.get("id") != "head"]
-    # (seen from the front a flat face is all head; a lying toy's head ends behind its eyes)
-    p["colours"] = [{"rounds": [1, edge] if down > 0 else [edge, N], "colour": colour, "id": "head"}] + zones
+    p["colours"] = [{"rounds": [min(max(a, 1), N), min(max(b, 1), N)], "colour": colour, "id": "head"}] + zones
+    _hair_follows(spec, p.get("colour"), colour)
+
+
+def _coat_colour(spec):
+    """The main colour of the coat: the head's (a tricolour beagle's body saddle is a marking)."""
+    main = _parts(spec, "head")[0] if roles(spec).get("head") else _parts(spec, "body")[0]
+    return _part(spec, main).get("colour")
+
+
+def _hair_follows(spec, old, new):
+    """A tuft or a forelock in the coat's own yarn takes the coat's new colour; hair in its own colour keeps it."""
+    for f in spec.get("face", []):
+        if f.get("type") == "fringe" and set(f.get("colours") or [f.get("colour")]) == {old}:
+            f.pop("colour", None)
+            f["colours"] = [new]
 
 
 def op_colour(spec, op):
@@ -1257,11 +1291,12 @@ def op_colour(spec, op):
     if t == "all":
         from . import coats
         coats.drop_patches(spec)
+        _hair_follows(spec, _coat_colour(spec), c)
         # a clean start for a pet photo: every animal piece in one colour, earlier markings gone (accessories,
         # inner ears, eyes and nose keep theirs)
         for p in spec["parts"]:
             r = role_of(p["id"])
-            if r is None or r == "inner_ear" or "rounds" not in p and "preset" not in p:
+            if r is None or r == "inner_ear" or is_worn(p) or "rounds" not in p and "preset" not in p:
                 continue
             p["colour"] = c
             # the style's own paw pads / soles and an ear's inner lining stay (the card's pink soles, a pig's
@@ -1278,9 +1313,11 @@ def op_colour(spec, op):
         return
     if t == "coat":
         # the main colour of the coat: the head's colour (a tricolour beagle's body saddle is a marking)
-        main = _parts(spec, "head")[0] if roles(spec).get("head") else _parts(spec, "body")[0]
-        old = _part(spec, main).get("colour")
+        old = _coat_colour(spec)
+        _hair_follows(spec, old, c)
         for p in spec["parts"]:
+            if is_worn(p):
+                continue
             if p.get("colour") == old:
                 p["colour"] = c
             for z in p.get("colours", []):
@@ -1460,16 +1497,21 @@ def op_marking(spec, op):
                 continue
             for pid in pids:
                 p = _part(spec, pid)
-                if "rounds" not in p:
+                r = role_of(pid)
+                if "rounds" not in p or (r == "body" and flat_face(spec)):          # (it is all face)
                     continue
                 N = len(counts(p["rounds"]))
-                r = role_of(pid)
                 zs = p.setdefault("colours", [])
                 first = 2 if r in ("tail", "front_leg", "hind_leg") else 3
+                over = [70, 290]
+                if r == "body" and lying(spec):
+                    # (rounds that stand up, az 0 on top: over the back, behind the face of a toy in one piece)
+                    over = [-110, 110]
+                    first = first if roles(spec).get("head") else N // 2
                 for i in range(first, N, every):
                     z = {"rounds": [i, i], "colour": cname, "id": "stripes"}
                     if r in ("body", "head"):
-                        z["az"] = [70, 290]
+                        z["az"] = list(over)
                     zs.append(z)
         return
     if k == "muzzle" and not roles(spec).get("muzzle"):
@@ -1506,16 +1548,20 @@ def op_marking(spec, op):
             {"rounds": [1, int(round(er + 3))], "az": rng_, "colour": colour_name(spec, c), "id": "half_face"})
         return
     if k == "collar":
+        # the rounds of the body at the neck, under the chin
         if not roles(spec).get("head"):                 # (it went round the crown, on a loaf round the nose)
             raise ValueError("marking: a toy in one piece has no neck for a collar")
+        if lying(spec):
+            raise ValueError("marking: the head of a toy asleep lies on its neck, a collar does not show")
         body = _parts(spec, "body")[0]
         from .rounds import counts
         bp = _part(spec, body)
         N = len(counts(bp["rounds"]))
-        r = N - 1.2
-        spec.setdefault("face", []).append(
-            {"type": "strap", "on": body, "points": [[r, a] for a in range(-180, 181, 20)],
-             "colour": colour_name(spec, c), "thickness_mm": float(op.get("thickness_mm", 4.0)), "id": "collar"})
+        n = min(1 + int(round(4 * float(0.5 if amt is None else amt))), max(N // 3, 1))
+        starts = any(e["part"] in roles(spec)["head"] and e.get("on") == body and (e.get("at") or {}).get("round") in ("start", 1)
+                     for e in spec.get("assembly", []))
+        bp.setdefault("colours", []).append({"id": "collar", "rounds": [1, n] if starts else [N - n + 1, N],
+                                             "colour": colour_name(spec, c)})
         return
     raise ValueError(f"unknown marking {k!r}")
 
@@ -1930,6 +1976,14 @@ def op_ears(spec, op):
         op_marking(spec, {"kind": "inner_ears", "colour": op["inner"]})
 
 
+def _wrapped(spec, p, e):
+    """Whether a tail lies round a sleeping toy: a wide turn along the floor beside a body that lies down. It stays there
+    when it is made longer; a curl that rises is straightened out."""
+    bend = p.get("bend") or {}
+    lies = any(abs((h.get("axis") or [0, 1, 0])[1]) < 0.7 for h in _entries(spec, e.get("on")))
+    return lies and bend.get("over", 0) >= 8 and abs((e.get("bend_toward") or bend.get("toward") or [0, 1, 0])[1]) < 0.5
+
+
 def op_tail(spec, op):
     from .rounds import counts
     pids = roles(spec).get("tail")
@@ -1940,7 +1994,6 @@ def op_tail(spec, op):
     for pid in pids:
         p = _part(spec, pid)
         kind = op.get("kind")
-        old_n = len(counts(p["rounds"])) if "rounds" in p else 0
         if "cord" in p and "rounds" not in p:
             # a cord tail (a pig's corkscrew: a chain worked back in sc) has no rounds: its length and curl change
             cord = p["cord"]
@@ -1984,8 +2037,8 @@ def op_tail(spec, op):
         p = _part(spec, pid)
         N = len(counts(p["rounds"]))
         for e in _entries(spec, pid):
-            if kind in ("long", "up", "straight") and p.get("bend", {}).get("over", 0) >= max(8, old_n - 5):
-                p["bend"].update(at=round(0.55 * N, 1), over=N - 4)      # (wrapped round a sleeping toy: it stays so)
+            if kind in ("long", "up", "straight") and _wrapped(spec, p, e):
+                p["bend"].update(at=round(0.55 * N, 1), over=N - 4)
             elif kind == "curled":
                 # a spitz tail: sewn high on the rump, rising and curling forward over the back
                 p["bend"] = {"deg": 200, "at": round(N * 0.6, 1), "over": max(2, round(N * 0.45))}
@@ -2131,9 +2184,11 @@ def apply_op(spec, op):
         if "coat" not in OPS:
             raise ValueError(f"coat kind must be one of {', '.join(coats.FURS)}")
     OPS[op["op"]](spec, body)
+    from . import coats
     if op["op"] == "colour":
-        from . import coats
         coats.eye_contrast(spec)        # a dark coat round dark eyes: a white felt rim, pale stitched features
+    else:
+        coats.thread_contrast(spec)
 
 
 def describe(spec):

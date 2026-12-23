@@ -97,6 +97,23 @@ class Faces(unittest.TestCase):
                 P = face.inst.point(f["at"]["round"], abs(f["at"]["az"]))[0]
                 self.assertGreater(min(np.linalg.norm(P - e) for e in eyes), 0.7 * face.face.u)
 
+    def test_a_mandarin_drake_has_a_white_face_under_a_dark_crown(self):
+        for style in ("chibi", "mochi", "loaf", "weighted"):
+            with self.subTest(style=style):
+                face = Painted(_make("mandarin_duck", style))
+                for side in (1.0, -1.0):
+                    self.assertGreater(face.shade(side * 1.0, 0.0), 0.8)
+                    self.assertGreater(face.shade(side * 1.0, 0.8), 0.8)
+                self.assertLess(face.shade(0.0, -1.2), 0.45)
+
+    def test_a_capybaras_eyes_are_open_beside_its_snout(self):
+        """(on a toy a palm high they were half behind it)"""
+        from amikit.test_accessories import open_eyes
+        for style in ("micro", "longleg", "mini", "chibi"):
+            with self.subTest(style=style):
+                toy = Toy(starter.make("capybara", style)["spec"])
+                self.assertGreater(min(open_eyes(toy, ("snout", "muzzle"))), 0.95)
+
     def test_a_koala_has_a_tall_nose_and_no_muzzle(self):
         for style in ("chibi", "mochi", "micro", "puppet"):
             with self.subTest(style=style):
@@ -155,6 +172,26 @@ class Faces(unittest.TestCase):
                 self.assertLess(face.shade(0.0, low + 0.6), 0.45)
                 self.assertGreater(face.shade(1.0, -0.7), 0.5)
                 self.assertGreater(face.shade(0.0, -0.5), 0.5)
+
+    def test_a_lying_toy_has_the_marks_of_its_back_on_top(self):
+        """(a tabby and a tiger on their bellies had their stripes there too, a fawn its dots)"""
+        def heights(toy, spots):
+            return np.array([toy.inst["body"].point(r, a)[0][1] for r, a in spots])
+        for style in ("loaf", "sprawl", "sleepy"):
+            for name in ("tabby", "tiger", "deer"):
+                with self.subTest(style=style, animal=name):
+                    spec = starter.make("cat", style)["spec"] if name == "tabby" else _make(name, style)
+                    toy = Toy(spec)
+                    middle = float(toy.inst["body"].samples()[0][:, 1].mean())
+                    if name == "deer":
+                        spots = [(f["at"]["round"], f["at"]["az"]) for f in _face(spec, "fawn_") if f["on"] == "body"]
+                    else:
+                        spots = [q for z in _part(spec, "body")["colours"] if z.get("id") == "stripes" for q in z["shape"]]
+                    self.assertGreater(len(spots), 12)
+                    self.assertGreater(float((heights(toy, spots) > middle).mean()), 0.65)
+                    eyes = [coats.eye_place(f)["round"] for f in coats.eye_items(spec) if f["on"] == "body"]
+                    if eyes:                                               # (none on the face of a toy in one piece)
+                        self.assertLess(max(r for r, _ in spots), min(eyes) - 2.0)
 
     def test_a_cushion_that_is_all_face_has_no_belly_and_no_tail(self):
         spec = _make("raccoon", "flatface")

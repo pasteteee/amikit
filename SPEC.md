@@ -230,8 +230,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   upright toy, a sitting quadruped and a loaf alike; `bib_on` to choose the piece it is stated on), a small ball
   `<id>_knot` and two equal leaf ends (part `<id>_tie`, sewn twice: `<id>_tie`, `<id>_tie2`) in a V of 32 deg
   lying on the back - `tie_pos`: `"back"` (default: the knot at az 180) or `"side"` (the knot at the side of the
-  neck with two short tips standing out from it, a kerchief's corners; `tie_len` = an end's chain, 7 at the back,
-  5 at the side; `"tie": false` without).
+  neck with two short tips standing out from it, a kerchief's corners: the default with a backpack, which would lie on a
+  knot at the back; `tie_len` = an end's chain, 7 at the back, 5 at the side; `"tie": false` without).
   A band stated on the body's last round goes round the same neck, lying on the shoulders under the head. Do not build band, bib and tie by hand;
   **neckwear on a toy in one piece** (no head part: a mochi, a keyring mini, a slice of toast, a penguin's family body):
   `bandana`, `scarf` and `collar` with `{"on": "body"}` and no round of their own (or `"end"`) go where its neck would be:
@@ -240,7 +240,10 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   and what stands in its way (`under`: arms, feet) is sewn on over it. The bandana is tied at the side, `"side": "right"`
   for the other one, and has its triangle only where 3 rounds of it have room over the table; the scarf's end is short
   and sewn on the band. A toy that lies on its belly (a loaf without a head part, a sprawl) wears the band behind its ears
-  and the triangle on its back. A round given as a number is kept as it is written;
+  and the triangle on its back. A round given as a number is kept as it is written.
+  What hangs from a neck fits the toy: the triangle and the ends of a scarf or a knot end over the feet and the table,
+  a knot at the side and a scarf's end lie clear of the arms. On a lying body with a head sewn on it (a sleeper) the band
+  goes round that head's neck, under the chin in front and up behind;
   `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
   `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
   whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
@@ -248,10 +251,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `sink` 1.2 and (without its own `dir` / `face`) lies ON the head: on the crown (round 3, az 0) across it, its face
   turned up and forward; off the centre (az 55) diagonally along the slope - never a crest standing up (sewn in
   by the knot with no air gap)
-  (`"flat": true` = the old flat bow of turned rows pinched in the middle). An entry with only `on` leaves the place to the
-  preset, part key `where`: `"head"` (on its top), `"ear_L"` / `"ear_R"` (in front of that ear, clear of the eye) or
-  `"neck"` (a small one under the chin; on a toy in one piece right under its face, as small as the room over the table
-  asks for, and by the left ear where the face ends at the table);
+  (`"flat": true` = the old flat bow of turned rows pinched in the middle). **An entry with only `on` makes the ready-made
+  bow:** a strip worked in rows and wrapped in its middle (`flat` + `pinch` 0.85: two loops and a knot; the plump tube only
+  with `max`, `loop` or `knot`), sized for the piece it is on and laid along its surface. Part key `where`: `"head"` (over
+  the brow, above the eyes), `"ear_L"` / `"ear_R"` (in front of that ear, clear of the eye; an ear that hangs down stays
+  where it hangs) or `"neck"` (under the chin; on a toy in one piece right under its face, on a flat cushion between its face
+  and its rim). Where there is no room at the neck or on the brow - a face that ends at the table, a heart held under the
+  chin, an animal in a cup - it goes by the left ear. `size` scales it;
   `{"preset": "beanie", "cuff": 2, "colour": "red"}` with `{"part": "hat", "on": "head", "at": {"round": 1}}` — a
   round, full hat worked from the crown with a ribbed cuff of `cuff` rounds, folded up (fewer on a small hat);
   `wear: true` puts it ON the head (it is not sunk into it). It is made for the head as that is built: its cuff goes
@@ -261,8 +267,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   has: with fewer than the head needs there it is a small cap further up. Rounds written out as a flat lid on a
   cylinder (every increase in consecutive rounds, a wall, the ribbing) are taken as a hat of that girth and made
   round too. What is sewn on the head under the hat: long ears come out through its crown; short ears, horns,
-  antlers, antennae, bows and flowers that it would hide by more than 30 % are sewn on the hat instead, right where
-  they would come out.
+  antlers and antennae that it would hide by more than 30 % are sewn on the hat instead, right where they would come
+  out. A bow or a flower under it, or across its edge, is sewn on it too, lying on its crown above the cuff or the brim.
   **Worn as measured:** `"depth": mm` (its top straight down to its edge at the forehead) and optionally
   `"depth_back": mm` (the same at the nape) make the hat for the head instead: the narrowest rounds whose dome
   lies on the skull with no air under it, as tall as asked, its ribbed edge round the head where it ends (`max`
@@ -277,16 +283,20 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
     brim), `cowboy` (an oval lid, a ribbon, part key `"brim": "western"`), `bucket` (a flat top and a sloping brim);
   - `cap` (a peak in front, a `button`), `deerstalker` (the detective's: a peak in front and behind, the flaps' bow on
     top), `helmet` (a brim all round, a guard over the neck, a `badge`): the peak is sewn along the edge. Where the eyes
-    are high up on the head such a hat is pushed back (`dir`);
+    are high up on the head a hat with a peak or a brim is pushed back (`dir`), just as far as they need;
   - `mushroom` (a toadstool's cap: a sharp rim, `blo`, and its underside worked on inward in `trim_colour`; `spots` 9),
     `frog` (a round cap with two eyes on top), `grad` (a snug cap, a board in two layers held flat by card, `stiff`, and
     a cord with a `tassel` hanging over its edge).
   `size` 1 = made to measure (a smaller hat sits higher), `depth_mm` = how far below the top of the head its edge is in
   front, `accent` / `trim_colour` / `band_colour` the second colour. On a toy in one piece it goes on the body. Ears that
-  stand under it are treated as under a `beanie`; ears that hang from the side of the head are sewn on below its brim;
+  stand under it are treated as under a `beanie`; ears that hang from the side of the head are sewn on below its brim. Hair
+  (a `fringe`, a mane) comes out from under its edge. A toy that lies (a loaf, a sprawl, a flat face) wears a beanie or a
+  hat on its back, between the ears and over the eyes; eyes that stand out there (a frog's bumps, a monster's eyeballs) stay
+  free;
   `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
   bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
-  without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward);
+  without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward). A toy that lies has no neck to
+  tie it at (an error);
   **ready-made accessories** — one part with `preset` and `kind`, one entry with `on` (the head, the body; on a toy in one
   piece always the body); the place, the size and the pieces that go with it follow from the toy, `size` (1) scales it,
   an `at` or `dir` in the entry is kept:
@@ -299,12 +309,16 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
     ears where these meet over it, or round eyes that are up there;
   - `{"preset": "backpack"}` on the body: a stuffed bag worked up from an oval base, its side on the back (a lying
     animal's too), a flap with a button (`flap_colour`, `button_colour`), two straps round the arms (`strap_colour`); a
-    tail in its way is sewn on under it;
+    tail in its way is sewn on under it. A lying animal whose head or leaning ears are in its way has it behind them on the
+    rump, a smaller one where there is little room. A flat cushion and an animal in a cup have no back for one (an error);
   - `{"preset": "headphones"}` on the head: two stuffed cups (`pad_colour`) at the ears and a band over the top
-    (`band_colour`);
-  - `{"preset": "glasses", "kind": "round" | "sunglasses"}` round the eyes; `{"preset": "keychain", "kind": "loop" |
-    "car_hanger"}` on the top; `{"preset": "held_prop", "kind": "heart" | "carrot" | "coffee" | "fish" | "acorn" | "sign" |
-    "knife" | "strawberry"}` between the front paws;
+    (`band_colour`). On ears that hang down the cups are sewn on the ears, as headphones lie over them, and the band runs on
+    to them; little ears folded over at the seam (a pug's) stay free above the cups;
+  - `{"preset": "glasses", "kind": "round" | "sunglasses"}` before the eyes: a round rim of chain for each, a bridge over
+    the muzzle and two arms to the ears, clear of the mouth. Without a `colour` the rim takes one that shows on the coat
+    (gold on a black cat and on a panda). `lens`: `"satin"` (stitched) or `"felt"` for sunglasses;
+  - `{"preset": "keychain", "kind": "loop" | "car_hanger"}` on the top; `{"preset": "held_prop", "kind": "heart" |
+    "carrot" | "coffee" | "fish" | "acorn" | "sign" | "knife" | "strawberry"}` between the front paws;
   `{"id": "floaty", "preset": "swim_ring", "kind": "lifebuoy" | "donut" | "watermelon" | "plain"}` with
   `{"part": "floaty", "on": "body"}` (optional `at.round`) — a stuffed tube closed into a ring round the belly
   (`hoop`, below), its length counted from the body at that round. `segments` 4 = a lifebuoy's accent blocks,
@@ -319,7 +333,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   outside the neck - a bell is a small stuffed ball (`mr 6, 12, 12, 9, 6`, `accent` round its waist), a heart a
   heart motif (`accent` = a border round), a tag a round 2-round circle motif (`accent` = a third round). The heart and
   the tag hang by the top of their edge and lie along the chest; under a chin that is close to the table the bell is a
-  small one, the heart is sewn flat on the band at the side and the tag on its front;
+  small one, the heart is sewn flat on the band at the side and the tag on its front (at the side too where a muzzle hangs
+  over it). On a little toy the charm is smaller. `size` scales the band and the charm; what a toy keeps (`KEEP_PRESETS`)
+  is the one ready-made part, fitted when it is built;
   `{"preset": "sweater", "colour": c, "stripes": [{"colour": c2, "every": 4, "width": 1}], "collar": "rib" |
   "turtle" | "none", "sleeves": true, "hem_rib": true}` with ONE entry `{"part": "sweater", "on": "body"}` — a
   sweater as one garment, all crocheted: this part is a tube from a chain ring at the hem (`ring`, then `rib` when
@@ -364,8 +380,10 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   upper cheek (pug, puppy, terrier): `mr 4`, +2 every round to `max` (0.30 of the head's widest round; `length`
   rounds in all), a straight round, pressed flat (`spoon` 0.55), not stuffed; sewn high on the temple (default at
   0.30 of the head's rounds, az 70) standing out, a little up and forward (`dir` [0.74, 0.40, 0.36]), it folds
-  over right at its seam (`bend` drape, `deg` 120, `over` 2: a crease, not an arch) and the flap lies flat down
-  toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. The `lop` kind is a slim soft
+  over right at its seam (`bend` drape, `deg` 120, `over` 2, `relax_mm` 1.5: a crease, not an arch) and the flap lies flat
+  down toward the cheek (`twist` 1) - not the sideways `folded` leaf, not a long `lop`. An ear that gives way so soon
+  (`relax_mm` up to 2) keeps the direction it is sewn on with; the direction of one that hangs is brought close to the
+  head (entry key `hug`: `true` / `false` to choose). The `lop` kind is a slim soft
   paddle: 0.31 of the head's widest round, `spoon` 0.22 (0.24 with `inner`), lightly stuffed; an entry with no
   `at` is sewn high on the side of the crown (`presets.LOP_AT`: 0.18 of the head's rounds, at least round 2.5,
   az 50), as `ears` kind `floppy` on a rabbit writes it;
@@ -411,8 +429,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"preset": "foot", "colour": "orange"}` (optional `max`, `length` 3) — a plump paddle foot (penguin, duck,
   chick): mr 6, increases to 0.28 of the body's widest round, `length` straight rounds, one round of decreases,
   lightly stuffed, pressed half flat (an unstuffed cup pressed flat is a thin sliver and is flagged);
-  preset beanie `"pompom": true` (or a diameter in mm, `pompom_colour`) ties a yarn pompom (face `pompom`) on its
-  crown - a pompom crocheted as a closed piece reads as a studded disc and is flagged.
+  preset beanie `"pompom": true` (or a diameter in mm, `pompom_colour`) ties a yarn pompom (face `pompom`, 0.44 of the
+  hat's width, its `sink` tied down into the soft crown) on its crown - a pompom crocheted as a closed piece reads as a studded disc and is flagged.
   A skirt / dress entry may leave out `at.round`: the waist then goes at `waist_frac` (0.52) of the body's height,
   raised when the skirt would reach below the body. A waist set too low hangs a lampshade over the legs and the toy
   is flagged `skirt covers/swallows legs`.
@@ -571,7 +589,8 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   "curl_deg": 140, "slip_back": true, "link_mm": 3, "toward": [0, 1, 0]}, "colour": "pink"}` (`slip_back` only
   changes the written pattern); on the assembly entry `dir` = where it leaves the
   body, `toward` = which way it curls. Mouse tails, whiskers-free strings, hanging loops.
-  `"ring": true` closes the cord into a ring of circumference `length_mm` (ch N joined with a sl st).
+  `"ring": true` closes the cord into a ring of circumference `length_mm` (ch N joined with a sl st). Entry key `lift` (mm):
+  the cord starts so far off the fabric (the rim of a pair of glasses lies on the face, not half in it).
   `"material": "wood"` or `"metal"` makes it bought hardware instead of yarn (in the materials list, no crocheting):
   with `ring` a wooden teether / rattle ring or a split key ring (`"metal": true` says the same), without it a
   straight stick or wire. `across_mm` = a ring's outer diameter, instead of `length_mm`. A bought ring faces the
@@ -684,7 +703,8 @@ straight edge or its hem is where the back turns in under the toy, and the patte
   lid. The crown grows up from the hat's edge, which stays where the empty hat would have it. A lid that ends in a
   fold (`blo` right after the last increase: a top hat, a pillbox) stays flat, a cone (a wizard's hat) stays a cone.
 - `"loft": mm` (optional, `beanie` writes it): the middle of its crown stands this far over the parent, on the stuffing
-  under it; it is never pulled down further than it rests.
+  under it (negative: lower than the parent there, between a flat frog's bumps); it is never pulled down further than it
+  rests.
 - `bend` on a worn hat bends its tip (the start), its edge stays round the head: a witch's or Santa's hat. The pointed
   top of a worn hat without a `bend` is empty and flops over to one side in pictures and GLBs (`soft.py`), with a
   pompom on it further; the pattern says to leave it empty.
@@ -779,6 +799,7 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
                       // corner round, a blunt chin); the pattern says "over 2-3 padding stitches"
 {"type": "strap", "on": "body", "points": [[16, 105], [12, 78], [3, 52]], "colour": "green", "thickness_mm": 3.4,
  "mirror": true}      // a crocheted chain sewn along the surface: backpack straps, headbands, collars, belts
+                      // + "name_en", "name_ru": what the pattern calls it ("**Strap, side arm of the glasses**")
                       // + "width_mm": 6 (> thickness): a flat strip (ch N + width/round_mm rows of sc) sewn flat
 {"type": "blush", "on": "head", "at": {"round": 16, "az": 40}, "size_mm": 9, "colour": "pink", "mirror": true}
 {"type": "felt", "on": "head", "at": {"round": 13, "az": 25}, "size_mm": [12, 9], "rotate": -20, "colour": "black"}

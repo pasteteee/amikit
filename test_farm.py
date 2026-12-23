@@ -52,6 +52,18 @@ class FarmBreeds(unittest.TestCase):
             self.assertFalse(rep.get("skipped"), kind)
             Toy(spec)
 
+    def test_its_bow_is_by_the_ear(self):
+        for animal in ("cow", "sheep", "pig"):
+            with self.subTest(animal=animal):
+                spec, rep = edit.apply(starter.make(animal, "chibi")["spec"], [{"op": "accessory", "kind": "bow"}],
+                                       validate=False)
+                self.assertFalse(rep.get("skipped"))
+                toy = Toy(spec)
+                bow = np.vstack([m["V"] for m in toy.flat_meshes if m["name"] == "bow"]).mean(0)
+                eye = max(_placed(spec)[2][0], 0.0)
+                self.assertGreater(float(bow[0]), 0.5 * float(eye))
+                self.assertGreater(float(bow[1]), float(toy.inst["head"].samples()[0][:, 1].mean()))
+
     def test_a_toy_in_one_piece_wears_its_collar_under_its_face(self):
         base = starter.make("cow", "mochi")["spec"]
         for kind, part in (("bell_collar", "collar"), ("collar", "collar"), ("scarf", "scarf"), ("bandana", "bandana")):

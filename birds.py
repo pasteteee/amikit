@@ -38,6 +38,8 @@ from __future__ import annotations
 
 import numpy as np
 
+FUR_MARKS = ("whisker", "tabby_")       # drawn on a cat's face
+
 
 # ------------------------------------------------------------------------------------------------- helpers
 def _counts(p):
@@ -134,6 +136,17 @@ def side_point(spec, pid, up=0.6, out=(1.0, 0.0, 0.0)):
     return _at_of(inst, T, TH, np.unravel_index(int(np.argmax(s)), s.shape))
 
 
+def _flank_point(spec, pid, up=0.7, back=0.42):
+    """(round, az) on the left side of a piece that lies on its belly: `up` of its height, `back` of its length from the
+    front end."""
+    inst = _inst(spec, pid)
+    T, TH, P = _grid(inst)
+    lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0)
+    off = np.hypot(P[..., 1] - (lo[1] + up * (hi[1] - lo[1])), P[..., 2] - (hi[2] - back * (hi[2] - lo[2])))
+    off = np.where(P[..., 0] > 0.5 * (lo[0] + hi[0]), off, np.inf)
+    return _at_of(inst, T, TH, np.unravel_index(int(np.argmin(off)), off.shape))
+
+
 def _meridian(spec, host):
     """The host's rounds along its face's centre line (az 0) and their world positions."""
     inst = _inst(spec, host)
@@ -187,6 +200,17 @@ def _drop(spec, pid):
             _drop(spec, k)
 
 
+def _no_fur_head(spec):
+    """A bird has no ears, whiskers or tabby stripes: what a style without birds, where a cat or a bear stands in, leaves
+    on its head."""
+    from .custom import roles
+    rs = roles(spec)
+    for pid in rs.get("inner_ear", []) + rs.get("ear", []):
+        if _part(spec, pid):
+            _drop(spec, pid)
+    spec["face"] = [f for f in spec.get("face", []) if not str(f.get("id", "")).startswith(FUR_MARKS)]
+
+
 def _host_info(spec):
     from .custom import _eyes, _eye_d
     host = face_host(spec)
@@ -233,11 +257,25 @@ def _beak_round(spec, host, eye_r, eye_d):
     return _walk(spec, host, eye_r, 0.9 * eye_d)
 
 
+def _under_the_eyes(spec, host, r0, B, eyes):
+    """The round for a flat bill of B stitches around whose own would be r0. On a toy of few big stitches it is wider than
+    the room between the eyes (`eyes`: the head's widest round, their round and az, their width in mm) and lay over
+    them: there it goes on just below them."""
+    M, eye_r, eye_az, eye_d = eyes
+    mm = float(spec.get("yarn", {}).get("stitch_mm", 4.0))
+    wide, high = 0.435 * B * mm, 0.174 * B * mm             # (an ellipse, 2.5 times as wide as it is high)
+    if 0.5 * wide <= M * mm / (2 * np.pi) * np.sin(np.radians(eye_az)) - 0.25 * eye_d:
+        return r0
+    low = _walk(spec, host, eye_r, 0.5 * (eye_d + high))
+    rr, P = _meridian(spec, host)
+    return float(min((r0, low), key=lambda r: np.interp(r, rr, P[:, 1])))
+
+
 def beak(spec, kind="small", colour=None, size=1.0, tip=None, lower=None):
     kind = BEAK_ALIASES.get(kind, kind)
     if kind not in BEAK_KINDS:
         raise ValueError(f"beak kind: {', '.join(BEAK_KINDS)} (got {kind!r})")
-    host, hp, M, eye_r, _, eye_d = _host_info(spec)
+    host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
     k = _num(size)
     old = _part(spec, "beak") or _part(spec, "muzzle")
     if colour is None and old is not None and old.get("colour") != hp.get("colour"):
@@ -287,6 +325,8 @@ def beak(spec, kind="small", colour=None, size=1.0, tip=None, lower=None):
         p["flatten"] = 0.4
         p["squash"] = 0.5
         e["dir"] = [0, -0.12, 1]
+        if eye_r is not None:
+            e["at"]["round"] = _under_the_eyes(spec, host, r0, B, (M, eye_r, eye_az, eye_d))
     elif kind == "long":
         B = _even(0.12 * M * k, 6)
         p["rounds"] = ["mr 4", "5", str(B), f"even {max(3, int(round(0.08 * M * k)))}", str(B + 2)]
@@ -364,6 +404,7 @@ def _remove_arms(spec):
 
 
 def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
+    from . import custom
     kind = WING_ALIASES.get(kind, kind)
     if kind not in WING_KINDS:
         raise ValueError(f"bird wings: {', '.join(WING_KINDS)} (got {kind!r})")
@@ -373,11 +414,12 @@ def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
     body = body_id(spec)
     bp = _part(spec, body)
     one_piece = body == face_host(spec)
+    belly = custom.lying(spec) and not custom.flat_face(spec)       # it lies on its belly
     Mb = max(_counts(bp)) if bp.get("rounds") else 36
     # the arms' colour when a preset gave them their own (a macaw's blue wings), else the body's
     own = old_col if old_col and old_col != bp.get("colour") else None
     col = _colour(spec, colour, own or bp.get("colour", "main"))
-    W = _even(Mb * (0.32 if one_piece else 0.48) * _num(size), 8)
+    W = _even(Mb * (0.32 if one_piece or belly else 0.48) * _num(size), 8)
     if kind == "spread":
         rows = max(3, int(round(W / 3.4)))
         p = {"id": "wing", "colour": col,
@@ -405,10 +447,14 @@ def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
     spec["parts"].append(_ru(p, "крылышко", "wing"))
     # the shoulder: just under the head of a toy with a neck (where the paw arm sat lower, in front), half way up
     # a one-piece toy
-    at = side_point(spec, body, 0.56 if one_piece else 0.8)
-    at["az"] = max(78.0, min(96.0, abs(float(at.get("az", 86)))))
     dirs = {"folded": [0.3, -1, -0.55], "long": [0.22, -0.8, -1], "flipper": [0.22, -1, 0.0],
             "stub": [0.9, -0.75, 0.05]}
+    if belly:                                      # folded along the flank, toward the tail
+        at = _flank_point(spec, body)
+        dirs = {"folded": [0.5, -0.3, -1], "long": [0.5, -0.2, -1], "flipper": [0.5, -0.5, -1], "stub": [0.8, -0.3, -0.8]}
+    else:
+        at = side_point(spec, body, 0.56 if one_piece else 0.8)
+        at["az"] = max(78.0, min(96.0, abs(float(at.get("az", 86)))))
     e = {"part": "wing", "on": body, "at": at, "dir": dirs[kind], "front": [1, 0, 0], "mirror": True,
          "seam": "flat", "avoid": True, "contact": 0.55}
     if kind == "flipper" or (one_piece and kind in ("folded", "long")):
@@ -487,7 +533,9 @@ FEET_KINDS = ("webbed", "toes")
 def feet(spec, kind="toes", colour=None, size=1.0):
     if kind not in FEET_KINDS:
         raise ValueError(f"bird feet: {', '.join(FEET_KINDS)} (got {kind!r})")
-    from .custom import roles
+    from .custom import flat_face, lying, roles
+    if flat_face(spec):                            # (nothing but a face: it lies on its rim)
+        return spec
     body = body_id(spec)
     bp = _part(spec, body)
     Mb = max(_counts(bp)) if bp.get("rounds") else 36
@@ -519,7 +567,8 @@ def feet(spec, kind="toes", colour=None, size=1.0):
     p = {"id": "foot", "colour": col, "motif": motif}
     spec["parts"].append(_ru(p, "лапка", "foot"))
     at = side_point(spec, body, 0.06, out=(0.45, 0, 1))
-    at["az"] = max(20.0, min(36.0, abs(float(at["az"]))))
+    if not lying(spec):
+        at["az"] = max(20.0, min(36.0, abs(float(at["az"]))))
     spec["assembly"].append({"part": "foot", "on": body, "at": at, "attach": "edge", "dir": [0.15, -0.25, 1],
                              "face": [0, 1, 0.25], "mirror": True})
     return spec
@@ -533,6 +582,7 @@ def op_bird(spec, op):
         raise ValueError(f"bird takes {', '.join(sorted(known))} (not {', '.join(sorted(extra))})")
     if not any(op.get(k) for k in ("wings", "tail", "feet")):
         raise ValueError("bird: say wings, tail or feet")
+    _no_fur_head(spec)
     if op.get("wings"):
         wings(spec, op["wings"], op.get("colour"), op.get("tip"), op.get("bar"), op.get("size", 1.0))
     if op.get("tail"):
@@ -666,19 +716,21 @@ def op_tufts(spec, op):
 
 
 def op_eye_discs(spec, op):
-    from .custom import _eyes
+    from .coats import eye_items, eye_place
     host, _, _, _, _, eye_d = _host_info(spec)
-    eyes = [f for f in _eyes(spec) if "at" in f and f.get("on") == host]
+    eyes = [f for f in eye_items(spec) if f.get("on") == host]
     if not eyes:
         raise ValueError("eye_discs: this toy has no eyes")
     col = _colour(spec, op.get("colour"), "white")
     d = round(eye_d * 1.75 * _num(op.get("size")), 1)
     spec["face"] = [f for f in spec.get("face", []) if f.get("id") != "eye_disc"]
     for f in eyes:
-        item = {"id": "eye_disc", "type": "felt", "on": host, "at": dict(f["at"]), "size_mm": [d, d],
+        item = {"id": "eye_disc", "type": "felt", "on": host, "at": dict(eye_place(f)), "size_mm": [d, d],
                 "colour": col}
         if f.get("mirror"):
             item["mirror"] = True
+        if f.get("type") == "satin":
+            f["lift_mm"] = 1.4                     # (an embroidered eye goes over the felt)
         spec["face"].insert(spec["face"].index(f), item)
     return spec
 

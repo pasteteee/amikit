@@ -103,8 +103,8 @@ class Family(Style):
             mama = animal(sp, sp_, L, pal=pal)
             # a small bow tie at mama's neck adds warmth without cluttering her ears or the baby
             bow_col = sp.colour("mama_bow", "#e5989b")
-            sp.part(id="mama_bow", flat={"width_st": 6, "rows": 3}, colour=bow_col, pinch=0.88)
-            sp.place(part="mama_bow", on=mama["body"], at={"round": round(mama["neck"] * 2) / 2, "az": 0}, lift=0.3)
+            sp.part(id="mama_bow", preset="bow", where="neck", colour=bow_col)
+            sp.place(part="mama_bow", on=mama["body"])
             wide = L.body >= 48
             if where == "front":
                 pos, yaw = [0, 0, 58 if wide else 56], 0

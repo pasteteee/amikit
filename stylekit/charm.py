@@ -2,7 +2,7 @@
 
 Style classes write correct toys; `soften(spec)` then does what a maker does last, with the toy in their hands:
 the head is sewn on with a slight tilt, a tight zigzag mouth becomes an open smile, a face with a nose and no
-mouth gets a small smile, a flat strip bow becomes a puffy one, and an awake toy without blush gets a little.
+mouth gets a small smile, and an awake toy without blush gets a little.
 Every change is ordinary crochet or embroidery, in yarns the toy already has. Items the style places on
 purpose (closed eyes, embroidered brows, felt) are not touched, and running it twice changes nothing.
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 
 TILT = [0.08, 0.04]                 # sideways and forward lean of the head (about 5 degrees)
 SMILE_AZ = 15.0                     # half width of a smile, degrees round the head
-BOW_TUBE = ["mr 6", "12", "even 1", "9", "6", "9", "12", "even 1", "6"]
 
 
 def _part(spec, pid):
@@ -72,26 +71,6 @@ def smile(spec) -> bool:
     return True
 
 
-def puffy_bow(spec) -> bool:
-    done = False
-    for p in spec.get("parts", []):
-        if not (p.get("id") == "bow" or str(p.get("id", "")).endswith("_bow")) or not isinstance(p.get("flat"), dict):
-            continue
-        e = next((a for a in spec.get("assembly", []) if a.get("part") == p["id"]), None)
-        if e is None or not str(e.get("on", "")).endswith(("body", "head")):
-            continue
-        for k in ("flat", "pinch"):
-            p.pop(k, None)
-        p.update(rounds=list(BOW_TUBE), stuff="light", flatten=0.35)
-        for k in ("lift", "roll", "conform", "applique"):
-            e.pop(k, None)
-        if e["on"].endswith("body") and isinstance((e.get("at") or {}).get("round"), (int, float)):
-            e["at"]["round"] = round(e["at"]["round"] + 1.5, 1)      # plumper than the strip: up under the chin
-        e.update(across=True, sink=1.5)
-        done = True
-    return done
-
-
 def blush(spec) -> bool:
     face = spec.get("face", [])
     eye = next((f for f in face if f.get("type") == "safety_eye" and f.get("on") == "head" and f.get("mirror")), None)
@@ -104,7 +83,7 @@ def blush(spec) -> bool:
     return True
 
 
-STEPS = {"tilt": tilt_head, "smile": smile, "bow": puffy_bow, "blush": blush}
+STEPS = {"tilt": tilt_head, "smile": smile, "blush": blush}
 
 
 def soften(spec: dict, skip: tuple[str, ...] = ()) -> dict:

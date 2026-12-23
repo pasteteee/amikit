@@ -297,22 +297,11 @@ def add_pumpkin(spec, on, rnd, az, size=1.0):
              colour="pumpkin_rib", thickness_mm=0.9, id=f"rib{i}")
 
 
-def add_bow(spec, on, rnd, az, colour="bow"):
-    """A crocheted 3D bow: two symmetric stuffed lobes, pressed flat, pointing left and right from a little knot
-    (the flat-strip bow reads as a plank, 2026-12-02 review)."""
+def add_bow(spec, on, where="ear_R", colour="bow"):
+    """A bow that finds its own place by the ear (see presets.py)."""
     spec["colours"].setdefault("bow", "#2b2b2b")
-    part(spec, "bow_lobe", ["mr 6", "9", "12", "9", "6"], colour=colour, stuff="light", flatten=0.55,
-         name_en="bow lobe", name_ru="петля бантика")
-    part(spec, "bow_knot", ["mr 6", "even 1", "6"], colour=colour, stuff="light", name_en="bow knot",
-         name_ru="узелок бантика")
-    a = math.radians(az)
-    side = [math.cos(a), 0.0, -math.sin(a)]          # along the surface, across the bow
-    out = [math.sin(a), 0.35, math.cos(a)]
-    for k, s in (("bow_l", 1), ("bow_r", -1)):
-        entry(spec, "bow_lobe", name=k, on=on, at={"round": rnd, "az": az + s * 4},
-              dir=[round(side[0] * s + out[0] * 0.18, 3), round(out[1] * 0.18, 3),
-                   round(side[2] * s + out[2] * 0.18, 3)], sink=2.0, front=out)
-    entry(spec, "bow_knot", on=on, at={"round": rnd, "az": az}, sink=1.5)
+    spec["parts"].append({"id": "bow", "preset": "bow", "where": where, "colour": colour})
+    entry(spec, "bow", on=on)
 
 
 def finish(spec):

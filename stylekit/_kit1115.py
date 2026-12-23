@@ -616,8 +616,8 @@ def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None
                 colour=sp.colour("blush", "#f39aa8"))
     if bonnet:
         col = sp.colour(P + "bonnet", bonnet)
-        sp.part(id=P + "bow", flat={"width_st": 8, "rows": 4}, colour=col, pinch=0.85)
-        sp.place(part=P + "bow", on=P + "head", at={"round": 3, "az": 40}, lift=1.5, roll=20)
+        sp.part(id=P + "bow", preset="bow", where="ear_L", colour=col)
+        sp.place(part=P + "bow", on=P + "head")
     return {"body": P + "body", "head": P + "head", "Nh": Nh, "Nb": Nb, "M": H, "eye_r": er, "main": main}
 
 

@@ -56,6 +56,86 @@ class EyesOnDarkCoats(unittest.TestCase):
             self.assertGreater(coats.lightness(spec, f.get("colour", "black")), coats.DARK_L, f)
 
 
+class ClosedEyes(unittest.TestCase):
+    """The eyes of a sleeper and of a toy for a small child: a line of stitches that hangs in the middle."""
+
+    def test_only_an_eye_is_one(self):
+        for name, is_one in (("eye", True), ("eye_l", True), ("sleep_eye_r", True), ("closed_eye", True), ("lid", True),
+                             ("eyebrow", False), ("eyelash", False), ("smile", False)):
+            self.assertEqual(coats.closed_eye({"type": "stitch", "id": name, "points": [[1, 2], [1, 4]]}), is_one, name)
+        self.assertFalse(coats.closed_eye({"type": "safety_eye", "id": "eye", "at": {"round": 3}}))
+
+    def test_a_lid_hangs_and_is_wide_enough_to_be_seen(self):
+        """(a sleeping cat's were two short dashes)"""
+        for model, style, least in (("cat", "sleepy", 10.0), ("dog", "sleepy", 10.0), ("bunny", "lovey", 14.0)):
+            with self.subTest(model=model, style=style):
+                toy = Toy(_make(model, style))
+                lids = [f for f in coats.eye_items(toy.spec) if coats.closed_eye(f)]
+                self.assertEqual(len(lids), 2)
+                for f in lids:
+                    P = np.array([toy.inst[f["on"]].point(r, az)[0] for r, az in f["points"]])
+                    wide = float(np.linalg.norm(P[-1] - P[0]))
+                    self.assertGreater(wide, least)
+                    self.assertTrue(0.2 < (0.5 * (P[0, 1] + P[-1, 1]) - P[len(P) // 2, 1]) / wide < 0.45)
+
+    def test_their_thread_shows_on_any_coat(self):
+        for model, style in (("cat", "sleepy"), ("bunny", "weighted")):
+            for colour in ("#1d1b1b", "#8a8784", "#7a5236", "#f4efe6"):
+                with self.subTest(style=style, colour=colour):
+                    spec = _apply(_make(model, style), {"op": "colour", "target": "all", "colour": colour})
+                    for f in filter(coats.closed_eye, spec["face"]):
+                        away = coats.lightness(spec, f["colour"]) - coats.lightness({"colours": {"it": colour}}, "it")
+                        self.assertGreaterEqual(abs(away), coats.LINE_L)
+
+    def test_on_a_pandas_patches_they_are_pale_lines(self):
+        """(they were stitched on the head beside the patches, or in black on black)"""
+        marked = _apply(_make("bear", "sleepy"), {"op": "marking", "kind": "panda", "colour": "black"})
+        for style, spec in (("lovey", _make("panda", "lovey")), ("sleepy", marked)):
+            with self.subTest(style=style):
+                toy = Toy(spec)
+                (lid,) = coats.eye_items(toy.spec)                                          # (one for the pair)
+                self.assertTrue(coats.closed_eye(lid) and lid["mirror"])
+                self.assertGreater(coats.lightness(toy.spec, lid["colour"]), 75)
+                for side in ("_L", "_R"):
+                    patch = toy.inst[lid["on"] + side]
+                    P = np.array([patch.point(r, az)[0] for r, az in lid["points"]])
+                    self.assertLess(float(P[2, 1]), float(P[[0, -1], 1].mean()) - 1.0)      # it hangs, and is wide
+                    self.assertGreater(float(np.ptp(P[:, 0])), 0.35 * float(np.ptp(patch.samples()[0][:, 0])))
+
+    def test_a_frog_has_one_on_each_bump(self):
+        """(a comforter's were both on the left one)"""
+        for style in ("lovey", "weighted"):
+            meshes = Toy(_make("frog", style)).build(ku=1, kv=1)
+            on = {m["name"][-2:] for m in meshes if (m.get("face_item") or {}).get("role") == "eye"}
+            self.assertEqual(on, {"_L", "_R"}, style)
+
+    def test_a_spot_beside_one_leaves_its_line_clear(self):
+        base = _make("cat", "sleepy")
+        lid = coats.lid_width(base)
+        for place, side in (("outer", 1.0), ("inner", -1.0)):
+            spec = _apply(base, {"op": "spot", "near": "eye_L", "place": place, "colour": "#d88a4a", "size_mm": [12, 10]})
+            patch = next(z["patch"] for z in custom._part(spec, "head")["colours"] if z.get("id") == "spot1")
+            self.assertGreater(side * patch["offset_mm"][0], 0.5 * (lid + patch["size_mm"][0]))
+
+    def test_the_pattern_calls_them_what_they_are(self):
+        toy = Toy(_make("cat", "sleepy"))
+        with tempfile.TemporaryDirectory() as folder:
+            write_patterns(toy, folder)
+            en, ru = ((Path(folder) / f"PATTERN_{q}.md").read_text(encoding="utf8") for q in ("EN", "RU"))
+        for text, line, order in (
+                (en, "- **Closed eye** in", "Order: the closed eyes (an arc of small stitches), then the nose and mouth"),
+                (ru, "- **Закрытый глазок** (", "Порядок: сначала закрытые глазки (дуга мелкими стежками), затем носик и ротик")):
+            self.assertEqual(text.count(line), 2)
+            self.assertIn(order, text)
+        lids = [f for f in to_spec(en)[0]["face"] if coats.closed_eye(f)]
+        self.assertEqual([len(f["points"]) for f in lids], [5, 5])
+        with tempfile.TemporaryDirectory() as folder:
+            write_patterns(Toy(_make("bunny", "weighted")), folder)
+            pair = [(Path(folder) / f"PATTERN_{q}.md").read_text(encoding="utf8") for q in ("EN", "RU")]
+        self.assertIn("- **Closed eyes** in", pair[0])
+        self.assertIn("- **Закрытые глазки** (", pair[1])
+
+
 class Markings(unittest.TestCase):
     def test_muzzle_colour_on_a_face_without_a_muzzle_piece(self):
         # a cat gets the plump muzzle it was made without; a bunny's face stays flat, with a patch round the nose
