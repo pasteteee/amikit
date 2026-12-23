@@ -3909,7 +3909,9 @@ class Toy:
             if P is None:
                 T = np.full(n, i - 0.5)
                 P = inst.base(T, np.asarray(th, float))
-                N = inst.base_normal(T, np.asarray(th, float))
+                # (the side the piece was worked to face: where a head sunk in it bends the last rounds outward,
+                # a round of them faced down and stayed out of the patch)
+                N = inst.base_normal(T, np.asarray(th, float), with_corr=False)
             d = P - c
             du, dv, dn = d @ side_v, d @ up, d @ nrm
             rot = np.radians(float(pz.get("rotate", 0.0))) * (-1 if sgn < 0 else 1)
@@ -3930,14 +3932,28 @@ class Toy:
             # stitches covered by another piece (the head under a sewn-on muzzle) stay in the main colour: nobody
             # sees them, and the crocheter is spared the colour changes (`hidden: true` paints them anyway)
             k = np.nonzero(out)[0]
+            hidden = np.zeros(n, bool)
             for other in self.inst.values():
                 if other is inst or other.app is not None or not getattr(other, "placed", True):
                     continue
                 try:
-                    pen = other.penetration(P[k])
+                    under = other.penetration(P[k]) < -1.0
+                    if under.any() and not other.p.closed and other.p.stuff == "none":
+                        # cloth hides what it lies over: a collar that stands out from the neck has the whole body
+                        # behind its wrong side, 20 mm below it
+                        u = other.signed_distance(P[k])[1] - P[k]
+                        under &= np.einsum("ij,ij->i", u, N[k]) >= 0.7 * np.linalg.norm(u, axis=1)
                 except Exception:      # noqa: BLE001 - a piece without a usable surface hides nothing
                     continue
-                out[k[pen < -1.0]] = False
+                hidden[k[under]] = True
+            if hidden.any():
+                # ... from either end of a run only: a hole in it is two more colour changes
+                seen = np.nonzero(out & ~hidden)[0]
+                keep = np.zeros(n, bool)
+                for a, b in zip(seen, np.roll(seen, -1)):
+                    between = np.arange(a, a + (b - a) % n + 1) % n if a != b else np.array([a])
+                    keep[between if out[between].all() else [a, b]] = True
+                out = keep
         return out
 
     # mesh ------------------------------------------------------------------------------------------------

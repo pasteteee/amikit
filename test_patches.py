@@ -179,6 +179,48 @@ class LieTests(unittest.TestCase):
         self.assertGreater(len(a), len(c))
 
 
+class PaintedTests(unittest.TestCase):
+    """A patch of another colour worked into the rounds: the stitches it takes."""
+    PATCH = {"on": "body", "at": {"round": 13, "az": 180}, "size_mm": [44, 34], "exact": True}
+
+    def rows(self, *names):
+        """Its stitches in every round of the body ("#"), with the head and the pieces `names` on it."""
+        parts = {"tail": {"id": "tail", "colour": "main", "rounds": ["mr 6", "12", "even 3"], "end": "open"},
+                 "collar": {"id": "collar", "colour": "red", "rounds": ["ring 36", "42", "56"], "end": "open",
+                            "stuff": "none"}}
+        entries = {"tail": {"part": "tail", "on": "body", "at": {"round": 13, "az": 180}, "dir": [0, 0.25, -1]},
+                   "collar": {"part": "collar", "on": "body", "at": {"round": "end"}, "around": True}}
+        toy = Toy(copy.deepcopy({
+            "name": "wolf", "yarn": YARN, "colours": {"main": "#8a8784", "red": "#d8434e", "blue": "#45403d"}, "face": [],
+            "parts": [{"id": "body", "colour": "main", "end": "open",
+                       "rounds": ["mr 6", "inc 6 to 42", "blo 42", "even 5", "36", "even 1"],
+                       "colours": [{"patch": self.PATCH, "colour": "blue"}]},
+                      {"id": "head", "colour": "main", "rounds": ["mr 6", "inc 6 to 60", "even 4", "dec 6 to 6"]},
+                      *[parts[n] for n in names]],
+            "assembly": [{"part": "body", "axis": [0, 1, 0]},
+                         {"part": "head", "on": "body", "at": {"round": "end"}, "dir": [0, 1, 0], "sink": 14,
+                          "sink_dir": "axis"}, *[entries[n] for n in names]]}))
+        body = toy.inst["body"]
+        out = []
+        for i, n in enumerate(body.p.counts, 1):
+            m = toy._patch_mask(body, i, n, 2 * np.pi * (np.arange(n) + 0.5) / n, self.PATCH)
+            out.append("".join(".#"[int(q)] for q in m))
+        return out
+
+    def test_a_collar_hides_only_what_it_lies_on(self):
+        """The body behind a collar that stands out from the neck, 20 mm below it, lost its patch."""
+        plain, collar = self.rows(), self.rows("collar")
+        self.assertGreater(sum(r.count("#") for r in plain), 40)
+        self.assertEqual(plain[:11], collar[:11])
+
+    def test_no_hole_where_a_piece_is_sewn_on_it(self):
+        """Two stitches back to the main colour under a tail are two more colour changes, for nobody to see."""
+        rows = self.rows("tail", "collar")
+        for i, r in enumerate(rows, 1):
+            self.assertLessEqual((r + r[0]).count(".#"), 1, f"round {i}: {r}")
+        self.assertEqual(rows[11], self.rows()[11])
+
+
 class PostTests(unittest.TestCase):
     def test_which_rounds_stand_on_posts(self):
         """Double crochets of a motif, the shells of an edging, ribbing; single crochet and popcorns do not."""
