@@ -639,7 +639,11 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
         float B = A * tall, sunk = mod(id.x + code, 2.0);
         float R = mix(RIBS_FRONT * clamp(B, 0.3, RIBS_FILL), RIBS_BACK * min(B, 1.0), sunk) * (1.0 + r2 * 0.05)
                   * (1.0 - RIBS_WAIST * (0.5 + 0.5 * cos(6.2831853 * clamp(y, 0.0, 1.0))));
-        float zc = 1.0 - RIBS_SUNK * sunk - RIBS_TUCK * smoothstep(-0.32, 0.12, (y - 1.0) * tall);
+        // (its top goes under the next one's foot, at a free edge under the loops along the rim)
+        float over = (y - 1.0) * tall;
+        bool last = dr == 0 && abs(cnt.w + 1.0) < 0.1;
+        float zc = 1.0 - RIBS_SUNK * sunk
+                   - (last ? 0.8 * smoothstep(-0.45, -0.05, over) : RIBS_TUCK * smoothstep(-0.32, 0.12, over));
         float q = (x * tall + r1 * 0.03) / R, ex = max(past, 0.0);
         float dd = q * q + ex * ex;
         gap = min(gap, dd);

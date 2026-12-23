@@ -4745,12 +4745,13 @@ class Toy:
             C = cc[j]
             charted.append(cc)
             # (-1 below: the chain ring the piece is started from, seen along its edge; -2: a magic ring, no edge)
-            # (half a stitch more: that round is ribbing, and its posts reach into this one; not out from under a cuff)
-            under = (2 * fold - p.M, fold) if fold is not None and not rib else (0, 0)
-            of = lambda i: p.counts[i - 1] + 0.5 * (p.rounds[i - 1].loop == "rib" and not under[0] < i <= under[1])
+            # (half a stitch more: that round is ribbing, and its posts reach into this one)
+            of = lambda i: p.counts[i - 1] + 0.5 * (p.rounds[i - 1].loop == "rib")
             below = of(min(b - 1, p.N)) if b > 1 else (-1 if p.start == "ring" else -2)
             # (-1 above: a free edge, the round's own loops show; -2: closed, there is no edge)
             above = of(min(b + 1, p.N)) if b < bands[-1] else (-2 if p.closed else -1)
+            if fold is not None and not rib and b <= 2 * fold - p.M < b + 1:
+                above = -2                              # (the next round lies under the cuff: its feet stuck out from there)
             # (a popcorn is five double crochets closed together: their posts, not one V, run over the ball; the posts of
             # ribbing stand out and sink in by turns)
             posts = (RIB_CODE + int(turned_up)) if rib else 0

@@ -64,9 +64,10 @@ class RibbingTests(unittest.TestCase):
                 self.assertEqual(round(index % 1 * 16), (RIB_CODE + (i >= fold)) * (loop == "rib"))
                 self.assertEqual(n % 1, 0)
                 self.assertEqual(below % 1, 0.5 * (i > 0 and loops[i - 1] == "rib"))
-                # (what lies under a cuff does not reach out from under it)
-                hidden = loop != "rib" and 2 * fold - len(loops) <= i + 1 < fold if fold < 99 else False
-                self.assertEqual(above % 1, 0.5 * (i + 1 < len(loops) and loops[i + 1] == "rib" and not hidden))
+                if loop != "rib" and fold < 99 and i + 1 == 2 * fold - len(loops):
+                    self.assertEqual(above, -2)            # (what lies under the cuff does not stick out from there)
+                else:
+                    self.assertEqual(above % 1, 0.5 * (i + 1 < len(loops) and loops[i + 1] == "rib"))
             self.assertEqual(m["TALL"], self.ribs(toy, m["name"]))
 
     def test_a_turned_up_cuff_shows_its_other_side(self):
@@ -97,13 +98,15 @@ class RibbingTests(unittest.TestCase):
         self.assertAlmostEqual(relief(m, 6), relief(free, 6), delta=0.1)
 
     def test_the_model_file_names_it(self):
-        """The site's viewer draws the same posts: it reads which of the rounds on posts are ribbing."""
+        """The site's viewer draws the same posts: it reads which of the rounds on posts are ribbing, and where a cuff is
+        folded."""
         from .test_yarns import glb
         for toy, name in ((self.band, "band"), (self.hat, "hat")):
             extras = {q["name"]: q.get("extras", {}) for q in glb(toy.build(4, 3))["meshes"]}
             self.assertEqual(extras[name]["rib"], self.ribs(toy, name))
             self.assertEqual(extras[name]["tall"], self.ribs(toy, name))
             self.assertNotIn("popcorn", extras[name])
+            self.assertEqual(extras[name].get("fold"), {"band": None, "hat": self.fold}[name])
 
 
 if __name__ == "__main__":

@@ -363,8 +363,8 @@ YARN_ROWS, YARN_TURNED, YARN_STRAND = 1.0, 2.0, 3.0
 
 def _yarn_kind(part):
     """What a crocheted mesh is made of, for the viewer: its yarn (yarns.KINDS; cotton goes without saying), which of its
-    rounds, from 0, are of tall stitches standing on posts, which of those are ribbing, and [round, posts] where a popcorn
-    shows several."""
+    rounds, from 0, are of tall stitches standing on posts, which of those are ribbing, [round, posts] where a popcorn shows
+    several, and the first round of a cuff that is turned up."""
     out, kind = {}, part.get("yarn")
     if part["mat"] == 0 and kind and kind != "cotton":
         out["yarn"] = kind
@@ -375,6 +375,9 @@ def _yarn_kind(part):
                             ("rib", [r for r, k in marked if k >= RIB_CODE])):
             if found:
                 out[name] = found
+        fold = getattr(part.get("inst"), "fold_from", None)
+        if fold is not None:
+            out["fold"] = int(fold)
     return out
 
 
