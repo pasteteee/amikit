@@ -576,7 +576,8 @@ Placement: `applique: true` (lies on the parent; flat x = the piece's up, `roll`
 out along `dir`, its face along `face`; rendered as one fabric layer with a rounded edge; the right copy of a pair is
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over
 the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down;
-add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge).
+add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge;
+what is longer than the piece it lies on, like a cape's top at the neck, goes in under the one sewn on there).
 
 ### Chain-ring pieces (collars, snoods) — round steps `ring`, `rib`, `shells`; entry key `around`
 

@@ -5,6 +5,7 @@ Run from amigurumi-lab/:  ../.venv/Scripts/python -m unittest amikit.test_hats
 """
 from __future__ import annotations
 
+import inspect
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ import numpy as np
 
 from .pattern_text import write_patterns
 from .piece import PieceDef, padded_crown
+from .profile import solve
 from .reverse import to_spec
 from .rounds import counts, expand
 from .roundtrip import compare
@@ -129,6 +131,14 @@ class TestPaddedCrown(unittest.TestCase):
             r, z = np.asarray(p.r_t(t), float), np.abs(np.asarray(p.z_t(t), float) - float(p.z_t(0.0)))
             return float(np.interp(0.5 * r.max(), r[:int(np.argmax(r)) + 1], z[:int(np.argmax(r)) + 1])) / float(z[-1])
         self.assertGreater(down(hat), down(cup))
+
+    def test_the_solver_keeps_its_arguments(self):
+        """The site's service remembers the solver's answers by its arguments (engine/service/profile_cache.py): one
+        more and no toy can be built there."""
+        self.assertEqual(list(inspect.signature(solve).parameters),
+                         ["counts", "w", "h", "closed", "stuffing", "oval_len", "loops", "start"])
+        a, b = (solve([6, 12, 18, 24, 24, 24], 6.0, 6.0, closed=False, stuffing=s)[1] for s in ("light", "light:6"))
+        self.assertTrue(np.allclose(a, b), "the stuffing under every round")
 
 
 if __name__ == "__main__":

@@ -80,7 +80,6 @@ def sculpt_kernel(sc, n_rounds, round_mm):
     return dr, da, mm, soft
 
 
-CROWN_PAD = 0.016       # the stuffing under a worn hat's crown (as `light` in profile.py)
 CROWN_DISC = 0.85       # rounds that widen by this share of their height lie nearly flat ...
 CROWN_DISC_ROUNDS = 4   # ... and so many of them from the magic ring are a disc
 
@@ -124,8 +123,9 @@ class PieceDef:
         # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
         crown = padded_crown(self.counts, loops, self.w, self.h, self.start) \
             if d.get("_worn") and not self.closed and self.stuff == "none" else 0
-        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed, stuffing=CROWN_PAD if crown else self.stuff,
-                           oval_len=self.oval, loops=loops, start=self.start, filled=crown or None)
+        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed,
+                           stuffing=f"light:{crown}" if crown else self.stuff,
+                           oval_len=self.oval, loops=loops, start=self.start)
         self.crown = crown                     # rounds with that stuffing under them (0: none)
         self.solve_info = info
         self.rb, self.zb = r, z

@@ -213,6 +213,43 @@ class Garments(unittest.TestCase):
         # (the arms pushed it 2.6 mm into the body)
         self.assertGreater(self._inside(Toy(toy), "collar", "body"), 0.0)
 
+    KING = {"name": "king", "yarn": YARN, "colours": {"main": "#a8a8b0", "cape": "#c0242c", "trim": "#ffffff"},
+            "parts": [
+                {"id": "body", "colour": "main", "end": "open",
+                 "rounds": ["mr 6", "inc 6 to 48", "blo 48", "even 5", "42", "even 3", "36"]},
+                {"id": "head", "colour": "main", "rounds": ["mr 6", "inc 6 to 60", "even 4", "dec 6 to 6"]},
+                {"id": "cape", "colour": "cape", "motif": {"kind": "half_circle", "rows": 14},
+                 "colours": [{"rounds": [13, 14], "colour": "trim"}]}],
+            "assembly": [
+                {"part": "body", "axis": [0, 1, 0]},
+                {"part": "head", "on": "body", "at": {"round": "end"}, "dir": [0, 1, 0], "sink": 14, "sink_dir": "axis"},
+                {"part": "cape", "on": "body", "at": {"round": 19, "az": 180}, "applique": True, "drape": True,
+                 "drape_over": True, "thick": 1.0}]}
+
+    def test_a_cape_hangs_with_its_curve_down(self):
+        """The head sunk in the body bent the body's last rounds outward: they faced down, and so did the cape's top."""
+        toy = Toy(copy.deepcopy(self.KING))
+        cape = next(m for m in toy.build(ku=3, kv=3) if m["name"] == "cape")
+        trim = np.asarray(cape["C"], float).min(1) > 0.5
+        neck = float(toy.inst["body"].base(np.array([toy.inst["body"].p.M - 0.1]), np.array([0.0]))[0, 1])
+        back = (np.abs(cape["V"][:, 0]) < 12.0) & (cape["V"][:, 1] < neck - 4.0)
+        self.assertTrue((back & trim).any(), "its trim is under the head")
+        self.assertLess(cape["V"][back & trim][:, 1].max(), cape["V"][back & ~trim][:, 1].min() + 4.0)
+        self.assertLess(float(toy.inst["cape"].R[2, 2]), -0.7, "it lies on the back")
+
+    def test_a_cape_longer_than_the_back_goes_in_under_the_head(self):
+        """Its rows past the body's end lay on one another round the neck and came through each other."""
+        toy = Toy(copy.deepcopy(self.KING))
+        cape, body = toy.inst["cape"], toy.inst["body"]
+        T, TH = np.meshgrid(np.linspace(0.1, cape.p.M - 0.1, 40), np.linspace(0, 2 * np.pi, 96, endpoint=False), indexing="ij")
+        past = cape._drape_past(cape.p.flat_points_m(T, TH, mirror=cape.mirror)[0].reshape(-1))
+        self.assertGreater(float(past.max()), 8.0, "it is longer than the back")
+        ring = body.base(np.full(24, body.p.M - 0.02), 2 * np.pi * np.arange(24) / 24)
+        off = np.linalg.norm(cape.base(T, TH).reshape(-1, 3) - ring.mean(0), axis=1)
+        for a, b in ((2.0, 4.0), (6.0, 8.0)):
+            m = (past > a) & (past < b)
+            self.assertLess(float(off[m].max()), float(off[past == 0].min()) + 3.0 - a, f"{a:g}-{b:g} mm past the end")
+
     def test_a_slipper_does_not_pull_the_hem_beside_it(self):
         gown = {
             "name": "gown", "yarn": YARN, "colours": TOY["colours"],

@@ -25,14 +25,25 @@ def _strain_energy(s):
     return np.where(s > 0, s * s + K_LOCK * s ** 4, 2.0 * s * s)
 
 
-def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, start="mr", filled=None):
+def _pressure(stuffing, n):
+    """The stuffing's pressure on each of a piece's `n` rounds: its name in PRESSURE, a number, or "light:14", that
+    stuffing under the first 14 rounds and none under the rest (a hat's crown and its brim)."""
+    name, _, under = stuffing.partition(":") if isinstance(stuffing, str) else (stuffing, "", "")
+    p = np.full(n, PRESSURE.get(name, name if isinstance(name, (int, float)) else 0.03))
+    if under:
+        p[int(under):] = PRESSURE["none"]
+    return p
+
+
+def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, start="mr"):
     """Return boundary radii r[0..M] and heights z[0..M] (M = len(counts), +1 if closed).
 
     counts: stitches per round. Boundary 0 is the start (magic ring centre or the chain line), boundary i the top of
     round i; for a closed piece a final boundary at r=0 is the gathered closing hole.
     oval_len: straight length of a chain-oval start (stadium cross-section).
     loops: per round 'both'|'blo'|'flo' (a back-loop round is a fold line: almost no bending stiffness there).
-    filled: only the first `filled` rounds have the stuffing under them (a hat's crown, not its brim), the rest none.
+    stuffing: see _pressure. (The site's service remembers this function's answers by its arguments: a new way to stuff
+    a piece goes in here, as text, and not in an argument of its own.)
     """
     counts = np.asarray(counts, float)
     N = len(counts)
@@ -69,10 +80,7 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
     dr = np.diff(r_rest)
     dz = np.sqrt(np.maximum(seg_len ** 2 - dr ** 2, (0.35 * seg_len) ** 2))
     z0 = np.concatenate([[0.0], np.cumsum(dz)])
-    p = PRESSURE.get(stuffing, stuffing if isinstance(stuffing, (int, float)) else 0.03)
-    p_seg = np.full(M, p)
-    if filled is not None:
-        p_seg[filled:] = PRESSURE["none"]
+    p = _pressure(stuffing, M)
 
     free_r = np.ones(M + 1, bool)
     free_r[0] = False                                # start centre on the axis (or the chain line)
@@ -112,7 +120,7 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         e += K_BEND * np.sum(fab_c[1:-1] * bend_w[1:-1] * ang ** 2, axis=1) * h / h
         area = np.pi * r ** 2 + 2 * L * r
         vol = dzz * (area[:, 1:] + area[:, :-1] + np.sqrt(area[:, 1:] * area[:, :-1] + 1e-12)) / 3.0
-        e -= np.sum(p_seg * vol, axis=1) / w
+        e -= np.sum(p * vol, axis=1) / w
         if flat_base_end > 0:
             # keep a BLO flat sole softly level at z ≈ 0 with a plush cushioned bevel (never a hockey puck or ball)
             e += 4.5 * np.sum(fab_c[1:flat_base_end + 1] * (z[:, 1:flat_base_end + 1] / h) ** 2, axis=1)

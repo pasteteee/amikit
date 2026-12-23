@@ -278,6 +278,8 @@ POMPOM = {"ENDS": 3.2, "FIBRES": 15000, "UNEVEN": 0.03, "ROOT": 0.6, "SPLAY": 1.
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
 WORN_RIB_MM = 0.14              # ribbing with no cuff over it stands this share of a stitch further off the head: its
                                 # hollows are as deep as the fabric is thick, and the head came through them
+DRAPE_TUCK_MM = 2.0             # a cloth's rows past the end of the piece it lies on go in under the next one: from there
+                                # over this length they follow that one's push less and less
 WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
                                 # far off its seat's normal turns about the parent's middle (from the first:
                                 # partly; from the second: fully)
@@ -523,9 +525,28 @@ class Instance:
             sn = self.p.pad_sn(t, th) if getattr(self.p, "motif", None) is not None else 0.0
             lift_v = lift + pad * (1 - np.reshape(sn, -1) ** 2) ** 0.6
         P = P + N * np.reshape(lift_v, (-1, 1))
+        past = self._drape_past(x)
         if getattr(self, "drape_push", None) is not None:
-            P = P + self._drape_push_eval(t, th)
+            P = P + self._drape_push_eval(t, th) * np.clip(1.0 - past / DRAPE_TUCK_MM, 0.0, 1.0)[:, None]
+        if past.any():
+            # what is longer than the piece it lies on goes in under the one sewn on there (a cape's top at the neck):
+            # left on its last round, those rows lay on one another and came through each other in shreds
+            m = past > 0
+            ring = 2 * np.pi * np.arange(24) / 24
+            ends = np.stack([parent.base(np.full(24, q), ring).mean(0) for q in (d["tg"][0], d["tg"][-1])])
+            C = ends[(x[m] * d["xsign"] > d["arc_t"][-1]).astype(int)]
+            u = C - P[m]
+            far = np.maximum(np.linalg.norm(u, axis=1), 1e-6)
+            P[m] += u * (np.minimum(past[m], 0.8 * far) / far)[:, None]
         return P.reshape(shp + (3,))
+
+    def _drape_past(self, x):
+        """How far past the end of the piece it is laid over a draped cloth's points are (mm, 0: they lie on it), by
+        their up-coordinate `x`."""
+        d = self.drape
+        if "geo" in d:
+            return np.zeros(len(x))
+        return np.maximum(np.maximum(x * d["xsign"] - d["arc_t"][-1], d["arc_t"][0] - x * d["xsign"]), 0.0)
 
     def _drape_push_eval(self, t, th):
         """Smooth multi-piece collision clearance offset on a draped cloth (head/arms clearance)."""
@@ -570,7 +591,8 @@ class Instance:
         P = parent.base(tg, np.full_like(tg, th0))
         arc_t = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
         arc_t = arc_t - np.interp(t0, tg, arc_t)
-        dt = parent.base(np.array([t0 + 0.05]), np.array([th0]))[0] - parent.base(np.array([t0 - 0.05]), np.array([th0]))[0]
+        dt = (parent.base(np.array([t0 + 0.05]), np.array([th0]), False)
+              - parent.base(np.array([t0 - 0.05]), np.array([th0]), False))[0]
         xsign = 1.0 if dt @ self.R[:, 0] >= 0 else -1.0
         thg = th0 + np.linspace(-np.pi, np.pi, 721)
         T, TH = np.meshgrid(tg, thg, indexing="ij")
@@ -595,11 +617,11 @@ class Instance:
             out += w[..., None] * v
         return out
 
-    def base_normal(self, t, th):
+    def base_normal(self, t, th, with_corr=True):
         eps_t, eps_a = 0.02, 0.01
         tt = np.clip(t, eps_t, self.p.M - eps_t)
-        Pt = self.base(tt + eps_t, th) - self.base(tt - eps_t, th)
-        Pa = self.base(tt, th + eps_a) - self.base(tt, th - eps_a)
+        Pt = self.base(tt + eps_t, th, with_corr) - self.base(tt - eps_t, th, with_corr)
+        Pa = self.base(tt, th + eps_a, with_corr) - self.base(tt, th - eps_a, with_corr)
         n = np.cross(Pa, Pt)
         if self.app is not None or self.lies:
             n = -n                     # a flat piece's start faces away from the parent: flip to outward
@@ -1125,6 +1147,12 @@ class Toy:
                 ground = ground.app[0]
             if ground is not parent:
                 nP = ground.signed_distance(P[None])[2][0]
+            elif e.get("drape") and at.get("round") not in ("end", "start"):
+                # (a cloth lies the way the whole body goes: a head sunk in the body bends its last rounds outward,
+                # they face down, and a cape sewn there came out upside down)
+                n_ = parent.base_normal(np.array([parent.t_of_round(at.get("round"))]),
+                                        np.array([parent.theta(at.get("az", 0.0))]), with_corr=False)[0]
+                nP = n_ if float(n_ @ nP) < 0.7 else nP
             ref = e.get("front")
             if parent.lies:
                 nP = WORLD_Y                      # (sewn on while the blanket lies flat, upright for who sits before it)
@@ -3232,6 +3260,9 @@ class Toy:
             inst.drape_push = None
             P0 = inst.base(T, TH)
             P = P0.reshape(-1, 3).copy()
+            flat = p.flat_points_m(T, TH, mirror=inst.mirror) if getattr(p, "motif", None) is not None \
+                else p.flat_points(T, TH)
+            lies = inst._drape_past(np.reshape(flat[0], -1) + inst.drape.get("off", (0.0, 0.0))[1]) <= 0
             lift = 0.55 * float(p.thick) + 0.2
             pen_thresh = 0.25 * float(p.thick)
             others = [o for o in self.inst.values() if o.placed and o is not inst and o is not parent
@@ -3243,7 +3274,7 @@ class Toy:
                 for o in others:
                     sd, Q, NQ = o.signed_distance(P)
                     near = np.linalg.norm(P - Q, axis=1) < np.abs(sd) * 1.6 + 2.5
-                    hit = near & (sd < pen_thresh) & (sd > -o.p.max_radius())
+                    hit = lies & near & (sd < pen_thresh) & (sd > -o.p.max_radius())
                     if np.any(hit):
                         P[hit] += (lift - sd[hit])[:, None] * NQ[hit]
                         moved = True
