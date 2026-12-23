@@ -213,6 +213,14 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   neck with two short tips standing out from it, a kerchief's corners; `tie_len` = an end's chain, 7 at the back,
   5 at the side; `"tie": false` without).
   A band stated on the body's last round goes round the same neck, lying on the shoulders under the head. Do not build band, bib and tie by hand;
+  **neckwear on a toy in one piece** (no head part: a mochi, a keyring mini, a slice of toast, a penguin's family body):
+  `bandana`, `scarf` and `collar` with `{"on": "body"}` and no round of their own (or `"end"`) go where its neck would be:
+  the band's upper edge lies right under the face in front and rises to the nape (the entry's `at.round`, `dir` and the
+  ring's count are written by the preset; the pattern says which rounds it follows in front and behind), it is narrower,
+  and what stands in its way (`under`: arms, feet) is sewn on over it. The bandana is tied at the side, `"side": "right"`
+  for the other one, and has its triangle only where 3 rounds of it have room over the table; the scarf's end is short
+  and sewn on the band. A toy that lies on its belly (a loaf without a head part, a sprawl) wears the band behind its ears
+  and the triangle on its back. A round given as a number is kept as it is written;
   `{"preset": "bow", "colour": "pink"}` (optional `max`, `loop` 5, `knot`) with its entry e.g.
   `{"part": "bow", "on": "head", "at": {"round": 3, "az": 0}}` — a puffy 3D bow: one closed lightly stuffed tube
   whose middle is pinched to a knot (`knot` stitches) between two loops (`max` stitches wide, `loop` straight
@@ -256,6 +264,24 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
   bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
   without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward);
+  **ready-made accessories** — one part with `preset` and `kind`, one entry with `on` (the head, the body; on a toy in one
+  piece always the body); the place, the size and the pieces that go with it follow from the toy, `size` (1) scales it,
+  an `at` or `dir` in the entry is kept:
+  - `{"preset": "wings", "kind": "angel" | "fairy" | "bee" | "bat"}` on the body: a pair of flat motifs sewn on the upper
+    back by their narrow end, spread out to where they show from the front beside the arms, never lower than the table.
+    `rows` (angel, bat), `fingers` (bat), `length` (the chain of bee and fairy), `accent` the tips / the edge,
+    `rib_colour`;
+  - `{"preset": "head_top", "kind": "sprout" | "flower" | "halo" | "crown" | "orange"}` on the head: a flower lies by the
+    left ear clear of the eye (`center_colour`), a crown (`points` 5, `gem_colour`) and a halo stand on the top, before the
+    ears where these meet over it, or round eyes that are up there;
+  - `{"preset": "backpack"}` on the body: a stuffed bag worked up from an oval base, its side on the back (a lying
+    animal's too), a flap with a button (`flap_colour`, `button_colour`), two straps round the arms (`strap_colour`); a
+    tail in its way is sewn on under it;
+  - `{"preset": "headphones"}` on the head: two stuffed cups (`pad_colour`) at the ears and a band over the top
+    (`band_colour`);
+  - `{"preset": "glasses", "kind": "round" | "sunglasses"}` round the eyes; `{"preset": "keychain", "kind": "loop" |
+    "car_hanger"}` on the top; `{"preset": "held_prop", "kind": "heart" | "carrot" | "coffee" | "fish" | "acorn" | "sign" |
+    "knife" | "strawberry"}` between the front paws;
   `{"id": "floaty", "preset": "swim_ring", "kind": "lifebuoy" | "donut" | "watermelon" | "plain"}` with
   `{"part": "floaty", "on": "body"}` (optional `at.round`) — a stuffed tube closed into a ring round the belly
   (`hoop`, below), its length counted from the body at that round. `segments` 4 = a lifebuoy's accent blocks,
@@ -265,10 +291,12 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`width` in stitches, `height_mm`, `rise_mm`). Arms stretched out (`dir [1, 0.15, 0.35]`) then hold the ropes;
   `{"preset": "collar", "ring": 36, "rows": 3, "rib": true, "colour": "white"}` with `{"part": "collar", "on":
   "body", "at": {"round": "end"}}` — a chain ring and `rows` ribbed rounds, `around: true`; an entry on a lying
-  body (a loaf) is moved round the head's base, as a bandana's band. Optional `"charm": {"kind": "bell" | "heart" |
-  "tag", "colour": c, "accent": c}`: part `<id>_charm` hung at the front (az 0) from the collar's lower edge,
+  body (a loaf) is moved round the head's base, as a bandana's band. Optional `"charm": "bell" | "heart" | "tag"` or
+  `{"kind": "bell", "colour": c, "accent": c}`: part `<id>_charm` hung at the front (az 0) from the collar's lower edge,
   outside the neck - a bell is a small stuffed ball (`mr 6, 12, 12, 9, 6`, `accent` round its waist), a heart a
-  heart motif (`accent` = a border round), a tag a round 2-round circle motif (`accent` = a third round);
+  heart motif (`accent` = a border round), a tag a round 2-round circle motif (`accent` = a third round). The heart and
+  the tag hang by the top of their edge and lie along the chest; under a chin that is close to the table the bell is a
+  small one, the heart is sewn flat on the band at the side and the tag on its front;
   `{"preset": "sweater", "colour": c, "stripes": [{"colour": c2, "every": 4, "width": 1}], "collar": "rib" |
   "turtle" | "none", "sleeves": true, "hem_rib": true}` with ONE entry `{"part": "sweater", "on": "body"}` — a
   sweater as one garment, all crocheted: this part is a tube from a chain ring at the hem (`ring`, then `rib` when
@@ -355,7 +383,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   — a striped scarf as one garment: this part is the band (a chain ring round the neck, `rows` rounds, every other
   one in `stripe`, `around`), `<id>_tail` its hanging end (a chain ring of `width` stitches worked `tail` rounds
   with stripes, flattened, not stuffed, sewn under the band at the front side and hanging down the chest) and a
-  yarn fringe knotted into its free edge (`edge: true` on that fringe: it hangs off the edge);
+  yarn fringe knotted into its free edge (`edge: true` on that fringe: it hangs off the edge); on a toy in one piece see
+  the neckwear above;
   `{"preset": "foot", "colour": "orange"}` (optional `max`, `length` 3) — a plump paddle foot (penguin, duck,
   chick): mr 6, increases to 0.28 of the body's widest round, `length` straight rounds, one round of decreases,
   lightly stuffed, pressed half flat (an unstuffed cup pressed flat is a thin sliver and is flagged);
@@ -565,6 +594,7 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
 {"id": "pad", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2}}         // + sc rounds around the lobes: a bigger lobed disc
 {"id": "petal", "motif": {"kind": "petal", "chain": 6, "tall": "dc"}}                     // graded up one side, 6 dc fan at the tip, back down
+{"id": "wing", "motif": {"kind": "petal", "chain": 8, "tall": "tr", "border": 1}}         // + a sc round in the edge's colour: a bee's or a fairy's wing
 {"id": "fin", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // a fan with points
 {"id": "wing", "motif": {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"}, "ribs": {"colour": "mint", "edge": true, "arm": true}}  // bat wing
 {"id": "ear", "motif": {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1, "fold": 0.78, "cup": 0.5, "layers": 2}}  // folded leaf ear
@@ -576,7 +606,7 @@ heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the no
 lobed `lobes` (3..6), `tall` (hdc/dc/tr; the posts are ch 2/3/4), `stitches` (tall stitches per lobe, 3..9),
 `rounds` (sc rounds: sc in the chain spaces, sc/inc over the lobe, the sl st skipped; then a dec after each dent and 3
 incs per lobe — the lobes soften as it grows); petal `chain` (>= 4), `tall` (sc/hdc/dc/tr; fan of 3/4/6/7 in the
-last chain: a rounded tip, not a point); square `rounds` (round r has 8r sc; its last rounds are the border: colour
+last chain: a rounded tip, not a point), `border` (0..3 sc rounds all round it, 3 increases at the tip); square `rounds` (round r has 8r sc; its last rounds are the border: colour
 zones) or `width` with `stitch` (sc/hdc/dc/tr) and `rows` (default: square);
 `edging` (circle, hexagon, half_circle, mask, a square in rounds): `{"kind": "shell", "k": 5, "every": 4, "st": "dc"}` (skip, k st in one
 st, skip, sl st per `every` stitches: scallops) or `{"kind": "picot", "every": 3}` or `{"kind": "point", "every": 4,
@@ -586,7 +616,9 @@ st: a saw edge of feather tips); half_circle edging `"where": "curve"` says in t
 along the curved edge only (it always does: the straight edge is the row ends); `colours`: whole-row zones only
 (`{"rounds": [a, b], "colour": c}`; other zone kinds are flagged and ignored); `sew`: which edge is sewn for
 `attach: "edge"` (triangle `base` = foundation chain | `side` = the straight row ends; leaf `base` = the 3-sc end;
-petal `base` = the narrow start; half_circle `base` = the straight edge; others the lowest point).
+petal `base` = the narrow start; half_circle `base` = the straight edge | `corner` = one end of it: an angel's wing that
+rises from there, its curved edge of feathers below; a heart its point | `notch`; others the lowest point). A motif whose
+`dir` goes down hangs from its sewn edge and lies along what is behind it (a charm on a collar).
 Placement: `applique: true` (lies on the parent; flat x = the piece's up, `roll` turns it), `attach: "edge"` (stands
 out along `dir`, its face along `face`; rendered as one fabric layer with a rounded edge; the right copy of a pair is
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over

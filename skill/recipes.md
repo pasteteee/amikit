@@ -279,6 +279,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - On a tail pointing back or down, set `"front": [0,1,0]` so az 0 = up before placing spikes or crests.
 - Segmented tails: sew each closed segment at `{"round": "start"}` of the previous one (sink 13-16 mm).
 - **Wings:**
+  - Angel, fairy, bee and small bat wings: preset `wings`, made for the body it is on. The recipes below are for others.
   - Wings that stick out: a small spoon cone (mr 4, +3/round to ~20) sewn by its opening, pointing out and up.
   - A flattened wing with `seam: "flat"` and the default front sticks out like an arm. Use `front [1,0,0]` and a
     matching `seam_line`. Owl wings pressed to the sides: `front [1,0,0.35]`.
@@ -317,7 +318,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   sheriff hat, it is shaped like one: the brim up at the sides, a crease in the crown (part key `"brim": "western"`).
 - **Pumpkin costume hat:** `mr .. 72 every 2, even 1, 66` (tucks the rim), worn, pad 3, leaf as a padded applique
   on its front.
-- **Halo:** two mirrored chain cords (curl ~232, ~64 mm) from the front of the crown. A ring reads as a jar lid.
+- **Halo, crown, flower, sprout:** preset `head_top` (`kind`); it goes where the ears and eyes leave room for it. A halo by
+  hand: two mirrored chain cords (curl ~232, ~64 mm) from the front of the crown. A ring lying on it reads as a jar lid.
 - **Hooded faces** (puffin, pangolin): head in the hood colour with cream ellipse zones.
 
 - **Bonnet** (a goose, a bunny): preset `hat` kind `bonnet`, `bow: false` + a separate `bow` on the neck when the bill
@@ -357,8 +359,9 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   below the head. Closer loops merge into a bib, and triangle wings on the head's lower rim read as a moustache.
   **Side bow on the head:** two loops (`ch 5, 12`; pad 5) ~20° apart, roll ±25, raised knot. Check that it doesn't
   pass through an ear (a flat bow at an ear round pierced it with no flag; on a collar it was approved).
-- **Bandana / kerchief:** `triangle` motif (width 16-26), `drape: true`, `roll: 180`, ~2 rounds under the mouth.
-- **Collar tag:** a 3-round gold circle motif ~2.5 rounds below a `ring` collar. Bell: a gold ball on the collar.
+- **Bandana / kerchief:** preset `bandana`; a loose one: `triangle` motif (width 16-26), `drape: true`, `roll: 180`, ~2 rounds
+  under the mouth.
+- **Collar tag, bell, heart:** preset `collar` with `"charm": "tag"`: it hangs from the band's lower edge over the chest.
 
 ## 12. Held props and containers
 

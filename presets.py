@@ -18,6 +18,10 @@ make a toy cute by construction. Opt-in: a spec without "preset" keys is untouch
     {"id": "hoodie", "preset": "hoodie", "colour": "yellow", "hood": true, "open_front": true, "buttons": 3}
     {"id": "vest", "preset": "vest", "colour": "navy", "trim_colour": "white", "charm": {"kind": "heart"}}
     {"id": "collar", "preset": "collar", "charm": {"kind": "bell", "colour": "gold"}}  # + a bell at the front
+    {"id": "hat", "preset": "hat", "kind": "cowboy"}                    # hats made for the head (HAT_KINDS)
+    {"id": "wings", "preset": "wings", "kind": "angel"}                 # a pair on the upper back (WING_KINDS)
+    {"id": "top", "preset": "head_top", "kind": "crown"}                # on the top of the head (HEAD_TOP_KINDS)
+    {"id": "pack", "preset": "backpack"}                                # a bag with a flap and straps on the back
     {"id": "ear", "preset": "ear", "kind": "flop_triangle"}            # pug/puppy: a triangle folded down to the cheek
     {"id": "muzzle", "preset": "muzzle", "kind": "short_jowl"}          # pug/bulldog: wide, short, sculpted jowls
     {"id": "ear", "rounds": [...], "inner": "pink"}                     # `inner` on an ear written round by round
@@ -4389,6 +4393,12 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                     p["bend"] = b
                 p.pop("hang", None)
             continue
+        if kind in ("bandana", "scarf", "pinafore") + GARMENT_KINDS:
+            # (its band, ties and sleeves are one garment: with no colour given, the band alone was in the toy's)
+            p["colour"] = p.get("colour") or ("pink" if kind == "pinafore" else "red")
+            for name in (p["colour"], p.get("stripe")):
+                if name in _PRESET_PALETTE:              # (a name with no shade anywhere is reported by the toy)
+                    _ensure_colour(out, name)
         if kind == "cute_head":
             if p.get("crown") == "round":
                 y = out.get("yarn", {})

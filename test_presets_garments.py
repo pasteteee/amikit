@@ -193,6 +193,24 @@ class GarmentTests(_RoundTrip, unittest.TestCase):
         self.assertLess(float(bell.origin[1]), float(Pc[:, 1].max()))
         self.assertGreater(float(toy.inst["body"].signed_distance(bell.origin[None])[0][0]), 0.0)
 
+    def test_the_top_edge_of_a_collar_lies_on_the_neck(self):
+        ths = np.linspace(0.0, 2.0 * np.pi, 96, endpoint=False)
+        for rows in (1, 2, 3):
+            spec = _with(UPRIGHT, [{"id": "collar", "preset": "collar", "ring": 30, "rows": rows, "colour": "teal"}],
+                         [{"part": "collar", "on": "body", "at": {"round": "end"}}], name="up_collar")
+            toy = Toy(spec)
+            far = [float(np.median(np.min([toy.inst[o].signed_distance(toy.inst["collar"].base(np.full(96, t), ths))[0]
+                                           for o in ("body", "head")], axis=0))) for t in (0.5, 1.0)]
+            self.assertLess(far[0], far[1] + 0.1, rows)             # (it stood off the neck like the rim of a funnel)
+
+    def test_a_garment_that_names_no_colour_is_all_of_one(self):
+        for kind in ("bandana", "scarf", "pinafore", "sweater", "hoodie", "vest", "collar"):
+            with self.subTest(kind=kind):
+                toy = Toy(_with(UPRIGHT, [{"id": "wear", "preset": kind}], [{"part": "wear", "on": "body"}]))
+                self.assertFalse([f for f in toy.flags if "colour" in f])
+                mine = {p.get("colour") for p in toy.spec["parts"] if p["id"].startswith("wear")}
+                self.assertEqual(mine, {"pink" if kind == "pinafore" else "red"})
+
     def test_collar_on_loaf_goes_round_the_head(self):
         spec = _with(LOAF, [{"id": "collar", "preset": "collar", "ring": 36, "rows": 1, "colour": "teal",
                              "charm": {"kind": "tag", "colour": "gold"}}],

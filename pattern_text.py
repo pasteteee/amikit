@@ -525,6 +525,20 @@ def _ref_dirs(inst):
     return _dominant(e1), _dominant(inst.az_sign * e2)
 
 
+def _slant(parent, inst, loc):
+    """A band sewn round a piece at a slant (low under the face, high on the nape): [(where, round), ...] of its ring on
+    the piece's reference line and on the opposite one; None when it follows one round."""
+    ths = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+    t, az, _ = loc.locate(parent, inst.base(np.zeros_like(ths), ths))
+    front, out = _ref_dirs(parent)[0], []
+    for where, a in ((front, 0.0), (OPP[front], 180.0)):
+        near = np.abs((az - a + 180) % 360 - 180) <= 12.0
+        if not near.any():                          # (its opening is there)
+            return None
+        out.append((where, int(round(_round_of_t(np.median(t[near]))))))
+    return out if abs(out[0][1] - out[1][1]) >= 2 else None
+
+
 def _side_pose(parent, inst, at):
     """How a piece sewn on by its side is held: "lies" on top of the parent, or, against its side, "upright" (its
     magic ring down), "upside_down" (the ring up) or "level"."""
@@ -1453,6 +1467,7 @@ def pattern_model(toy):
                 # pieces sewn on over the garment (a muzzle over a ball toy's bandana band)
                 st["under"] = [str(x) for x in e["under"]]
             st["ring_end"] = r_ == "end"
+            st["slant"] = None if e.get("hoop") or st["ring_end"] else _slant(parent, inst, loc)
             st["start_at"] = _dominant(-inst.R[:, 2])
             steps.append(st)
             continue
@@ -1549,6 +1564,8 @@ def pattern_model(toy):
                 st["anchor"] = e["anchor"]
             at = e.get("_at", at)
             rim = inst.base(np.full_like(ths, float(pdef.N)), ths)
+            if getattr(pdef, "motif", None) is not None and pdef.rows[0]["label"] == "row" and not e.get("hang"):
+                rim = inst.samples(per_round=1, per_stitch=1.0)[0]      # (its last row is one side of it only)
             t, az, _ = loc.locate(parent, rim)
             st["footprint"] = _footprint(parent, t, az, child_n=pdef.counts[-1])
             if e.get("offset_mm") and "_at" not in e:
@@ -3396,13 +3413,19 @@ def _copy_numbers(toy):
     return {name: k for name, (part, k) in order.items() if n[part] > 1}
 
 
+def _copy_label(q, no, lang):
+    """What a copy of a part is called: its own words ('front'), else its number `no` among the copies. A number read out
+    of its name counts from 0 in one toy and from 1 in another ('bean1', 'tie2'), so the assembly's own one is used."""
+    if no and (not q or re.fullmatch(r"(?:№|no\.) \d+", q)):
+        return f"№ {no}" if lang == "ru" else f"no. {no}"
+    return q
+
+
 def _step_title(st, lang, pn):
     """'Ножка (передняя)' / 'Подушечка (№ 2)' / 'Внутренняя часть ушка → левое ушко'."""
-    ru = lang == "ru"
     part = st["part"]
-    q = qualifier(st["name"], part, lang, side_ok=not st["mirror"], side=st.get("side"))
-    if not q and st.get("entries", 1) > 1:
-        q = f"№ {st['entry_no']}" if ru else f"no. {st['entry_no']}"
+    q = _copy_label(qualifier(st["name"], part, lang, side_ok=not st["mirror"], side=st.get("side")),
+                    st["entry_no"] if st.get("entries", 1) > 1 else None, lang)
     t = pn(part, cap=True) + (f" ({q})" if q else "")
     return t
 
@@ -3414,9 +3437,8 @@ def _parent_text(st, lang, pn, case="nom"):
     on = st.get("on_name") or ""
     os_ = st.get("on_side") or (on[-1] if on.endswith(("_L", "_R")) else None)
     base = on[:-2] if on.endswith(("_L", "_R")) else on
-    q = qualifier(base, parent, lang, side_ok=False) if base and base != parent else ""
-    if not q and not os_ and st.get("on_no"):
-        q = f"№ {st['on_no']}" if lang == "ru" else f"no. {st['on_no']}"
+    q = _copy_label(qualifier(base, parent, lang, side_ok=False) if base and base != parent else "",
+                    None if os_ else st.get("on_no"), lang)
     if os_ and not st["mirror"]:
         side = "left" if os_ == "L" else "right"
         if lang == "ru":
@@ -3679,16 +3701,23 @@ def _assembly(model, lang):
                                                   else f"по {rr}-му ряду {pn(parent, 'gen')}") + ", ряды расходятся "
                      f"{dirt or 'вниз'}; пришейте кольцо к {pn(parent, 'dat')} по кругу, остальное полотно свободно "
                      "лежит на детали" + (" (разрез — спереди)" if st.get("split") else "") + "."
+                     + (" Кольцо сидит с наклоном: {} идёт по {}-му ряду, {} — по {}-му.".format(
+                         *(x for w, r in st["slant"] for x in (WHERE_RU[w], r))) if st.get("slant") else "")
                      + (f" Полотно свисает с кольца и ложится на {pn(parent, 'acc')} ниже него." if st.get("fall")
                         else "")
-                     + (" Наденьте её до того, как пришить " + " и ".join(pn(u, 'acc') for u in st["under"])
-                        + ": их пришивают поверх ободка." if st.get("under") else ""))
+                     + (f" Наденьте {'её' if _g(part) == 'f' else 'его'} до того, как пришить "
+                        + " и ".join(pn(u, 'acc') for u in st["under"]) + ": "
+                        + ("её" if len(st["under"]) == 1 and _g(st["under"][0]) == "f" else
+                           "его" if len(st["under"]) == 1 else "их") + " пришивают поверх ободка."
+                        if st.get("under") else ""))
             else:
                 s = (f"{n}. **{title} → {par_nom}**{cnt_en}. Put the {pn(part)} around the {pn(parent)}: the chain ring "
                      f"({st['ring_n']} st) lies along " + (f"the edge of the last round of the {pn(parent)}" if st.get("ring_end")
                                                     else f"round {rr} of the {pn(parent)}") + ", the rounds spreading "
                      f"{dirt or 'down'}; sew the ring to the {pn(parent)} all round and let the rest lie free on it"
                      + (" (the opening at the front)" if st.get("split") else "") + "."
+                     + (" The ring sits at a slant: along round {1} {0}, along round {3} {2}.".format(
+                         *(x for w, r in st["slant"] for x in (WHERE_EN[w], r))) if st.get("slant") else "")
                      + (f" The fabric hangs from the ring and lies along the {pn(parent)} below it." if st.get("fall")
                         else "")
                      + (" Put it on before you sew on the " + " and the ".join(pn(u) for u in st["under"])
@@ -4191,9 +4220,7 @@ def _face(model, lang):
             sd = "left" if it["on_side"] == "L" else "right"
             host_name = (ru_decline(QUAL_RU[sd][_G[_g(it["on"])]] + " " + part_name(it["on"], "ru"), "prep") if ru
                          else f"{sd} {host_name}")
-        q_ = qualifier(it["on_inst"], it["on"], lang) if it.get("on_inst") else ""
-        if it.get("on_inst") and not q_ and it.get("on_no"):
-            q_ = f"№ {it['on_no']}" if ru else f"no. {it['on_no']}"
+        q_ = _copy_label(qualifier(it["on_inst"], it["on"], lang), it.get("on_no"), lang) if it.get("on_inst") else ""
         if q_:
             host_name = (ru_decline(q_ + " " + part_name(it["on"], "ru"), "prep") if ru
                          else f"{q_} {part_name(it['on'], lang)}")

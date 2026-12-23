@@ -169,13 +169,18 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | Any other hat | `{"id": "hat", "preset": "hat", "kind": "cap", "colour": "blue"}` (`cap`, `deerstalker` = the detective's, `helmet`, `witch`, `santa`, `straw`, `bucket`, `cowboy`, `mushroom`, `frog`, `grad`, `bonnet`; made for the head in one piece, its edge above the eyes - never a loose half circle in front of a beanie, never a brim as a part of its own) | `{"part": "hat", "on": "head"}` (a toy in one piece: `"on": "body"`) |
 | Paddle feet (penguin, duck, chick) | `{"id": "foot", "preset": "foot", "colour": "orange"}` (plump, lightly stuffed) | `{"part": "foot", "on": "body", "at": {"round": <low>, "az": 30}, "dir": [0.3, -0.1, 1], "mirror": true}` |
 | Skirt / dress (bell + ruffle) | `{"id": "skirt", "preset": "skirt", "waist": 36, "hem": 72, "colour": "pink"}` | `{"part": "skirt", "on": "body"}` - no `at.round`: waist at 0.52 of the body's height (auto `around`) |
-| Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
+| Collar (ribbed ring) | `{"id": "collar", "preset": "collar", "ring": 36, "rows": 3, "colour": "white"}` (`"charm": "bell"`, `"heart"` or `"tag"` hangs one on its front) | `{"part": "collar", "on": "body", "at": {"round": "end"}}`; loaf: `on: "head"` |
+| Wings (angel, fairy, bee, bat) | `{"id": "wings", "preset": "wings", "kind": "angel"}` (made for the body: they show from the front) | `{"part": "wings", "on": "body"}` - no `at`, no `mirror` |
+| Flower, crown, halo, sprout, orange on the head | `{"id": "top", "preset": "head_top", "kind": "crown"}` | `{"part": "top", "on": "head"}` - no `at`: it goes where the ears and eyes leave room |
+| Backpack, headphones, glasses | `{"id": "pack", "preset": "backpack"}`, `"headphones"`, `"glasses"` | `{"part": "pack", "on": "body"}` (headphones and glasses on the head) |
 | Dragon / bat wings | `{"id": "wing", "preset": "dragon_wing", "colour": "purple"}` (size from the body) | `{"part": "wing", "on": "body", "at": {"round": <0.7 x N>}, "mirror": true}` (on the back, az 125) |
 | Striped scarf with a hanging fringed end | `{"id": "scarf", "preset": "scarf", "colour": "mustard", "stripe": "cream"}` (writes `scarf_tail` + fringe) | `{"part": "scarf", "on": "body", "at": {"round": "end"}}` |
 
 - A skirt's waist is on the body, about half way up (leave `at.round` out): a waist at the bottom hangs a lampshade
   over the legs (flag `skirt covers/swallows legs`).
 - On a quadruped loaf (horizontal body) nothing goes `around` the body: neckwear sits on the head's neck.
+- On a toy in one piece (mochi, mini, a loaf or a food with its face on the body) every accessory goes `"on": "body"`
+  without a round: the collar, bandana and scarf presets then sit under the face, never write a round for them there.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
