@@ -2406,6 +2406,11 @@ class Toy:
             # sticking out sideways, side-to-side for pieces pointing up or forward)
             e3 = inst.R[:, 2]
             sl = e.get("seam_line")
+            left = self.inst.get(e.get("_pair_left")) if inst.mirror and sl is None else None
+            if left is not None and getattr(left, "seam_line", None) is not None:
+                # "sew the other as its mirror image": on a tilted head the surface under the right copy leans
+                # another way, and its own hinge line would not be the left one's mirror image
+                sl = left.seam_line * np.array([-1.0, 1.0, 1.0])
             if sl is None:
                 nP = e.get("_nP")
                 d_out = -e3
@@ -2420,6 +2425,7 @@ class Toy:
             sl = sl - (sl @ e3) * e3
             if np.linalg.norm(sl) < 1e-6:
                 sl = inst.R[:, 1]
+            inst.seam_line = _norm(sl)
             press = np.cross(e3, _norm(sl))       # squash across the seam line
             v = inst.R.T @ press
             inst.lp["squash"] = float(e.get("pinch", 0.8))
