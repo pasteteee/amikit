@@ -311,8 +311,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   pompom at `round: start`. Back-tilted placements bury the cuff.
 - **Hat on a frog with eye bumps:** a worn cap centred behind the bumps (round end-2, az 180, dir [0,-1,0.12]).
   Strawberry hat: `mr 6, inc 6 to 24, inc 6 to 48 every 2, even 2`, calyx = 6-point star applique on top.
-- **Cowboy hat:** crown from `ch 7` to 40, 2 band rounds, `flo 40`, +12/round to 72, tilted back. A brim cannot
-  curl yet, so add a sheriff star.
+- **Cowboy hat:** crown from `ch 7` to 40, 2 band rounds, `flo 40`, +12/round to 72, tilted back. Named a cowboy or
+  sheriff hat, it is shaped like one: the brim up at the sides, a crease in the crown (part key `"brim": "western"`).
 - **Pumpkin costume hat:** `mr .. 72 every 2, even 1, 66` (tucks the rim), worn, pad 3, leaf as a padded applique
   on its front.
 - **Halo:** two mirrored chain cords (curl ~232, ~64 mm) from the front of the crown. A ring reads as a jar lid.
@@ -468,7 +468,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - No gravity sag of stuffed parts; `drape` only on unstuffed open pieces. Curled-up poses (a head on a tail) can't
   be posed.
 - No joining two pieces into one (a puffy heart shows a crease). One `bend` per piece (no S-neck).
-- No brim that curls up. `bend` on a worn piece bends the brim end, not the tip.
+- A brim curls up only as a cowboy hat's (`"brim": "western"`). `bend` on a worn piece bends the brim end, not the
+  tip.
 - An unstuffed closed piece still renders ~3 cm thick. A root `bend` does not visibly curve a capsule.
 - **`opening` / ring-zone pattern bugs:**
   - `opening` allows no shaping after the window. Older engines print a false ERRORS line, so check the pattern.

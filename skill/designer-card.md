@@ -181,7 +181,9 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
 - **Furry / flame colour transitions (fox tail tip):** add `"zigzag": {"teeth": 8, "amp": 0.9, "edge": "end"}` to the colour zone for real stitch-by-stitch zigzag transitions.
 - **Worn hat / hair cap (not a beanie):** an open cap from `mr`, `wear: true`, `pad` 2-3, `dir [0,-1,0.12]`, ~1.2x
-  the head count, no final decrease. Ears go below the brim, to the side.
+  the head count, no final decrease. Ears go below the brim, to the side. A brim: `flo <count>` of the crown, then
+  `inc 6` or more a round; it hangs and waves by itself. A cowboy or sheriff hat (say so in its `name_en`) turns its
+  brim up at the sides and gets the crease in its crown by itself.
 - **Buttons:** face item `{"type": "button", "size_mm": 8, "colour": "red"}` (`"material": "wood"` too), not a satin dot.
 - **A fluffy animal:** `"yarn": {..., "fibre": "teddy"}` (curls), `"mohair"` (a soft cloud), `"plush"` or `"fur"`, with
   `"fibre": "cotton"` on the muzzle, the eye patches and the clothes. Small toys (mini style) stay in cotton.

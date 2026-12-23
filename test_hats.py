@@ -141,5 +141,64 @@ class TestPaddedCrown(unittest.TestCase):
         self.assertTrue(np.allclose(a, b), "the stuffing under every round")
 
 
+class TestCowboyHat(unittest.TestCase):
+    ROUNDS = ["ch 7", "22", "30", "38", "46", "blo 46", "even 5", "flo 46", "inc 10 to 86"]
+
+    def _toy(self, **hat):
+        hat = dict({"id": "hat", "name_en": "Cowboy hat", "rounds": self.ROUNDS, "colour": "hat", "end": "open",
+                    "stuff": "none"}, **hat)
+        return Toy({"name": "western", "yarn": dict(DEFAULT_YARN), "colours": {"fur": "#e8d5b5", "hat": "#8a5a34"},
+                    "parts": [{"id": "head", "colour": "fur", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 12"],
+                               "end": "open"}, hat],
+                    "assembly": [{"part": "head", "axis": [0, -1, 0]},
+                                 {"part": "hat", "on": "head", "at": {"round": 1}, "wear": True, "dir": [0, -1, 0],
+                                  "pad": 2}]})
+
+    def test_its_brim_turns_up_at_the_sides_and_its_crown_has_a_crease(self):
+        toy = self._toy()
+        self.assertEqual([f for f in toy.flags if "brim" in f], [])
+        p = toy.inst["hat"].p
+        k = p.western
+        self.assertEqual(p.rounds[k].loop, "flo")
+
+        def up(t, deg):
+            """How high over the foot of the brim the hat is there (its opening is down its axis)."""
+            foot = p.local_points(np.array([float(k)]), np.radians([90.0]))[0, 2]
+            return foot - float(p.local_points(np.array([float(t)]), np.radians([float(deg)]))[0, 2])
+        width = float(p.r_t(p.M) - p.r_t(k))
+        for side in (90, 270):
+            self.assertGreater(up(p.M, side), 0.25 * width)
+        for end in (0, 180):
+            self.assertLess(up(p.M, end), 0.0)
+        # the middle of the crown is lower than its sides half way out
+        t = np.linspace(0.0, float(k), 60)
+        side = p.local_points(t, np.full(60, np.radians(90.0)))
+        height = side[0, 2] - side[:, 2]
+        self.assertGreater(float(height.max()), 0.08 * up(0, 0), "two ridges with a crease between them")
+
+    def test_only_a_cowboys_hat_and_only_with_a_brim(self):
+        self.assertIsNone(self._toy(name_en="Straw hat").inst["hat"].p.western)
+        self.assertIsNone(self._toy(brim="flat").inst["hat"].p.western)
+        self.assertIsNotNone(self._toy(name_en="Hat", name_ru="Шляпа шерифа").inst["hat"].p.western)
+        self.assertIsNotNone(self._toy(name_en="Hat", brim="western").inst["hat"].p.western)
+        cap = {"rounds": ["mr 6", "inc 6 to 54", "even 6"]}
+        self.assertEqual([f for f in self._toy(**cap).flags if "brim" in f], [])
+        self.assertTrue([f for f in self._toy(brim="western", **cap).flags if "brim" in f])
+
+    def test_the_pattern_shapes_it_and_reads_back(self):
+        toy = self._toy()
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(toy, Path(d))
+            en, ru = ((Path(d) / f"PATTERN_{q}.md").read_text(encoding="utf8") for q in ("EN", "RU"))
+        self.assertIn("Shape it like a cowboy hat", en)
+        self.assertIn("Придайте форму ковбойской шляпы", ru)
+        for text in (en, ru):
+            back, _ = to_spec(text)
+            self.assertEqual([p.get("brim") for p in back["parts"]], [None, "western"])
+        res, _, _ = compare(toy.spec, to_spec(en)[0])
+        self.assertTrue(res["counts_ok"], res)
+        self.assertLess(res["max_mm"], 0.6, res["pieces"])
+
+
 if __name__ == "__main__":
     unittest.main()

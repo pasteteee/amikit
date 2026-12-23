@@ -100,6 +100,20 @@ def padded_crown(counts, loops, w, h, start="mr"):
     return fold
 
 
+# a cowboy hat (`"brim": "western"`): its brim turned up at the sides and down a little in front and behind (degrees at
+# the edge), a crease along the middle of its crown between two ridges and the crown narrower in front (shares of the
+# crown's height and width)
+WESTERN_UP, WESTERN_DOWN = 64.0, 14.0
+WESTERN_CREASE, WESTERN_RIDGE, WESTERN_PINCH = 0.12, 0.24, 0.26
+
+
+def brim_round(counts, loops):
+    """The round a hat's brim grows from: its last front-loop round, with only wider ones after it (None: no brim)."""
+    k = next((i for i in range(len(loops) - 1, 1, -1) if loops[i] == "flo"), None)
+    wider = k is not None and counts[-1] > counts[k - 1] and all(b >= a for a, b in zip(counts[k - 1:], counts[k:]))
+    return k if wider else None
+
+
 class PieceDef:
     """Geometry of a piece that does not depend on where it is sewn."""
 
@@ -137,6 +151,7 @@ class PieceDef:
         self._arc = PchipInterpolator(tb, arc)       # distance from the start along the fabric (appliques)
         self._dr = self._r.derivative()
         self._dz = self._z.derivative()
+        self.western = brim_round(self.counts, loops) if d.get("brim") == "western" and not self.closed else None
         self.flatten = float(d.get("flatten", 0.0))
         # spoon 0..1: an unstuffed open cup pressed so its front wall nests in its back wall (a crocheted ear):
         # two fabric layers with a rounded fold at the sides, concave in front, convex behind; 0 = off
@@ -322,6 +337,8 @@ class PieceDef:
             x, y = self._section(r, th)
             if self.sculpt:
                 x, y = self._apply_sculpt(x, y, t, th, sculpt_sign)
+        if self.western:
+            x, y, z = self._shape_western(x, y, z, t, th)
         # uniform flattening along local x (an unstuffed ear pressed flat)
         if self.flatten > 0 and self.spoon <= 0:
             x, y = self._press(x, y, self.flatten)
@@ -398,6 +415,31 @@ class PieceDef:
                 xr, z = self._bend(xr, z, None)
             x, y = c * xr - s_ * yr, s_ * xr + c * yr
         return np.stack([x, y, z], axis=-1)
+
+    def _shape_western(self, x, y, z, t, th):
+        """A hat worked as a lid, a wall and a brim, shaped by hand into a cowboy hat. Local x is its front, z runs from
+        its top to its opening."""
+        k = float(self.western)
+        xs, ys = self._section(np.full(np.shape(t), float(self.r_t(k))), th)            # where the brim leaves the crown
+        rx, ry = max(float(np.abs(xs).max()), 1.0), max(float(np.abs(ys).max()), 1.0)
+        top, foot = float(self.z_t(0.0)), float(self.z_t(k))
+        # the brim curls up evenly from the crown to its edge
+        ox, oy = x - xs, y - ys
+        out = np.hypot(ox, oy)
+        wide = max(float(self.r_t(self.M)) - float(self.r_t(k)), 1.0)
+        side = _smoothstep((np.abs(ys / ry) / np.maximum(np.hypot(xs / rx, ys / ry), 1e-9) - 0.25) / 0.65)
+        a = np.radians(WESTERN_UP * side - WESTERN_DOWN * (1.0 - side)) * out / wide
+        a = np.where(np.abs(a) < 1e-6, 1e-6, a)
+        brim = t > k
+        bx, by, bz = xs + ox * np.sin(a) / a, ys + oy * np.sin(a) / a, z - out * (1.0 - np.cos(a)) / a
+        # the crown: the higher up, the more it is pressed
+        g = np.clip((foot - z) / max(foot - top, 1e-6), 0.0, 1.0)
+        v, u = np.abs(y / ry), x / rx
+        ends = 1.0 - 0.45 * np.clip(u, -1.0, 1.0) ** 2
+        cz = z + g ** 2 * (foot - top) * ends * (WESTERN_CREASE * np.exp(-(v / 0.38) ** 2)
+                                                 - WESTERN_RIDGE * np.exp(-((v - 0.74) / 0.34) ** 2))
+        cy = y * (1.0 - WESTERN_PINCH * g * _smoothstep((u + 0.3) / 1.1))
+        return np.where(brim, bx, x), np.where(brim, by, cy), np.where(brim, bz, cz)
 
     def _ring_rz(self, t, th):
         """Radius, height and angle for shell-edged or split (C-shaped) pieces."""

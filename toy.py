@@ -278,6 +278,7 @@ POMPOM = {"ENDS": 3.2, "FIBRES": 15000, "UNEVEN": 0.03, "ROOT": 0.6, "SPLAY": 1.
 WORN_FOLD_MM = 1.0              # a folded cuff's outer layer lies this many fabric thicknesses off the inner one
 WORN_RIB_MM = 0.14              # ribbing with no cuff over it stands this share of a stitch further off the head: its
                                 # hollows are as deep as the fabric is thick, and the head came through them
+WESTERN_WORDS = ("cowboy", "cowgirl", "sheriff", "stetson", "ковбой", "шериф", "стетсон")   # whose hat is `western`
 DRAPE_TUCK_MM = 2.0             # a cloth's rows past the end of the piece it lies on go in under the next one: from there
                                 # over this length they follow that one's push less and less
 CAPE_HEM_UP = 0.8               # a cape's hem hangs down to where the back turns in under the toy: there the back still
@@ -857,6 +858,10 @@ class Toy:
         self.flat_meshes = []
         worn = {e.get("part") for e in spec.get("assembly", []) if e.get("wear")}
         for p in spec["parts"]:
+            western = p["id"] in worn and "brim" not in p and any(
+                w in f"{p['id']} {p.get('name_en', '')} {p.get('name_ru', '')}".lower() for w in WESTERN_WORDS)
+            if western:
+                p = dict(p, brim="western")       # (a cowboy's hat with a flat lid and a flat brim is a boater)
             if "cord" in p:
                 self.cords[p["id"]] = p
                 continue
@@ -871,6 +876,8 @@ class Toy:
                 continue
             self.defs[p["id"]] = PieceDef(p["id"], dict(p, _worn=True) if p["id"] in worn else p, self.yarn)
             self.flags.extend(f"part {p['id']}: {m}" for m in self.defs[p["id"]].opening_errors)
+            if p.get("brim") == "western" and self.defs[p["id"]].western is None and not western:
+                self.flags.append(f"part {p['id']}: brim \"western\" needs a brim worked from a front-loop (flo) round")
             if not self.defs[p["id"]].solve_info["converged"]:
                 self.flags.append(f"{p['id']}: stuffing solve did not fully converge")
         self.inst: dict[str, Instance] = {}
@@ -951,7 +958,7 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "curl", "sculpt",
-                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "soft", "fluff", "fibre"},
+                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "brim", "soft", "fluff", "fibre"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",

@@ -613,6 +613,13 @@ straight edge or its hem is where the back turns in under the toy, and the patte
   fold (`blo` right after the last increase: a top hat, a pillbox) stays flat, a cone (a wizard's hat) stays a cone.
 - `"loft": mm` (optional, `beanie` writes it): the middle of its crown stands this far over the parent, on the stuffing
   under it; it is never pulled down further than it rests.
+- a brim (the rounds from the last `flo` round on, only wider ones after it) is soft cloth: in pictures and GLBs it
+  hangs a little at the sides and behind and runs in a few easy waves, resting on what is under it (ears); the same
+  goes for a flat tutu sewn `around` a body. The counts and the exact toy stay as they are (`soft.py`).
+- part `"brim": "western"`: a hat with such a brim shaped by hand into a cowboy hat: a crease along the middle of its
+  crown, the crown pinched in front, the brim turned up at the sides. A worn hat whose id or name says cowboy, sheriff
+  or stetson (ковбой, шериф, стетсон) gets it by itself; `"brim": "flat"` keeps it as worked. The pattern tells how to
+  shape it.
 - part `"opening": {"from": k, "stitches": g}`: after round k the piece is worked in turned rows that leave the g
   stitches at the centre front (around the round-start marker, az 0) unworked — the face opening of a hood or a bob
   (bangs = round k across the forehead, the sides hang down), the neck opening of a cape. The `rounds` keep full

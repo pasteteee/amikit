@@ -1018,6 +1018,8 @@ def piece_part(p, colours_known, log, main=None):
         mf_ = re.search(r"Folded cuff: turn the last (\d+) rounds|Отворот: отверните последние (\d+) ряд", nt)
         if mf_:
             part["fold"] = int(mf_.group(1) or mf_.group(2))
+        if "Shape it like a cowboy hat" in nt or "Придайте форму ковбойской шляпы" in nt:
+            part["brim"] = "western"
     cnt = {}
     for e in expanded:
         if e["runs"]:

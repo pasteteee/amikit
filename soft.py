@@ -19,6 +19,7 @@ from __future__ import annotations
 import zlib
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
 from .toy import MAT, WORLD_X, WORLD_Y, WORLD_Z, _norm, _smooth01
@@ -46,6 +47,16 @@ ARM_BEND, LEG_BEND, UNLIKE = 16.0, 8.0, (0.7, 1.3)
 LIMB_WIDTHS = 1.25
 LIMB_CLEAR_MM = 1.6
 
+# a hat's brim and a tutu, in shares of their width at the edge. A brim hangs at the sides and behind, lifts over the face
+# and runs in a few easy waves {waves round the brim: their height}; a tutu runs in frills this many widths long
+BRIM_HANG, BRIM_LIFT = 0.24, 0.05
+BRIM_WAVES = {2: 0.045, 3: 0.10, 4: 0.07}
+FRILL_HANG, FRILL_WAVE, FRILL_WIDTHS = 0.05, 0.17, 2.0
+FRILL_MIN_MM = 6.0
+FRILL_WORDS = ("tutu", "skirt", "hem", "frill", "ruffle", "flounce", "collar")     # (a saucer stays as flat as it is)
+EDGE_CLEAR_MM = 1.6
+LIES_RIPPLE = 0.7
+
 
 def settle(toy, parts):
     """The meshes of toy.build() as the toy sits on the table: new mesh dicts, `parts` are left as they were."""
@@ -61,7 +72,7 @@ def settle(toy, parts):
     height = max(float(m["V"][:, 1].max()) for m in solid)
     width = max(float(np.ptp(m["V"][:, 0]) + np.ptp(m["V"][:, 2])) / 2 for m in main)
 
-    limbs = _limbs(kin, parts, solid, rng)
+    limbs = _limbs(kin, parts, solid, rng) + _loose_edges(toy, kin, parts)
     space = [_stuffing(width, height, rng)]
     if body is not None:
         space.append(_belly(body, neck=head is not None))
@@ -332,6 +343,105 @@ def _bend(seam, ax, length, towards, angle):
         rest = q - (s * length)[:, None] * ax - b[:, None] * towards
         return seam + (along * length - b * np.sin(a))[:, None] * ax \
             + (across * length + b * np.cos(a))[:, None] * towards + rest
+    return f
+
+
+def _loose_edges(toy, kin, parts):
+    """[(piece, wave)] for every hat brim and every tutu: soft cloth with nothing in it, not a plate."""
+    from .piece import PieceDef, brim_round
+    around = {e["name"]: e.get("on") for e in toy.entries if e.get("around")}
+    brims, frills = [], {}
+    for m in parts:
+        inst = m.get("inst")
+        p = getattr(inst, "p", None)
+        if not isinstance(p, PieceDef) or p.closed or p.western or inst.app is not None or inst.along is not None:
+            continue
+        k = brim_round(p.counts, [r.loop for r in p.rounds])
+        if k is not None:
+            brims.append((m, k))
+        elif p.start == "ring" and p.stuff == "none" and inst.name in around \
+                and any(w in f"{p.id} {p.d.get('name_en', '')}".lower() for w in FRILL_WORDS):
+            out, down = (abs(float(f(p.M)) - float(f(0.0))) for f in (p.r_t, p.z_t))
+            if out > max(FRILL_MIN_MM, 1.2 * down):
+                frills.setdefault(around[inst.name], []).append((out, m))
+
+    def wave(m, k, with_it, *shape):
+        name = m["inst"].name
+        others = [o["V"] for o in parts if not any(kin.within(kin.owner(o["name"]), n) for n in with_it)]
+        # (build() sets the finished toy on the floor, the pieces keep the place they were put together in)
+        origin = m["inst"].origin + toy.ground_shift * WORLD_Y
+        return _wave(m["inst"], origin, float(k), m["V"], others, *shape,
+                     np.random.default_rng(zlib.crc32(f"{toy.spec.get('name', '')}/{name}".encode())))
+
+    out = [(m["inst"].name, wave(m, k, [m["inst"].name], BRIM_HANG, BRIM_LIFT, BRIM_WAVES)) for m, k in brims]
+    for layers in frills.values():
+        # the layers of a tutu lie in one another's folds: they move as one
+        width, m = max(layers, key=lambda q: q[0])
+        names = [q["inst"].name for _, q in layers]
+        n = max(int(round(2 * np.pi * float(m["inst"].p.r_t(m["inst"].p.M)) / (FRILL_WIDTHS * width))), 3)
+        f = wave(m, 0, names, FRILL_HANG, -FRILL_HANG,
+                 {n - 1: 0.4 * FRILL_WAVE, n: 0.8 * FRILL_WAVE, n + 2: 0.35 * FRILL_WAVE})
+        out += [(name, f) for name in names]
+    return out
+
+
+def _wave(inst, origin, k, own, others, hang, lift, waves, rng):
+    """The loose edge of a piece (its rounds from k on) hangs and waves, the rest stays. What it rests on or passes
+    under (ears, a raised paw) holds it there."""
+    p, turn = inst.p, 2 * np.pi
+    th = np.linspace(0.0, turn, 97)
+    foot, edge = ((inst.base(np.full(th.shape, t), th) - inst.origin) @ inst.R for t in (k, float(p.M)))
+    ang = np.arctan2(foot[:, 1], foot[:, 0]) % turn
+    order = np.argsort(ang)
+    r0, r1 = (np.hypot(q[:, 0], q[:, 1])[order] for q in (foot, edge))
+    z0 = foot[order, 2]
+    width = float(np.mean(np.hypot(r1 - r0, edge[order, 2] - z0)))
+
+    def polar(P):
+        """Local points, their direction round the hat and how far out on the brim they are (0 its foot, 1 its edge)."""
+        q = (P - origin) @ inst.R
+        a = np.arctan2(q[:, 1], q[:, 0]) % turn
+        lo, hi, z = (np.interp(a, ang[order], v, period=turn) for v in (r0, r1, z0))
+        u = np.clip((np.hypot(q[:, 0], q[:, 1]) - lo) / np.maximum(hi - lo, 1e-6), 0.0, 1.2)
+        # (what stands high over it, a feather on the crown, does not go down with it)
+        return q, a, u ** 1.7 * (1.0 - _smooth01((z - q[:, 2]) / width - 0.4))
+
+    n = 192
+    grid = np.arange(n) * turn / n
+    front = _smooth01((np.cos(grid) + 0.2) / 1.2)
+    ripple = width * sum(high * rng.uniform(0.7, 1.3) * np.cos(number * grid + rng.uniform(0.0, turn))
+                         for number, high in waves.items())
+    d = width * (hang * (1.0 - front) - lift * front) + ripple
+
+    # how far down (up) it can go in each direction before it meets something
+    down, up = np.full(n, 1e3), np.full(n, 1e3)
+    q, _, w = polar(own)
+    mine = q[w > 0.02]
+    flat = cKDTree(mine[:, :2])
+    for V in [*others, own[w > 0.02] * [1.0, 0.0, 1.0]]:            # (... and the floor under it)
+        q, a, w = polar(V)
+        near = (w > 0.02) & (np.abs(q[:, 2] - z0.mean()) < 1.5 * width)
+        q, a, w = q[near], a[near], w[near]
+        gap, i = flat.query(q[:, :2])
+        q, a, w, i = (v[gap < 1.5] for v in (q, a, w, i))
+        z = q[:, 2] - mine[i, 2]
+        if (z > EDGE_CLEAR_MM).any() and (z < -EDGE_CLEAR_MM).any():
+            continue                                # (an ear that comes out through the brim is still in it lower down)
+        b = np.round(a / turn * n).astype(int) % n
+        for room, side in ((down, z > 0), (up, z <= 0)):
+            np.minimum.at(room, b[side], np.maximum(np.abs(z[side]) - EDGE_CLEAR_MM, 0.0) / w[side])
+    reach = 10                                      # steps to either side over which it lifts off again
+    soft = np.hanning(2 * reach + 1) / np.hanning(2 * reach + 1).sum()
+    down, up = (np.min([np.roll(v, s) for s in range(-reach, reach + 1)], axis=0) for v in (down, up))
+    # (one that lies on the head all round ripples up from it)
+    lies = LIES_RIPPLE * _smooth01((np.mean(down < d) - 0.5) / 0.4)
+    d = np.clip(np.minimum(d, down - lies * (ripple.max() - ripple)), -up, down)
+    d = sum(f * np.roll(d, s) for f, s in zip(soft, range(-reach, reach + 1)))
+    bend = CubicSpline(np.append(grid, turn), np.append(d, d[0]), bc_type="periodic")
+
+    def f(P):
+        _, a, w = polar(P)
+        return P + (bend(a) * w)[:, None] * inst.R[:, 2]
     return f
 
 

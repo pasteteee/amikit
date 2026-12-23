@@ -10,6 +10,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from . import soft
+from .piece import brim_round
 from .toy import Toy
 
 YARN = {"weight": "DK", "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
@@ -170,6 +171,97 @@ class Limbs(unittest.TestCase):
         spec = copy.deepcopy(TOY)
         next(e for e in spec["assembly"] if e["part"] == "arm")["dir"] = [0.7, 1, 0.2]
         self.assertEqual(self.bent(spec), [])
+
+
+HAT = {
+    "name": "hat", "yarn": YARN, "colours": {"cream": "#f3e2c3", "straw": "#e8c65a"},
+    "parts": [
+        {"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 9", "dec 6 to 6"], "colour": "cream", "stuff": "firm"},
+        {"id": "hat", "rounds": ["mr 6", "inc 6 to 42", "even 4", "flo 42", "inc 9 to 78"], "colour": "straw",
+         "end": "open", "stuff": "none"},
+        {"id": "paw", "rounds": ["mr 6", "inc 6 to 18", "even 14"], "colour": "cream", "end": "open", "stuff": "firm"},
+    ],
+    "assembly": [
+        {"part": "head", "axis": [0, -1, 0]},
+        {"part": "hat", "on": "head", "at": {"round": 1}, "wear": True, "dir": [0, -1, 0], "pad": 2},
+    ],
+}
+TUTU = {
+    "name": "tutu", "yarn": YARN, "colours": {"cream": "#f3e2c3", "pink": "#f0a8b8"},
+    "parts": [
+        {"id": "body", "rounds": ["mr 6", "inc 6 to 48", "even 14", "dec 6 to 24"], "colour": "cream", "end": "open",
+         "stuff": "firm"},
+        {"id": "tutu", "rounds": ["ring 48", "60", "72", "84"], "colour": "pink", "end": "open", "stuff": "none"},
+        {"id": "tutu_under", "rounds": ["ring 48", "60", "72"], "colour": "pink", "end": "open", "stuff": "none"},
+    ],
+    "assembly": [
+        {"part": "body", "axis": [0, 1, 0]},
+        {"part": "tutu", "on": "body", "at": {"round": 14}, "around": True},
+        {"part": "tutu_under", "on": "body", "at": {"round": 13}, "around": True},
+    ],
+}
+
+
+class LooseEdges(unittest.TestCase):
+    def edges(self, spec):
+        toy = Toy(spec)
+        parts = toy.build(ku=4, kv=3)
+        return toy, _named(parts), dict(soft._loose_edges(toy, soft._Kin(toy), parts))
+
+    def shift(self, toy, name, wave, t):
+        """How far round t of a piece goes along its axis, in 72 directions (the first is its front)."""
+        th, inst = np.linspace(0.0, 2 * np.pi, 72, endpoint=False), toy.inst[name]
+        P = inst.base(np.full(72, float(t)), th) + [0.0, toy.ground_shift, 0.0]
+        return (wave(P) - P) @ inst.R[:, 2]
+
+    def test_a_brim_hangs_and_waves_and_the_crown_stays(self):
+        toy, _, edges = self.edges(HAT)
+        hat = toy.inst["hat"]
+        k = brim_round(hat.p.counts, [r.loop for r in hat.p.rounds])
+        width = float(hat.p.r_t(hat.p.M) - hat.p.r_t(k))
+        d = self.shift(toy, "hat", edges["hat"], hat.p.M) / width
+        self.assertGreater(d.mean(), 0.08, "it hangs")
+        self.assertLess(d[[0, 1, 2, -1, -2]].mean(), d[18:55].mean(), "... less over the face")
+        self.assertGreater(np.ptp(d), 0.2, "it waves")
+        self.assertLess(np.ptp(d), 0.8, "... a little")
+        for t in range(1, k):
+            self.assertLess(float(np.abs(self.shift(toy, "hat", edges["hat"], t)).max()), 0.1, f"round {t}")
+
+    def test_it_rests_on_what_is_under_it(self):
+        toy, _, edges = self.edges(HAT)
+        hat = toy.inst["hat"]
+        free = self.shift(toy, "hat", edges["hat"], hat.p.M)
+        lowest = int(np.argmax(free))
+        # a paw held out just under the place where it hangs lowest
+        a = np.radians(5.0 * lowest)
+        out = hat.R @ [np.cos(a), np.sin(a), 0.0]
+        spec = copy.deepcopy(HAT)
+        spec["assembly"].append({"part": "paw", "on": "head", "at": {"round": 13, "az": float(hat.az_of_theta(a))},
+                                 "dir": [float(out[0]), 0.25, float(out[2])]})
+        toy, parts, edges = self.edges(spec)
+        hat = toy.inst["hat"]
+        before = _apart(parts["paw"], parts["hat"])
+        self.assertTrue(soft.EDGE_CLEAR_MM < before < free.max(), f"{before:.1f} mm under it")
+        after = _apart(parts["paw"], dict(parts["hat"], V=edges["hat"](parts["hat"]["V"])))
+        self.assertGreater(after, soft.EDGE_CLEAR_MM - 0.4)
+        held = free - self.shift(toy, "hat", edges["hat"], hat.p.M)
+        self.assertGreater(held[lowest], 1.0)
+        self.assertLess(float(np.abs(np.roll(held, 36 - lowest)[:20]).max()), 0.05, "it hangs elsewhere as it did")
+
+    def test_the_layers_of_a_tutu_move_as_one(self):
+        toy, _, edges = self.edges(TUTU)
+        self.assertEqual(set(edges), {"tutu", "tutu_under"})
+        tutu = toy.inst["tutu"]
+        a, b = (self.shift(toy, "tutu", edges[n], tutu.p.M) for n in ("tutu", "tutu_under"))
+        self.assertLess(float(np.abs(a - b).max()), 1e-6)
+        self.assertGreater(int((np.diff(np.sign(np.diff(np.append(a, a[:2])))) < 0).sum()), 4, "frills")
+
+    def test_tableware_stays_flat(self):
+        spec = copy.deepcopy(TUTU)
+        spec["parts"] = [dict(p, id="saucer") if p["id"] == "tutu" else p for p in spec["parts"] if p["id"] != "tutu_under"]
+        spec["assembly"] = [dict(e, part="saucer") if e["part"] == "tutu" else e for e in spec["assembly"]
+                            if e["part"] != "tutu_under"]
+        self.assertEqual(self.edges(spec)[2], {})
 
 
 class Things(unittest.TestCase):

@@ -1252,6 +1252,7 @@ def pattern_model(toy):
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
             **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
+            **({"brim": "western"} if getattr(pdef, "western", None) else {}),
             **({"opening": {"from": op["from"], "stitches": op["stitches"], "left": op["left"],
                             "right": op["right"]}} if op is not None else {}),
             "flatten": pdef.flatten, "squash": pdef.squash, "bend": pdef.bend, "applique": first.app is not None,
@@ -2387,6 +2388,13 @@ def _round_lines(part, lang, breaks=()):
         n_f = int(part["fold"])
         lines.append(f"Отворот: отверните последние {n_f} ряда(ов) резинки наружу и вверх." if lang == "ru" else
                      f"Folded cuff: turn the last {n_f} rounds of the ribbing up to the outside.")
+    if part.get("brim") == "western":
+        lines.append("Придайте форму ковбойской шляпы: продавите складку вдоль макушки, от лба к затылку, сожмите "
+                     "макушку спереди с двух сторон и отогните поля вверх слева и справа. Закрепите складку и поля "
+                     "парой потайных стежков." if lang == "ru" else
+                     "Shape it like a cowboy hat: press a crease along the crown from front to back, pinch the crown in "
+                     "front from both sides, and turn the brim up on the left and the right. Hold the crease and the "
+                     "brim with a few hidden stitches.")
     return lines
 
 
