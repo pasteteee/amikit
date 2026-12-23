@@ -17,18 +17,23 @@ Opt-in: a part whose `rounds` start with "panel N" instead of "mr N" / "ch N":
 The outline comes from the rows, a stitch wide and a round high each. The two layers bulge between their seams as a
 stuffed cushion does: the height of a membrane held along the outline, and the section narrows by what the bulge
 takes, so no stitch is stretched. A PanelDef is a PieceDef whose round i runs over row i of the front (az -90..90) and
-row i of the back; `flat` sides look to local +-x, the seams lie at az +-90.
+row i of the back; its flat sides look to az 0 and 180, the seams lie at az +-90. `seam_front: true` turns
+it a quarter: the right edge at az 0, the flat sides at az +-90 (an animal seen from the side whose head looks to the
+front: its two halves mirror each other, so what is sewn on it can be mirrored too). `gusset: 8` is a strip 8 stitches
+wide sewn between the halves all round: the piece is that much thicker.
 """
 from __future__ import annotations
 import re
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator, RegularGridInterpolator
+from scipy.ndimage import gaussian_filter1d
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
 PUFF = {"firm": 0.64, "medium": 0.54, "light": 0.42, "none": 0.12}  # (2 / pi: a strip sewn into a round tube)
 CHAIN_FROM = 3                 # so many stitches at an edge are chained on / left, not increased / decreased
+SOFT_ROWS = 0.8                # how far (rows) stuffing smooths the outline
 SEAM = 0.45                    # half the thickness of a seam, in fabric thicknesses
 _EDGE = re.compile(r"([lrbe])([+-]\d+)")
 
@@ -159,7 +164,8 @@ def _membrane(y0, y1, z, s, free_end):
 class PanelShape:
     """The stuffed cushion of two panels: centre line, half width and bulge along the rows."""
 
-    def __init__(self, rows, w, h, stuffing, closed, thick):
+    def __init__(self, rows, w, h, stuffing, closed, thick, seam_front=False, gusset=0):
+        self.seam_front = seam_front
         N = len(rows)
         self.N, self.closed = N, closed
         L, R = [0.0], [rows[0]["n"] * w]
@@ -169,6 +175,9 @@ class PanelShape:
         L, R = np.array([L[0]] + L), np.array([R[0]] + R)            # (boundary 0: the foundation chain)
         mid0 = float(np.average((L + R) / 2, weights=R - L))         # the piece's axis: the middle of its area
         L, R = L - mid0, R - mid0
+        self.size = (float(R.max() - L.min()), float(N * h))
+        # (stuffing rounds the small steps of the rows off; a corner between long rows stays)
+        L, R = (gaussian_filter1d(q, SOFT_ROWS, mode="nearest") if N > 4 else q for q in (L, R))
         tb = np.arange(N + 1, dtype=float)
         fl, fr = PchipInterpolator(tb, L), PchipInterpolator(tb, R)
         near = np.array([0.04, 0.12, 0.25, 0.42, 0.62, 0.8])
@@ -183,19 +192,26 @@ class PanelShape:
             float(np.clip(12.0 * float(stuffing), 0.1, 0.64))
         seam = SEAM * thick
         depth = np.sqrt((k * np.sqrt(2 * u)) ** 2 + seam ** 2 * np.cos(th)[None] ** 2)
+        if gusset:                                                    # (the strip's flat width, its folds rounded)
+            depth = depth + 0.5 * gusset * w * (1 - (1 - np.clip(np.cos(th) / 0.4, 0, 1)) ** 2)[None] * (t > 0)[:, None]
         # each row keeps its stitches: the section narrows until its girth is that of the flat row
         half = (y1 - y0) / 2
         q = np.ones(len(t))
         sin = np.sin(th)
+        flat = 2 * half + gusset * w
         for i in range(len(t)):
             lo, hi = 0.45, 1.0
             for _ in range(24):
                 m = (lo + hi) / 2
                 g = np.hypot(np.diff(sin) * half[i] * m, np.diff(depth[i])).sum()
-                lo, hi = (m, hi) if g < 2 * half[i] else (lo, m)
+                lo, hi = (m, hi) if g < flat[i] else (lo, m)
             q[i] = (lo + hi) / 2
+        even = np.arange(0.0, N + 0.01, 0.5)                          # (neighbouring rows narrow alike)
+        q = np.interp(t, even, gaussian_filter1d(np.interp(even, t, q), 2.0, mode="nearest"))
         # ... and its columns: the rows draw together where the bulge rises
-        top = depth.max(axis=1)
+        top = depth.max(axis=1) - 0.5 * gusset * w * (t > 0)
+        self.around = int(round(2 * (np.hypot(np.diff(L), h).sum() + np.hypot(np.diff(R), h).sum()
+                                     + (R[0] - L[0]) + (R[-1] - L[-1])) / (2 * h)))       # rows of a strip all round
         dt = np.diff(t) * h
         dz = np.sqrt(np.maximum(dt ** 2 - np.diff(top) ** 2, (0.45 * dt) ** 2))
         z = np.concatenate([[0.0], np.cumsum(dz)])
@@ -210,16 +226,16 @@ class PanelShape:
         self.z = PchipInterpolator(t, z)
         self.top = PchipInterpolator(t, depth.max(axis=1))
         self.depth = RegularGridInterpolator((t, th), depth, method="linear")
-        self.size = (float(R.max() - L.min()), float(N * h))
         self.M = float(t[-1])
 
     def points(self, t, th):
         t = np.clip(np.asarray(t, float), 0.0, self.M)
-        th = np.asarray(th, float)
+        th = np.asarray(th, float) + (np.pi / 2 if self.seam_front else 0.0)
         c, s = np.cos(th), np.sin(th)
         a = np.arcsin(np.clip(s, -1.0, 1.0))
         d = self.depth(np.stack([t.ravel(), a.ravel()], 1)).reshape(t.shape)
-        return np.sign(c) * d, self.mid(t) + self.half(t) * s, self.z(t)
+        x, y = np.sign(c) * d, self.mid(t) + self.half(t) * s
+        return (y, -x, self.z(t)) if self.seam_front else (x, y, self.z(t))
 
 
 # ---- words ----------------------------------------------------------------------------------------------------------
@@ -377,6 +393,11 @@ def part_of(piece, log):
     if cols:
         part["colours"] = cols
     notes = " ".join(piece.get("notes", []))
+    m = re.search(r"Gusset: .*?(\d+) sc in every row", notes)
+    if m:
+        part["gusset"] = int(m.group(1))
+    if "seams run down the middle of its front and its back" in pre:
+        part["seam_front"] = True
     part["end"] = "open" if "leave the last row open" in notes else "closed"
     m = re.search(r"stuff the piece \((firmly|moderately|lightly)\)", notes)
     if m:

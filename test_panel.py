@@ -74,6 +74,14 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(counts(spec["parts"][0]["rounds"]), counts(SIDE))
         self.assertEqual((spec["parts"][0]["end"], spec["parts"][0]["stuff"]), ("closed", "firm"))
 
+    def test_a_gusset_makes_it_thicker_and_reads_back(self):
+        thick = [np.ptp(Toy(cushion(SIDE, seam_front=True, **k)).inst["body"].base(
+            np.full(73, 6.5), np.linspace(0, 2 * np.pi, 73))[:, 0]) for k in ({}, {"gusset": 6})]
+        self.assertAlmostEqual(thick[1] - thick[0], 6 * 4.0, delta=3.0)
+        model, text = written(cushion(SIDE, seam_front=True, gusset=6))
+        part = to_spec(text)[0]["parts"][0]
+        self.assertEqual((part["gusset"], part["seam_front"]), (6, True))
+
     def test_two_colours(self):
         zones = [{"rounds": [1, 17], "az": [-90, 90], "colour": "white"}]
         _, text = written(cushion(SIDE, colours=zones))

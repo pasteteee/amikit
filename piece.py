@@ -143,7 +143,8 @@ class PieceDef:
         # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
         crown = padded_crown(self.counts, loops, self.w, self.h, self.start) \
             if d.get("_worn") and not self.closed and self.stuff == "none" else 0
-        self.panel = PanelShape(expand_rows(d["rounds"]), self.w, self.h, self.stuff, self.closed, self.thick) \
+        self.panel = PanelShape(expand_rows(d["rounds"]), self.w, self.h, self.stuff, self.closed, self.thick,
+                                bool(d.get("seam_front")), int(d.get("gusset", 0))) \
             if self.start == "panel" else None
         r, z, info = self._panel_profile() if self.panel is not None else \
             solve(self.counts, self.w, self.h, closed=self.closed, stuffing=f"light:{crown}" if crown else self.stuff,

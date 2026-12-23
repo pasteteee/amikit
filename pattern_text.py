@@ -1326,6 +1326,8 @@ def pattern_model(toy):
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain,
+            **({"gusset": [int(pdef.d["gusset"]), pdef.panel.around]} if pdef.d.get("gusset") and pdef.panel else {}),
+            **({"seam_front": True} if pdef.d.get("seam_front") and pdef.start == "panel" else {}),
             **({"halves": half_colours(charts[0])} if pdef.start == "panel" else {}), "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
             **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
@@ -2413,6 +2415,9 @@ def _panel_lines(part, lang):
          + (f" (2 for each of the {part['make']} pieces)" if part["make"] > 1 else "")
          + ". At the end of every row ch 1 (not counted) and turn. In the assembly a round of this piece is the row of "
            "that number, and its stitches are counted through both halves.", ""]
+    if part.get("seam_front"):
+        L[0] += (" На готовой детали швы проходят посередине спереди и сзади." if ru else
+                 " The seams run down the middle of its front and its back.")
     halves = part["halves"]
     two_ways = halves["front"] != halves["back"]
     if two_ways:
@@ -2439,6 +2444,12 @@ def _panel_lines(part, lang):
         L.append(f"{_label(lang, a, b)}: {r[key]}{tail}")
         k = j + 1
     way = STUFF_RU if ru else STUFF_EN
+    if part.get("gusset"):
+        g, n = part["gusset"]
+        L.append(f"Вставка: наберите {g + 1} цеп. п. и вяжите полоску, по {g} сбн в каждом ряду, ≈ {n} рядов: она должна "
+                 "обойти край половинки по всему контуру. Вшейте её между половинками." if ru else
+                 f"Gusset: ch {g + 1} and work a strip, {g} sc in every row, about {n} rows: it has to reach all the way "
+                 "round the edge of a half. Sew it in between the halves.")
     if part["closed"]:
         L.append("Сложите половинки изнанкой внутрь (вторую переверните) и сшейте по краю"
                  + (f"; когда останется отверстие 4–5 см, набейте деталь ({way[part['stuff']]}) и зашейте его."

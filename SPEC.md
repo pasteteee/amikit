@@ -109,6 +109,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`"L+1 R-1 x3"` = three rows that lean to the left). 1-2 st are increases / decreases, 3 or more are chained on or left
   unworked. The flat sides look along az 0 and 180, the seams lie at az +-90; positions count rows as rounds. A colour
   zone with `az: [-90, 90]` colours the front half only. `end: open` leaves the last row unsewn (the top of a leg).
+  Part key `seam_front: true`: the right edge lies at az 0 and the flat sides at az +-90 (an animal in side view with its
+  head to the front; ears, legs and eyes can then be mirrored). Part key `gusset: 8`: a strip 8 stitches wide sewn between
+  the halves all round (a thicker body).
 - `end`: `closed` (finished by decreasing and pulling the hole shut) or `open` (left open and sewn on by the
   opening).
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a
