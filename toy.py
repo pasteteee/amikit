@@ -4315,7 +4315,7 @@ class Toy:
         self._seam_pinch(parts)
         self._face(parts)
         for inst in self.inst.values():
-            parts.extend(self._loop_stitches(inst))
+            parts.extend(self._loop_stitches(inst, parts))
         by_name = {m["name"]: m for m in parts}
         patch_names = {e.get("name") for e in self.entries if e.get("applique")} \
             | {e.get("name_r") for e in self.entries if e.get("applique")}
@@ -6117,9 +6117,9 @@ class Toy:
             out[-1]["C"] = np.tile(col, (len(out[-1]["V"]), 1))
         return out
 
-    def _loop_stitches(self, inst):
+    def _loop_stitches(self, inst, parts=()):
         """The long loops of a piece's loop-stitch rounds: one per stitch, both its ends in the stitch, hanging down over
-        the rounds below and lying on the toy."""
+        the rounds below and lying on the toy. Those that would hang over an eye or a nose are pulled up short beside it."""
         p = inst.p
         rows = [i for i, r in enumerate(p.rounds) if r.loop == "loops"]
         if not rows:
@@ -6130,6 +6130,11 @@ class Toy:
         m = 13
         s = np.linspace(0.0, 1.0, m)
         P, S, C = [], [], []
+        features = []
+        for q in parts:
+            if q["name"].split("@")[0] in ("eye", "nose", "satin", "button", "thread") and q["name"].split("@")[-1] == inst.name:
+                mid = (q["V"].min(0) + q["V"].max(0)) / 2
+                features.append((mid, float(np.linalg.norm(q["V"] - mid, axis=1).max())))
         for i in rows:
             n = p.counts[i]
             t = np.full(n, i + 0.6)
@@ -6142,8 +6147,12 @@ class Toy:
             reach = np.sin(np.pi * s) ** 0.8
             wide = -0.22 * p.w * np.cos(np.pi * s) - 0.20 * p.w * np.sin(2 * np.pi * s)
             sag = 0.35 * reach ** 2                              # (the far end of a loop hangs straighter down)
-            path = p0[:, None] + (length[:, None] * reach)[..., None] * _norm(
-                out[:, None] - WORLD_Y * sag[None, :, None]) + wide[None, :, None] * side[:, None]
+            dirs = _norm(out[:, None] - WORLD_Y * sag[None, :, None])
+            path = p0[:, None] + (length[:, None] * reach)[..., None] * dirs + wide[None, :, None] * side[:, None]
+            for c, r in features:
+                over = np.linalg.norm(path - c, axis=2).min(axis=1) < r + th
+                path[over] = p0[over, None] + (0.3 * p.w * reach)[None, :, None] * dirs[over] \
+                    + wide[None, :, None] * side[over, None]
             P.append(path)
             S.append(np.repeat(nrm[:, None], m, axis=1))
             C += [self.colours.get(c, hex_rgb("#888888")) for c in chart[i]]
