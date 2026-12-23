@@ -348,6 +348,7 @@ BIB_FACE_MM = 4.0               # a bandana bib this close to an eye or the nose
 DRAPE_REST_MM = 4.0             # a snug lop ear touching the cheek this deep is left as draped
 COLLAR_FLOAT_MM = 4.0           # a neckband this far off its piece all round is a hoop in the air (flagged)
 HANG_MAX_DEG = 35.0             # a hanging ear's seam-to-tip line this far from straight down sticks out (flagged)
+FLAP_MAX_DEG = 60.0             # ... of a flap about as long as it is wide, folded over by its seam (a puppy's, a pig's)
 SKIRT_LEG_VISIBLE = 0.40        # a skirt leaving less than this share of a standing leg below its hem swallows it
 SKIRT_HEM_FLOOR = 0.18          # ... or whose hem hangs lower than this share of the toy's height off the floor
 LAY_MAX_DEG = 50.0              # a laid tie end runs at most this far from straight down the surface
@@ -3333,7 +3334,7 @@ class Toy:
                 self._place(e1)
                 # keep the assembly order of entries (the pattern lists them in order)
                 self.entries.remove(e1); self.entries.insert(idx, e1)
-                e.clear(); e.update(e1)
+                e.clear(); e.update(e1, _turned=True)
                 self.entries[idx] = e
                 for se in self.spec.get("assembly", []):
                     if se.get("name", se.get("part")) == e["name"] and not se.get("mirror"):
@@ -4904,8 +4905,8 @@ class Toy:
             if e.get("part") in worn_:
                 continue                    # (a lowered hood or a scarf end lies along the back: not an ear)
             ths = np.linspace(0, 2 * np.pi, 16, endpoint=False)
-            t_seam = float(inst.p.M)
-            if float(inst.p.bend.get("deg", 0)) >= 110:
+            t_seam, folded = float(inst.p.M), float(inst.p.bend.get("deg", 0)) >= 110
+            if folded:
                 # (folded over at a crease right by the seam - a puppy's flop ear: the flap below the crease is
                 # what hangs, the few rounds standing off the temple above it are meant to)
                 t_seam = max(0.0, t_seam - float(inst.p.bend.get("over", 2)) - 1.0)
@@ -4915,7 +4916,8 @@ class Toy:
             if np.linalg.norm(v) < 1e-6:
                 continue
             ang = float(np.degrees(np.arccos(np.clip(_norm(v) @ -WORLD_Y, -1, 1))))
-            if ang > HANG_MAX_DEG:
+            short = np.linalg.norm(v) <= 0.55 * max(inst.p.counts) * float(inst.p.w)
+            if ang > (FLAP_MAX_DEG if short else HANG_MAX_DEG):
                 self.flags.append(f"{inst.name}: hanging ear sticks out {ang:.0f} deg from straight down (horizontal "
                                   f"'helicopter' ear); make it long enough to reach the chin (preset ear kind lop does) and sew it on the upper side of the head")
 

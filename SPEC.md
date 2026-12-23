@@ -50,6 +50,23 @@ muzzle and ears, which is how such toys are really made.
 In `mohair`, `teddy` and `fur` the stitches can hardly be seen: the pattern tells the maker to count with a marker and
 by touch. Keep the face (muzzle, eye patches) and the clothes in cotton there.
 
+Part key `fluff`: a pile on one piece, or on some of its stitches - hair brushed out of the yarn, or a strand of fur or
+boucle yarn worked in with it. It changes no stitch; the pattern lists the yarn, where it is held and how to comb it.
+`{"amount": 0..1, "length_mm": 14, ...}` or just the amount.
+
+| Key | What it does |
+| --- | --- |
+| `only`: [colours], `rounds`: [first, last] | only the stitches worked in these colours / in these rounds (a lion's mane, the tuft of a tail, a horse's fetlocks) |
+| `comb` | `back` (from the nose, the default), `down`, `tip` (along the piece to its first round), `point` (gathered into a tip), `crown` (from the top of the head all round, over the forehead, trimmed above the eyes) |
+| `lift`, `droop` 0..1 | how far the hair stands off the fabric; how much it hangs |
+| `density` | 1 = a soft halo, 2-3 = no stitch seen |
+| `locks` 0..1 | long hair gathered into locks (a Yorkie, a Highland's fringe) |
+| `tips`: colour, `spiky` 0..1 | what the hairs end in; rolled to points (a hedgehog's spines) |
+| `curl` | plump boucle curls in place of hair (a sheep, a poodle, a bichon) |
+
+The hair takes the colour of the stitch it grows from, stays off the eyes, the nose and the mouth, and is short round
+them. What wants a colour of its own (a mane) is a colour zone with the pile `only` on that colour.
+
 ## colours
 
 `"colours": {"brown": "#9c5428", "tan": "#dcb488"}`: names used everywhere else. Use the colour as it looks in a
@@ -101,8 +118,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `{"inner": true, "colour": c}` the inside of an ear, shaped like the ear: a spoon ear's whole hollow (the front
   wall between the side folds, `margin_st` 1 stitch of rim left, `width` 0..1 default 1), a dish ear's face rounds
   minus `margin_rounds` (1), a flattened ear's middle `width` (0.62) per round; `from` (3) keeps the tip in the
-  ear colour. Use it instead of an oval applique on pointed / long ears (a coloured inside wants `spoon` >= 0.55
-  to read as a hollow; the ear preset's `inner` key does both). Part key `"inner": "pink"` works on an ear written
+  ear colour. The stitches of the inside narrow evenly to the tip, also where the ear itself goes on for some even
+  rounds, and a small ear keeps its rim. Use it instead of an oval applique on pointed / long ears (a coloured inside
+  wants a `spoon`, which the ear preset's `inner` key and the `inner_ears` op set). Part key `"inner": "pink"` works on an ear written
   round by round too (custom `rounds`, `soft: "ear"`, a traced ear): it becomes this zone, the same crocheted inside;
   `{"patch": {...}, "colour": c}` a patch placed in millimetres on the surface: `at` {round, az} on this piece
   or on `on` (another piece), or `eye`: "L"/"R" (follows the eye when it moves); `size_mm` [w, h] or d;
@@ -111,7 +129,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   where its anchor says on both copies of a pair (a spot on one side). Several pieces can name the same patch:
   each colours the stitches the ellipse reaches (a spot under the eye spreads onto the muzzle). Made by the
   `spot` / `marking` ops (amikit/custom.py);
-  `"side": "L"|"R"` on any zone: only on that copy of a mirrored pair.
+  `"side": "L"|"R"` on any zone: only on that copy of a mirrored pair;
+  `"within": {"center": [round, az], "radii": [rounds, degrees]}` on any zone: only inside that oval (the marks of a face in
+  the opening of a hood).
   Stitch centres inside get the colour - where the stitch really sits: stitch columns drift along the spiral
   (0.1 st per round), and zones take that into account, so a zone drawn at az 0 stays on the face's centre line
   in every round; the written pattern lists exactly the same stitches. On the right-hand copy of a mirrored pair,
@@ -823,9 +843,13 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "blaze" | "mask" | "eye_patch" | "eyebrows" | "tan_points" | "socks" | "tail_tip" |
                   "ear_tips" | "chest" | "belly" | "saddle" | "spots" | "stripes" | "muzzle" | "inner_ears" | "half_face" |
                   "collar", "colour": "white", "amount": 0.5, "side": "L" | "R" | "both"}
+{"op": "marking", "kind": "points" | "van" | "calico" | "bicolor", "colour": C, "dark": C}                    // cats (cats.py)
+{"op": "marking", "kind": "tiger" | "giraffe" | "fawn" | "monkey" | "raccoon" | "red_panda" | "otter" | "wolf" | "puff" |
+                  "koala" | "panda" | "sloth" | "tear_lines" | "rings", "colour": C}                          // wild.py
 {"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "pendant" | "button" | "rose" | "curl" |
-                "side" | "petal", "size": 1.2, "inner": "pink", "length": 1.5}
-{"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long"}
+                "side" | "petal" | "fan" | "cup" | "koala" | "small" | "none", "size": 1.2, "inner": "pink", "length": 1.5}
+{"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long" | "bushy" | "tuft", "add": true}   // add: sew one on
+{"op": "animal", "kind": "horse" | "sheep" | "goat" | "cow" | "pig" | "guinea_pig" | "hamster"}               // farm.py
 {"op": "shape", "target": "legs", "length": 0.7}                         // size / length / width factors
 {"op": "eyes", "colour": "amber"}  {"op": "nose", "colour": "pink"}
 {"op": "muzzle", "length": "flat" | "short" | "medium" | "long" | "very_long", "width": 1.0}
@@ -851,16 +875,50 @@ bloodhound. Worked from the free end: a broad round end (+6 a round), a long fla
 0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging
 snug along the cheek like a lop ear. Default length `PENDANT_REACH` of the head's rounds (seam to about the jaw);
 `length` below 3 is a factor (1.5 = a basset's, past the chin), 3 and up counts rounds.
-Dog mask (`marking` kind `mask`, `custom._dog_mask`): the muzzle in the mask colour and a soft patch round each eye
-that leans down and in towards it, with the coat between the two (pug, mastiff, boxer, Malinois). `amount` 0..1 =
-patch size (0 = only the muzzle; 0.85+ lets the patches meet over the nose). A patch fewer than 9 stitches wide is
-a felt teardrop (`shape: "teardrop"`, tilted by `MASK_TILT`) put on under the eye: the pattern says to snip a hole
-for the eye's post, and the felt is drawn with the bead's hole. Wider patches, or `method: "yarn"`, are a colour
-change. A dark mask round dark eyes gives each safety eye a white felt rim (`white_mm`); `eye_rim: false` keeps
-them plain. Cats use `points` instead (one oval centred on the nose).
+Muzzle colour (`colour` target `muzzle`, `marking` kind `muzzle`) on a face without a muzzle piece: a cat, a dog, a bear
+or a mouse (`custom.MUZZLED`) gets a small plump one sewn on, its nose and mouth on it; any other animal a patch of colour
+round the nose (`coats.muzzle_patch`).
+Dog mask (`marking` kind `mask`, `custom._dog_mask`): the muzzle in the mask colour, the eyes in a plain, friendly face.
+`amount` from 0.7, or a `method`, puts a patch round each eye as well, with the coat between the two (from 0.85 they may
+meet over the nose): under 9 stitches wide a felt oval put on under the eye (the pattern says to snip a hole for the eye's
+post), wider or with `method: "yarn"` a colour change. A dark patch round a dark eye gives it a white felt rim
+(`white_mm`); `eye_rim: false` keeps it plain. On a white dog the mask is its coloured head (a Cavalier, a Papillon, a
+hound: both eyes and both ears, the muzzle and a blaze left white); a white mask is a husky's face. Cats use `points`.
+Blaze (`coats.blaze`): a long drop of crochet (motif `petal`) sewn on between the eyes, its round end under the muzzle,
+which takes its colour; `amount` = its width, `length` = how far up it goes (1 = to the crown), `method: "yarn"` = worked
+in as a colour change.
+Spots (`coats.spots`): `count` from 12 (`coats.DOTS`) up = round embroidered dots of a few sizes on the head, the body and
+the legs; fewer = patches of crochet sewn on, on the head only where it is still plain. In a long or curly coat they are
+worked in, since the hair takes the colour of the stitch it grows from.
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).
 Left / right are the toy's (= the pet's own): its left eye is on the viewer's right in a front photo.
+
+
+### A face as a flat sheet (`amikit/facemap.py`, `wild.py`, `cats.py`, `farm.py`)
+
+The marks and the pieces of a face are drafted the way a designer drafts them: on a flat sheet laid over it. `Face(spec)`
+is that sheet for any style - a chibi head worked from the crown, a mochi worked from its base, a loaf lying on the
+table, a cushion worked from the middle of the face: mm to the toy's left and down from the middle between the eyes, along
+the surface. `u` = half the distance between the eyes and `d` = the size of an eye, the two lengths a drawing is made in;
+`lid` = how far down an eye reaches, `nose`, `mouth`, `snout` (half a sewn muzzle's width), `chin()` = where the face turns
+under or reaches the floor. `paint` and `patch` turn an outline into a colour zone, `sew` and `line` into satin and back
+stitches, `places` gives the round and the az of its points.
+- Wild animals (`wild.py`): the kinds above paint the whole face and back over the coat's own colour. Large areas are
+  colour changes, narrow marks are embroidered, a panda's eye patch and a big cat's muzzle are pieces.
+- Cats (`cats.py`): `stripes` on a cat is a tabby (three stripes over the eyes, two on each cheek, a ringed tail).
+- Farm animals (`farm.py`, op `animal`): a snout, a hamster's cheeks (a stuffed dome on each side of the mouth) and an
+  elephant's trunk are made as big as the face has room for, clear of the eyes and off the floor; an eye above 0.68 of the
+  face (`farm.EYE_LINE`) comes down for a long face, keeping its distance from the other.
+- Plain animals a style has no class for start from the nearest one it has and the ops in `starter.PLAIN`.
+
+### An animal in a suit, an animal on toast (`amikit/suits.py`, `amikit/snack.py`)
+
+An op changes the animal, not what it wears or sits on. In a costume (style 11) a breed dyes the face in the opening of the
+hood, the snout and the paws, and sews its blaze and its ears where they show; the suit keeps its colours. On toast, sushi or
+a strawberry (style 05) the bread, the rice and the berry stay food: the breed shows in the ears, the horns, the muzzle, the
+tail and the marks of the face; hair a breed has grows from the crust. An op with nothing left to change is reported as
+skipped.
 
 
 ### Birds (`amikit/birds.py`)

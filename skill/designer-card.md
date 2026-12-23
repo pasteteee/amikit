@@ -192,6 +192,9 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 - **Buttons:** face item `{"type": "button", "size_mm": 8, "colour": "red"}` (`"material": "wood"` too), not a satin dot.
 - **A fluffy animal:** `"yarn": {..., "fibre": "teddy"}` (curls), `"mohair"` (a soft cloud), `"plush"` or `"fur"`, with
   `"fibre": "cotton"` on the muzzle, the eye patches and the clothes. Small toys (mini style) stay in cotton.
+- **Hair on one piece, or on some of its stitches:** part key `fluff`. A mane: a colour zone on the head and
+  `"fluff": {"amount": 1, "length_mm": 18, "only": ["mane"], "density": 2.5}`. A tail's tuft: `"rounds": [1, 4], "comb": "tip"`.
+  A Yorkie: `"comb": "down", "locks": 0.8`. A sheep: `"curl": 1`. A hedgehog: `"spiky": 1, "tips": "cream"`.
 - **Held heart:** `{"motif": {"kind": "heart", "rounds": 3}}` applique at the body's middle round, `pad` 11, arms
   `dir [-0.3,-0.5,1]` + `avoid_toward [0,0,1]`.
 - **Strawberry:** pointed (cone-ish rounds), rounded polygon colour zones, 5 satin seeds, a green calyx. Not a red

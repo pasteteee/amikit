@@ -1,7 +1,10 @@
 """Farm and small-pet presets (farm.py, skill/breeds_farm.json): each species reads as itself, ops never fail."""
+import copy
 import unittest
 
-from amikit import starter, farm, edit
+import numpy as np
+
+from amikit import coats, custom, starter, farm, edit
 from amikit.toy import Toy
 
 
@@ -59,6 +62,75 @@ class FarmBreeds(unittest.TestCase):
                 body, band = toy.inst["body"], toy.inst[part].samples(per_round=2, per_stitch=1.0)[0]
                 eyes = [body.point(f["at"]["round"], f["at"]["az"])[0][1] for f in toy.spec["face"] if "eye" in f["type"]]
                 self.assertLess(float(band[band[:, 2] > 0.0][:, 1].max()), min(eyes))
+
+
+def _placed(spec):
+    """The placed toy, the piece with its face, and where the eye at its left is."""
+    toy = custom._toy(spec)
+    head = next(i for i in toy.inst.values() if i.p.id == farm.face_host(spec))
+    return toy, head, head.point(*coats._at(coats.eye_items(spec)[0]))[0]
+
+
+def _points(toy, pid):
+    return np.vstack([i.samples()[0] for i in toy.inst.values() if i.p.id == pid])
+
+
+def _floor(toy, *but):
+    return min(float(i.samples()[0][:, 1].min()) for i in toy.inst.values() if i.p.id not in but)
+
+
+class RoomOnTheFace(unittest.TestCase):
+    STYLES = ("chibi", "mochi", "mini", "loaf", "weighted", "food")
+
+    def test_a_hamsters_cheeks_are_under_its_eyes_and_off_the_floor(self):
+        for style in self.STYLES:
+            with self.subTest(style=style):
+                spec = starter.make("hamster", style)["spec"]
+                toy, _, eye = _placed(spec)
+                d, cheeks = custom._eye_d(spec), _points(toy, "cheek_pouch")
+                self.assertGreater(float(np.linalg.norm(cheeks - eye, axis=1).min()), 0.2 * d)
+                self.assertGreater(float(cheeks[:, 1].min()), _floor(toy, "cheek_pouch") + 0.5)
+                self.assertFalse([f for f in spec["face"] if f.get("type") == "blush" and f["on"] == farm.face_host(spec)])
+
+    def test_a_snout_leaves_the_eyes_low_and_as_far_apart_as_they_were(self):
+        for style in self.STYLES:
+            with self.subTest(style=style):
+                spec = starter.make("horse", style)["spec"]
+                bare = starter.make("bear", style)["spec"]
+                toy, head, eye = _placed(spec)
+                skin = head.samples()[0]
+                self.assertLess((eye[1] - skin[:, 1].min()) / np.ptp(skin[:, 1]), farm.EYE_LINE + 0.05)
+                snout = _points(toy, "muzzle")
+                near = snout[np.abs(np.abs(snout[:, 0]) - abs(eye[0])) < 0.3 * custom._eye_d(spec)][:, 1]
+                self.assertTrue(len(near) == 0 or near.max() < eye[1] + 0.5)
+                self.assertGreater(float(snout[:, 1].min()), _floor(toy, "muzzle") - 0.5)
+                self.assertGreater(abs(eye[0]), 0.7 * abs(_placed(bare)[2][0]))
+
+    def test_a_pigs_ears_fold_over_their_seam_and_no_check_takes_them_for_hanging_ones(self):
+        for style in ("chibi", "mochi", "loaf", "realistic", "flatface", "micro"):
+            with self.subTest(style=style):
+                toy = Toy(starter.make("pig", style)["spec"])
+                self.assertFalse([f for f in toy.flags if "helicopter" in f])
+                self.assertGreaterEqual(next(p for p in toy.spec["parts"] if p["id"] == "ear")["bend"]["deg"], 110)
+
+    def test_a_ghosts_ears_are_over_its_eyes_and_not_at_its_arms(self):
+        for species in ("sheep", "goat", "cow", "guinea"):
+            with self.subTest(species=species):
+                toy, _, eye = _placed(starter.make(species, "spooky")["spec"])
+                ears, arms = _points(toy, "ear"), _points(toy, "arm")
+                self.assertGreater(float(ears[:, 1].min()), eye[1])
+                self.assertGreater(float(ears[:, 1].min()), float(arms[:, 1].max()))
+
+    def test_a_bear_made_a_cow_or_a_pig_has_its_ears_and_nostrils(self):
+        bear = starter.make("bear", "chibi")["spec"]
+        for kind in ("cow", "pig"):
+            with self.subTest(kind=kind):
+                spec = copy.deepcopy(bear)
+                custom.apply_op(spec, {"op": "animal", "kind": kind})
+                self.assertIn("nostril", {f.get("id") for f in spec["face"]})
+                self.assertNotEqual(next(p for p in spec["parts"] if p["id"] == "ear"),
+                                    next(p for p in bear["parts"] if p["id"] == "ear"))
+                self.assertFalse([f for f in Toy(spec).flags if "unknown" in f and "starter" not in f])
 
 
 if __name__ == "__main__":

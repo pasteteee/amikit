@@ -435,7 +435,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     if (preset or plain) and sp == "dog" and any(f.get("iris") for f in spec.get("face", [])) and not any(
             o.get("op") == "eyes" and o.get("colour") for o in want):
         want.append({"op": "eyes", "colour": DOG_EYES})     # (the realistic dog's own eyes are a husky's: icy blue)
-    from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
+    from . import custom, farm  # noqa: F401  (farm registers its ops: animal, mane, horns, wool, coat, emotion, accessory ...)
     farm_kind = _farm_animal(asked)
     if asked and sub:
         spec["subject"] = asked     # (the ops shape its ears and tail as this animal's: a pug made from a cat folds
@@ -447,6 +447,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
             want = [{"op": "animal", "kind": farm_kind}] + want
     spec, applied, skipped = _apply_to_each(spec, want)
     _suit_bow(spec)
+    custom.settle_curls(spec)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}

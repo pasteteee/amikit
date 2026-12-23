@@ -543,14 +543,16 @@ def bean(sp: Spec, species: str, L: Look, B: int = 42, even: int = 8, prefix: st
         beak_r = ["mr 4", "6", "even 1"] if B <= 30 else ["mr 4", "8", "10", "even 1"]
         sp.part(id=P + "beak", rounds=beak_r, colour=nose_c, end="open", stuff="light", squash=0.5)
         sp.place(part=P + "beak", on=P + "body", at={"round": er - 1.5, "az": 0}, dir=[0, -0.15, 1], sink=1)
-    # flippers lie on the sides: padded chain-oval appliques (a sewn-on cone sticks out like a fin)
+    # flippers lie on the sides: padded chain-oval appliques (a sewn-on cone sticks out like a fin). A baby's are smaller
+    # and sit higher: long ones reached the floor and lifted it off its feet
+    small = B <= 30
     c = max(4, B // 9)
-    sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6), str(2 * c + 12)], colour=main, end="open")
-    sp.place(part=P + "wing", on=P + "body", at={"round": round(N * 0.5 * 2) / 2, "az": 86}, applique=True, pad=4,
-             mirror=True, roll=-75)
-    f_r = ["ch 3", "10", "even 1"] if B <= 30 else ["ch 3", "12", "even 1"]
+    sp.part(id=P + "wing", rounds=[f"ch {c}", str(2 * c + 6)] + ([] if small else [str(2 * c + 12)]), colour=main, end="open")
+    sp.place(part=P + "wing", on=P + "body", at={"round": round(N * (0.6 if small else 0.5) * 2) / 2, "az": 86},
+             applique=True, pad=4, mirror=True, roll=-75)
+    f_r = ["ch 3", "10", "even 1"] if small else ["ch 3", "12", "even 1"]
     # attach feet at the lower front edge (end of the flat base disc, NOT up at the bean equator)
-    foot_r = max(3.5, (B - 12) // 6 + 0.5)
+    foot_r = 4.0 if small else max(3.5, (B - 12) // 6 + 0.5)
     sp.part(id=P + "foot", rounds=f_r, colour=pad, end="open", stuff="light", flatten=0.8)
     sp.place(part=P + "foot", on=P + "body", at={"round": foot_r, "az": 31}, dir=[0.20, -0.05, 1], mirror=True)
     if L.blush:

@@ -97,7 +97,7 @@ class Family(Style):
             n = babies or 2
             spots = [(-56, 28, 18), (56, 26, -16), (0, 62, 0)][:n]
             for i, (x, z, yaw) in enumerate(spots):
-                bean(sp, sp_, B, B=24, even=3, prefix=f"baby{i + 1}_" if n > 1 else "baby_", pos=[x, 0, z],
+                bean(sp, sp_, B, B=24, even=5, prefix=f"baby{i + 1}_" if n > 1 else "baby_", pos=[x, 0, z],
                      pal=bpal, yaw=yaw)
         else:
             mama = animal(sp, sp_, L, pal=pal)

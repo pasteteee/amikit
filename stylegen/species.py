@@ -337,7 +337,9 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
             else:
                 mz_steps = ["mr 5", "10", "blo 10", "even 1"]
         elif sp.muzzle == "cow":
-            if "big_muzzle" in sp.marks and M >= 48:
+            if "small_muzzle" in sp.marks:       # (on a slice of toast: the kawaii face keeps its eyes close together)
+                mz_steps = ["ch 4", "12", "16", "even 1"]
+            elif "big_muzzle" in sp.marks and M >= 48:
                 mz_steps = ["ch 5", "16", "22", "26", "even 2"]
             else:
                 mz_steps = ["ch 4", "14", "20", "even 2"] if M >= 48 else ["ch 3", "12", "18", "even 1"]
@@ -405,7 +407,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
     # muzzle / nose / mouth
     if mz_steps is not None:
         drop_min = {"bear": 1.8, "pig": 1.8, "cow": 2.5, "bill": 1.3}[sp.muzzle]
-        drop_k = {"bear": 0.12, "pig": 0.12, "cow": 0.18, "bill": 0.09}[sp.muzzle]
+        drop_k = 0.0 if "small_muzzle" in sp.marks else {"bear": 0.12, "pig": 0.12, "cow": 0.18, "bill": 0.09}[sp.muzzle]
         clear_drop = (mz_h * (1.05 if sp.muzzle == "cow" else 0.85) + eye_mm * (0.50 if sp.muzzle == "cow" else 0.30)) / gauge
         drop = max(drop_min, drop_k * host.n, clear_drop)
         eff_from_top = min(host.n - 2.2, (eye_from_top - sp.eye_lift * host.n) + drop)
@@ -425,12 +427,14 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
                         height_mm=max(2.2, nose_mm * 0.6), shape="oval", colour="nose", thickness_mm=1.1,
                         strands=7, mirror=True, id="nostril")
         elif sp.muzzle == "cow":
-            st.add_face(type="satin", on="muzzle", at={"round": 2.0, "az": 70}, width_mm=max(1.6, nose_mm * 0.35),
-                        height_mm=max(2.2, nose_mm * 0.55), shape="oval", colour="nose", thickness_mm=1.1,
-                        strands=7, mirror=True, id="nostril")
-            if mn >= 5:                          # a wide muzzle has room for a smile under the nostrils
-                st.add_face(type="stitch", on="muzzle", points=[[2.6, 180], [2.9, 160], [2.7, 138]],
-                            colour="nose", thickness_mm=1.1, mirror=True, id="smile")
+            small = "small_muzzle" in sp.marks
+            st.add_face(type="satin", on="muzzle", at={"round": 1.5 if small else 2.0, "az": 60 if small else 70},
+                        width_mm=max(1.6, nose_mm * 0.35), height_mm=max(2.2, nose_mm * 0.55), shape="oval", colour="nose",
+                        thickness_mm=1.1, strands=7, mirror=True, id="nostril")
+            if mn >= 5 or small:                 # a wide muzzle has room for a smile under the nostrils
+                k = 0.57 if small else 1.0
+                st.add_face(type="stitch", on="muzzle", points=[[2.6 * k, 180], [2.9 * k, 160], [2.7 * k, 138]],
+                            colour="nose", thickness_mm=0.9 if small else 1.1, mirror=True, id="smile")
         else:
             st.add_face(type="satin", on="muzzle", at={"round": 1.0, "az": 0}, width_mm=nose_mm,
                         height_mm=nose_mm * 0.72, shape="oval", colour="nose", thickness_mm=1.2, strands=9, id="nose")

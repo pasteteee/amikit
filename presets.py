@@ -1025,6 +1025,13 @@ BEANIE_EYE_GAP = 1.0    # a beanie's cuff ends this many round heights above the
 BEANIE_DIR = (0.0, -1.0, 0.08)   # a worn piece's default axis (start -> opening)
 BEANIE_BROW_GAP = 0.7   # ... and above the brows' highest stitch
 FACE_BELOW_EYES = ("mouth", "smile", "nose", "beak", "blush", "cheek", "tooth", "teeth", "tongue", "whisker")
+COAT_MARKS = ("tabby_", "tiger_", "fawn_")      # stripes and dots drawn on the face: a hat or a collar may cover them
+
+
+def _face_name(f):
+    """What tells an eye from a mouth: a face item's id and type. Empty for the marks of the coat."""
+    name = f"{f.get('id', '')} {f.get('type', '')}".lower()
+    return "" if name.startswith(COAT_MARKS) else name
 
 
 def _size_key(p):
@@ -1113,7 +1120,7 @@ def _beanie_line(spec, on, z_at, h, gap=BEANIE_EYE_GAP):
     below the top a round of the head is. None: no face on this head."""
     eyes, others = [], []
     for f in spec.get("face", []):
-        name = f"{f.get('id', '')} {f.get('type', '')}".lower()
+        name = _face_name(f)
         ours = next((q for q, keys in ((eyes, ("eye", "brow", "lash", "lid")), (others, FACE_BELOW_EYES))
                      if any(k in name for k in keys)), None)
         if f.get("on") != on or ours is None:
@@ -1577,7 +1584,7 @@ def _low_face(spec, on, height, w):
     sewn on there, which hangs down over what is under it. None: it has no face. `height(round)`: of a round of the piece."""
     low = []
     for f in spec.get("face", []):
-        name = f"{f.get('id', '')} {f.get('type', '')}".lower()
+        name = _face_name(f)
         if f.get("on") != on or not any(k in name for k in ("eye",) + FACE_BELOW_EYES):
             continue
         rnd, size = (f.get("at") or {}).get("round"), f.get("height_mm") or f.get("white_mm") or f.get("size_mm") or 0.0
@@ -4517,7 +4524,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if p.get("inner"):
                 # the inside of the ear in its own colour, shaped like the ear (toy.py _inner_mask); a coloured
                 # inside reads as a hollow only when the spoon is pressed deeper (blind look 2026-10-07: 0.55)
-                p.setdefault("colours", []).insert(0, {"inner": True, "colour": p["inner"]})
+                zones = p.setdefault("colours", [])
+                if not any(isinstance(z, dict) and z.get("inner") for z in zones):      # (a new lining takes its place)
+                    zones.insert(0, {"inner": True, "colour": p["inner"]})
                 if key == "spoon" and p.get("spoon") == amount:
                     p["spoon"] = INNER_SPOON.get(ek, amount)
             if is_hang:

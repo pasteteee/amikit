@@ -119,8 +119,9 @@ def _calico(spec, op):
     face.done()
     for pid in roles(spec).get("ear", []):
         p = _part(spec, pid)
-        p.update(expand({"parts": [p]})["parts"][0])     # (the lining of a preset's ear goes over the two colours)
-        p.pop("preset", None)
+        ear = dict(expand({"parts": [p]})["parts"][0])   # (the lining of a preset's ear goes over the two colours)
+        p.clear()
+        p.update(ear)
         whole = {"rounds": [1, len(counts(p["rounds"]))], "id": "calico"}
         p["colours"] = [dict(whole, colour=warm, side="L"), dict(whole, colour=dark, side="R")] + [
             z for z in p.get("colours", []) if z.get("id") != "calico"]

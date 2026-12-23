@@ -25,6 +25,8 @@ def _flat_face_sp(sp: S.Species) -> S.Species:
     """Suppress 3D muzzles for flat food bodies (sushi/toast) while keeping a cute kawaii nose + mouth."""
     if sp.muzzle in ("none", "pig"):             # (a pig without its snout is a pink slice of toast)
         return sp
+    if sp.muzzle == "cow":                       # (without its muzzle it is a kitten with horns)
+        return replace(sp, eye_lift=0.0, marks=tuple(m for m in sp.marks if m != "big_muzzle") + ("small_muzzle",))
     nose = sp.nose if sp.nose != "none" else ("oval" if sp.ear != "frog" else "none")
     mouth = sp.mouth if sp.mouth != "none" else "u"
     return replace(sp, muzzle="none", eye_lift=0.0, nose=nose, mouth=mouth)
@@ -396,6 +398,11 @@ class FoodHybrid(Style):
                 ear["dir"] = [0.65, 1.0, 0.25]
         face_sp = _flat_face_sp(sp)
         S.add_face(self, face_sp, host, eye_from_top=host.n * 0.44, eye_az=22, eye_mm=7.5, blush_mm=8)
+        for p in self.parts:
+            if p["id"] == "muzzle":              # (a white one is lost on the rice)
+                p["colour"] = "inner"
+            elif p["id"] == "body":              # (a fox's white cheeks stay behind the nori)
+                p["colours"].sort(key=lambda z: z["colour"] == nori)
         self.part("paw", rounds=["mr 6", "even 1"], colour="ear_col", end="open", stuff="light")
         self.place("paw", on="body", at={"round": 6.5, "az": 28}, dir=[0.2, -0.1, 1.0], mirror=True)
 

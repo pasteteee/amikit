@@ -35,7 +35,7 @@ class TestZonesFollowTheFace(unittest.TestCase):
     def test_symmetric_zone_is_centred(self):
         # a blaze written symmetric about az 0 must be centred on the face (x ~ 0) in every round, also high up
         # where the spiral drift of the stitch columns is largest
-        s, _ = edit.apply(DOG, [{"op": "marking", "kind": "blaze", "colour": "white", "amount": 0.3}],
+        s, _ = edit.apply(DOG, [{"op": "marking", "kind": "blaze", "colour": "white", "amount": 0.3, "method": "yarn"}],
                           validate=False)
         toy = Toy(s)
         P = stitches(toy, "head", "white")

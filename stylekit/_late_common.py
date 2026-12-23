@@ -66,7 +66,8 @@ def species_ru(sp: str) -> str:
 
 
 def colours_ru(colours: dict) -> dict:
-    return {k: COLOUR_RU.get(k, k) for k in colours if k not in ("black", "white")}
+    """The Russian names of these colours; one that is not in the list is named by its shade in the pattern."""
+    return {k: COLOUR_RU[k] for k in colours if k in COLOUR_RU and k not in ("black", "white")}
 
 
 def maxc(rounds) -> int:

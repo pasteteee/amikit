@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from . import coats, custom, export, starter
+from .facemap import Face
 from .pattern_text import write_patterns
 from .reverse import to_spec
 from .toy import Toy
@@ -56,12 +57,20 @@ class EyesOnDarkCoats(unittest.TestCase):
 
 
 class Markings(unittest.TestCase):
-    def test_muzzle_colour_without_a_muzzle_piece_is_a_patch_round_the_nose(self):
-        spec = _make("cat", "chibi")
-        self.assertNotIn("muzzle", custom.roles(spec))
-        spec = _apply(spec, {"op": "colour", "target": "muzzle", "colour": "white"})
-        host = coats.face_frame(spec)[0]
-        self.assertIn("muzzle", _zone_ids(spec, host))
+    def test_muzzle_colour_on_a_face_without_a_muzzle_piece(self):
+        # a cat gets the plump muzzle it was made without; a bunny's face stays flat, with a patch round the nose
+        for model in ("cat", "bunny"):
+            with self.subTest(model=model):
+                spec = _make(model, "chibi")
+                self.assertNotIn("muzzle", custom.roles(spec))
+                spec = _apply(spec, {"op": "colour", "target": "muzzle", "colour": "white"})
+                host = coats.face_frame(spec)[0]
+                if model == "cat":
+                    (pid,) = custom.roles(spec)["muzzle"]
+                    self.assertGreater(coats.lightness(spec, custom._part(spec, pid)["colour"]), 90)
+                    self.assertNotIn("muzzle", _zone_ids(spec, host))
+                else:
+                    self.assertIn("muzzle", _zone_ids(spec, host))
 
     def test_bib_cap_and_cheek_patch(self):
         spec = _apply(_make("bear", "chibi"), {"op": "marking", "kind": "bib", "colour": "white"},
@@ -82,6 +91,116 @@ class Markings(unittest.TestCase):
             self.assertTrue(all((r - er) * down < 0 for r, _ in f["points"]), f["points"])
         again = _apply(spec, {"op": "marking", "kind": "wrinkles", "count": 2})
         self.assertEqual(len([f for f in again["face"] if str(f.get("id", "")).startswith("wrinkle")]), 2)
+
+
+class SewnOn(unittest.TestCase):
+    """A narrow or a round mark is a piece of its own: worked in as a colour change its edge is a flight of steps."""
+
+    def test_a_blaze_runs_up_between_the_eyes_and_never_over_a_stitched_nose(self):
+        for model, style in (("dog", "chibi"), ("dog", "mochi"), ("horse", "realistic"), ("cat", "loaf")):
+            with self.subTest(model=model, style=style):
+                spec = _apply(_make(model, style), {"op": "marking", "kind": "blaze", "colour": "white"})
+                toy = Toy(spec)
+                drop, host = toy.inst["blaze"].samples()[0], toy.inst[coats.face_frame(spec)[0]]
+                r, az = coats._at(coats.eye_items(spec)[0])
+                left, right = (host.point(r, a)[0] for a in (az, -az))
+                side = (drop - 0.5 * (left + right)) @ (left - right) / np.linalg.norm(left - right)   # (a head leans)
+                self.assertLess(abs(float(side.mean())), 0.5)
+                self.assertLess(float(np.abs(side).max()), 0.5 * float(np.linalg.norm(left - right)))
+                nose = next((f for f in spec["face"] if f.get("id") == "nose" and f["on"] == host.p.id and "at" in f), None)
+                if nose:
+                    P = host.point(nose["at"]["round"], nose["at"].get("az", 0.0))[0]
+                    self.assertGreater(float(np.linalg.norm(drop - P, axis=1).min()), 0.3 * nose["height_mm"])
+
+    def test_its_length_and_its_method(self):
+        dog, tall = _make(), []
+        for length in (0.4, 1.0):
+            spec = _apply(dog, {"op": "marking", "kind": "blaze", "colour": "white", "length": length})
+            tall.append(custom._part(spec, "blaze")["motif"]["chain"])
+        self.assertLess(*tall)
+        yarn = _apply(spec, {"op": "marking", "kind": "blaze", "colour": "white", "method": "yarn"})
+        self.assertNotIn("blaze", {p["id"] for p in yarn["parts"]})                # one takes the other's place
+        self.assertIn("blaze", _zone_ids(yarn, "head"))
+        with self.assertRaises(ValueError):
+            _apply(dog, {"op": "marking", "kind": "blaze", "colour": "white", "method": "painted"})
+
+    def test_few_spots_are_patches_and_many_are_dots_off_the_face(self):
+        for style in ("chibi", "mochi", "loaf"):
+            for count in (6, 18):
+                with self.subTest(style=style, count=count):
+                    spec = _apply(_make("dog", style), {"op": "marking", "kind": "spots", "colour": "black", "count": count})
+                    sewn = [e for e in spec["assembly"] if e["part"].startswith("coat_patch")]
+                    dots = [f for f in spec["face"] if str(f.get("id", "")).startswith("spot")]
+                    self.assertEqual(bool(sewn), count < coats.DOTS)
+                    self.assertEqual(bool(dots), count >= coats.DOTS)
+                    toy = custom._toy(spec)
+                    host = next(i for i in toy.inst.values() if i.p.id == coats.face_frame(spec)[0])
+                    eye = host.point(*coats._at(coats.eye_items(spec)[0]))[0]
+                    for item in [e for e in sewn + dots if e["on"] == host.p.id]:
+                        P = host.point(item["at"]["round"], item["at"]["az"])[0]
+                        self.assertGreater(float(np.linalg.norm(P - eye)), 0.6 * custom._eye_d(spec))
+                    again = _apply(spec, {"op": "marking", "kind": "spots", "colour": "black", "count": count})
+                    self.assertEqual(len(again["face"]), len(spec["face"]))
+                    self.assertEqual(len(again["assembly"]), len(spec["assembly"]))
+
+    def test_long_hair_takes_the_patches_into_its_fabric(self):
+        spec = _apply(_make(), {"op": "marking", "kind": "spots", "colour": "black", "count": 5},
+                      {"op": "coat", "kind": "silky"})
+        self.assertFalse([p["id"] for p in spec["parts"] if p["id"].startswith("coat_patch")])
+        self.assertIn("spots", _zone_ids(spec, "body") + _zone_ids(spec, "head"))
+
+
+class OneSide(unittest.TestCase):
+    @staticmethod
+    def shades(spec):
+        """How light the coat is under the eye at the toy's left and under the one at its right."""
+        face = Face(spec)
+        places = face.places([(face.u, 0.0), (-face.u, 0.0)])
+        return [coats.lightness(spec, coats._zone_colour_at(spec, face.host, r, az)) for r, az in places]
+
+    def test_half_a_face_and_a_patch_colour_one_eye(self):
+        for style in ("chibi", "mochi", "loaf", "flatface"):
+            for kind in ("half_face", "eye_patch"):
+                with self.subTest(style=style, kind=kind):
+                    cat = _make("cat", style)
+                    left, right = self.shades(
+                        _apply(cat, {"op": "marking", "kind": kind, "colour": "#5a3a28", "side": "L"}))
+                    self.assertLess(left, 45)
+                    self.assertEqual(right, self.shades(cat)[1])
+
+    def test_an_embroidered_eye_on_a_dark_patch_gets_a_ring_and_loses_it_again(self):
+        spec = _apply(_make("dog", "weighted"), {"op": "colour", "target": "all", "colour": "#1c1a1a"})
+        satin = [f for f in coats.eye_items(spec) if f.get("type") == "satin"]
+        self.assertTrue(satin)
+        self.assertIn("eye_ring", [f.get("id") for f in spec["face"]])
+        pale = _apply(spec, {"op": "colour", "target": "all", "colour": "#e8dcc8"})
+        self.assertNotIn("eye_ring", [f.get("id") for f in pale["face"]])
+
+
+class FeltUnderAnEye(unittest.TestCase):
+    def test_its_ring_lies_on_the_loops_round_the_socket(self):
+        for style in ("mini", "mochi"):                                     # (a small eye's was lost between them)
+            with self.subTest(style=style):
+                spec = _apply(_make("cat", style), {"op": "colour", "target": "all", "colour": "#1c1a1a"})
+                toy = Toy(spec)
+                meshes = toy.build(ku=6, kv=5)
+                f = next(f for f in coats.eye_items(spec) if f.get("white_mm"))
+                P, N = toy.inst[f["on"]].point(*coats._at(f))
+                P = P + [0, toy.ground_shift, 0]
+
+                def off(V):                                                 # how far from the axis of the eye
+                    return np.linalg.norm(np.cross(V - P, N), axis=1)
+
+                felt = min((m["V"] for m in meshes if m["name"].startswith("felt@")), key=lambda V: off(V).max())
+                fabric = next(m["V"] for m in meshes if m["name"] == f["on"])
+                fabric = fabric[off(fabric) < f["white_mm"]]
+                rim = felt[(off(felt) > 0.44 * f["white_mm"]) & (felt @ N > np.median(felt @ N))]
+                over = []
+                for q in rim[::5]:
+                    loops = fabric[np.linalg.norm(np.cross(fabric - q, N), axis=1) < 0.8]
+                    if len(loops):
+                        over.append(float((q @ N) - (loops @ N).max()))
+                self.assertGreater(float(np.mean(over)), 0.0)
 
 
 class Patterns(unittest.TestCase):

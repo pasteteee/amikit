@@ -302,15 +302,21 @@ def _without(spec, pids):
     spec["face"] = [f for f in spec.get("face", []) if f.get("on") not in pids]
 
 
-def _koala(spec, op):
-    nose = colour_name(spec, op["colour"])
+def _bare_face(spec):
+    """Off with the muzzle, the nose and the mouth: this animal's are drawn flat on its face. Eyes that made room for a
+    muzzle come back together."""
     flat = roles(spec).get("muzzle", [])
     if flat:
         _without(spec, flat)
-        for f in coats.eye_items(spec):                      # (the eyes made room for the muzzle: they come back)
+        for f in coats.eye_items(spec):
             if "at" in f:
                 f["at"]["az"] = float(np.copysign(min(abs(f["at"].get("az", 0)), KOALA_EYE_AZ), f["at"].get("az", 0)))
     _drop(spec, "brow", "nose", "mouth", "smile", "line", "muzzle")
+
+
+def _koala(spec, op):
+    nose = colour_name(spec, op["colour"])
+    _bare_face(spec)
     face = facemap.Face(spec)
     r = 0.5 * face.d / face.u                                 # the size of the nose goes by the eyes
     y = 0.75 * r
@@ -319,16 +325,19 @@ def _koala(spec, op):
 
 
 def _sloth(spec, op):
-    light, dark = colour_name(spec, op["colour"]), colour_name(spec, op.get("dark", "chocolate"))
-    _drop(spec, "brow")
-    _snout(spec, light)
+    light, dark = colour_name(spec, op["colour"]), colour_name(spec, op.get("dark", "#6b4a35"))
+    nose = colour_name(spec, "#3a2a24")
+    _bare_face(spec)
     face = facemap.Face(spec)
-    m = max(1.75, face.mouth / face.u + 0.45)
+    r = 0.5 * face.d / face.u
+    y, m = 0.95 * r, max(1.75, 2.9 * r)
     face.paint("face", light, [(0, -0.72), (0.8, -0.88), (1.6, -0.72), (2.2, -0.12), (2.35, 0.7), (1.9, 0.8 * m),
                                (1.0, 1.02 * m), (0, 1.06 * m)])
     face.paint("eye_stripes", dark, [(0.52, -0.02), (0.82, -0.42), (1.3, -0.36), (1.85, 0.12), (2.4, 0.86), (2.2, 1.1),
                                      (1.6, 0.72), (0.86, 0.36)])
     face.done()
+    face.sew("nose", nose, 0, y, 1.5 * r, 1.2 * r, mirror=False)
+    face.line("mouth", nose, [(0, y + 1.2 * r), (0.7 * r, y + 1.12 * r), (1.25 * r, y + 0.72 * r)], 0.17 * r)
     coats.eye_contrast(spec)
 
 

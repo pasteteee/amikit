@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import presets, starter
+from . import custom, presets, starter
 from .pattern_text import write_patterns
 from .reverse import to_spec
 from .roundtrip import compare
@@ -230,6 +230,27 @@ class TestCharms(AccessoryBase):
                     else:
                         self.assertLess(own, min(low.values()) + 0.6)
                         self.assertGreater(low["collar_charm"], own + 0.2)
+
+
+class TestOverAStripedCoat(AccessoryBase):
+    def test_the_stripes_of_a_tabby_do_not_move_what_it_wears(self):
+        """Stripes on its forehead and its cheeks pushed a hat up its head and a bell under its body, as brows and cheeks do."""
+        for style, kind in (("chibi", "beanie"), ("mochi", "beanie"), ("loaf", "collar"), ("mochi", "collar")):
+            with self.subTest(style=style, kind=kind):
+                worn = []
+                for marks in (True, False):
+                    spec = dressed("cat", style)
+                    custom.apply_op(spec, {"op": "marking", "kind": "stripes", "colour": "#5a4a3c"})
+                    self.assertTrue([f for f in spec["face"] if str(f.get("id", "")).startswith("tabby_")])
+                    if not marks:
+                        spec["face"] = [f for f in spec["face"] if not str(f.get("id", "")).startswith("tabby_")]
+                    on = "body" if kind == "collar" or style in ("mochi", "loaf") else "head"
+                    spec["parts"].append({"id": "worn", "preset": kind, "colour": "red", **({"charm": "bell"} if kind == "collar" else {})})
+                    spec["assembly"].append({"part": "worn", "on": on})
+                    toy = Toy(spec).spec
+                    worn.append([[p["rounds"] for p in toy["parts"] if p["id"].startswith("worn")],
+                                 [e["at"] for e in toy["assembly"] if e["part"].startswith("worn")]])
+                self.assertEqual(*worn)
 
 
 class TestLowNeck(AccessoryBase):

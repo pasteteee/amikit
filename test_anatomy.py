@@ -77,8 +77,14 @@ class Hooves(unittest.TestCase):
         spec = _apply(_make("goat", "realistic"), {"op": "hooves", "cloven": True, "colour": "cream"})
         self.assertTrue(any(i.startswith("cloven_") for i in _face_ids(spec)))
         spec = _apply(_make("horse", "realistic"), {"op": "hooves", "feathers": "white"})
-        self.assertTrue(any(i.startswith("feather_") for i in _face_ids(spec)))
-        Toy(spec)
+        for spec in (spec, _apply(spec, {"op": "stance", "kind": "horse"})):      # (it stands up and keeps them)
+            legs = [p for p in spec["parts"] if custom.role_of(p["id"]) in ("front_leg", "hind_leg")]
+            self.assertTrue(legs)
+            for p in legs:
+                hoof, hair = (next(z for z in p["colours"] if z.get("id") == i) for i in ("hoof", "feather"))
+                self.assertEqual(hair["rounds"][0], hoof["rounds"][1] + 1)        # right above the hoof
+                self.assertEqual(p["fluff"]["rounds"], hair["rounds"])            # hair, not a painted band
+            Toy(spec)
 
     def test_hoof_counts_keep_the_leg_length(self):
         c = [6, 12, 18, 18, 18, 15, 15, 15, 15, 15, 15]
@@ -134,6 +140,26 @@ class Stance(unittest.TestCase):
         self.assertTrue(any(z.get("id") == "hoof" for z in _part(spec, "front_leg").get("colours", [])))
         self.assertTrue(any(i.startswith("mane") for i in _face_ids(spec)))
 
+    def test_a_big_head_is_sewn_on_the_chest_without_a_hidden_neck(self):
+        for model, kind in (("dog", "dachshund"), ("cow", "cow")):
+            with self.subTest(kind=kind):
+                spec = _apply(_make(model, "chibi"), {"op": "stance", "kind": kind})
+                self.assertNotIn("neck", _ids(spec))
+                toy = Toy(spec)
+                self.assertFalse([f for f in toy.flags if "float" in f])
+                head, body = (toy.inst[k].samples()[0] for k in (anatomy.face_host(spec), anatomy.body_of(spec)))
+                self.assertGreater(head[:, 1].mean(), body[:, 1].max())
+        tall = _apply(_make("horse", "realistic"), {"op": "stance", "kind": "horse"})
+        self.assertIn("neck", _ids(tall))
+
+    def test_a_standing_sheep_keeps_its_fleece(self):
+        for style in ("chibi", "realistic"):
+            with self.subTest(style=style):
+                sheep = _make("sheep", style)
+                spec = _apply(sheep, {"op": "stance", "kind": "sheep"})
+                body = anatomy.body_of(spec)
+                self.assertEqual(_part(spec, body)["fluff"], _part(sheep, anatomy.body_of(sheep))["fluff"])
+
     def test_one_piece_toys_are_refused(self):
         spec = _make("hedgehog", "mochi")
         with self.assertRaises(ValueError):
@@ -173,6 +199,15 @@ class Manes(unittest.TestCase):
 
 
 class Tails(unittest.TestCase):
+    def test_a_curled_tail_lies_outside_the_body_from_the_first_build(self):
+        for breed, style in (("monkey", "chibi"), ("shiba", "mochi")):
+            with self.subTest(breed=breed, style=style):
+                spec = _make(starter.breeds()[breed]["species"], style, breed)
+                self.assertFalse([f for f in Toy(spec).flags if "curl went" in f])
+                tail = next(e for e in spec["assembly"] if e["part"] == "tail")
+                self.assertNotIn("_turned", tail)
+                self.assertEqual(tail["at"], next(e for e in Toy(spec).spec["assembly"] if e["part"] == "tail")["at"])
+
     def test_every_new_kind_builds(self):
         for kind in anatomy.TAIL_KINDS:
             for model, style in (("dog", "chibi"), ("cat", "realistic")):
@@ -338,6 +373,18 @@ class TrunkTusksSpines(unittest.TestCase):
                 self.assertTrue(_part(spec, "trunk").get("bend"))
                 self.assertIn("tusk", _ids(spec))
                 Toy(spec)
+
+    def test_a_trunk_hides_no_eye_and_does_not_stand_on_the_floor(self):
+        for style in ("chibi", "mochi", "mini", "loaf", "weighted", "food", "flatface"):
+            with self.subTest(style=style):
+                spec = _make("elephant", style)
+                toy = Toy(spec)
+                host = toy.inst[anatomy.face_host(spec)]
+                trunk, d = toy.inst["trunk"].samples()[0], custom._eye_d(spec)
+                self.assertGreater(trunk[:, 1].min(), min(i.samples()[0][:, 1].min() for i in toy.inst.values()) + 1.0)
+                for f in coats.eye_items(spec):
+                    eye = host.point(*coats._at(f))[0]
+                    self.assertGreater(float(np.linalg.norm((trunk - eye)[:, :2], axis=1).min()), 0.3 * d)
 
     def test_spines_cover_the_back_not_the_face(self):
         for style in ("chibi", "mochi", "realistic"):

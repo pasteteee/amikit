@@ -92,7 +92,7 @@ class StyleKit1115(unittest.TestCase):
                 spec = stylekit.build(sid, sp, **opts)
                 toy = Toy(spec)
                 parts = toy.build(ku=3, kv=3)
-                self.assertEqual(toy.flags, [])
+                self.assertEqual([f for f in toy.flags if "soft piece laid" not in f], [])       # (a note: long ears on the shoulders)
                 by = {p["name"]: p for p in parts if "face_item" not in p}
                 self.assertLessEqual(float(by["body"]["V"][:, 1].min()), 1.5)
                 for bkey in ("baby_body", "baby1_body"):

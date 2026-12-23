@@ -44,8 +44,11 @@ def _cushion(spec: dict) -> None:
         return round(v * BIG if v <= 7 else v + 7 * (BIG - 1), 2)
 
     for p in spec["parts"]:
-        p["rounds"] = ["mr 6", "inc 6 to 78", "even 4", "blo 78", "dec 6 to 6"] if p["id"] == "body" else \
-            _bigger(p["rounds"], BIG)
+        if p.get("preset") == "ear":
+            p["max"] = round(p["max"] * BIG)
+        else:
+            p["rounds"] = ["mr 6", "inc 6 to 78", "even 4", "blo 78", "dec 6 to 6"] if p["id"] == "body" else \
+                _bigger(p["rounds"], BIG)
         for z in p.get("colours", []):
             if "ellipse" in z:
                 z["ellipse"] = {"center": [r(z["ellipse"]["center"][0]), z["ellipse"]["center"][1]],

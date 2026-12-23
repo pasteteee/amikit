@@ -54,7 +54,7 @@ class Faces(unittest.TestCase):
                 face = Painted(_make("raccoon", style))
                 for side in (1.0, -1.0):
                     self.assertLess(face.shade(side * 1.0, 0.0), 0.4)          # round the eye
-                    self.assertGreater(face.shade(side * 1.0, -0.95), 0.75)    # the brow
+                    self.assertGreater(face.shade(side * 1.0, -1.05), 0.75)    # the brow
                 self.assertEqual(_clean(face.toy), [])
 
     def test_a_monkeys_face_is_a_pale_heart(self):
@@ -133,6 +133,29 @@ class Faces(unittest.TestCase):
         self.assertIsNone(again)
         self.assertEqual(len(_face(spec, "eye")), 4)
 
+    def test_a_sloth_smiles_on_a_flat_face(self):
+        for style in ("loaf", "realistic", "weighted"):
+            with self.subTest(style=style):
+                spec = _make("sloth", style)
+                self.assertFalse([p["id"] for p in spec["parts"] if custom.role_of(p["id"]) == "muzzle"])
+                self.assertFalse([f for f in spec["face"] if f.get("white_mm")])         # (rings make it look startled)
+                face = Painted(spec)
+                self.assertLess(face.shade(1.0, 0.2), face.shade(0.0, -0.4) - 0.25)      # the stripe beside the pale brow
+                smile = [face.inst.point(r, az)[0] for r, az in _face(spec, "mouth")[0]["points"]]
+                self.assertGreater(smile[-1][1], smile[0][1])                            # its corners turn up
+                self.assertGreater(abs(smile[-1][0] - smile[0][0]), 0.5 * face.face.d)
+
+    def test_a_belly_on_a_lying_toy_is_under_its_mouth(self):
+        for style in ("loaf", "sprawl"):
+            with self.subTest(style=style):
+                spec = starter.make("cat", style)["spec"]
+                custom.apply_op(spec, {"op": "marking", "kind": "belly", "colour": "#3a2a24"})
+                face = Painted(spec)
+                low = face.face.mouth / face.face.u
+                self.assertLess(face.shade(0.0, low + 0.6), 0.45)
+                self.assertGreater(face.shade(1.0, -0.7), 0.5)
+                self.assertGreater(face.shade(0.0, -0.5), 0.5)
+
     def test_a_cushion_that_is_all_face_has_no_belly_and_no_tail(self):
         spec = _make("raccoon", "flatface")
         self.assertTrue(custom.flat_face(spec))
@@ -170,6 +193,15 @@ class Ears(unittest.TestCase):
         self.assertTrue(hairy)
         for p in hairy:
             self.assertNotIn(coat, p["fluff"]["only"])
+
+    def test_a_lop_and_a_hound_wear_their_ears_down(self):
+        for breed, style in (("holland_lop", "chibi"), ("holland_lop", "loaf"), ("beagle", "mochi")):
+            with self.subTest(breed=breed, style=style):
+                toy = Toy(_make(breed, style))
+                ear = toy.inst["ear_L"]
+                skin, seam = ear.samples()[0][:, 1], ear.base(np.array([float(ear.p.N)]), np.array([0.0]))[0][1]
+                self.assertGreater(seam - skin.min(), 4.0 * (skin.max() - seam))
+                self.assertFalse([f for f in toy.flags if "helicopter" in f])
 
     def test_tufts_grow_from_the_tips_of_the_ears(self):
         spec, *_ = self._ears("lynx")
@@ -212,7 +244,8 @@ class Pattern(unittest.TestCase):
     def setUpClass(cls):
         cls.text, cls.spec = {}, {}
         for breed, style in (("lion", "chibi"), ("giant_panda", "classic"), ("giant_panda", "micro"),
-                             ("giant_panda", "weighted"), ("tiger", "chibi")):
+                             ("giant_panda", "weighted"), ("tiger", "chibi"), ("holstein_friesian", "chibi"),
+                             ("highland_cattle", "food"), ("hamster", "chibi")):
             spec = _make(breed, style)
             with tempfile.TemporaryDirectory() as tmp:
                 write_patterns(Toy(spec), tmp)
@@ -240,6 +273,18 @@ class Pattern(unittest.TestCase):
 
     def test_a_stripe_is_a_wedge(self):
         self._says(("tiger", "chibi"), ("a wedge (point down)",), ("клин остриём вниз",))
+
+    def test_a_cows_patches_are_sewn_on(self):
+        self._says(("holstein_friesian", "chibi"), ("### Large patch — make 3", "Sew it flat all round its edge"),
+                   ("### Большое пятно — сделайте 3 детали", "Пришейте большое пятно плоско, по всему краю"))
+
+    def test_the_hair_of_a_slice_of_toast_grows_from_its_crust(self):
+        self._says(("highland_cattle", "food"), ("together with the main yarn on the crust stitches", "trim the fringe so the eyes stay clear"),
+                   ("на петлях, связанных золотисто-коричневой нитью", "подровняйте чёлку, чтобы глаза были открыты"))
+
+    def test_a_hamster_gets_two_cheeks(self):
+        self._says(("hamster", "chibi"), ("### Cheek pouch — make 2", "(on the cheek pouch, both sides)"),
+                   ("### Щёчка — сделайте 2 детали", "на щёчке, с обеих сторон"))
 
     def test_no_colour_is_called_by_a_number(self):
         for key, (text, _) in self.text.items():

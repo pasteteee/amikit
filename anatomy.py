@@ -19,12 +19,13 @@ presets use them); farm.py imports them from here.
 """
 from __future__ import annotations
 
+import copy
 import re
 
 import numpy as np
 
 from . import custom
-from .custom import _entries, _part, colour_name, roles, surface_place
+from .custom import _entries, _part, colour_name, roles
 from .rounds import counts
 
 
@@ -627,6 +628,7 @@ STANCES = {
     "lion":      dict(body=1.6, legs=0.78, leg_w=0.32, neck=0.3, neck_deg=45, girth=1.05, feet="paw"),
     "elephant":  dict(body=1.4, legs=0.55, leg_w=0.38, neck=0.0, neck_deg=20, girth=1.15, feet="paw"),
 }
+NECK_SHOWS = 1.0                # rounds of a neck that must show between the head and the body for it to be worked at all
 LEG_WORDS = {"very_short": 0.45, "short": 0.7, "medium": 1.0, "long": 1.3, "very_long": 1.6}
 BODY_WORDS = {"short": 0.8, "medium": 1.0, "long": 1.3, "very_long": 1.6}
 BUILD_GIRTH = {"slender": 0.85, "athletic": 0.95, "square": 1.0, "compact": 1.05, "cobby": 1.1, "heavy": 1.15,
@@ -726,6 +728,7 @@ def op_stance(spec, op):
     girth, four legs of its leg length under it, a neck carrying the head, the tail on the rump. The head and
     everything on it stay as they are; sitting limbs (arms, feet, haunches) and the old body's accessories go,
     coat spots move onto the new body (other markings: apply them after the stance)."""
+    from . import coats
     kind = op.get("kind", "dog")
     if kind not in STANCES:
         raise ValueError(f"stance kind: {', '.join(STANCES)} (got {kind!r})")
@@ -754,8 +757,8 @@ def op_stance(spec, op):
     leg_colour = next((_part(spec, pid).get("colour") for pid in old_legs if _part(spec, pid).get("colour")), colour)
     hoof = next((z.get("colour") for pid in old_legs for z in _part(spec, pid).get("colours", []) if z.get("id") == "hoof"),
                 None)
-    feathers = next((f["colours"][0] for f in spec.get("face", []) if str(f.get("id", "")).startswith("feather_")),
-                    None)
+    feathers = next((z.get("colour") for pid in old_legs for z in _part(spec, pid).get("colours", [])
+                     if z.get("id") == "feather"), None)
     old_mane = next((f for f in spec.get("face", []) if f.get("id") == "mane"), None)
     lion_mane = next((z["colour"] for z in _part(spec, head).get("colours", []) if z.get("id") == "mane"), None)
     mane_kind = "upright" if old_mane and not old_mane.get("droop") else "horse"
@@ -788,6 +791,7 @@ def op_stance(spec, op):
 
     # 2. the body, worked from the rump (round 1) to the chest
     bp = _part(spec, body)                  # (removing parts rebuilt the spec: fetch it again)
+    coat = bp.get("fluff") if not (bp.get("fluff") or {}).get("rounds") else None        # a fleece, a long-haired coat
     # domed ends: the last third of the increases (and the first third of the decreases) every other round
     B1 = _six(0.62 * B, 12)
     rounds = ["mr 6", f"inc 6 to {B1}", f"inc 6 to {B} every 2"]
@@ -796,7 +800,7 @@ def op_stance(spec, op):
     rounds += [f"even {even}", f"dec 6 to {B1} every 2", "dec 6 to 6"]
     bp.clear()
     bp.update({"id": body, "rounds": rounds, "colour": colour, "stuff": "firm", "name_ru": "туловище",
-               "name_en": "body"})
+               "name_en": "body", **({"fluff": coat} if coat else {})})
     N = len(counts(rounds))
     root = next(e for e in spec["assembly"] if e["part"] == body)
     for k in list(root):
@@ -833,16 +837,22 @@ def op_stance(spec, op):
             he.pop(k)
     a = 3.14159 * P["neck_deg"] / 180
     import math
-    if neck_len > 0.05:
+    chest = {"round": round(N - 0.45 * inc - 1, 1), "az": 0}
+    up = [0, round(math.sin(a), 3), round(math.cos(a), 3)]
+    look = [0, 1, round(0.35 if kind not in ("giraffe", "llama") else 0.15, 2)]
+    sink = 0.27 * H * smm / 3.14159                          # how far a big head comes down over what it is sewn to
+    n_rounds_neck = max(3, int(round(neck_len * D / rmm))) if neck_len > 0.05 else 0
+    if n_rounds_neck * rmm >= sink + NECK_SHOWS * rmm:
         Nw = _six(P.get("neck_w", 0.55 if kind not in ("giraffe", "llama", "deer") else 0.45) * B, 12)
-        n_rounds_neck = max(3, int(round(neck_len * D / rmm)))
         neck = {"id": "neck", "rounds": _steps(_tube(Nw, n_rounds_neck)), "colour": colour, "end": "open",
-                "stuff": "firm", "name_ru": "шея", "name_en": "neck"}
-        _add_part(spec, neck, {"part": "neck", "on": body, "at": {"round": round(N - 0.45 * inc - 1, 1), "az": 0},
-                               "dir": [0, round(math.sin(a), 3), round(math.cos(a), 3)]})
-        he.update({"on": "neck", "at": {"round": "start"}, "attach": "end",
-                   "dir": [0, 1, round(0.35 if kind not in ("giraffe", "llama") else 0.15, 2)],
-                   "sink": round(0.27 * H * smm / 3.14159, 1), "sink_dir": "axis"})
+                "stuff": "firm", "name_ru": "шея", "name_en": "neck", **({"fluff": copy.deepcopy(coat)} if coat else {})}
+        _add_part(spec, neck, {"part": "neck", "on": body, "at": chest, "dir": up})
+        he.update({"on": "neck", "at": {"round": "start"}, "attach": "end", "dir": look, "sink": round(sink, 1),
+                   "sink_dir": "axis"})
+    elif n_rounds_neck:
+        # (a baby's big head would hide all of so short a neck: it is sewn right on the chest, where the neck would hold it)
+        lift = n_rounds_neck * rmm * float(np.dot(up, look) / np.linalg.norm(look))
+        he.update({"on": body, "at": chest, "attach": "end", "dir": look, "sink": round(sink - lift, 1), "sink_dir": "axis"})
     else:
         he.update({"on": body, "at": {"round": "end"}, "attach": "end", "dir": [0, 0.75, 0.66],
                    "sink": round(0.3 * H * smm / 3.14159, 1), "sink_dir": "axis"})
@@ -921,6 +931,16 @@ def _upright_seat(spec, entry):
     c = counts(bp["rounds"])
     az = float(entry.get("at", {}).get("az", 0) or 0)
     return body, c.index(max(c)) + 1, len(c), -1 if ((az + 180) % 360) - 180 < 0 else 1
+
+
+def _seat_above_floor(spec, body, r, last, az, high):
+    """The first round from `r` up the body, `last` at most, that is `high` mm over the toy's foot: a low body (a piece of
+    sushi) is at its widest right by the floor, and a thick tail sewn on there would lift the toy."""
+    inst = next(i for i in custom._toy(spec).inst.values() if i.p.id == body)
+    foot = float(inst.samples()[0][:, 1].min())
+    up = 1 if inst.point(r + 1, az)[0][1] > inst.point(r, az)[0][1] else -1        # (a body worked from the crown down)
+    way = range(int(r), (int(last) if up > 0 else 2) + up, up)
+    return next((q for q in way if inst.point(q, az)[0][1] - foot >= high), way[-1])
 
 
 def _tail_piece_for_hair(spec):
@@ -1021,7 +1041,7 @@ def op_tail_shape(spec, op):
             seat = _upright_seat(spec, entry)
             if seat:
                 # sitting: a long tapered brush sweeping out beside the haunch (German Shepherd, collie, fox)
-                _, base, rows, sign = seat
+                body, base, rows, sign = seat
                 tiny = rows < 12                             # (a baby beside its mother)
                 f = min(1.25, max(0.45 if tiny else 0.75, B / 46.0))
                 k = k * min(1.15, max(0.55, rows / 24.0))    # as long as the body is tall (a chibi's is short)
@@ -1034,7 +1054,9 @@ def op_tail_shape(spec, op):
                 n = len(c)
                 p["bend"] = {"deg": 50, "at": round(8 / 17 * n, 1), "over": round(10 / 17 * n, 1),
                              "toward": [sign * 0.1, 1, 0]}
-                entry["at"] = {"round": min(base + 3, rows - 2), "az": sign * 155}
+                wide = max(c) * smm / 3.14159
+                entry["at"] = {"round": _seat_above_floor(spec, body, min(base + 3, rows - 2), rows - 2, sign * 155, 0.6 * wide),
+                               "az": sign * 155}
                 d = [sign * 1.5, -0.245, -1]
                 fluffy = op.get("fluffy", 0.45)
         elif kind == "tuft":
@@ -1087,7 +1109,8 @@ def op_tail_shape(spec, op):
             seat = _upright_seat(spec, entry)
             sign = seat[3] if seat else 1
             if seat:
-                entry["at"] = {"round": min(seat[1] + 3, seat[2] - 2), "az": sign * 140}
+                r = _seat_above_floor(spec, seat[0], min(seat[1] + 3, seat[2] - 2), seat[2] - 2, sign * 140, 0.6 * wide)
+                entry["at"] = {"round": r, "az": sign * 140}
             over = max(5.0, 0.95 * wide / rmm)
             p["bend"] = {"deg": 95, "at": round(n - max(0.75 * out / rmm, 0.5 * over + 0.5), 1), "over": round(over, 1),
                          "toward": [0, 1, 0]}

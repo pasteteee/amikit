@@ -10,7 +10,7 @@ from pathlib import Path
 from .toy import Toy
 from .pattern_text import (write_patterns, parse_count, colour_segments, round_body, group_ops, ru_decline,
                            part_name, qualifier, colour_word, yarn_ru, change_ru, _usage_groups,
-                           COLOUR_OVERRIDE, PART_OVERRIDE)
+                           COLOUR_HEX, COLOUR_OVERRIDE, PART_OVERRIDE)
 
 HERE = Path(__file__).parent
 
@@ -462,6 +462,34 @@ class SeoBatchBugTests(unittest.TestCase):
         self.assertIn(f"начиная с последнего ряда (ряд {n})", body_ru)
         self.assertIn("От последнего ряда до 8-го прихватите", body_ru)
         self.assertNotIn("Хвост закручивается", ru)
+
+
+class RussianNamesTests(unittest.TestCase):
+    YARN_SIZES = {"DK", "Fingering", "Sport", "Worsted", "Bulky"}
+
+    def test_no_part_and_no_colour_is_left_in_english(self):
+        from . import starter
+        for model, style, options in (("cat", "food", {}), ("frog", "food", {"food": "sushi"}), ("dino", "food", {"food": "strawberry"}),
+                                      ("cat", "costume", {}), ("bear", "costume", {}), ("bear", "puppet", {}), ("axolotl", "chibi", {})):
+            with self.subTest(model=model, style=style, **options):
+                _, ru, _ = _write(starter.make(model, style, options=options)["spec"])
+                text = re.sub(r"<!--.*?-->|`#\w+`", "", ru, flags=re.S)
+                self.assertEqual(set(re.findall(r"[A-Za-z_]{3,}", text)) - self.YARN_SIZES, set())
+
+    def test_an_animal_in_a_costume_is_called_so(self):
+        from . import starter
+        _, ru, _ = _write(starter.make("bear", "costume")["spec"])
+        self.assertIn("# Мишка в костюме лягушки", ru)
+
+    def test_a_shade_is_called_by_its_colour(self):
+        saved = dict(COLOUR_HEX)
+        try:
+            COLOUR_HEX.update(lining="#ffc2cf", crust="#d49547", jumper="#7fb4dc", horn="#f2e2b8")
+            self.assertEqual([colour_word(n, "ru") for n in ("lining", "crust", "jumper", "horn")],
+                             ["светло-розовый", "золотисто-коричневый", "голубой", "кремовый"])
+        finally:
+            COLOUR_HEX.clear()
+            COLOUR_HEX.update(saved)
 
 
 if __name__ == "__main__":

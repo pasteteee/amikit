@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+from ..pattern_text import TITLE_RU
 from .base import Style, register
 from ._kit1115 import SPECIES, Look, Spec, animal, m6, n_rounds
 
@@ -21,6 +22,7 @@ COSTUMES = {
     "dino": {"main": "#7fc49a", "light": "#f3e9a8", "spike": "#f3b64a"},
     "bunny": {"main": "#f3c6d3", "light": "#fbeef2"},
 }
+OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", "dino": "динозавра", "bunny": "зайки"}
 # the wearer's hanging ears that come out through slits in the sides of a hood: (round / head rounds, az, length in
 # rounds) - below the hood's own ears, in front of the shoulders
 LOP_THROUGH = (0.30, 82.0, 17)
@@ -58,6 +60,7 @@ class Costume(Style):
             raise KeyError(f"costume {cos!r}; have: {', '.join(COSTUMES)}")
         C = COSTUMES[cos]
         sp = Spec(self.skeleton(f"costume_{sp_}_{cos}", f"{sp_.title()} in a {cos} costume", sp_, {}))
+        sp.s["title_ru"] = f"{TITLE_RU[sp_]} в костюме {OF_RU[cos]}"
         L = self.look(sp_)
         if opts.get("look"):
             L = replace(L, **opts["look"])
@@ -187,7 +190,7 @@ class Costume(Style):
             sp.place(part="fin", on=host, at=fin_at, dir=[0, 1, -0.25], front=[1, 0, 0])
             sp.part(id="tailfin", rounds=["mr 4", "8", "12", "16", "even 2", "14", "12"], colour=cm, end="open",
                     stuff="light", flatten=0.7)
-            sp.place(part="tailfin", on="body", at={"round": tail_r, "az": 180}, dir=[0, 0.4, -1], front=[1, 0, 0])
+            sp.place(part="tailfin", on="body", at={"round": tail_r + 1, "az": 180}, dir=[0, 0.4, -1], front=[1, 0, 0])
         elif cos == "frog":
             sp.part(id="bump", rounds=["mr 6", "12", "18", "even 3", "15"], colour=cm, end="open", stuff="firm")
             bump_at = {"round": round(N * 0.68, 1), "az": 34} if worn else {"round": top + 2.8, "az": 36}

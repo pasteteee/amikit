@@ -8,7 +8,9 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
   {"op": "colour",  "target": T, "colour": C}
         T = all | coat | head | body | muzzle | ears | inner_ears | tail | legs | front_legs | hind_legs | nose |
             eyes | <part id>. `all` = every animal piece in this colour and its markings removed (start a pet from
-            a clean coat); `coat` = every piece and zone in the head's colour (the main colour).
+            a clean coat); `coat` = every piece and zone in the head's colour (the main colour). `muzzle` on a face
+            without one: a cat, a dog, a bear or a mouse gets a small plump one sewn on with its nose and mouth on it,
+            any other animal a patch of colour round the nose.
   {"op": "spot",    "colour": C, "near": "eye_L" | "eye_R" | "eyes", "place": around|under|over|outer|inner,
                     "size_mm": [w, h] | d, "offset_mm": [out, up], "wobble": 0.25, "rotate": 0}
   {"op": "spot",    "colour": C, "near": "nose", "place": outer|under|over, "side": "L"|"R", "size": "dot"}
@@ -26,10 +28,23 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
   {"op": "marking", "kind": K, "colour": C, "amount": 0..1, "side": "L"|"R"|"both"}
         K = blaze | mask | eye_patch | eyebrows | tan_points | socks | front_socks | hind_socks | tail_tip | stripes |
             ear_tips | chest | belly | saddle | spots | muzzle | inner_ears | half_face | collar |
-            points | van | bicolor | ticked | marble | rosettes (cat coats, see _cat_marking)
-        (`amount` = how big / how far up, default per kind; spots take `count`, `seed`, `on`.)
-  {"op": "ears",    "kind": pointed|round|floppy|long|folded, "size": 1.0, "colour": C, "inner": C}
-  {"op": "tail",    "kind": curled|straight|up|stub|long|bob|plume|none, "length": 1.0, "colour": C}
+            points | van | calico | bicolor | ticked | marble | rosettes (cat coats: cats.py, _cat_marking)
+        (`amount` = how big / how far up, default per kind.)
+        blaze: a long drop of crochet sewn on between the eyes, `length` = how far up it goes (1 = to the crown).
+        eye_patch: round one eye and up to the ear on its side. half_face: that whole side of the face.
+        mask (a dog's): the muzzle in this colour, the eyes in a plain, friendly face; `amount` from 0.7 puts a patch round
+            each eye as well. On a white dog it is the coloured head of a spaniel or a hound, both ears in it; a white
+            mask is a husky's face.
+        spots: `count` from 12 up = round embroidered dots all over (a Dalmatian), fewer = patches of crochet sewn on (a
+            cow, a spaniel); `size` small|medium|large or `size_mm`, `seed` = another way to strew them.
+        stripes on a cat = a tabby: the forehead, the cheeks, the back and a ringed tail.
+        points = a Siamese's; calico: `colour` and `dark` = its two colours of patches.
+  {"op": "ears",    "kind": pointed|round|floppy|long|folded|pendant|button|rose|curl|side|petal|none, "size": 1.0,
+                    "length": f, "colour": C, "inner": C}
+        folded = a pug's or a pig's that tip forward (a cat's: a Scottish Fold's), pendant = a spaniel's, floppy on a rabbit =
+        a lop's, side = a goat's, none = no ears to be seen (a sloth).
+  {"op": "tail",    "kind": curled|straight|up|stub|long|bob|plume|none, "length": 1.0, "colour": C, "add": true}
+        add: sew one on where the style was made without.
   {"op": "shape",   "target": T, "size": f, "length": f, "width": f}       f = factor (1.2 = 20 % more)
   {"op": "eyes",    "size": f | "size_mm": mm, "colour": C, "side": "L" | "R", "highlight": true}
         `side`: only that eye's colour (odd eyes: one op per eye).
@@ -228,6 +243,25 @@ def _toy(spec):
     return toy
 
 
+def settle_curls(spec):
+    """A curled tail that would go into the body is turned out of it each time the toy is put together (Toy._unbury_bent).
+    Written into the spec, the way it ends up is where every later build starts, with nothing left to correct."""
+    bends = {pid: _part(spec, pid).get("bend") for pid in roles(spec).get("tail", [])}
+    bent = [pid for pid, b in bends.items() if b and not b.get("drape")]
+    if not bent:
+        return
+    try:
+        turned = {e["name"]: e for e in _toy(spec).entries if e.get("_turned")}
+    except Exception:       # noqa: BLE001 - a refinement: a toy that cannot be put together says so when it is built
+        return
+    for pid in bent:
+        for e in _entries(spec, pid):
+            way = turned.get(e.get("name", pid))
+            if way:
+                e.pop("bend_toward", None)
+                e.update({k: copy.deepcopy(way[k]) for k in ("at", "dir", "bend_toward") if k in way})
+
+
 DIRS = {"top": (0, 1, 0), "forehead": (0, 0.8, 1), "front": (0, 0, 1), "chest": (0, 0.45, 1),
         "belly": (0, -0.5, 1), "back": (0, 0.35, -1), "low_back": (0, -0.1, -1), "rump": (0, -0.4, -1), "bottom": (0, -1, 0),
         "left": (1, 0, 0), "right": (-1, 0, 0), "chin": (0, -0.8, 1), "cheek_L": (0.8, -0.3, 1),
@@ -272,11 +306,32 @@ LYING_HEAD = {"top": (0.74, 0.0), "forehead": (0.86, 0.0), "nape": (0.56, 0.0), 
               "right": (0.70, -62.0)}
 
 
+def _beside_the_eyes(spec, pid, at):
+    """This place on the side of a toy in one piece, moved up to the eyes when it is far under them."""
+    from .coats import face_frame
+    try:
+        host, er, eaz, *_ = face_frame(spec)
+    except ValueError:
+        return at
+    if host != pid:
+        return at
+    inst = next(i for i in _toy(spec).inst.values() if i.p.id == pid)
+    eye = inst.point(er, eaz)[0]
+    if inst.point(at["round"], at["az"])[0][1] > eye[1] - 0.5 * abs(eye[0]):
+        return at
+    rows = np.arange(1.0, inst.p.N + 0.1, 0.5)
+    high = [inst.point(r, at["az"])[0][1] for r in rows]
+    return dict(at, round=float(rows[int(np.argmin(np.abs(np.array(high) - eye[1])))]))
+
+
 def head_place(spec, pid, where):
-    """`surface_place` for what sits on a head: a loaf's crown is over its eyes, not the middle of its back."""
+    """`surface_place` for what sits on a head: a loaf's crown is over its eyes, not the middle of its back, and the sides
+    of a tall ghost's head are beside its eyes, not half way down, where its arms are."""
     rs = roles(spec)
-    if where not in LYING_HEAD or rs.get("head") or pid not in rs.get("body", []) or not lying(spec) or flat_face(spec):
-        return surface_place(spec, pid, where)
+    alone = not rs.get("head") and pid in rs.get("body", []) and not flat_face(spec)
+    if where not in LYING_HEAD or not alone or not lying(spec):
+        at = surface_place(spec, pid, where)
+        return _beside_the_eyes(spec, pid, at) if alone and where in ("left", "right") else at
     from .rounds import counts
     share, az = LYING_HEAD[where]
     return {"round": round(share * len(counts(_part(spec, pid)["rounds"])), 1), "az": az}

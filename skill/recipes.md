@@ -192,6 +192,15 @@ collection.
 - Front-only face markings (husky, fennec) are `patch` zones: one per eye (`eye: "L"/"R"`), one lower-face ellipse,
   and a chin patch. A whole-round band around the head reads far worse. Check applique faces against zone faces
   with a blind A/B: on the fennec the judges preferred the zone mask.
+- **An animal the engine can draw itself.** Ask for it before you draw your own marks: they are drafted on the sheet of
+  the face, so they fit a chibi, a loaf and a flat cushion alike and leave the eyes free.
+  - Wild: `{"op": "marking", "kind": "tiger" | "raccoon" | "red_panda" | "wolf" | "fawn" | "giraffe" | "monkey" | "koala" |
+    "panda" | "sloth" | "otter", "colour": C}`. Cats: `stripes`, `points`, `calico`, `bicolor`, `van`.
+  - Farm: `{"op": "animal", "kind": "cow" | "pig" | "sheep" | "goat" | "horse" | "guinea_pig" | "hamster"}`.
+  - A whole breed: `starter.make("dog", "chibi", breed="beagle")["spec"]` (`skill/breeds*.json` lists them).
+- A stripe or a spot under five stitches wide is ragged as a colour change. Sew it: `blaze` (a drop of crochet), `spots` with
+  a `count` below 12 (round patches), satin for a brow or a stripe.
+- A dog's mask is its muzzle. Dark patches round both eyes make a pug a bandit; if it must have them, they droop outwards.
 - Monkey face: a heart motif (5 rounds) with the safety eyes ON it (`on: <motif>`).
 - A patch or applique sewn over the nose or mouth hides them with no flag. Put the embroidery on the patch.
 

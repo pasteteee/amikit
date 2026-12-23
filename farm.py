@@ -6,17 +6,24 @@ zones, fringe, parts and entries), so it goes through edit.apply and the toy is 
 makes. Ops work on any style's toy: features are placed with `custom.surface_place` on the piece that carries
 the face (the head, or the body of a one-piece toy), not at fixed rounds.
 
-    {"op": "animal",  "kind": "horse" | "sheep" | "goat" | "guinea_pig" | "hamster"}
-        turns the nearest base (dog, bear, mouse ...) into the animal: ears, muzzle, tail, hooves, mane, wool.
+    {"op": "animal",  "kind": "horse" | "sheep" | "goat" | "cow" | "pig" | "guinea_pig" | "hamster"}
+        turns the nearest base (dog, bear, mouse ...) into the animal: ears, muzzle, tail, hooves, mane, wool. `horn` = a cow's
+        or a goat's horns in that colour, `muzzle` = the snout's colour.
     {"op": "mane",    "colour": C, "length": 1.0, "curl": 0, "forelock": true, "neck": true}
     {"op": "horns",   "kind": "goat" | "cow" | "longhorn" | "ram" | "nubs", "colour": C, "size": 1.0}
     {"op": "beard",   "colour": C, "length": 1.0}
-    {"op": "wool",    "colour": C, "face": C, "body": true, "cap": true, "curl": 240}
-    {"op": "hooves",  "colour": C, "feathers": C}          feathers = Clydesdale / Shire fringe over the hoof
-    {"op": "coat",    "kind": "lion" | "angora" | "long" | "rosettes" | "teddy", "colour": C, "length": 1.0}
+    {"op": "wool",    "colour": C, "face": C, "body": true, "cap": true, "length": 1.0}
+        a fleece of boucle curls round a smooth face; `face` = the colour of the face, the ears and the legs.
+    {"op": "hooves",  "colour": C, "feathers": C}          feathers = Clydesdale / Shire hair over the hoof
+    {"op": "coat",    "kind": "long" | "angora" | "teddy" | "rosettes" | "topknot" | "lion", "colour": C, "length": 1.0}
+        long = locks combed down (a Yorkie, a long-haired guinea pig), angora = a cloud, teddy = curls all over, topknot = a
+        Highland's fringe from the crown to the eyes, lion = a mane.
     {"op": "side_ears", "size": 1.0, "droop": 0.3, "colour": C, "long": false}
-    {"op": "cheeks",  "colour": C}                          hamster cheek pouches (two stuffed lobes)
+    {"op": "cheeks",  "colour": C}                          a hamster's: a stuffed dome on each side of the mouth, blushing
     {"op": "no_tail"}
+
+Every feature of the face keeps clear of the eyes and off the floor in every style: a snout, the cheeks and the pig's or the
+cow's ears are placed on the sheet of the face (facemap.Face), and an eye that sits too high for a long face comes down.
 
 The site's starter applies `animal` for the asked animal (starter.FARM) and then the breed preset
 (skill/breeds_farm.json).
