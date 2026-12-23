@@ -10,6 +10,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -47,7 +48,8 @@ class TestWorn(unittest.TestCase):
         """A worn cap slides down its axis until its inside is `pad` mm (+ half the fabric) off the head; nothing
         of it is inside the head, and it keeps its worked shape (it is not laid onto the head like a soft flap)."""
         for pad in (1.0, 4.0):
-            toy = Toy(_hood_spec(opening=False, pad=pad))
+            with mock.patch("amikit.piece.padded_crown", return_value=0):       # (an empty one: no stuffing under it)
+                toy = Toy(_hood_spec(opening=False, pad=pad))
             wig, head = toy.inst["wig"], toy.inst["head"]
             P, _, _ = wig.samples()
             sd = head.signed_distance(P)[0]
@@ -56,6 +58,24 @@ class TestWorn(unittest.TestCase):
             self.assertLess(sd.min(), clear + 0.6, f"pad {pad}: the cap does not rest on the head ({sd.min():.2f})")
             self.assertIsNone(getattr(wig, "push", None), "a worn piece must keep its own shape (no soft push)")
             self.assertTrue(is_soft(wig.p))                 # (an unstuffed cup: soft as a part, kept by `wear`)
+            self.assertFalse([f for f in toy.flags if "never rests" in f], toy.flags)
+
+    def test_padded_crown_grows_up_from_its_edge(self):
+        """The stuffing under a cap's crown makes that a taller dome; its edge stays where the empty cap has it."""
+        for pad in (1.0, 4.0):
+            with mock.patch("amikit.piece.padded_crown", return_value=0):
+                flat = Toy(_hood_spec(opening=False, pad=pad))
+            toy = Toy(_hood_spec(opening=False, pad=pad))
+            self.assertGreater(toy.inst["wig"].p.crown, 0)
+            top, edge, sd = {}, {}, {}
+            for k, t in (("flat", flat), ("dome", toy)):
+                wig = t.inst["wig"]
+                P, _, _ = wig.samples()
+                top[k], edge[k] = float(P[:, 1].max()), float(P[:, 1].min())
+                sd[k] = float(t.inst["head"].signed_distance(P)[0].min())
+            self.assertAlmostEqual(edge["dome"], edge["flat"], delta=0.6)
+            self.assertGreater(top["dome"], top["flat"] + 1.0)
+            self.assertGreater(sd["dome"], pad + 0.5 * toy.inst["wig"].p.thick - 0.6, "it passes into the head")
             self.assertFalse([f for f in toy.flags if "never rests" in f], toy.flags)
 
     def test_bigger_cap_stands_off(self):

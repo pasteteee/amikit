@@ -18,7 +18,7 @@ import numpy as np
 from . import custom
 from .rounds import counts
 
-MARKINGS = ("bib", "cap", "cheek_patch", "merle", "brindle", "tortie", "roan", "leopard", "cheetah", "wrinkles")
+MARKINGS = ("bib", "cap", "cheek_patch", "fox_face", "merle", "brindle", "tortie", "roan", "leopard", "cheetah", "wrinkles")
 DARK_L = 40.0           # a coat darker than this (CIE L*) hides a dark bead / dark thread
 LIGHT_THREAD = "#d8d2c8"    # stitched features on a dark coat: a pale grey-cream thread
 
@@ -322,6 +322,48 @@ def _cheek_patch(spec, op):
     return made
 
 
+def fox_mask(er, eaz, down, N):
+    """A fox's white cheeks on a head as a (round, az) polygon: an arch over each eye, a dip to the nose bridge
+    between them, out over the cheeks and down to the chin. `down` = +1 on a head worked crown first."""
+    k = N / 24.0
+    lim = lambda r: round(min(N + 0.4, max(0.6, r)), 2)   # noqa: E731
+    half = [(er + down * 0.3, 0), (er - down * 0.7 * k, eaz * 0.5), (er - down * 2.0 * k, eaz),
+            (er - down * 2.0 * k, eaz + 11), (er + down * 0.4, eaz + 32), (er + down * 1.8 * k, eaz + 54),
+            (er + down * 9.0 * k, eaz + 60)]
+    return [[lim(r), a] for r, a in half] + [[lim(r), -a] for r, a in reversed(half[1:])]
+
+
+def _fox_face(spec, op):
+    """White cheeks and a dark nose on a separate head: what turns a cat's head into a fox's."""
+    host, er, eaz, down, nr, low = face_frame(spec)
+    if host == (custom.roles(spec).get("body") or [None])[0]:
+        raise ValueError("fox_face needs a separate head")
+    p = custom._part(spec, host)
+    if any("runs" in z for z in p.get("colours", [])):
+        raise ValueError("fox_face needs an editable head chart")
+    N = len(counts(p["rounds"]))
+    p["colours"] = [z for z in p.get("colours", []) if z.get("id") not in ("muzzle", "fox_face")] + [
+        {"id": "fox_face", "colour": custom.colour_name(spec, op["colour"]), "shape": fox_mask(er, eaz, down, N)}]
+    dark = custom.colour_name(spec, op.get("dark", "charcoal"))
+    for f in spec.get("face", []):
+        if f.get("on") == host and f.get("type") == "satin" and abs(float((f.get("at") or {}).get("az", 99))) < 0.5:
+            f.update(shape="oval", colour=dark)
+    for f in eye_items(spec):                     # coloured eyes (realistic): a fox's warm amber, softer pupils
+        if f.get("iris"):
+            spec["colours"]["amber"] = "#a8692c"
+            f.update(iris="amber", pupil=0.7)
+    for q in spec["parts"]:                       # a sewn muzzle is white with a dark nose too
+        if custom.role_of(q["id"]) == "muzzle":
+            q["colour"] = custom.colour_name(spec, op["colour"])
+            for f in spec.get("face", []):
+                if f.get("on") == q["id"] and f.get("type") == "satin":
+                    f["colour"] = dark
+    # whiskers are a cat's: a fox reads by its cheeks
+    spec["face"] = [f for f in spec["face"] if not (
+        f.get("on") == host and f.get("type") == "stitch" and len(f.get("points") or []) == 2
+        and min(abs(q[1]) for q in f["points"]) > eaz)]
+
+
 def marking(spec, kind, op):
     """Marking kinds handled in this module."""
     if kind == "bib":
@@ -330,6 +372,8 @@ def marking(spec, kind, op):
         return _cap(spec, op)
     if kind == "cheek_patch":
         return _cheek_patch(spec, op)
+    if kind == "fox_face":
+        return _fox_face(spec, op)
     if kind in PATTERNS:
         return pattern(spec, kind, op)
     if kind == "wrinkles":

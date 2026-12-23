@@ -151,8 +151,8 @@ approved base with a small change can stop at 3. Stop when the bar holds, not at
 - **Five builds on one part that go nowhere** means the construction is wrong, not the numbers. Look up the part in
   `recipes.md` and change the construction (dish instead of flatten, a worn cap instead of a sunk cup, a
   one-piece body instead of a head on a body).
-- **Still nothing** means it is probably an engine limit (`recipes.md` §16). Simplify honestly (a flat brim + a
-  star instead of a curled brim), say so in the report, and don't fake it.
+- **Still nothing** means it is probably an engine limit (`recipes.md` §16). Simplify honestly (a flat
+  patch instead of a hollow one), say so in the report, and don't fake it.
 - **A defect that repeats across toys** is an engine fix, done as a separate task with the engine tests and the
   round trip, never inside a toy job.
 - **When the owner complains**, put the concept next to the render at the same scale and angle first, then fix what

@@ -13,8 +13,12 @@ from __future__ import annotations
 from . import _late_common as C
 from .base import Style, register
 
-TUBE = ["mr 6", "12", "18", "even 15"]       # 18 rounds, ~2.4 x as tall as wide
-FACE_ROUND = 5.0
+# a round 24-st head that narrows to an 18-st body, still one open tube worked in one go
+TUBE = ["mr 6", "12", "18", "24", "even 5", "18", "even 7"]
+FACE_ROUND = 6.0
+NECK = 10                                    # the round where the head becomes the body
+JUMPER = {"fox": "#5fa8a3", "cat": "#f2a5b5", "bear": "#7fb4dc", "dog": "#f3c65b", "pig": "#8fcfae",
+          "frog": "#f7d774", "mouse": "#f4a6b8", "cow": "#8cc7e8", "elephant": "#f6c667"}
 
 
 @register
@@ -26,7 +30,7 @@ class Puppet(Style):
     def build(self, species, palette=None, scarf=None, **opts):
         sp = self.check_species(species)
         info = C.SPECIES[sp]
-        has_scarf = bool(scarf) or (scarf is None and sp in ("bunny", "bear"))
+        has_scarf = bool(scarf) or (scarf is None and sp == "bunny")
         colours = dict(C.BASE_COLOURS)
         colours.update({"main": info["main"], "accent": info["accent"]})
         if has_scarf:
@@ -46,11 +50,15 @@ class Puppet(Style):
                       {"ellipse": {"center": [16, -100], "radii": [3, 45]}, "colour": "spots"},
                       {"ellipse": {"center": [3, -40], "radii": [2, 30]}, "colour": "spots"}]
         # Plain tubes or full-width colour bands near the lower body
-        if sp in ("bear", "cat", "dog", "fox"):
-            zones.append({"rounds": [n_tube - 5, n_tube - 3], "colour": "accent"})
+        if sp in JUMPER:                     # a bright jumper from the neck down
+            colours["jumper"] = JUMPER[sp]
+            zones.append({"rounds": [NECK + 1, n_tube], "colour": "jumper"})
         C.part(spec, "tube", TUBE, colour="main", end="open", stuff="none", name_en="tube (head and body)",
                name_ru="трубочка (голова и тельце)", colours=zones)
         C.entry(spec, "tube", axis=[0, -1, 0])
+        C.part(spec, "arm", ["mr 5", "even 3"], colour="main", end="open", stuff="none", name_en="arm",
+               name_ru="лапка")
+        C.entry(spec, "arm", on="tube", at={"round": NECK + 1.6, "az": 72}, dir=[0.85, -0.55, 0.5], mirror=True)
         er = FACE_ROUND
         # Ears / top pieces (cleanly spaced for zero midline overlap)
         if sp == "bunny":
@@ -95,7 +103,7 @@ class Puppet(Style):
         else:
             e_off = 1.0 if sp == "pig" else (0.6 if sp in ("cow", "elephant") else 0)
             e_az = 31 if sp == "pig" else 26
-            C.eyes(spec, "tube", er - e_off, e_az, 5)
+            C.eyes(spec, "tube", er - e_off, e_az, 6)
         if sp in ("bear", "dog", "lion"):
             C.part(spec, "muzzle", ["ch 3", "10", "even 1"], colour="accent" if sp != "lion" else "snout",
                    end="open", stuff="light", name_en="muzzle", name_ru="мордочка")
@@ -129,7 +137,7 @@ class Puppet(Style):
             C.face(spec, type="satin", on="tube", at={"round": er + 1.8, "az": 0}, width_mm=3.4, height_mm=2.4,
                    shape="triangle" if sp in ("cat", "bunny") else "oval",
                    colour="mouth" if sp == "fox" else "inner", thickness_mm=1.0, id="nose")
-            C.smile(spec, "tube", er + 2.5, w=6, depth=0.5, thickness=0.8)
+            C.smile(spec, "tube", er + 2.5, w=10, depth=0.6, thickness=1.0)
         if sp == "lion":
             colours["mane"] = info["mane"]
             # Continuous perimeter arc around the face (left cheek -> crown behind ears -> right cheek -> chin)
@@ -142,8 +150,8 @@ class Puppet(Style):
                    droop=0.35, curl=1.1, spread=0.25, id="mane")
             C.face(spec, type="fringe", on="tube", points=[[10.4, -58], [10.8, 0], [10.4, 58]], count=8,
                    length_mm=5.5, colours=["mane"], droop=0.5, curl=1.0, spread=0.2, id="mane_chin")
-        if sp not in ("chick", "frog", "pig", "cow", "elephant"):
-            C.blush(spec, "tube", er + 1.6, 44, 4.5)
+        if sp not in ("cow", "elephant"):
+            C.blush(spec, "tube", er + 1.5, 46, 6)
         if has_scarf:
             # Neatly below the muzzle on bear and at the neck on bunny
             C.face(spec, type="strap", on="tube", points=[[10.2, a] for a in range(0, 361, 45)],

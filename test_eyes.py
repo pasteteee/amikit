@@ -170,5 +170,36 @@ class EyeWhiteAndGlints(unittest.TestCase):
         self.assertGreater(white.mean(), 0.01, "a white edge shows round the bead")
 
 
+class RightSideOut(unittest.TestCase):
+    """A model viewer draws only the outside of a surface. Inside out, a highlight had a black hole in its middle and
+    white felt was as dark as the inside of a cup."""
+
+    def test_highlights_and_felt_turn_their_outside_out(self):
+        spec = copy.deepcopy(SPEC)
+        spec["face"][0].update(white_mm=17.0, glints=2)
+        spec["face"].append({"id": "mask", "type": "felt", "on": "head", "at": {"round": 14, "az": 34},
+                             "size_mm": [24, 19], "rotate": 20, "shape": "teardrop", "mirror": True, "colour": "main"})
+        parts = Toy(spec).build(ku=2, kv=2)
+        middle = next(p for p in parts if p["name"] == "head")["V"].mean(0)
+        felts = [p for p in parts if p["name"].startswith("felt@")]
+        self.assertEqual(len(felts), 4, "two eye whites and two masks")
+        for p in felts:
+            a, b, c = (p["V"][p["F"][:, k]] for k in range(3))
+            facing = np.cross(b - a, c - a)
+            out = p["V"].mean(0) - middle
+            self.assertGreater(float(facing.sum(0) @ out) / np.linalg.norm(out),
+                               0.5 * float(np.linalg.norm(facing, axis=1).sum()), p["name"])
+        eyes = [p for p in parts if p["name"].startswith("eye@")]
+        self.assertEqual(len(eyes), 2)
+        dot = len(toy_mod.sphere(20, 12)["V"])
+        for p in eyes:
+            n = p["EYE"]["n_dome"]
+            for lo, hi in ((0, n), (n, n + dot), (n + dot, n + 2 * dot)):
+                F = p["F"][((p["F"] >= lo) & (p["F"] < hi)).all(1)]
+                self.assertGreater(len(F), 0)
+                a, b, c = (p["V"][F[:, k]] - p["V"][lo:hi].mean(0) for k in range(3))
+                self.assertGreater(float(np.einsum("ij,ij->", a, np.cross(b, c))), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

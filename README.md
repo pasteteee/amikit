@@ -71,13 +71,20 @@ their `spec.json` too.
  piece.py    profile → local surface (stadium for chain ovals; flatten / spoon / dish / squash / bend / drape / coil),
              stitch V relief
  motif.py    shaped flat pieces (triangle, leaf, hexagon, circle, half circle, crescent, heart, star, lobed, petal,
-             two-lobed mask; shell / picot / point / feather edgings): written rows -> geometry, pattern rows
+             two-lobed mask, square; shell / picot / point / feather edgings): written rows -> geometry, pattern rows
+ cloth.py    a blanket held by its middle and let fall on the table (a comforter): folds, corners lying flat, arms
+             pressing it down
  toy.py      placement: seam on the parent at (round, az), dir, mirror pairs, open rims follow the parent,
              appliques, worn pieces (hats, hair, hoods), collars round a neck, limb avoidance; face (safety eyes with
              dimples, noses, embroidery, blush, felt, fringe); colour charts per stitch; mesh with real stitch geometry
- render.py   moderngl: AO baked from 48-128 directions, soft key shadow, yarn sheen, glossy eyes, 4 views, every
-             stitch's V relief drawn per pixel; transparent=True renders RGBA (floor = soft contact shadow only)
- export.py   GLB (vertex colours with AO and stitch grooves)
+ soft.py     the finished toy as it sits on the table (`Toy.settled()`): free limbs hang softly, uneven stuffing, a
+             flat base under the weight, a leaning head. For pictures and GLBs only
+ render.py   moderngl: AO baked from 48-128 directions, softbox shadow, yarn sheen, glass eyes, 4 views; every stitch
+             drawn per pixel as two twisted strands that interlock with the rounds above and below (`STITCH`), in its
+             own colour (`CHART`); transparent=True renders RGBA (floor = soft contact shadow only)
+ fuzz.py     the loose fibres of the yarn: thin hairs over the finished picture, none across an eye
+ export.py   GLB (vertex colours with AO and stitch grooves; `_YARN` = where the stitches of a cord and the plies of
+             embroidery lie, for the site's viewer)
  pattern_text.py   PATTERN_RU.md / PATTERN_EN.md / pattern.json from the same data, arithmetic checked; states every
                    placement exactly (angles in degrees, depths in mm, flattening in %, stitch offsets to 0.1 st)
  build.py    CLI: spec → renders + sheet against a reference + flags + pattern + cute.txt + visibility
@@ -113,6 +120,17 @@ Design choices (and why):
   what its rounds make, and a change shows in seconds.
 - **Relief is geometry.** Each stitch is two yarn legs in the mesh, with grooves between rounds. Silhouettes and AO
   show the crocheted texture instead of a painted pattern.
+- **The strands are drawn, not modelled.** The mesh carries the bulk of a stitch; its two plump strands, their plies
+  and the way they reach into the next round are a height field in the shader, built from the real stitch counts of
+  the three rounds that meet there. The site's viewer has a twin of that shader (`components/model/yarnMaterial.ts`
+  in the amigurumi repo): change both together, then run `python -m amikit.calibrate` so yarns keep their colours.
+- **Exact first, then soft.** `Toy.build()` places exact, mirrored pieces, and every count, check and measurement uses
+  those. Left like that a toy looks turned on a lathe, so what people see goes through `Toy.settled()`: one smooth warp
+  of space, the same for the same toy every time, in which nothing that touched comes apart. Do not measure on it.
+- **Yarn has fuzz.** What makes a render look like plastic is a clean outline and stitches that are all alike. The
+  shader makes every stitch a little different (`STITCH["HAND"]`) and lays a thin veil of fibres over the grooves
+  (`VEIL`); `fuzz.py` adds the hairs. In photos of real toys the light on pale yarn varies by 5-7 % between crown and
+  groove, by 25-30 % on brown. Keep near that when tuning, then run `python -m amikit.calibrate`.
 - **One edit interface.** `edit.apply(spec, ops)` is used by the editor, by LLMs and by the customisation ops.
   Every edit is validated by rebuilding.
 - **Construction stays honest.** Shapes come only from rounds, stuffing, flatten, spoon, dish, squash, bend,
@@ -138,7 +156,8 @@ Tests, from the folder that contains `amikit/`:
 
 ```bash
 python -m unittest amikit.test_engine amikit.test_pattern_text amikit.test_reverse amikit.test_cute \
-    amikit.test_shapes amikit.test_custom amikit.test_worn amikit.test_props
+    amikit.test_shapes amikit.test_custom amikit.test_worn amikit.test_props amikit.test_look amikit.test_soft \
+    amikit.test_yarns amikit.test_blanket amikit.test_patches
 python -m amikit.roundtrip --top50                  # do our patterns rebuild the same toys?
 python -m amikit.regress --fast [--compare latest]  # build all toys, compare with an earlier run
 ```
@@ -149,8 +168,8 @@ specs from `toys/` (teddy, bunny, `pets/`, `_cute_lab/`, `_shapes_lab/`, `top50/
 copy that has the toys. A fresh clone does not.
 
 Not modelled yet: clothes worn over the body (beyond caps, hoods and collars), standing balance, gravity sag of
-lightly stuffed parts (`drape` only for unstuffed open pieces), joining two pieces into one, curled-up brims,
-fuzzy yarn, limbs holding objects (props are sewn on), calibration against a real crocheted sample.
+lightly stuffed parts beyond what `soft.py` does to every toy alike (`drape` only for unstuffed open pieces), joining
+two pieces into one, curled-up brims, limbs holding objects (props are sewn on), calibration against a real crocheted sample.
 `library.py` reads the designers' parts from the lab (`../../pattern-harvest/`, not in this repository). Without
 that data `library suggest` / `stats` and the build's `library_audit.txt` are unavailable, and everything else
 works.

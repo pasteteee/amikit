@@ -18,9 +18,9 @@ class Species(unittest.TestCase):
 
     def test_a_missing_model_takes_the_nearest_anatomy(self):
         self.assertEqual(starter.resolve_species("dragon", "chibi"), ("dino", True))
-        self.assertEqual(starter.resolve_species("fox", "loaf"), ("cat", True))
+        self.assertEqual(starter.resolve_species("fox", "classic"), ("cat", True))
         self.assertEqual(starter.resolve_species("хомяк", "chibi"), ("mouse", True))
-        sp, sub = starter.resolve_species("axolotl", "mochi")
+        sp, sub = starter.resolve_species("axolotl", "sleepy")
         self.assertTrue(sub)
         self.assertIn(sp, starter.matrix()["mochi"])
 

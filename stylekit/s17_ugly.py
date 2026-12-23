@@ -62,6 +62,7 @@ def mouth_line(spec, on, rnd, w=16, sag=0.5, colour="mouth", id="mouth"):
 class Ugly(Style):
     id = "ugly"
     number = 17
+    charm = None
     species = ("monster", "frog", "cat", "bird", "blob")
 
     def build(self, species, palette=None, **opts):
