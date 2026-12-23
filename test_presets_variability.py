@@ -263,7 +263,9 @@ class VariabilityPresetsTest(unittest.TestCase):
         bp_m = _mesh_of(meshes, "backpack")
         body_m = _mesh_of(meshes, "body")
         self.assertIsNotNone(bp_m)
-        self.assertIsNotNone(_mesh_of(meshes, "backpack_pocket"))
+        self.assertIsNotNone(_mesh_of(meshes, "backpack_flap"))
+        self.assertTrue(any(f.get("id") == "backpack_button" and f.get("on") == "backpack_flap"
+                            for f in toy.spec.get("face", [])))
         # Backpack sits on the back of the body
         self.assertLess(float(bp_m["V"][:, 2].mean()), float(body_m["V"][:, 2].mean()))
         self.assertTrue(any(f.get("id") == "backpack_strap" and f.get("type") == "strap"
@@ -286,13 +288,14 @@ class VariabilityPresetsTest(unittest.TestCase):
                 orn_m = _mesh_of(meshes, "ornament")
                 self.assertIsNotNone(orn_m)
                 head_top_y = float(head_m["V"][:, 1].max())
-                self.assertGreater(float(orn_m["V"][:, 1].max()), head_top_y - 3.0)
+                if kind != "flower":                     # (that one is sewn on in front of the ear)
+                    self.assertGreater(float(orn_m["V"][:, 1].max()), head_top_y - 3.0)
                 if kind == "sprout":
                     self.assertIsNotNone(_mesh_of(meshes, "ornament_leaf_L"))
                     self.assertIsNotNone(_mesh_of(meshes, "ornament_leaf_R"))
                 elif kind == "flower":
-                    for k in range(1, 6):
-                        self.assertIsNotNone(_mesh_of(meshes, f"ornament_petal{k}"))
+                    self.assertIsNotNone(_mesh_of(meshes, "ornament_centre"))
+                    self.assertGreater(float(orn_m["V"][:, 1].mean()), float(head_m["V"][:, 1].mean()))
                 elif kind == "halo":
                     ring_m = _mesh_of(meshes, "ornament_ring")
                     self.assertIsNotNone(ring_m)

@@ -35,6 +35,7 @@ CASES = [{"kind": "triangle", "width": 9}, {"kind": "triangle", "width": 16, "ro
          {"kind": "heart", "rounds": 3}, {"kind": "star"}, {"kind": "star", "points": 6, "length": 6, "tall": "tr"},
          {"kind": "lobed", "lobes": 3}, {"kind": "lobed", "lobes": 5, "tall": "tr", "rounds": 2},
          {"kind": "petal", "chain": 6}, {"kind": "petal", "chain": 5, "tall": "tr"},
+         {"kind": "petal", "chain": 7, "border": 1}, {"kind": "petal", "chain": 12, "tall": "tr", "border": 2},
          {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}},
          {"kind": "circle", "rounds": 4, "edging": {"kind": "feather", "every": 4}},
          {"kind": "circle", "rounds": 3, "edging": {"kind": "point", "every": 3, "length": 4}},
@@ -109,6 +110,18 @@ class MotifRowsTests(unittest.TestCase):
                 cr = float(((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0))[0])
                 self.assertLessEqual(cr, 1e-9, (m, th))
 
+    def test_half_circle_sewn_by_its_corner_hangs_from_its_straight_edge(self):
+        """`sew: "corner"`: from the seam the straight edge runs outward level, all of the curve hangs under it."""
+        half = {"kind": "half_circle", "rows": 6}
+        long, deep = MotifDef("x", {"motif": half}, YARN).size_mm()[::-1]
+        o = MotifDef("x", {"motif": {**half, "sew": "corner"}}, YARN).outline_local()      # x out of the seam, y hangs down
+        self.assertAlmostEqual(float(o[:, 0].max()), long, delta=0.5)
+        self.assertGreater(float(o[:, 0].min()), -0.5)
+        edge = o[np.abs(o[:, 1] - o[:, 1].min()) < 0.4]
+        self.assertGreater(float(np.ptp(edge[:, 0])), 0.8 * long)
+        self.assertAlmostEqual(float(np.ptp(o[:, 1])), deep, delta=0.5)
+        self.assertGreater(float(o[:, 1].max()), 0.8 * deep)
+
     def test_shell_edging_scallops(self):
         p = MotifDef("x", {"motif": {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}}}, YARN)
         th = np.linspace(0, 2 * np.pi, 361)
@@ -151,6 +164,10 @@ class MotifRowsTests(unittest.TestCase):
         self.assertAlmostEqual(pe[0], 5.5 * w + HT["dc"] * h, delta=2.0)
         self.assertAlmostEqual(pe[1], 2 * HT["dc"] * h, delta=1.5)
         self.assertGreater(size({"kind": "petal", "chain": 9})[0], pe[0] + 2.5 * w)
+        # ... with a border of two rounds of sc: two stitch heights more on either side and at the tip
+        pb = size({"kind": "petal", "chain": 6, "border": 2})
+        self.assertAlmostEqual(pb[1] - pe[1], 2 * 2 * h, delta=0.25 * 4 * h)
+        self.assertAlmostEqual(pb[0] - pe[0], 2 * h, delta=0.35 * 2 * h)
         # wing edgings: one point per `every` stitches on the curve, longer chains reach further
         wing = {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5}}
         self.assertEqual(lobes(wing, 0.6), 3)

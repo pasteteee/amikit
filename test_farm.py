@@ -49,6 +49,17 @@ class FarmBreeds(unittest.TestCase):
             self.assertFalse(rep.get("skipped"), kind)
             Toy(spec)
 
+    def test_a_toy_in_one_piece_wears_its_collar_under_its_face(self):
+        base = starter.make("cow", "mochi")["spec"]
+        for kind, part in (("bell_collar", "collar"), ("collar", "collar"), ("scarf", "scarf"), ("bandana", "bandana")):
+            with self.subTest(kind=kind):
+                spec, rep = edit.apply(base, [{"op": "accessory", "kind": kind}], validate=False)
+                self.assertFalse(rep.get("skipped"))
+                toy = Toy(spec)
+                body, band = toy.inst["body"], toy.inst[part].samples(per_round=2, per_stitch=1.0)[0]
+                eyes = [body.point(f["at"]["round"], f["at"]["az"])[0][1] for f in toy.spec["face"] if "eye" in f["type"]]
+                self.assertLess(float(band[band[:, 2] > 0.0][:, 1].max()), min(eyes))
+
 
 if __name__ == "__main__":
     unittest.main()
