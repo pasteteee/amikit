@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from . import yarns
+from .rounds import TALL, counts as round_counts
 
 # ---------------------------------------------------------------------------------------------------------------
 # text normalisation
@@ -942,6 +943,7 @@ def piece_part(p, colours_known, log, main=None):
             c2 = _change_colour(events.pop(0)[1])
             if c2:
                 cur = c2
+        rest, stitch = _round_stitch(rest)
         special = _special_round(rest, prev)
         if special is not None:
             step, n_, col_, split_ = special
@@ -997,7 +999,9 @@ def piece_part(p, colours_known, log, main=None):
                 if r["start"] == "ch" and r["n"] // 2 >= 3:
                     steps.append(f"ch {r['n'] // 2}")
                 else:
-                    steps.append(f"mr {max(r['n'], 1)}")
+                    steps.append(f"mr {max(r['n'], 1)}" + (f" {stitch}" if stitch in TALL else ""))
+            elif stitch:
+                steps.append(f"{stitch} {r['n']}")
             else:
                 steps.append(f"{r['loop']} {r['n']}" if r["loop"] != "both" else str(r["n"]))
             expanded.append({"round": k, "n": r["n"], "runs": r["runs"], "colour": cur})
@@ -1018,6 +1022,9 @@ def piece_part(p, colours_known, log, main=None):
         mf_ = re.search(r"Folded cuff: turn the last (\d+) rounds|Отворот: отверните последние (\d+) ряд", nt)
         if mf_:
             part["fold"] = int(mf_.group(1) or mf_.group(2))
+        ml_ = re.search(r"Loop length: ([\d.]+) mm", nt)
+        if ml_:
+            part["loop_mm"] = float(ml_.group(1))
         if "Shape it like a cowboy hat" in nt or "Придайте форму ковбойской шляпы" in nt:
             part["brim"] = "western"
     cnt = {}
@@ -1102,6 +1109,15 @@ def _expand_simple(text):
     return out
 
 
+def _round_stitch(rest):
+    """A round we wrote in tall stitches or loop stitch, "(dc): 12 dc, inc (14)" -> its text in sc and its stitch;
+    any other round as it is and None."""
+    m = re.match(r"\((hdc|dc|tr|loops)\):\s*", rest)
+    if not m:
+        return rest, None
+    return re.sub(rf"\b{m.group(1)}\b", "sc", rest[m.end():]), m.group(1)
+
+
 def _special_round(rest, prev):
     """Our chain-ring starts, ribbing and shell-edging rounds -> (step, count, colour, split) or None."""
     r = rest.strip()
@@ -1118,6 +1134,9 @@ def _special_round(rest, prev):
     m = re.match(r"\(ribbing\):\s*\(fpdc, bpdc\) x(\d+) \((\d+)\)", r)
     if m:
         return f"rib {m.group(2)}", int(m.group(2)), None, False
+    m = re.match(r"\(seed\):\s*\(sc, dc\) x(\d+) \((\d+)\)", r)
+    if m:
+        return f"seed {m.group(2)}", int(m.group(2)), None, False
     m = re.match(r"\(popcorns\):\s*(.+?) \((\d+)\)$", r)
     if m:
         ops = _expand_simple(m.group(1))
@@ -1229,7 +1248,7 @@ def _notes_text(p):
 def finish_part(part, p, log):
     """End, stuffing, flattening, bend from the piece's notes."""
     t = _notes_text(p).lower().replace("pack stuffing firmly into the sculpted zones", "")      # (not how the whole is stuffed)
-    counts = [int(re.sub(r"\D", "", s.split()[-1])) for s in part["rounds"]]
+    counts = round_counts(part["rounds"])
     closed_words = re.search(r"pull (it )?tight|close (the )?(hole|opening|gap)|weave .*?(front loops|through)|"
                              r"стяните|cinch", t)
     open_words = re.search(r"(long|leave a) (tail|end)[^.]*sew|for sewing|sew (it )?(on|to)|leave (it )?open|"

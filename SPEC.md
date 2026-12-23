@@ -98,7 +98,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   exactly that many) · `inc 6 to 36 every 2` (an even round after each increase round) · `blo N` / `flo N`
   (back/front loops only: a crisp fold line, e.g. the edge of a flat sole) · `popcorns every K [from O]` (a round of
   sc with a popcorn - 5 dc in one stitch closed together, a bobble on the right side - every K stitches, starting O
-  stitches later; the count stays the same: fleece, berry seeds, textured bands; alternate `from` between rounds).
+  stitches later; the count stays the same: fleece, berry seeds, textured bands; alternate `from` between rounds) ·
+  `hdc N` / `dc N` / `tr N` (one round of tall stitches, 1.5 / 2 / 2.6 plain rounds high; N optional = same count) ·
+  `mr N dc` (a magic ring of tall stitches) · `seed` (sc and dc by turns: a pebbled texture, keeps an even count) ·
+  `loops N` (a round of loop stitch, N optional: a long loop hangs from every stitch; their length is the part's
+  `loop_mm`, default 14).
 - `end`: `closed` (finished by decreasing and pulling the hole shut) or `open` (left open and sewn on by the
   opening).
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a

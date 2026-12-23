@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-from .rounds import expand
+from .rounds import TALL, expand
 from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
@@ -21,6 +21,7 @@ LEAN = 0.10                 # stitch columns drift along a spiral (stitches per 
 # sixteenths that mark its rounds for render.stitch_yarn (one more: the round shows its wrong side)
 RIB_DEEP = 0.95
 RIB_CODE = 4
+LOOP_MM = 14.0          # the loops of loop stitch (a finger's width), unless the part says otherwise
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
 SPOON_CURL_DEG = 110.0  # a `curl: 1` ear's side edges turn this far forward: past square, rolled in (its section a U)
 SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
@@ -135,6 +136,7 @@ class PieceDef:
         self.closed = d.get("end", "closed") == "closed"
         self.stuff = d.get("stuff", "firm" if self.closed else "none")
         self.start = self.rounds[0].start
+        self.loop_mm = float(d.get("loop_mm", LOOP_MM))    # loop stitch: how long its loops hang
         self.oval = (self.rounds[0].chain - 2) * self.w if self.start == "ch" else 0.0
         loops = [r.loop for r in self.rounds]
         # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
@@ -212,7 +214,7 @@ class PieceDef:
                 errs.append(f"opening: round {i + 1} has {r.n} st, too few for {g} unworked")
                 continue
             ops = list(r.ops)
-            if r.loop in ("rib", "shell", "popcorn") or any(o != "sc" for o in ops[:left] + ops[len(ops) - right:]):
+            if r.loop not in ("both", "blo", "flo") or any(o != "sc" for o in ops[:left] + ops[len(ops) - right:]):
                 errs.append(f"opening: round {i + 1} changes count or texture inside the {g} unworked front stitches "
                             f"(only sc may sit there)")
         if errs:
@@ -289,7 +291,7 @@ class PieceDef:
     def tall_rounds(self):
         """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging, ribbing.
         (The posts of a popcorn are pressed together: they read as Vs.)"""
-        return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib")]
+        return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib", *TALL)]
 
     def flat_points(self, t, th):
         """The piece laid flat (a sewn-on applique): polar coordinates by distance along the fabric."""

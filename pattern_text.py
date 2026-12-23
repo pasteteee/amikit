@@ -23,8 +23,8 @@ from scipy.spatial import cKDTree
 
 from . import cloth, yarns
 from .piece import LEAN, SPOON_CURL_DEG
-from .rounds import compress, check
-from .toy import METAL, TASSEL_STRANDS, WOOD, default_seat
+from .rounds import HEIGHTS, TALL, compress, check
+from .toy import LOOP_MM, METAL, TASSEL_STRANDS, WOOD, default_seat
 
 # ---------------------------------------------------------------------------------------------------------------
 # small helpers
@@ -398,8 +398,22 @@ def round_body(ops, colours, lang):
     return " ".join(out)
 
 
+# rounds of tall stitches: the word that stands for "sc" in their text
+TALL_WORD = {"ru": {"hdc": "пссн", "dc": "ссн", "tr": "сс2н"}, "en": {"hdc": "hdc", "dc": "dc", "tr": "tr"}}
+
+
+def tall_text(text, loop, lang):
+    """The text of a round, written for sc, in the tall stitch it is worked in."""
+    word = TALL_WORD[lang].get(loop)
+    if not word:
+        return text
+    return re.sub(r"\bсбн\b" if lang == "ru" else r"\bsc\b", word, text)
+
+
 def special_round_text(r, lang):
     """Ribbing and shell-edging rounds (amikit.rounds 'rib N', 'shells K every E')."""
+    if r.loop == "seed":
+        return (f"(сбн, ссн) ×{r.n // 2}" if lang == "ru" else f"(sc, dc) ×{r.n // 2}")
     if r.loop == "rib":
         return (f"(РЛСН, РИСН) ×{r.n // 2}" if lang == "ru" else f"(fpdc, bpdc) ×{r.n // 2}")
     import re as _re
@@ -415,6 +429,7 @@ def parse_count(text):
     """(consumed, produced) of a round body written by round_body (used by tests and the self-check)."""
     import re
     s = re.sub(r"\[[^\]]*\]", ",", text)
+    s = re.sub(r"\b(?:hdc|dc|tr)\b", "sc", re.sub(r"\b(?:пссн|ссн|сс2н)\b", "сбн", s))      # (tall rounds)
     cons = prod = 0
 
     def item(it):
@@ -1171,6 +1186,7 @@ def pattern_model(toy):
     # parts ------------------------------------------------------------------------------------------------
     parts = []
     stitches_by_colour = {}
+    longer = {}              # colour -> stitches' worth of yarn that tall stitches and long loops take on top
     for pid in order:
         if pid not in toy.defs:      # chain cords have no rounds: described in the assembly
             continue
@@ -1188,8 +1204,14 @@ def pattern_model(toy):
             for ri, row in enumerate(ch):
                 if op is not None and ri >= op["from"]:
                     row = row[op["left"]:len(row) - op["right"]]      # the unworked front window
+                worked = pdef.rounds[ri].loop if ri < len(pdef.rounds) else "both"
+                more = HEIGHTS.get(worked, 1.0) - 1.0 if worked != "rib" else 0.0
+                if worked == "loops":
+                    more = 2.0 * pdef.loop_mm / (6.0 * pdef.w)
                 for c in row:
                     stitches_by_colour[c] = stitches_by_colour.get(c, 0) + 1
+                    if more:
+                        longer[c] = longer.get(c, 0.0) + more
             if (entry_of.get(inst_.name, {}).get("attach") == "edge" and not pdef.dish > 0
                     and getattr(pdef, "motif", None) is None):                               # the plain back circle
                 stitches_by_colour[pdef.colour] = stitches_by_colour.get(pdef.colour, 0) + sum(pdef.counts)
@@ -1216,11 +1238,11 @@ def pattern_model(toy):
             if i == 1:
                 rd["start"] = r.start
                 rd["chain"] = r.chain
-            if r.loop in ("rib", "shell"):
+            if r.loop in ("rib", "shell", "seed"):
                 rd["text_ru"] = special_round_text(r, "ru"); rd["text_en"] = special_round_text(r, "en")
             else:
-                rd["text_ru"] = round_body(ops, cols, "ru")
-                rd["text_en"] = round_body(ops, cols, "en")
+                rd["text_ru"] = tall_text(round_body(ops, cols, "ru"), r.loop, "ru")
+                rd["text_en"] = tall_text(round_body(ops, cols, "en"), r.loop, "en")
             rounds.append(rd)
             cur = segs[-1][0]
         # instances whose colour chart differs (asymmetric zones on a mirrored pair)
@@ -1229,8 +1251,9 @@ def pattern_model(toy):
             diff = []
             for i, (r, cols) in enumerate(zip(pdef.rounds, ch), 1):
                 if cols != charts[0][i - 1]:
-                    diff.append({"round": i, "n": r.n, "text_ru": round_body(list(r.ops), cols, "ru"),
-                                 "text_en": round_body(list(r.ops), cols, "en"),
+                    diff.append({"round": i, "n": r.n,
+                                 "text_ru": tall_text(round_body(list(r.ops), cols, "ru"), r.loop, "ru"),
+                                 "text_en": tall_text(round_body(list(r.ops), cols, "en"), r.loop, "en"),
                                  "colour_runs": [[c, sum(PRODUCE[t] for t in toks)]
                                                  for c, toks in colour_segments(list(r.ops), cols)]})
             if diff:
@@ -1300,6 +1323,7 @@ def pattern_model(toy):
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
             **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
+            **({"loop_mm": pdef.loop_mm} if any(r.loop == "loops" for r in pdef.rounds) else {}),
             **({"brim": "western"} if getattr(pdef, "western", None) else {}),
             **({"opening": {"from": op["from"], "stitches": op["stitches"], "left": op["left"],
                             "right": op["right"]}} if op is not None else {}),
@@ -1712,7 +1736,7 @@ def pattern_model(toy):
     for c in set(extra_m) | set(stitches_by_colour):
         stitches_by_colour.setdefault(c, 0)
     for c, n in sorted(stitches_by_colour.items(), key=lambda kv: -(kv[1] + 100 * extra_m.get(kv[0], 0))):
-        m = (n * per_st + tails.get(c, 0) + extra_m.get(c, 0)) * 1.15
+        m = ((n + longer.get(c, 0.0)) * per_st + tails.get(c, 0) + extra_m.get(c, 0)) * 1.15
         colours.append({"name": c, "hex": hexes.get(c, ""), "stitches": n,
                         "extra_m": round(extra_m.get(c, 0), 2),
                         "metres": int(math.ceil(m / 5.0) * 5)})
@@ -2410,9 +2434,13 @@ def _round_lines(part, lang, breaks=()):
                          + r1[key])
     else:
         if lang == "ru":
-            lines.append(f"{_label(lang, 1)}: {c0}: {r1['n']} сбн в КА ({r1['n']})")
+            tall = f" ({TALL_WORD['ru'][r1['loop']]})" if r1["loop"] in TALL else ""
+            lines.append(f"{_label(lang, 1)}{tall}: {c0}: "
+                         + tall_text(f"{r1['n']} сбн в КА ({r1['n']})", r1["loop"], "ru"))
         else:
-            lines.append(f"{_label(lang, 1)}: with {c0}: {r1['n']} sc in MR ({r1['n']})")
+            tall = f" ({r1['loop']})" if r1["loop"] in TALL else ""
+            lines.append(f"{_label(lang, 1)}{tall}: with {c0}: "
+                         + tall_text(f"{r1['n']} sc in MR ({r1['n']})", r1["loop"], "en"))
         if len(r1["colour_runs"]) > 1:
             lines.append(("   цвета ряда 1 по порядку: " if lang == "ru" else "   colours of round 1 in order: ")
                          + r1[key])
@@ -2453,6 +2481,12 @@ def _round_lines(part, lang, breaks=()):
             lab += " (ракушки)" if lang == "ru" else " (shells)"
         elif r["loop"] == "popcorn":
             lab += " (попкорны)" if lang == "ru" else " (popcorns)"
+        elif r["loop"] in TALL:
+            lab += f" ({TALL_WORD[lang][r['loop']]})"
+        elif r["loop"] == "seed":
+            lab += " (через один)" if lang == "ru" else " (seed)"
+        elif r["loop"] == "loops":
+            lab += " (вытянутые петли)" if lang == "ru" else " (loops)"
         pre = ""
         if r["change_to"]:
             lines.append(f"{change_ru(r['change_to'])}; последний протяг "
@@ -2467,6 +2501,9 @@ def _round_lines(part, lang, breaks=()):
         if r.get("joins"):
             lines += _join_lines(r, part, lang)
         k = j + 1
+    if part.get("loop_mm"):
+        lines.append(f"Длина вытянутых петель: {part['loop_mm']:g} мм." if lang == "ru" else
+                     f"Loop length: {part['loop_mm']:g} mm.")
     if int(part.get("fold", 0) or 0) > 0:
         # (preset beanie: its ribbing is worked twice as long and the lower half turned up)
         n_f = int(part["fold"])
@@ -4700,6 +4737,37 @@ def _haberdashery(model, lang):
     return L
 
 
+def _tall_abbreviations(model, lang):
+    """What the labels of tall rounds, seed stitch and loop stitch mean, for the abbreviation table."""
+    used = {r["loop"] for p in model["parts"] for r in p["rounds"]}
+    shaped = any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"])
+    names = {"ru": {"hdc": "полустолбик с накидом", "dc": "столбик с одним накидом", "tr": "столбик с двумя накидами"},
+             "en": {"hdc": "half double crochet", "dc": "double crochet", "tr": "treble crochet"}}[lang]
+    chains = {"hdc": 2, "dc": 3, "tr": 4}
+    out = []
+    for st in TALL:
+        if st not in used and not (st == "dc" and "seed" in used):
+            continue
+        word = TALL_WORD[lang][st]
+        if not shaped:                             # (a motif or a shell edging explains these words itself)
+            out.append(f"| {word} | {names[st]} |")
+        if st in used:
+            out.append(f"| ({word}) | весь ряд вяжите {word}: в начале {chains[st]} цеп. п. подъёма (в счёт не входят), в "
+                       f"конце сс в первый {word}; пр = 2 {word} в одну петлю, уб = 2 {word} вместе |" if lang == "ru" else
+                       f"| ({word}) | work the whole round in {word}: ch {chains[st]} at its start (not counted), sl st "
+                       f"in the first {word} at its end; inc = 2 {word} in the same stitch, dec = 2 {word} together |")
+    if "seed" in used:
+        out.append("| (через один) | чередуйте сбн и ссн; в следующем таком ряду сбн вяжите в ссн, а ссн в сбн |"
+                   if lang == "ru" else
+                   "| (seed) | sc and dc by turns; in the next such round work the sc in the dc and the dc in the sc |")
+    if "loops" in used:
+        out.append("| (вытянутые петли) | каждый сбн ряда с вытянутой петлёй: оберните нить вокруг пальца, захватите обе "
+                   "нити за пальцем, протяните их и довяжите сбн; петли остаются на лицевой стороне |" if lang == "ru" else
+                   "| (loops) | every sc of the round is a loop stitch: wrap the yarn round a finger, catch both strands "
+                   "behind it, pull them through and finish the sc; the loops stay on the right side |")
+    return out
+
+
 def render_markdown(model, lang):
     ru = lang == "ru"
     y = model["yarn"]
@@ -4888,6 +4956,7 @@ def render_markdown(model, lang):
         if any(r["loop"] == "rib" for p in model["parts"] for r in p["rounds"]):
             L += ["| РЛСН | рельефный лицевой столбик с накидом (крючок вводится под столбик спереди) |",
                   "| РИСН | рельефный изнаночный столбик с накидом (крючок вводится под столбик сзади) |"]
+        L += _tall_abbreviations(model, "ru")
         if any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"]):
             L += ["| пссн | полустолбик с накидом |", "| ссн | столбик с одним накидом |",
                   "| сс2н | столбик с двумя накидами |", "| пико | 3 цеп. п., сс в 3-ю цеп. п. от крючка |"]
@@ -4915,6 +4984,7 @@ def render_markdown(model, lang):
         if any(r["loop"] == "rib" for p in model["parts"] for r in p["rounds"]):
             L += ["| fpdc | front post dc: yarn over, hook around the post of the st from the front |",
                   "| bpdc | back post dc: yarn over, hook around the post of the st from the back |"]
+        L += _tall_abbreviations(model, "en")
         if any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"]):
             L += ["| hdc | half double crochet |", "| dc | double crochet |", "| tr | treble crochet |",
                   "| picot | ch 3, sl st in the 3rd ch from hook |", "| hdc2tog | 2 hdc worked together |"]
@@ -5008,7 +5078,7 @@ def self_check(model):
                 break
             if sum(c for _, c in r["colour_runs"]) != r["n"]:
                 errs.append(f"R{r['round']}: colour runs sum to {sum(c for _, c in r['colour_runs'])}, not {r['n']}")
-            if r["round"] > 1 and r.get("loop") not in ("rib", "shell"):
+            if r["round"] > 1 and r.get("loop") not in ("rib", "shell", "seed"):
                 # the first turned row of a front opening leaves the window's stitches of the last full round
                 # unworked: it works only the rest
                 want = prev - op["stitches"] if op and r.get("turned") and r["round"] == op["from"] + 1 else prev

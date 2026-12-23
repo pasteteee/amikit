@@ -18,7 +18,7 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 
 from . import yarns
-from .piece import PieceDef, brim_round, pointed, stitch_height, LEAN, RIB_CODE, RIB_DEEP, _smoothstep
+from .piece import LOOP_MM, PieceDef, brim_round, pointed, stitch_height, LEAN, RIB_CODE, RIB_DEEP, _smoothstep
 
 DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
 TASSEL_STRANDS = (5, 11)      # how many strands of a tassel are inside, how many outside
@@ -1016,7 +1016,8 @@ class Toy:
                 "subject", "construction"},
         "part": {"id", "rounds", "colour", "colours", "end", "stuff", "flatten", "squash", "bend", "oval_axis",
                  "cord", "flat", "pinch", "notes", "name_ru", "name_en", "spoon", "dish", "cup", "curl", "sculpt",
-                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "brim", "soft", "fluff", "fibre"},
+                 "motif", "split", "opening", "layer", "group", "ribs", "fold", "brim", "soft", "fluff", "fibre",
+                 "loop_mm"},
         "entry": {"part", "on", "at", "attach", "dir", "dir_mode", "sink", "mirror", "name", "name_r", "applique",
                   "pad", "lift", "roll", "front", "avoid", "contact", "max_turn", "conform", "conform_span",
                   "conform_parent", "axis", "pos", "face", "cup", "toward", "bend_toward", "notes", "seam", "seam_line",
@@ -4313,6 +4314,8 @@ class Toy:
         self._press_loops(parts)
         self._seam_pinch(parts)
         self._face(parts)
+        for inst in self.inst.values():
+            parts.extend(self._loop_stitches(inst))
         by_name = {m["name"]: m for m in parts}
         patch_names = {e.get("name") for e in self.entries if e.get("applique")} \
             | {e.get("name_r") for e in self.entries if e.get("applique")}
@@ -6113,6 +6116,44 @@ class Toy:
             out.append(dict(yarn_strand(path, np.tile(side, (m, 1)), th / 2), name=f"fringe@{inst.name}"))
             out[-1]["C"] = np.tile(col, (len(out[-1]["V"]), 1))
         return out
+
+    def _loop_stitches(self, inst):
+        """The long loops of a piece's loop-stitch rounds: one per stitch, both its ends in the stitch, hanging down over
+        the rounds below and lying on the toy."""
+        p = inst.p
+        rows = [i for i, r in enumerate(p.rounds) if r.loop == "loops"]
+        if not rows:
+            return []
+        chart = self.chart(inst)
+        th = 0.8 * float(self.yarn.get("thickness_mm", 1.9))
+        rng = np.random.default_rng(11)
+        m = 13
+        s = np.linspace(0.0, 1.0, m)
+        P, S, C = [], [], []
+        for i in rows:
+            n = p.counts[i]
+            t = np.full(n, i + 0.6)
+            az = 2 * np.pi * (np.arange(n) + 0.5 - LEAN * t) / n
+            p0, nrm = inst.base(t, az), _norm(inst.base_normal(t, az))
+            side = _norm(inst.base(t, az + 0.01) - p0)
+            out = _norm(nrm * 0.75 - WORLD_Y * 0.65 + rng.normal(0, 0.10, (n, 3)))
+            side = _norm(side + rng.normal(0, 0.18, (n, 3)))
+            length = p.loop_mm * (1 + rng.normal(0, 0.06, n))
+            reach = np.sin(np.pi * s) ** 0.8
+            wide = -0.22 * p.w * np.cos(np.pi * s) - 0.20 * p.w * np.sin(2 * np.pi * s)
+            sag = 0.35 * reach ** 2                              # (the far end of a loop hangs straighter down)
+            path = p0[:, None] + (length[:, None] * reach)[..., None] * _norm(
+                out[:, None] - WORLD_Y * sag[None, :, None]) + wide[None, :, None] * side[:, None]
+            P.append(path)
+            S.append(np.repeat(nrm[:, None], m, axis=1))
+            C += [self.colours.get(c, hex_rgb("#888888")) for c in chart[i]]
+        P, S = np.concatenate(P), np.concatenate(S)
+        P = self._rest_on_toy(inst, {}, P.reshape(-1, 3), th).reshape(P.shape)
+        made = []
+        for path, nr, col in zip(P, S, C):
+            made.append(dict(yarn_strand(path, nr, th / 2, sides=6), name=f"fringe@{inst.name}"))
+            made[-1]["C"] = np.tile(col, (len(made[-1]["V"]), 1))
+        return made
 
     def _rest_on_toy(self, inst, f, path, th):
         """Loose yarn points pushed out of every piece they would pass through (they lie on the toy)."""

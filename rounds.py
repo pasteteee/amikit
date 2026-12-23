@@ -18,6 +18,10 @@ A piece's rounds are written as a list of short steps (the DSL an LLM writes):
     "rib 36"               a ribbed round: (fpdc, bpdc) around, two sc rounds tall (a snood, a cuff)
     "shells 5 every 4"     an edging round: (skip 1, 5 dc in one st, skip 1, sl st) around -> scallops;
                            "shells 7 hdc every 6" (skip 2, 7 hdc, skip 2, sl st)
+    "dc 24"                a round of tall stitches (hdc | dc | tr); inc / dec as in any round, count optional
+    "mr 12 dc"             magic ring with 12 tall stitches
+    "seed"                 (sc, dc) around: a pebbled texture; keeps the count, which must be even
+    "loops 24"             a round of loop stitch: every stitch leaves a long loop on the right side; count optional
 
 Each round yields a list of output stitches and the operations that made them, staggered the way designers stagger
 increases so the piece stays round instead of hexagonal.
@@ -27,11 +31,17 @@ import re
 from dataclasses import dataclass, field
 
 
+# rounds of tall stitches: how many plain rounds tall each is (US terms)
+TALL = {"hdc": 1.5, "dc": 2.0, "tr": 2.6}
+# ... and every kind of round that is not one plain round tall
+HEIGHTS = {**TALL, "rib": 2.0, "seed": 1.5}
+
+
 @dataclass
 class Round:
     n: int                      # stitches after this round
     ops: list                   # tokens: 'sc', 'inc', 'dec', 'mr', 'ch-start' ... (one per worked stitch/op)
-    loop: str = "both"          # 'both' | 'blo' | 'flo'
+    loop: str = "both"          # 'both' | 'blo' | 'flo' | 'rib' | 'shell' | 'popcorn' | 'hdc' | 'dc' | 'tr' | 'seed' | 'loops'
     start: str | None = None    # 'mr' | 'ch' for round 1
     chain: int = 0              # foundation chain length for 'ch' starts
     note: str = ""
@@ -108,21 +118,24 @@ def _parse_step(step):
     if isinstance(step, int):
         return ("abs", step, {})
     s = str(step).strip().lower()
-    m = re.fullmatch(r"(mr|magic ring)\s*(\d+)", s)
+    m = re.fullmatch(r"(mr|magic ring)\s*(\d+)(?:\s+(hdc|dc|tr))?", s)
     if m:
-        return ("mr", int(m.group(2)), {})
+        return ("mr", int(m.group(2)), {"loop": m.group(3) or "both"})
     m = re.fullmatch(r"ch\s*(\d+)", s)
     if m:
         return ("ch", int(m.group(1)), {})
     m = re.fullmatch(r"ring\s*(\d+)", s)
     if m:
         return ("ring", int(m.group(1)), {})
-    m = re.fullmatch(r"(blo|flo)\s*(\d+)?", s)
+    m = re.fullmatch(r"(blo|flo|hdc|dc|tr|loops)\s*(\d+)?", s)
     if m:
         return ("loop", int(m.group(2)) if m.group(2) else None, {"loop": m.group(1)})
     m = re.fullmatch(r"rib\s*(\d+)?(?:\s*x\s*(\d+))?", s)
     if m:
         return ("rib", int(m.group(1)) if m.group(1) else None, {"times": int(m.group(2) or 1)})
+    m = re.fullmatch(r"seed\s*(\d+)?", s)
+    if m:
+        return ("seed", int(m.group(1)) if m.group(1) else None, {})
     m = re.fullmatch(r"popcorns?\s+every\s+(\d+)(?:\s+from\s+(\d+))?", s)
     if m:
         return ("popcorn", int(m.group(1)), {"from": int(m.group(2) or 0)})
@@ -169,7 +182,7 @@ def expand(steps, oval_turns=0.0) -> list[Round]:
         if kind == "mr":
             if rounds:
                 raise RoundError("'mr' only as the first step")
-            rounds.append(Round(n=val, ops=["sc"] * val, start="mr"))
+            rounds.append(Round(n=val, ops=["sc"] * val, start="mr", loop=opt["loop"]))
             cur = val
         elif kind == "ch":
             if rounds:
@@ -195,6 +208,12 @@ def expand(steps, oval_turns=0.0) -> list[Round]:
                 raise RoundError(f"'{step}': ribbing keeps the count ({cur}) and needs an even number of stitches")
             for _ in range(opt["times"]):
                 rounds.append(Round(n=cur, ops=["sc"] * cur, loop="rib"))
+        elif kind == "seed":
+            if not rounds:
+                raise RoundError("first step must be 'mr N', 'ch N' or 'ring N'")
+            if (val is not None and val != cur) or cur % 2:
+                raise RoundError(f"'{step}': seed stitch keeps the count ({cur}) and needs an even number of stitches")
+            add(cur, loop="seed")
         elif kind == "popcorn":
             # a round of sc with a popcorn every k stitches (5 dc in one stitch, closed together: a raised bobble
             # on the right side - fleece, berry seeds); the count stays the same
