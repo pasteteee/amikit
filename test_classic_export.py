@@ -101,3 +101,28 @@ class ClassicExportTests(unittest.TestCase):
         rgb = np.frombuffer(data, "<u2", 4, pos)
         np.testing.assert_allclose(rgb[:3] / 65535., ((.5 + .055) / 1.055) ** 2.4, atol=1/65535.)
         self.assertEqual(rgb[3], 65535)
+
+
+class CuffNormals(unittest.TestCase):
+    def test_a_turned_up_cuff_has_the_normals_of_its_faces(self):
+        """A viewer turns the normals of a face seen from behind: a cuff whose normals were turned already was lit from
+        inside the hat."""
+        import trimesh
+        from .toy import Toy, vertex_normals
+        toy = Toy({
+            "name": "hat", "yarn": {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6,
+                                    "thickness_mm": 1.9}, "colours": {"main": "#e8a020"},
+            "parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 9", "dec 6 to 12"], "colour": "main",
+                       "end": "closed", "stuff": "firm"},
+                      {"id": "hat", "preset": "beanie", "max": 54, "cuff": 2, "colour": "main"}],
+            "assembly": [{"part": "head", "axis": [0, 1, 0]}, {"part": "hat", "on": "head", "at": {"round": 1}}]})
+        parts = toy.build(ku=2, kv=2)
+        hat = next(p for p in parts if p["name"] == "hat")
+        against = np.einsum("ij,ij->i", vertex_normals(hat["V"], hat["F"]), hat["N"]) < -0.5
+        self.assertGreater(against.mean(), 0.05, "in the studio the cuff looks at the viewer")
+        for high in (False, True):
+            with tempfile.TemporaryDirectory() as d:
+                to_glb(parts, Path(d) / "hat.glb", high_quality=high, site_srgb=high)
+                mesh = trimesh.load(Path(d) / "hat.glb", process=False).geometry["hat"]
+            wound = vertex_normals(np.asarray(mesh.vertices), np.asarray(mesh.faces))
+            self.assertGreater(float(np.einsum("ij,ij->i", wound, mesh.vertex_normals).min()), -0.2)

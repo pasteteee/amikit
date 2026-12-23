@@ -169,6 +169,30 @@ class LightFibres(unittest.TestCase):
         solid = [p for p in parts if p.get("FIBRES") is None]
         self.assertTrue(all(any(q is p for q in light) for p in solid))   # other meshes pass through untouched
 
+    def test_curls_stay_curls(self):
+        """A curly lock keeps enough rings to follow its bends, a straight one keeps few; every tube is closed."""
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        import trimesh
+        rings = {}
+        for curl in (0.0, 240.0):
+            spec = _make("dog", "chibi")
+            spec["face"] = [{"type": "fringe", "on": "head", "points": [[4, -40], [4, 0], [4, 40]], "count": 6,
+                             "seed": 3, "length_mm": 20, "thickness_mm": 3, "colours": [spec["parts"][0]["colour"]],
+                             "curl": curl, "droop": 0.0, "brushed": 0.7}]
+            light, _, _ = export.light_fibres(Toy(spec).build(ku=2, kv=2))
+            locks = [p for p in light if p["name"].startswith("fringe@")]
+            self.assertTrue(locks)
+            sizes = []
+            for p in locks:
+                self.assertTrue(trimesh.Trimesh(p["V"], p["F"], process=False).is_watertight)
+                a, b, c = np.transpose(p["F"])
+                edges = coo_matrix((np.ones(2 * len(a)), (np.r_[a, b], np.r_[b, c])), shape=(len(p["V"]),) * 2)
+                sizes += [np.bincount(connected_components(edges, directed=False)[1]) // 3]
+            rings[curl] = float(np.median(np.concatenate(sizes)))
+        self.assertLessEqual(rings[0.0], 6)
+        self.assertGreaterEqual(rings[240.0], 8)
+
     def test_parts_without_fibres_are_unchanged(self):
         parts = Toy(_make("cat", "chibi")).build(ku=2, kv=2)
         parts = [p for p in parts if p.get("FIBRES") is None]

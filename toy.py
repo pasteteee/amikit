@@ -4611,14 +4611,15 @@ class Toy:
         #                               its row in the chart of stitch colours; the chart itself (a colour per stitch)
         base_idx = 0
         bands = list(range(1, p.N + 1)) + ([p.N + 1] if p.closed else [])
-        # popcorns: (centre round parameter, centre angle) of every popcorn of the piece. Each is a round ball
-        # ~2 stitches across and ~1.8 rounds tall (5 dc gathered), so it spills into the neighbouring rounds
+        # popcorns: (centre round parameter, centre angle, stitches of its round) of every popcorn of the piece. Each is
+        # a round ball ~2 stitches across and ~1.8 rounds tall (5 dc gathered), so it spills into the neighbouring
+        # rounds: as wide there as in its own, however many stitches they have (or the ball is torn between them)
         pops = []
         for r_i, rd_ in enumerate(p.rounds, 1):
             if rd_.loop == "popcorn":
                 for k_, o_ in enumerate(rd_.ops):
                     if o_ == "pop":
-                        pops.append((r_i - 0.35, 2 * np.pi * (k_ + 0.5 - LEAN * (r_i - 0.5)) / rd_.n))
+                        pops.append((r_i - 0.35, 2 * np.pi * (k_ + 0.5 - LEAN * (r_i - 0.5)) / rd_.n, rd_.n))
         pops = np.array(pops) if pops else None
         ribbed_loops = getattr(p, "motif", None) is None and sum(1 for r_ in p.rounds if r_.loop in ("blo", "flo")) >= 3
         patch = inst.app is not None and not chenille and not p.closed and getattr(inst, "drape_thick", 0.0) <= 0
@@ -4660,10 +4661,16 @@ class Toy:
                 H = stitch_height(fu, Vv)
             rib = p.rounds[min(b, p.N) - 1].loop == "rib"
             if rib:
-                # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between
+                # (fpdc, bpdc) ribbing: front-post columns stand out, back-post columns sink in between. They grow out
+                # of the plain round next to them: sunk right from its edge, every other one left a slit there
                 fr = np.mod(U, 1.0)
                 odd = np.mod(np.floor(U), 2) == 1
-                H = np.where(odd, 0.3 + 0.1 * np.sin(np.pi * fr), 0.55 + 0.45 * np.sin(np.pi * fr) ** 0.7)
+                full = np.ones_like(Vv)
+                for beside, edge in ((b - 1, Vv), (b + 1, 1.0 - Vv)):
+                    if 1 <= beside <= p.N and p.rounds[beside - 1].loop != "rib":
+                        full = full * _smooth01(edge / 0.35)
+                H = H + full * (np.where(odd, 0.3 + 0.1 * np.sin(np.pi * fr),
+                                         0.55 + 0.45 * np.sin(np.pi * fr) ** 0.7) - H)
             if getattr(p, "motif", None) is not None:
                 amp = 0.22 * w * relief
             else:
@@ -4678,12 +4685,17 @@ class Toy:
             if (not p.closed) and b == p.N:
                 amp = amp * np.clip((1 - Vv) * 3, 0.3, 1.0)
             if rib:
-                amp = amp * 1.25
+                amp = amp * (1.0 + 0.25 * full)
             elif chenille:
                 # Cap at thin applique edges. Keep the seam and facial landmarks
                 # referenced to the original underlying fabric.
                 amp = amp * (1.27 if inst.app is not None else 1.88)
             roff = Nn * (amp * (H - 0.45))[..., None]
+            fold = getattr(inst, "fold_from", None)
+            if fold is not None and b in (fold, fold + 1):
+                # (the fabric's outside turns inwards at the fold of a cuff, its stitches with it: they lie flat there,
+                # or the two sides part along the fold)
+                roff = roff * _smooth01(np.abs(T - fold) / 0.4)[..., None]
             if ribbed_loops:
                 # ribbing in back loops (a horn): the free front loops of the round below stand out as a ring at
                 # the lower edge of every back-loop round
@@ -4703,9 +4715,9 @@ class Toy:
                 near = pops[np.abs(pops[:, 0] - (b - 0.5)) < 1.6]
                 if len(near):
                     bump = np.zeros_like(T); over = np.zeros_like(T)
-                    for t0, th0 in near:
+                    for t0, th0, n0 in near:
                         dth = (TH - th0 + np.pi) % (2 * np.pi) - np.pi
-                        ds = dth * n / (2 * np.pi)                     # stitches along the round
+                        ds = dth * n0 / (2 * np.pi)                    # stitches along the round
                         up = 0.95
                         if not p.closed and t0 > p.N - 1:
                             # in the last round of an open edge the ball closes over the edge itself (cut off at it, it
@@ -4734,7 +4746,7 @@ class Toy:
             # (a popcorn is five double crochets closed together: their posts, not one V, run over the ball)
             posts = 0
             if pops is not None and not chenille and rd.loop == "popcorn" and b <= p.N:
-                posts = 2 if sum(1 for t0, _ in pops if abs(t0 - (b - 0.5)) < 0.3) * 3 >= n else 1
+                posts = 2 if sum(1 for t0, _, _ in pops if abs(t0 - (b - 0.5)) < 0.3) * 3 >= n else 1
             cnts.append(np.tile([b - 1.0 + posts / 16.0, below, n, above], (nu * nv, 1)))
             rows.append(np.full(nu * nv, b - 1.0))
             verts.append(X.reshape(-1, 3)); cols.append(C.reshape(-1, 3)); nrmls.append(Nn.reshape(-1, 3))
@@ -5187,7 +5199,7 @@ class Toy:
                 hr = np.hypot(HV[:, 0], HV[:, 1])
                 HV[:, :2] *= (np.maximum(np.abs(HV[:, 0]), np.abs(HV[:, 1])) / np.maximum(hr, 1e-9))[:, None] ** 0.35 if asp < 1 else 1.0
                 Mh = np.stack([a1 * r * rad, a2 * r * rad * asp, nn * r * rad * 0.10], axis=1)
-                F = np.vstack([F, H_["F"] + len(V)])
+                F = np.vstack([F, H_["F"][:, ::-1] + len(V)])         # (its outside out: viewers draw no other side)
                 V = np.vstack([V, HV @ Mh.T + p0 + nn * (0.03 + 0.06 * r * rad)])
                 C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
         white = None
@@ -5210,7 +5222,7 @@ class Toy:
                 for j_ in range(na_):
                     a0 = i_ * na_ + j_; a1 = i_ * na_ + (j_ + 1) % na_
                     b0 = (i_ + 1) * na_ + j_; b1 = (i_ + 1) * na_ + (j_ + 1) % na_
-                    WF += [[a0, b0, b1], [a0, b1, a1]]
+                    WF += [[a0, b1, b0], [a0, a1, b1]]
             white = {"name": f"felt@{inst.name}", "V": WV, "F": np.array(WF),
                      "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)),
                      "UV": np.stack([(WV - wc) @ side, (WV - wc) @ up], -1),
@@ -5697,7 +5709,7 @@ class Toy:
         for i in range(nr - 1):
             for j in range(na):
                 a0 = i * na + j; a1 = i * na + (j + 1) % na; b0 = (i + 1) * na + j; b1 = (i + 1) * na + (j + 1) % na
-                for tri in ([a0, b0, b1], [a0, b1, a1]):
+                for tri in ([a0, b1, b0], [a0, a1, b1]):
                     if not snapped[tri].all():
                         F.append(tri)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))

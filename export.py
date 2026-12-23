@@ -14,6 +14,15 @@ def _smoothstep(lo, hi, x):
     return t * t * (3 - 2 * t)
 
 
+def _wound_normals(part):
+    """The normals on the side the faces are wound to. The turned-up rounds of a folded cuff have them the other way
+    (Toy.build: towards the one who looks at the hat), but a viewer turns those of a face seen from behind itself."""
+    if getattr(part.get("inst"), "fold_from", None) is None:
+        return part["N"]
+    wound = vertex_normals(part["V"], part["F"])
+    return np.where((np.einsum("ij,ij->i", wound, part["N"]) < 0)[:, None], -part["N"], part["N"])
+
+
 # glTF material name and roughness per material code (toy.MAT; 4 = the painted glints of the eyes)
 GLTF_LOOK = {0: ("Cotton", .93), 1: ("Resin", .19), 2: ("Floss", .74), 3: ("Felt", .99), 4: ("Catchlight", 1.),
              5: ("Wood", .55), 6: ("Metal", .24), 7: ("Button", .30)}
@@ -75,9 +84,10 @@ def _linear_colours(part, ao):
 # fibre meshes (a brushed fringe's fans, a brushed coat's halo) carry FIBRES: one row per fibre tube
 # [first vertex, rings, sides, extra vertices after the rings (end caps), 1 = always keep (a strand's root)]. The renders draw every fibre; a GLB
 # for the browser would carry tens of MB of them, so the export keeps a share of the fibres, each a thicker
-# three-sided tube with at most FIBRE_RINGS rings, inside FIBRE_BUDGET vertices for the whole toy.
+# three-sided tube with FIBRE_RINGS rings, one more for every FIBRE_BEND degrees it turns beyond what those show (a lock
+# of curls is made of curls, not of shreds), inside FIBRE_BUDGET vertices for the whole toy.
 FIBRE_BUDGET = 36000
-FIBRE_RINGS = 4
+FIBRE_RINGS, FIBRE_BEND = (4, 11), 38.0
 
 
 # the curls of a boucle coat (toy._curls) are too many for a GLB and too small to thin out: they become bumps of the
@@ -141,14 +151,27 @@ def _curls_to_nubs(parts, ao, aspect):
     return (out,) + tuple(None if cut[key] is None else np.concatenate([cut[key][k] for k in left]) for key in ("ao", "aspect"))
 
 
+def _fibre_rings(part):
+    """How many rings of every fibre of a part a light copy of it keeps: enough to follow its bends."""
+    F_, out = np.asarray(part["FIBRES"], np.int64), np.zeros(len(part["FIBRES"]), int)
+    for rings, sides in np.unique(F_[:, 1:3], axis=0):
+        same = np.nonzero((F_[:, 1] == rings) & (F_[:, 2] == sides))[0]
+        line = part["V"][F_[same, 0][:, None] + np.arange(rings * sides)]
+        line = line.reshape(len(same), rings, sides, 3).mean(axis=2)
+        step = np.diff(line, axis=1)
+        step /= np.maximum(np.linalg.norm(step, axis=2, keepdims=True), 1e-9)
+        turn = np.degrees(np.arccos(np.clip((step[:, 1:] * step[:, :-1]).sum(axis=2), -1.0, 1.0))).sum(axis=1)
+        out[same] = np.minimum(np.clip(1 + np.ceil(turn / FIBRE_BEND), *FIBRE_RINGS), rings)
+    return out
+
+
 def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
     """(parts, ao, aspect) with every FIBRES mesh thinned for export; AO / aspect stay aligned per vertex."""
     parts, ao, aspect = _curls_to_nubs(parts, ao, aspect)
-    fib = [p for p in parts if p.get("FIBRES") is not None and len(p["FIBRES"])]
+    fib = {id(p): _fibre_rings(p) for p in parts if p.get("FIBRES") is not None and len(p["FIBRES"])}
     if not fib:
         return parts, ao, aspect
-    est = sum(len(p["FIBRES"]) * min(FIBRE_RINGS, int(np.median(p["FIBRES"][:, 1]))) * 3 for p in fib)
-    keep = min(1.0, budget / max(est, 1))
+    keep = min(1.0, budget / max(3 * sum(int(rings.sum()) for rings in fib.values()), 1))
     widen = float(np.clip(keep ** -0.5, 1.0, 2.4))
     ao = None if ao is None else np.asarray(ao, np.float32).reshape(-1)
     aspect = None if aspect is None else np.asarray(aspect, np.float32).reshape(-1)
@@ -167,12 +190,12 @@ def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
         F_ = np.asarray(p["FIBRES"], np.int64)
         rng = np.random.default_rng(7)
         always = F_[:, 4] > 0 if F_.shape[1] > 4 else np.zeros(len(F_), bool)
-        pick = F_[(rng.random(len(F_)) < keep) | always] if keep < 1 else F_
+        pick = (rng.random(len(F_)) < keep) | always if keep < 1 else np.ones(len(F_), bool)
         Vs, Ns, Cs, Hs, Fs, Ao, As, base = [], [], [], [], [], [], [], 0
         a3 = np.linspace(0, 2 * np.pi, 3, endpoint=False)
-        for v0, rings, sides, *_ in pick:
+        for (v0, rings, sides, *_), n_rings in zip(F_[pick], fib[id(p)][pick]):
             idx = v0 + np.arange(rings * sides).reshape(rings, sides)
-            r_sel = np.unique(np.linspace(0, rings - 1, min(FIBRE_RINGS, rings)).round().astype(int))
+            r_sel = np.unique(np.linspace(0, rings - 1, n_rings).round().astype(int))
             idx = idx[r_sel]
             if len(idx) < 2:
                 continue
@@ -181,9 +204,11 @@ def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
             rad = np.linalg.norm(ring - c[:, None, :], axis=2).mean(axis=1) * widen
             T = np.gradient(c, axis=0)
             T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
-            ref = np.where(np.abs(T[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
-            e1 = np.cross(T, ref)
-            e1 /= np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-9)
+            # (carried from ring to ring: a frame of its own at each would wring the tube where it bends)
+            e1, v = np.empty_like(T), np.eye(3)[np.argmin(np.abs(T[0]))]
+            for k, t in enumerate(T):
+                v = v - t * (v @ t)
+                e1[k] = v = v / max(float(np.sqrt(v @ v)), 1e-9)
             e2 = np.cross(T, e1)
             dirs = np.cos(a3)[None, :, None] * e1[:, None, :] + np.sin(a3)[None, :, None] * e2[:, None, :]
             m = len(c)
@@ -201,7 +226,9 @@ def light_fibres(parts, ao=None, aspect=None, budget=FIBRE_BUDGET):
             j = np.arange(3)[None, :]
             a0, a1 = i + j, i + (j + 1) % 3
             Fs.append(np.concatenate([np.stack([a0, a1 + 3, a0 + 3], -1).reshape(-1, 3),
-                                      np.stack([a0, a1, a1 + 3], -1).reshape(-1, 3)]) + base)
+                                      np.stack([a0, a1, a1 + 3], -1).reshape(-1, 3),
+                                      # (closed at its ends)
+                                      [[0, 2, 1], [3 * m - 3, 3 * m - 2, 3 * m - 1]]]) + base)
             base += m * 3
         if p.get("SOLID"):                            # what the fibres stand on (a pompom's packed core)
             v0, F0 = int(p["SOLID"]), np.asarray(p["F"])
@@ -239,7 +266,7 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
         ao = np.asarray(ao, dtype=np.float32).reshape(-1)
     offset = 0
 
-    def add(part, name, kind, colours, start, end, faces):
+    def add(part, name, kind, colours, start, end, faces, normals):
         unique = name
         suffix = 1
         while unique in kinds:
@@ -247,7 +274,7 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
             unique = f"{name}#{suffix}"
         kinds[unique] = kind
         mesh = trimesh.Trimesh(vertices=part["V"][start:end], faces=faces - start,
-                               vertex_normals=part["N"][start:end], process=False)
+                               vertex_normals=normals[start:end], process=False)
         mesh.metadata.update(name=unique, material=int(part["mat"]), **_yarn_kind(part))
         mesh.vertex_attributes["_LINEAR"] = colours[start:end]
         # Generic glTF viewers use the baked colour and normal. The studio can
@@ -278,14 +305,15 @@ def _quality_glb(parts, path, ao, stitch_aspect, site_srgb):
             rgba = np.full((n, 4), 255, np.uint8)
             rgba[:, :3] = np.rint(np.clip(srgb, 0, 1) * 255)
         faces = np.asarray(part["F"])
+        normals = _wound_normals(part)
         name = part["name"]
         dome = n if site_srgb else int((part.get("EYE") or {}).get("n_dome", n))
         if dome < n:
             # toy._eye appends separate shells for the geometric highlights.
             glint = faces[:, 0] >= dome
-            add(part, name + " highlight", 4, rgba, dome, n, faces[glint])
+            add(part, name + " highlight", 4, rgba, dome, n, faces[glint], normals)
             faces = faces[~glint]
-        add(part, name, int(part["mat"]), rgba, 0, dome, faces)
+        add(part, name, int(part["mat"]), rgba, 0, dome, faces, normals)
 
     def finish(tree):
         # Trimesh's standard ColorVisuals converts to 8-bit. Promote our
@@ -403,7 +431,7 @@ def to_glb(parts, path, ao=None, decimate_stitch=False, *, high_quality=False, s
             C = C * wood_tone(p) ** (1 / 2.2)
         rgb = np.clip(C * shade[:, None], 0, 1)
         rgba = np.hstack([(rgb * 255).astype(np.uint8), np.full((n, 1), 255, np.uint8)])
-        m = trimesh.Trimesh(vertices=V, faces=F, vertex_normals=p["N"], process=False)
+        m = trimesh.Trimesh(vertices=V, faces=F, vertex_normals=_wound_normals(p), process=False)
         m.visual = trimesh.visual.ColorVisuals(m, vertex_colors=rgba)
         m.metadata["name"] = name
         m.metadata.update(material=int(p["mat"]), **_yarn_kind(p))
