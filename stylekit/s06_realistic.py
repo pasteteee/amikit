@@ -36,22 +36,19 @@ BREEDS = {
         {"op": "marking", "kind": "socks", "colour": "light", "amount": 0.5},
         {"op": "marking", "kind": "tail_tip", "colour": "light", "amount": 0.3}], tail="curl_up"),
     ("cat", "tabby"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 4, "on": ["tail", "body", "head", "front_legs"]},
+        {"op": "marking", "kind": "stripes", "colour": "dark"},
         {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.6},
         {"op": "marking", "kind": "muzzle", "colour": "light"},
         {"op": "marking", "kind": "socks", "colour": "light", "amount": 0.25}], tail="wrap"),
     ("cat", "grey"): dict(ear="pointed", muzzle=0, ops=[], tail="wrap"),
     ("cat", "ginger"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "stripes", "colour": "dark", "every": 4, "on": ["tail", "body", "head"]},
+        {"op": "marking", "kind": "stripes", "colour": "dark"},
         {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.6},
         {"op": "marking", "kind": "muzzle", "colour": "light"}], tail="wrap"),
     ("cat", "tuxedo"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.75},
-        {"op": "marking", "kind": "muzzle", "colour": "light"},
-        {"op": "marking", "kind": "socks", "colour": "light", "amount": 0.3}], tail="wrap"),
+        {"op": "marking", "kind": "bicolor", "colour": "light", "amount": 0.5}], tail="wrap"),
     ("cat", "calico"): dict(ear="pointed", muzzle=0, ops=[
-        {"op": "marking", "kind": "spots", "colour": "patch", "count": 5, "size_mm": 26, "seed": 4},
-        {"op": "marking", "kind": "spots", "colour": "dark", "count": 4, "size_mm": 20, "seed": 9}], tail="wrap"),
+        {"op": "marking", "kind": "calico", "colour": "patch", "dark": "dark"}], tail="wrap"),
     ("cat", "white"): dict(ear="pointed", muzzle=0, ops=[], tail="wrap"),
     ("bunny", "cream"): dict(ear="long", muzzle=0, ops=[
         {"op": "marking", "kind": "chest", "colour": "light", "amount": 0.5}], tail="pom"),

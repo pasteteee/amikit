@@ -13,6 +13,8 @@ Called from custom.py:
 """
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from . import custom
@@ -60,7 +62,7 @@ def eye_items(spec):
         if t in ("safety_eye", "eye") or (t == "satin" and f.get("role") == "eye"):
             if "at" in f:
                 out.append(f)
-        elif t == "stitch" and str(f.get("id", "")).startswith(("eye", "closed_eye", "lid")) and f.get("points"):
+        elif t == "stitch" and str(f.get("id", "")).startswith(("eye", "closed_eye", "sleep_eye", "lid")) and f.get("points"):
             out.append(f)
     return out
 
@@ -73,6 +75,15 @@ def _at(f):
     return float(P[:, 0].mean()), float(np.abs(P[:, 1]).mean())
 
 
+def _on_face(spec, f):
+    """(face piece, round, |az|) of an eye: a bead on an eyeball looks out from where the eyeball is sewn on."""
+    host, (r, az) = _host_id(spec, f["on"]), _at(f)
+    e = next((e for e in spec.get("assembly", []) if e["part"] == host and "on" in e), None)
+    if e is not None and "ball" in host.casefold() and isinstance((e.get("at") or {}).get("round"), (int, float)):
+        return _host_id(spec, e["on"]), float(e["at"]["round"]), abs(float(e["at"].get("az", 0.0)))
+    return host, r, az
+
+
 def face_frame(spec):
     """(face piece, eye round, eye az, down, nose round, low round): `down` = +1 when the rounds count down the face
     (a head worked crown first), -1 when they count up it (a body worked from the base); `low` = the lowest round of
@@ -80,9 +91,9 @@ def face_frame(spec):
     eyes = eye_items(spec)
     if not eyes:
         raise ValueError("this toy has no eyes to place the marking by")
-    host = _host_id(spec, eyes[0]["on"])
-    er = float(np.mean([_at(f)[0] for f in eyes if _host_id(spec, f["on"]) == host]))
-    eaz = float(np.mean([_at(f)[1] for f in eyes if _host_id(spec, f["on"]) == host]))
+    seen = [_on_face(spec, f) for f in eyes]
+    host = seen[0][0]
+    er, eaz = (float(np.mean([s[k] for s in seen if s[0] == host])) for k in (1, 2))
     nose = next((f for f in spec.get("face", []) if _host_id(spec, f.get("on")) == host and "at" in f
                  and (f.get("id") == "nose" or f.get("type") == "safety_nose" or f.get("role") == "nose")), None)
     rows = []
@@ -169,20 +180,34 @@ def eye_contrast(spec):
     except ValueError:
         return
     d = custom._eye_d(spec)
+    spec["face"] = [f for f in spec["face"] if f.get("id") != "eye_ring"]
     for f in eyes:
         host = _host_id(spec, f["on"])
         if host not in {p["id"] for p in spec.get("parts", [])}:
             continue
         r, a = _at(f)
-        coat = _zone_colour_at(spec, host, r, a)
-        if coat is None:
+        if not f.get("mirror") and "points" in f:          # (each closed eye lies on its own side of a half-dark face)
+            a = float(np.mean([q[1] for q in f["points"]]))
+        found = [c for c in (_zone_colour_at(spec, host, r, s) for s in ((a, -a) if f.get("mirror") else (a,))) if c]
+        if not found:
             continue
+        coat = min(found, key=lambda c: lightness(spec, c))
         if f.get("type") == "safety_eye":
             low = custom._low_contrast(spec, coat, [f])
             if low and not f.get("white_mm"):
                 f["white_mm"] = _auto_rim(f, d)
             elif not low and f.get("white_mm") == _auto_rim(f, d) and lightness(spec, coat) < DARK_L:
                 f.pop("white_mm")          # the rim this added: the iris reads on its own now
+        elif f.get("type") == "satin":     # (an embroidered eye: a ring of light thread under it)
+            if custom._low_contrast(spec, coat, [f]):
+                rim = max(2.6, 0.28 * float(f["width_mm"]))
+                ring = {k: f[k] for k in ("type", "on", "at", "shape", "mirror", "rotate") if k in f}
+                ring.update(width_mm=round(float(f["width_mm"]) + rim, 1), height_mm=round(float(f["height_mm"]) + rim, 1),
+                            colour=custom.colour_name(spec, LIGHT_THREAD), thickness_mm=1.2, id="eye_ring")
+                spec["face"].insert(next(i for i, q in enumerate(spec["face"]) if q is f), copy.deepcopy(ring))
+                f["lift_mm"] = 0.7
+            elif f.get("lift_mm") == 0.7:
+                f.pop("lift_mm")
         elif f.get("type") == "stitch":
             if lightness(spec, coat) < DARK_L and lightness(spec, f.get("colour", "black")) < DARK_L + 10:
                 f["colour"] = custom.colour_name(spec, LIGHT_THREAD)
@@ -210,7 +235,19 @@ def muzzle_patch(spec, op):
         raise ValueError("muzzle colour needs an editable face chart")
     a = float(op.get("amount", 0.55))
     zones = [z for z in p.get("colours", []) if z.get("id") != "muzzle"]
-    if a > 0:
+    if a > 0 and host in custom.roles(spec).get("body", []):
+        # a toy in one piece (its rounds may run up the face or round it): an oval round the nose and the mouth, drawn
+        # on the sheet of the face
+        from .facemap import Face
+        p["colours"] = zones
+        face = Face(spec)
+        top, chin = max(0.3 * face.d, face.nose - 0.6 * face.d), face.mouth + (0.3 + 0.35 * a) * face.d
+        w, tall = min(0.92, 0.55 + 0.45 * a), chin - top
+        face.paint("muzzle", custom.colour_name(spec, op["colour"]),
+                   [(x, (top + k * tall) / face.u) for x, k in
+                    ((0.0, 0.0), (0.6 * w, 0.08), (w, 0.45), (0.8 * w, 0.88), (0.0, 1.0))])
+        zones = zones + face.zones
+    elif a > 0:
         N = len(counts(p["rounds"]))
         top = nr - down * max(0.8, 0.35 * abs(nr - er))      # just above the nose, under the eyes
         bot = low + down * (0.9 + 0.8 * a)
@@ -238,10 +275,21 @@ def front_patch(spec, kind, op):
         raise ValueError("the body already has a fixed chart")
     N = len(counts(p["rounds"]))
     a = float(op.get("amount", 0.5))
+    if custom.lying(spec):
+        # its rounds run round the face: the patch is drawn under the mouth on the sheet of the face
+        from .facemap import Face
+        face = Face(spec)
+        top = (face.mouth + 0.3 * face.d) / face.u
+        w, h = (0.75, 1.1) if kind == "belly" else (0.6, 0.6)
+        w, h = w + 0.4 * a, h + 0.6 * a
+        face.paint(kind, custom.colour_name(spec, op["colour"]),
+                   [(0.0, top), (0.7 * w, top + 0.12), (w, top + 0.5 * h), (0.75 * w, top + h), (0.0, top + 1.1 * h)])
+        face.done()
+        return
     start = low + down * 1.2
     end_lim = (N - 0.6) if down > 0 else 0.6
     room = abs(end_lim - start)
-    if room < 1.5:
+    if room < 3.0:                               # (two rounds of colour are a stripe round the hem)
         raise ValueError("no room under the face for a chest patch")
     reach = room * ({"chest": 0.45, "bib": 0.35, "belly": 0.75}.get(kind, 0.5) + 0.4 * a)
     reach = min(reach, room)
@@ -255,6 +303,81 @@ def front_patch(spec, kind, op):
         {"id": zid, "colour": custom.colour_name(spec, op["colour"]),
          "shape": edge + [[r, -az] for r, az in reversed(edge)]}]
     return zid
+
+
+def half_face(spec, op):
+    """Half the face of a toy whose face is on its body in another colour: one eye and the cheek under it."""
+    from .facemap import Face
+    face, colour = Face(spec), custom.colour_name(spec, op["colour"])
+    side = -1.0 if str(op.get("side", "L")).upper()[:1] == "R" else 1.0
+    out = max(2.1, face.side / face.u)
+    P = [(0.0, -1.9), (0.8, -2.0), (1.6, -1.6), (out, -0.6), (out, 0.35), (1.6, 0.8), (0.9, 0.75), (0.35, 0.35), (0.0, 0.1)]
+    face.zones.append({"id": "half_face", "colour": colour,
+                       "shape": face.outline([(side * x * face.u, y * face.u) for x, y in P])})
+    face.done()
+
+
+def eye_patch(spec, op):
+    """A patch round one eye (`side` L, R or both) that runs up to the ear on its side: a cow's, a terrier's. `amount` 0..1 =
+    how much of the face it takes."""
+    from .facemap import Face
+    face, colour = Face(spec), custom.colour_name(spec, op["colour"])
+    r = (0.55 + 0.5 * float(op.get("amount") or 0.5)) * face.u
+    sides = {"L": (1.0,), "R": (-1.0,)}.get(str(op.get("side", "both")).upper()[:1], (1.0, -1.0))
+    ears = face.ears()
+    for s in sides:
+        near = [(x, y, 0.95 * half) for x, y, half in ears if s * x > 0.5 * face.u]
+        face.patch("eye_patch", colour, [(1.08 * s * face.u, -0.05 * face.u, r),
+                                         *(near[:1] or [(1.35 * s * face.u, -0.9 * face.u, 0.6 * r)])])
+    face.done()
+    eye_contrast(spec)
+
+
+def blaze(spec, op):
+    """The stripe down a face: a long drop of crochet sewn on between the eyes, its narrow end on the forehead, its round
+    end under the muzzle (which takes its colour unless `muzzle` is false). `amount` 0..1 = how wide it is, `length` = how
+    far up it goes (1 = to the crown). `method` "yarn" works it in as a colour change: three or four stitches wide its
+    edges climb the head in steps, which only a long coat hides."""
+    from .facemap import Face
+    from .motif import HT
+    colour, a = custom.colour_name(spec, op["colour"]), float(op.get("amount") or 0.5)
+    how = op.get("method", "sewn")
+    if how not in ("sewn", "yarn"):
+        raise ValueError(f"blaze method: sewn or yarn (got {how!r})")
+    muzzle = custom.roles(spec).get("muzzle", [])
+    drop_blaze(spec)
+    face = Face(spec)
+    u = face.u
+    top = -1.75 * u * float(np.clip(float(op.get("length") or 1.0), 0.3, 1.2))
+    if how == "yarn":
+        w, low = 0.14 + 0.16 * a, (face.nose if muzzle else face.mouth + 0.15 * face.d) / u
+        face.paint("blaze", colour, [(0, top / u), (0.7 * w, 0.88 * top / u), (w, 0.5 * top / u), (0.9 * w, -0.3), (1.5 * w, 0.25),
+                                     (1.9 * w, 0.6 * low), (1.5 * w, low), (0, low + 0.05)])
+        face.done()
+    else:
+        y = spec.get("yarn", {})
+        sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
+        low = face.nose if muzzle else face.nose - 0.6 * face.d              # (never over an embroidered nose)
+        tall = min(("sc", "hdc", "dc", "tr"), key=lambda t: abs(2.0 * HT[t] * rh - (0.5 + 0.7 * a) * u))
+        chain = max(4, int(round((low - top - HT[tall] * rh) / sw + 0.5)))
+        r, az = face.places([(0.0, low - 0.5 * ((chain - 0.5) * sw + HT[tall] * rh))])[0]
+        spec["parts"].append({"id": "blaze", "motif": {"kind": "petal", "chain": chain, "tall": tall}, "colour": colour,
+                              "name_en": "blaze", "name_ru": "белая полоска на лбу" if colour == "white" else "полоска на лбу"})
+        spec.setdefault("assembly", []).append({"part": "blaze", "on": face.host, "applique": True, "roll": 180,
+                                                "at": {"round": r, "az": az}})
+        if isinstance(face.part.get("fluff"), dict):
+            spec["parts"][-1]["fluff"] = copy.deepcopy(face.part["fluff"])
+    for pid in muzzle if op.get("muzzle", True) else []:
+        custom._part(spec, pid)["colour"] = colour
+
+
+def drop_blaze(spec):
+    """Take a blaze off again, sewn on or worked in."""
+    spec["parts"] = [p for p in spec["parts"] if p["id"] != "blaze"]
+    spec["assembly"] = [e for e in spec.get("assembly", []) if e["part"] != "blaze"]
+    for p in spec["parts"]:
+        if any(z.get("id") == "blaze" for z in p.get("colours", [])):
+            p["colours"] = [z for z in p["colours"] if z.get("id") != "blaze"]
 
 
 def _bib(spec, op):
@@ -334,16 +457,23 @@ def fox_mask(er, eaz, down, N):
 
 
 def _fox_face(spec, op):
-    """White cheeks and a dark nose on a separate head: what turns a cat's head into a fox's."""
+    """White cheeks and a dark nose: what turns a cat's head into a fox's."""
     host, er, eaz, down, nr, low = face_frame(spec)
-    if host == (custom.roles(spec).get("body") or [None])[0]:
-        raise ValueError("fox_face needs a separate head")
     p = custom._part(spec, host)
     if any("runs" in z for z in p.get("colours", [])):
         raise ValueError("fox_face needs an editable head chart")
-    N = len(counts(p["rounds"]))
-    p["colours"] = [z for z in p.get("colours", []) if z.get("id") not in ("muzzle", "fox_face")] + [
-        {"id": "fox_face", "colour": custom.colour_name(spec, op["colour"]), "shape": fox_mask(er, eaz, down, N)}]
+    p["colours"] = [z for z in p.get("colours", []) if z.get("id") not in ("muzzle", "fox_face")]
+    light = custom.colour_name(spec, op["colour"])
+    if host == (custom.roles(spec).get("body") or [None])[0]:
+        # a toy in one piece: its rounds may run up the face or round it, so the mask is drawn on the sheet of the face
+        from .facemap import Face
+        face = Face(spec)
+        chin = max(1.7, face.mouth / face.u + 0.35)
+        face.paint("fox_face", light, [(0, 0.24), (0.32, 0.0), (0.62, -0.42), (1.08, -0.7), (1.72, -0.58), (2.25, 0.0),
+                                       (2.55, 0.8), (2.2, 0.85 * chin), (1.2, 1.08 * chin), (0, 1.14 * chin)])
+        face.done()
+    else:
+        p["colours"].append({"id": "fox_face", "colour": light, "shape": fox_mask(er, eaz, down, len(counts(p["rounds"])))})
     dark = custom.colour_name(spec, op.get("dark", "charcoal"))
     for f in spec.get("face", []):
         if f.get("on") == host and f.get("type") == "satin" and abs(float((f.get("at") or {}).get("az", 99))) < 0.5:
@@ -474,12 +604,12 @@ class _Piece:
     def area_mm2(self):
         return float(sum(self.c)) * self.sw * self.rh
 
-    def in_face(self, r, az, margin=1.0):
-        """Inside the face (eyes, nose, mouth) with `margin` (rounds) round it."""
+    def in_face(self, r, az, margin=1.0, over=None):
+        """Inside the face (eyes, nose, mouth) with `margin` (rounds) round it, `over` = the one above the eyes."""
         if self.face is None:
             return False
         er, eaz, down, nr, low = self.face
-        lo, hi = sorted((er - down * (1.6 + margin), low + down * (0.6 + margin)))
+        lo, hi = sorted((er - down * (1.6 + (margin if over is None else over)), low + down * (0.6 + margin)))
         a = abs((az + 180) % 360 - 180)
         return lo <= r <= hi and a <= eaz + 16 + 12 * margin
 
@@ -685,9 +815,69 @@ def _roan(spec, op, rng):
             _zones_add(spec, pid, "roan", [{"id": "roan", "colour": c, "spots": spots}])
 
 
+def _in_sight(toy, inst, P, N, room):
+    """Which points P of a piece (N: its normals there) can be seen: no other piece is sewn on within `room` mm of them
+    or stands right in front of them."""
+    free = np.ones(len(P), bool)
+    for o in toy.inst.values():
+        if o is inst:
+            continue
+        T, TH = np.meshgrid(np.linspace(0.0, float(o.p.M), 25), np.linspace(0, 2 * np.pi, 49), indexing="ij")
+        G = o.base(T, TH)
+        free &= np.min(np.linalg.norm(P[:, None] - G.reshape(1, -1, 3), axis=2), axis=1) > room
+        # a ray from each point straight out of the fabric, against the piece's triangles
+        a, b, c, d = (q.reshape(-1, 3) for q in (G[:-1, :-1], G[:-1, 1:], G[1:, 1:], G[1:, :-1]))
+        A, e1, e2 = np.vstack([a, a]), np.vstack([b - a, c - a]), np.vstack([c - a, d - a])
+        q = np.cross(N[:, None], e2[None])
+        det = np.einsum("ijk,jk->ij", q, e1)
+        det = np.where(np.abs(det) < 1e-9, np.inf, det)
+        s = P[:, None] - A[None]
+        u = np.einsum("ijk,ijk->ij", s, q) / det
+        w = np.cross(s, e1[None])
+        v = np.einsum("ik,ijk->ij", N, w) / det
+        far = np.einsum("ijk,jk->ij", w, e2) / det
+        free &= ~((u >= 0) & (v >= 0) & (u + v <= 1) & (far > 0.5) & np.isfinite(det)).any(axis=1)
+    return free
+
+
+def _spot_places(spec, pid, step, rng):
+    """Where the spots of a coat go on a piece: staggered rows `step` mm apart, the same on both sides of its middle
+    line, smaller towards the face; none in the face, on a paw's pad, on the side the toy sits on or under a piece
+    sewn over it.
+    [(round, az 0..180, size 0..1)], a pair once."""
+    pc = _Piece(spec, pid)
+    toy = custom._toy(spec)
+    inst = next(i for i in toy.inst.values() if i.p.id == pid)
+    # (whole rounds of another colour are a paw's pad or a sock, not the coat)
+    plain = [z["rounds"] for z in pc.p.get("colours", []) if set(z) <= {"rounds", "colour", "id"}
+             and z["colour"] != pc.p.get("colour")]
+    out = []
+    for i, r0 in enumerate(np.arange(1.0 + 0.3 * step / pc.rh, pc.N - 0.3 * step / pc.rh, 0.87 * step / pc.rh)):
+        n = int(round(pc.c[int(np.clip(round(r0) - 1, 0, pc.N - 1))] * pc.sw / step))
+        if n < 3:
+            continue
+        for j in range(n // 2 + 1):
+            az = (j + 0.5 * (i % 2)) * 360.0 / n
+            if az > 180.0 + 1e-6:
+                continue
+            r = r0 + 0.09 * step / pc.rh * rng.normal()
+            if 0.35 * 360.0 / n < az < 180.0 - 0.35 * 360.0 / n:
+                az += 0.09 * 360.0 / n * rng.normal()
+            size = 0.65 if pc.in_face(r, az, 4.4) else 1.0
+            if pc.in_face(r, az, 1.4) or any(a - 1.0 <= r <= b + 1.0 for a, b in plain):
+                continue
+            out.append((float(pc.clamp_r(r)), float(az), size))
+    if not out:
+        return []
+    P, N = (np.array(x, float) for x in zip(*(inst.point(r, az) for r, az, _ in out)))
+    there = _in_sight(toy, inst, P, N, 0.33 * step * np.array([size for *_, size in out])) & (N[:, 1] > -0.6)
+    return [o for o, seen in zip(out, there) if seen]
+
+
 def _spotted(spec, op, rng, rosette):
-    """Rosettes (broken rings round a warm centre) or solid spots, embroidered: satin centres, backstitched arcs.
-    Small solid spots on the legs as a colour change (single stitches stay crisp there)."""
+    """Solid spots, or rosettes (a dark spot with a warm heart that lies off its middle: an open ring, thick on one side),
+    embroidered in even rows. Near the face even a rosette is a small solid spot; the stubby paws of a small toy stay
+    plain."""
     c = custom.colour_name(spec, op["colour"])
     d = custom._eye_d(spec)
     a = float(op.get("amount", 0.5))
@@ -696,71 +886,210 @@ def _spotted(spec, op, rng, rosette):
         base = custom._part(spec, (custom.roles(spec).get("body") or custom.roles(spec).get("head")
                                    or [spec["parts"][0]["id"]])[0]).get("colour")
         rgb = np.array([int(_hex(spec, base)[i:i + 2], 16) for i in (1, 3, 5)], float)
-        warm = np.clip(rgb * 0.62 + np.array([18, 0, -12]), 0, 255).astype(int)
+        warm = np.clip(rgb * 0.8 + np.array([10, 0, -8]), 0, 255).astype(int)
         centre = "#%02x%02x%02x" % tuple(warm)
     cc = custom.colour_name(spec, centre) if rosette else None
     face = spec.setdefault("face", [])
     face[:] = [f for f in face if not str(f.get("id", "")).startswith(("rosette", "cheetah"))]
-    n_made = 0
+    made, marks = 0, []
     for pid, role in _pattern_pieces(spec, op.get("on")):
         pc = _Piece(spec, pid)
-        legs = role in ("front_leg", "hind_leg", "haunch", "ear")
-        if legs or pc.N < 5:
-            # little solid dots in the coat's stitches
-            spots = []
-            for i, n in enumerate(pc.c, 1):
-                if n < 6 or i < 2 or rng.uniform() > 0.55 + 0.3 * a:
-                    continue
-                for az in rng.uniform(-180, 180, int(rng.integers(1, 3))):
-                    spots.append([float(i), round(float(az), 1), 0.5, round(0.55 * 360.0 / n * 1.4, 2)])
-            if spots and role != "ear":
-                _zones_add(spec, pid, "spotted", [{"id": "spotted", "colour": c, "spots": spots}])
+        if role == "ear" or pc.N < 9:
             continue
-        small = role == "head" or role == "tail"
-        s0 = d * (0.62 if small else 0.95) * (1.15 if rosette else 0.8)
-        density = (0.16 + 0.14 * a) * (0.85 if small else 1.0)
-        n_want = int(density * pc.area_mm2() / (s0 * s0))
-        placed, tries = [], 0
-        while len(placed) < n_want and tries < 30 * max(1, n_want):
-            tries += 1
-            rc = rng.uniform(1.5 if role != "body" else 1.0, pc.N - 0.6)
-            ac = rng.uniform(-180, 180)
-            s = s0 * rng.uniform(0.75, 1.25)
-            rr, ra = 0.55 * s / pc.rh, 0.55 * s * pc.deg_per_mm(rc)
-            if pc.in_face(rc, ac, margin=0.6) or not _free(placed, pid, rc, ac, rr, ra):
-                continue
-            if role == "body" and abs(ac) < 30 and rng.uniform() < 0.5:
-                continue                                  # the chest is paler / less spotted
-            placed.append((pid, rc, ac, rr, ra))
-            n_made += 1
-            rot = float(rng.uniform(-35, 35))
-            if not rosette or small and rng.uniform() < 0.6:
-                face.append({"type": "satin", "on": pid, "at": {"round": round(rc, 2), "az": round(ac, 1)},
-                             "width_mm": round(s * (0.62 if rosette else 0.8), 1),
-                             "height_mm": round(s * (0.5 if rosette else 0.7), 1), "shape": "oval",
-                             "thickness_mm": 1.4, "colour": c, "rotate": rot, "id": f"cheetah{n_made}"})
-                continue
-            # a rosette: a warm centre and 2-4 dark arcs round it, with gaps (an open, broken ring)
-            face.append({"type": "satin", "on": pid, "at": {"round": round(rc, 2), "az": round(ac, 1)},
-                         "width_mm": round(0.62 * s, 1), "height_mm": round(0.48 * s, 1), "shape": "oval",
-                         "thickness_mm": 1.2, "colour": cc, "rotate": rot, "id": f"rosette{n_made}c"})
-            k = pc.deg_per_mm(rc)
-            n_arc = int(rng.integers(3, 5))
-            gaps = np.sort((np.arange(n_arc) + rng.uniform(-0.25, 0.25, n_arc)) * 2 * np.pi / n_arc
-                           + rng.uniform(0, 2 * np.pi))
-            ring = 0.42 * s
-            for j in range(n_arc):
-                t0 = gaps[j] + rng.uniform(0.12, 0.24)
-                t1 = (gaps[(j + 1) % n_arc] + (2 * np.pi if j == n_arc - 1 else 0)) - rng.uniform(0.12, 0.24)
-                if t1 - t0 < 0.5:
-                    continue
-                pts = []
-                for t in np.linspace(t0, t1, max(3, int((t1 - t0) / 0.45) + 1)):
-                    x, y = ring * 1.12 * np.cos(t), ring * 0.9 * np.sin(t)
-                    pts.append([round(pc.clamp_r(rc + y / pc.rh), 2), round(ac + x * k, 1)])
-                face.append({"type": "stitch", "on": pid, "points": pts, "colour": c,
-                             "thickness_mm": round(max(1.6, 0.26 * s), 1), "id": f"rosette{n_made}a{j}"})
-    return n_made
+        s0 = min(d * (0.78 if rosette else 0.5), 0.3 * max(pc.c) * pc.sw / np.pi)
+        for r, az, size in _spot_places(spec, pid, s0 * (1.8 if rosette else 2.5) / (0.8 + 0.4 * a), rng):
+            made += 1
+            w = s0 * size * rng.uniform(0.88, 1.1)
+            h = w * rng.uniform(0.74, 0.92)
+            middle = min(az, 180.0 - az) < 1e-3
+            spot = {"type": "satin", "on": pid, "at": {"round": round(r, 2), "az": round(az, 1)}, "shape": "oval",
+                    "thickness_mm": 1.2, "rotate": 0.0 if middle else round(float(rng.uniform(-35, 35)), 1),
+                    **({} if middle else {"mirror": True})}
+            marks.append(dict(spot, width_mm=round(w, 1), height_mm=round(h, 1), colour=c,
+                              id=f"{'rosette' if rosette else 'cheetah'}{made}"))
+            if rosette and size == 1.0 and s0 > 0.55 * d:          # (too small on a thin tail for a heart)
+                turn = rng.uniform(0, 2 * np.pi)
+                marks.append(dict(spot, width_mm=round(0.56 * w, 1), height_mm=round(0.54 * h, 1), colour=cc,
+                                  offset_mm=[round(0.13 * w * np.cos(turn), 1), round(0.13 * h * np.sin(turn), 1)],
+                                  lift_mm=0.6, id=f"rosette{made}c"))
+    face.extend(marks)
+    return made
+
+
+DOTS = 12               # from this many spots a coat is dotted all over (a Dalmatian); fewer are patches (a cow, a spaniel)
+FRONT = np.array([0.6, 0.05, 0.8])      # the first patch goes where the toy is seen from
+
+
+def _strewn(spec, pieces, size, n, colour, rng, brow=1.0):
+    """Up to n places for spots `size` mm wide, evenly strewn over the pieces: none in the face, under a piece sewn on, on
+    the side the toy sits on or where the coat has their colour already; `brow` = how much more room over the eyes than
+    beside them (a patch right over an eye is an angry eyebrow). [(part id, round, az)]"""
+    toy = custom._toy(spec)
+    pool, sheet = [], None
+    floor = min(float(i.samples()[0][:, 1].min()) for i in toy.inst.values())
+    if custom.lying(spec):                       # (the rounds of a loaf run round its face: the keep-out is the sheet of it)
+        from .facemap import Face
+        try:
+            sheet = Face(spec)
+        except ValueError:
+            pass
+    marks = [f for f in spec.get("face", []) if f.get("type") in ("felt", "satin") and isinstance(f.get("at"), dict)
+             and isinstance(f["at"].get("round"), (int, float)) and not str(f.get("id", "")).startswith("spot")]
+    for pid in pieces:
+        pc = _Piece(spec, pid)
+        inst = next(i for i in toy.inst.values() if i.p.id == pid)
+        # (one straight under the mouth of a toy in one piece is a second, open mouth)
+        chin = 40.0 if pc.face is not None and custom.role_of(pid) == "body" and not custom.lying(spec) else 0.0
+        plain = [z["rounds"] for z in pc.p.get("colours", []) if set(z) <= {"rounds", "colour", "id"}
+                 and z["colour"] != pc.p.get("colour")]
+        k = int(max(24, 60 * n * pc.area_mm2() / sum(_Piece(spec, q).area_mm2() for q in pieces)))
+        share = np.array(pc.c, float) / sum(pc.c)
+        rows = rng.choice(pc.N, k, p=share) + rng.uniform(0.5, 1.5, k)
+        turns = rng.uniform(-180.0, 180.0, k)
+        edge = 0.5 * size / pc.rh
+        room = max(1.4, 0.8 * edge)
+        at = [(float(r), float(a)) for r, a in zip(rows, turns)
+              if edge < r < pc.N + 0.5 - edge and not pc.in_face(r, a, room, brow * room)
+              and not (chin and abs(a) < chin and (r - pc.face[0]) * pc.face[2] > 0)
+              and not any(lo - edge <= r <= hi + edge for lo, hi in plain)]
+        if not at:
+            continue
+        P, N = (np.array(x, float) for x in zip(*(inst.point(r, a) for r, a in at)))
+        good = _in_sight(toy, inst, P, N, np.full(len(at), (0.42 if brow <= 1.0 else 0.58) * size)) & (N[:, 1] > -0.6)
+        # (one that hooks under the edge the toy stands on lifts it off the floor)
+        good &= P[:, 1] - 0.5 * size * np.sqrt(np.clip(1.0 - N[:, 1] ** 2, 0.0, 1.0)) > floor + 1.5
+        for f in marks:                          # (a toast's pat of butter, a felt heart)
+            if _host_id(spec, f.get("on")) == pid:
+                wide = float(np.max(f["size_mm"])) if "size_mm" in f else max(f.get("width_mm", 0.0), f.get("height_mm", 0.0))
+                for s in (1.0, -1.0) if f.get("mirror") else (1.0,):
+                    Q = inst.point(float(f["at"]["round"]), s * float(f["at"].get("az", 0.0)))[0]
+                    good &= np.linalg.norm(P - Q, axis=1) > 0.5 * (size + wide)
+        if sheet is not None and sheet.host == pid:
+            keep = sheet.area(sheet.u + 0.6 * sheet.d, 0.6 * sheet.d + (brow - 1.0) * 0.4 * size, sheet.mouth + 0.2 * sheet.d)
+            good &= np.min(np.linalg.norm(P[:, None] - keep[None], axis=2), axis=1) > 0.55 * size
+        same = [inst.point(i + 1.0, float(inst.az_of_theta(2 * np.pi * (k + 0.5) / len(row))))[0]
+                for i, row in enumerate(toy.chart(inst)) for k, c in enumerate(row) if c == colour]
+        if same:
+            good &= np.min(np.linalg.norm(P[:, None] - np.array(same)[None], axis=2), axis=1) > 0.55 * size
+        pool += [(pid, *q, p, inst.mirror) for q, p, g in zip(at, P, good) if g]
+    if not pool:
+        return []
+    P = np.array([q[3] for q in pool])
+    middle = P.mean(axis=0)
+    way = (P - middle) / np.maximum(np.linalg.norm(P - middle, axis=1), 1e-6)[:, None]
+    i, out, far = int(np.argmax(way @ FRONT)), [], np.full(len(pool), np.inf)
+    while len(out) < n:
+        out.append(pool[i][:3])
+        for p in (P[i], P[i] * [-1.0, 1.0, 1.0])[:2 if pool[i][4] else 1]:
+            far = np.minimum(far, np.linalg.norm(P - p, axis=1))
+        i = int(np.argmax(far * rng.uniform(0.8, 1.0, len(pool))))
+        if far[i] < 1.35 * size:
+            break
+    return out
+
+
+def drop_patches(spec, colour=None):
+    """Take the patches sewn on by `spots` off the toy again (all of them, or those of one colour)."""
+    gone = {p["id"] for p in spec["parts"] if p["id"].startswith("coat_patch") and colour in (None, p.get("colour"))}
+    spec["parts"] = [p for p in spec["parts"] if p["id"] not in gone]
+    spec["assembly"] = [e for e in spec.get("assembly", []) if e["part"] not in gone]
+
+
+def worked_in(spec):
+    """The patches `spots` sewed on, as a colour change in the fabric under them instead: long hair takes the colour of
+    the stitches it grows from (a sewn patch would lie on it like a hair slide), and hides the steps at their edge."""
+    named = {e.get("name", e["part"]): e["part"] for e in spec.get("assembly", [])}
+    rng = np.random.default_rng(5)
+    for e in [e for e in spec.get("assembly", []) if str(e["part"]).startswith("coat_patch")]:
+        patch, pid = custom._part(spec, e["part"]), named.get(e["on"], e["on"])
+        pc = _Piece(spec, pid)
+        size = max(counts(patch["rounds"])) * pc.sw / np.pi
+        long = 1.35 if "oval" in patch["id"] else 1.0
+        blob = _blob(pc, float(e["at"]["round"]), float(e["at"]["az"]), 1.25 * size * long, 1.25 * size / long, rng, rag=0.12,
+                     rot=np.radians(float(e.get("roll", 0.0))))
+        pc.p.setdefault("colours", []).append({"id": "spots", "colour": patch["colour"], "shape": blob})
+    drop_patches(spec)
+    sewn = next((p for p in spec["parts"] if p["id"] == "blaze"), None)
+    if sewn:
+        blaze(spec, {"colour": sewn["colour"], "method": "yarn", "muzzle": False})
+
+
+def _sew_patches(spec, colour, places, size, rng):
+    """Small flat ovals and rounds of crochet, sewn on: the way a toy cow gets its spots. (Worked in as a colour change a
+    patch a few stitches wide has steps for an edge.)"""
+    y = spec.get("yarn", {})
+    sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
+    k = int(np.clip(round(0.3 * size / rh), 2, 5))
+    chain = int(np.clip(1 + round((size - 2 * k * rh) / sw), 3, 8))
+    tag = 1 + sum(p["id"].startswith("coat_patch_oval") for p in spec["parts"])
+    kinds = {"oval": ([f"ch {chain}", f"inc 6 to {2 * chain + 6 * (k - 1)}"], "large patch", "большое пятно"),
+             "round": (["mr 6", f"inc 6 to {6 * k}"], "small patch", "маленькое пятно")}
+    made = {}
+    for i, (pid, r, az) in enumerate(places):
+        kind = "round" if i % 5 in (1, 3) else "oval"
+        part = f"coat_patch_{kind}{tag if tag > 1 else ''}"
+        if part not in made:
+            rounds, en, ru = kinds[kind]
+            made[part] = {"id": part, "rounds": rounds, "colour": colour, "end": "open", "stuff": "none", "name_en": en,
+                          "name_ru": ru}
+            fluff = custom._part(spec, pid).get("fluff")
+            if fluff:
+                made[part]["fluff"] = copy.deepcopy(fluff)
+            spec["parts"].append(made[part])
+        spec["assembly"].append({"part": part, "name": f"{part}_{i + 1}", "on": pid, "applique": True,
+                                 "at": {"round": round(r, 1), "az": round(az, 1)}, "roll": round(float(rng.uniform(-50, 50)))})
+
+
+def spots(spec, op):
+    """Spots of a coat, evenly strewn. `count` from DOTS up: round embroidered dots of a few sizes on the head, the body
+    and the legs; fewer: patches of crochet sewn on, on the head only where it is still plain. `size_mm` (or `size`: small |
+    medium | large) = how wide one is; `method`: satin | felt | sewn | yarn (a colour change)."""
+    colour, d = custom.colour_name(spec, op["colour"]), custom._eye_d(spec)
+    n = int(op.get("count", 6))
+    dots = n >= DOTS
+    rng = np.random.default_rng(int(op.get("seed", 3)))
+    word = custom._size_word(op, d)
+    size = float(np.max(op["size_mm"])) if "size_mm" in op else word[0] if word else None
+    pieces = []
+    for pid, role in _pattern_pieces(spec, op.get("on") or (("body", "head", "legs") if dots else ("body", "head"))):
+        pc = _Piece(spec, pid)
+        marked = role == "head" and not dots and "on" not in op and any(
+            "rounds" not in z or z.get("id") == "mask" for z in pc.p.get("colours", []))
+        if pc.N >= 9 and pc.p.get("colour") != colour and not marked:
+            pieces.append(pid)
+    if not pieces:
+        raise ValueError("spots: no plain piece of the coat to put them on")
+    wide = max(max(_Piece(spec, pid).c) * _Piece(spec, pid).sw / np.pi for pid in pieces)
+    if size is None:
+        size = min(d * float(np.clip(0.62 * np.sqrt(18.0 / n), 0.42, 0.75)), 0.16 * wide) if dots else min(1.9 * d, 0.42 * wide)
+    face = spec.setdefault("face", [])
+    face[:] = [f for f in face if not (str(f.get("id", "")).startswith("spot") and f.get("type") in ("satin", "felt")
+                                       and f.get("colour") == colour)]
+    first = sum(str(f.get("id", "")).startswith("spot") for f in face)
+    drop_patches(spec, colour)
+    how = op.get("method", "auto")
+    how = ("satin" if size <= 3.6 * _Piece(spec, pieces[0]).sw else "sewn") if how == "auto" else how
+    places = _strewn(spec, pieces, size, n, colour, rng, 1.0 if dots else 2.4)
+    if how == "sewn":
+        return _sew_patches(spec, colour, places, size, rng)
+    zones = {pid: [] for pid in pieces}
+    for k, (pid, r, az) in enumerate(places):
+        w = size * ((1.12, 0.8, 0.62, 0.95)[k % 4] if dots else rng.uniform(0.82, 1.15))
+        h, turn = w * rng.uniform(0.76, 0.96), rng.uniform(-60, 60)
+        if how == "yarn":
+            zones[pid].append({"id": "spots", "colour": colour,
+                               "shape": _blob(_Piece(spec, pid), r, az, w, h, rng, rag=0.14, rot=np.radians(turn))})
+            continue
+        item = {"type": how, "on": pid, "at": {"round": round(r, 1), "az": round(az, 1)}, "colour": colour,
+                "rotate": round(float(turn), 1), "id": f"spot{first + k + 1}"}
+        if custom._entries(spec, pid)[0].get("mirror"):
+            item["mirror"] = True
+        size_keys = ({"width_mm": round(w, 1), "height_mm": round(h, 1), "shape": "oval", "thickness_mm": 1.3}
+                     if how == "satin" else {"size_mm": [round(w, 1), round(h, 1)]})
+        face.append(dict(item, **size_keys))
+    for pid, found in zones.items():
+        if found:
+            _zones_add(spec, pid, "spots", found)
 
 
 def pattern(spec, kind, op):
@@ -792,7 +1121,7 @@ FURS = ("brushed", "boucle", "silky")
 FUR = {
     "brushed": {"amount": 0.8},
     "boucle": {"amount": 0.8, "curl": 1.0},
-    "silky": {"amount": 0.85, "droop": 1.0, "lift": 0.08, "long": 2.6, "comb": "down", "density": 1.6},
+    "silky": {"amount": 0.85, "droop": 1.0, "lift": 0.2, "long": 2.6, "comb": "down", "density": 1.6, "locks": 0.7},
 }
 # how much of the coat each kind of piece gets: the muzzle and the paws are brushed lightly, short fur on the ears
 FUR_ROLE = {"head": (1.0, 1.0), "body": (1.0, 1.0), "tail": (1.0, 1.15), "ear": (0.8, 0.6), "muzzle": (0.45, 0.45),
@@ -821,6 +1150,9 @@ def fur(spec, kind, op):
         role = {pid: custom.role_of(pid) or "body" for pid in ids}
     else:
         role = {pid: r for r, pids in rs.items() if r in FUR_ROLE for pid in pids}
+        if kind == "silky":
+            worked_in(spec)
+        role.update({p["id"]: "body" for p in spec["parts"] if p["id"].startswith("coat_patch") or p["id"] == "blaze"})
     if not role:
         raise ValueError("the toy has no coat pieces to brush")
     for pid, r in role.items():

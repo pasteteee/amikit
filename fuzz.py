@@ -90,7 +90,7 @@ def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
 
 def ribbons(P, T, N, C, AO, look):
     """Hairs as flat strips the shader turns to the camera: P, T (hairs, points, 3) their paths and directions, N, C, AO
-    per hair the way the fabric under it faces, its colour and how open to the light it is."""
+    per hair the way the fabric under it faces, its colour (or one a point) and how open to the light it is."""
     n, m = P.shape[:2]
     t = np.linspace(0.0, 1.0, m)
 
@@ -99,11 +99,16 @@ def ribbons(P, T, N, C, AO, look):
 
     def each(X):
         return two(np.repeat(X[:, None], m, axis=1))
-    tone = (look["ROOT"] + (look["TIP"] - look["ROOT"]) * t)[None, :, None]
+    if C.ndim == 2:
+        C = np.repeat(C[:, None], m, axis=1)
+    # (darker where it leaves the fabric; the paler the hair, the more light the hairs round it pass on down there)
+    pale = C.mean(axis=2) ** 2
+    root = look["ROOT"] + (1.0 - look["ROOT"]) * 0.85 * pale
+    tone = (root + (look["TIP"] - root) * t)[..., None]
     i = (np.arange(n)[:, None, None] * m + np.arange(m - 1)[None, :, None]) * 2
     quads = (i + np.array([0, 1, 3, 0, 3, 2])).reshape(-1, 3)
     along = np.tile(np.stack([np.repeat(t, 2), np.tile([-1.0, 1.0], m)], 1), (n, 1)).astype("f4")
-    return {"P": two(P), "T": two(T), "N": each(N), "C": two(np.clip(C[:, None] * tone, 0.0, 1.0)), "AO": each(AO),
+    return {"P": two(P), "T": two(T), "N": each(N), "C": two(np.clip(C * tone, 0.0, 1.0)), "AO": each(AO),
             "ALONG": along, "LOOK": np.tile(np.array([[look["WIDTH"], look["ALPHA"]]], "f4"), (n * m * 2, 1)),
             "MID": P.mean(axis=1).astype("f4"), "PER": np.full(n, 2 * (m - 1)), "F": quads.astype("i4")}
 
@@ -119,9 +124,11 @@ def joined(sets):
     return out
 
 
-def combed(P, N, C, AO, each=3, seed=11):
+def combed(P, N, C, AO, each=3, seed=11, spiky=0.0, apart=0.0, locks=0.0):
     """The pile of a brushed coat or a fur yarn: toy._fluff lays one strand where a tuft of hairs grows, here is every
-    tuft as `each` fine hairs that leave the fabric side by side and stray apart towards their tips."""
+    tuft as `each` fine hairs that leave the fabric side by side and stray apart towards their tips. C: a colour a strand,
+    or one for each of its points. spiky 0..1: more hairs, that leave the fabric up to `apart` mm from the strand and
+    gather to a point at its tip (a hedgehog's spines). locks 0..1: they stay closer together."""
     if not len(P):
         return None
     rng = np.random.default_rng(seed)
@@ -129,6 +136,7 @@ def combed(P, N, C, AO, each=3, seed=11):
     long = np.linalg.norm(P[:, -1] - P[:, 0], axis=1)
     t = np.linspace(0.0, 1.0, m)[None, :, None]
     gap = float(np.median(long)) * 0.10
+    each = each + int(round(9 * spiky))
     Q = np.repeat(P, each, axis=0)
     k = len(Q)
     L = np.repeat(long, each)[:, None, None]
@@ -136,14 +144,21 @@ def combed(P, N, C, AO, each=3, seed=11):
 
     def aside(X):
         return X - np.einsum("ij,ij->i", X, nrm)[:, None] * nrm
-    Q = Q + aside(rng.normal(0, gap, (k, 3)))[:, None]
-    Q = Q + (rng.normal(0, 0.16, (k, 3))[:, None] * t + rng.normal(0, 0.10, (k, 3))[:, None] * t ** 2) * L
+    stray = (1.0 - 0.85 * spiky) * (1.0 - 0.6 * locks)
+    Q = Q + stray * aside(rng.normal(0, gap, (k, 3)))[:, None]
+    Q = Q + stray * (rng.normal(0, 0.16, (k, 3))[:, None] * t + rng.normal(0, 0.10, (k, 3))[:, None] * t ** 2) * L
+    if spiky:
+        root = aside(rng.normal(0, 1, (k, 3)))
+        root *= np.sqrt(rng.uniform(0, 1, (k, 1))) / np.maximum(np.linalg.norm(root, axis=1, keepdims=True), 1e-9)
+        Q = Q + spiky * apart * root[:, None] * (1.0 - t)
     # (trimmed by hand: no two hairs of a tuft are quite as long)
     Q = Q[:, :1] + (Q - Q[:, :1]) * rng.uniform(0.72, 1.12, (k, 1, 1))
     Q[..., 1] = np.maximum(Q[..., 1], 0.05)
     tone = np.repeat(rng.normal(1.0, 0.07, (n, 1)), each, axis=0) * rng.normal(1.0, 0.05, (k, 1))
-    return ribbons(Q, np.gradient(Q, axis=1), nrm, np.clip(np.repeat(C, each, axis=0) * tone, 0, 1),
-                   np.repeat(AO, each), FUZZ["fur"])
+    look = dict(FUZZ["fur"], WIDTH=FUZZ["fur"]["WIDTH"] * (1.0 + 0.6 * spiky))
+    return ribbons(Q, np.gradient(Q, axis=1), nrm,
+                   np.clip(np.repeat(C, each, axis=0) * (tone if C.ndim == 2 else tone[:, None]), 0, 1),
+                   np.repeat(AO, each), look)
 
 
 VS = """
@@ -170,6 +185,8 @@ void main(){
   vec3 alb = to_lin(in_col);
   vec3 light = vec3(1.95, 1.91, 1.84) * dk + vec3(0.74, 0.745, 0.76) * df * mix(1.0, in_ao, 0.3)
              + vec3(0.70, 0.69, 0.67) * in_ao + vec3(0.5) * edge * max(dot(-V, rim_dir) * 0.5 + 0.5, 0.0);
+  // (and pale hair is lit through by the hair behind it: white fur has no dark side)
+  light += vec3(0.62) * alb * alb * (1.0 - 0.7 * dk);
   vec3 col = (alb * 1.06 + vec3(0.012)) * light;
   v_col = vec4(pow(clamp(soft_tone(col * exposure), 0.0, 1.0), vec3(1.0 / 2.2)),
                in_look.y * min(w, 1.0) * (1.0 - 0.7 * in_along.x * in_along.x) * mix(0.5, 1.0, in_ao));

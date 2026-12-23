@@ -1157,6 +1157,15 @@ def pattern_model(toy):
             if isinstance(r, (int, float)):
                 pid_ = hosts[0].p.id
                 safety_round[pid_] = max(safety_round.get(pid_, 0), int(math.ceil(float(r))))
+    under_eyes = {}            # part id -> the patches under its safety eyes: sewn on (their part id) or "embroidered"
+    for inst_ in insts.values():
+        if inst_.app is not None and safety_on.get(inst_.app[0].p.id):
+            patch = inst_.samples()[0]
+            if any(np.linalg.norm(patch - P, axis=1).min() < 0.75 * inst_.p.w for P in _eye_points(face, inst_.app[0])):
+                under_eyes.setdefault(inst_.app[0].p.id, []).append(inst_.p.id)
+    for f, hosts, _ in face:
+        if f["type"] == "satin" and _covers_eye(face, f, hosts[0]):
+            under_eyes.setdefault(hosts[0].p.id, []).append("embroidered")
 
     # parts ------------------------------------------------------------------------------------------------
     parts = []
@@ -1296,6 +1305,7 @@ def pattern_model(toy):
             "flatten": pdef.flatten, "squash": pdef.squash, "bend": pdef.bend, "applique": first.app is not None,
             "bend_info": _bend_info(first) if pdef.bend else None,
             "stuff_after": stuff_after, "safety_items": safety_on.get(pid, []),
+            "under_eyes": sorted(set(under_eyes.get(pid, []))),
             "multicolour": any(len(r["colour_runs"]) > 1 for r in rounds),
             "symmetric_colours": symmetric, "rounds": rounds, "variants": variants,
             "ref": _ref_dirs(first)[0],
@@ -1562,6 +1572,7 @@ def pattern_model(toy):
                     st["hang_pid"] = toy.inst[e["hang"]].p.id
             if e.get("anchor") in ("eyes", "eye"):
                 st["anchor"] = e["anchor"]
+            st["under_eye"] = e["part"] in under_eyes.get(parent.p.id, [])
             at = e.get("_at", at)
             rim = inst.base(np.full_like(ths, float(pdef.N)), ths)
             if getattr(pdef, "motif", None) is not None and pdef.rows[0]["label"] == "row" and not e.get("hang"):
@@ -1583,8 +1594,8 @@ def pattern_model(toy):
             t, az, _ = loc.locate(parent, rim)
             st["footprint"] = _footprint(parent, t, az, child_n=pdef.counts[-1])
             st["opening"] = pdef.counts[-1]
-            if e.get("seat") in ("curve", "mid") and e["seat"] != default_seat(pdef):
-                st["seat"] = e["seat"]          # (how deep the rim sits: not what its rounds alone would give)
+            if inst.seat in ("curve", "mid") and inst.seat != default_seat(pdef):
+                st["seat"] = inst.seat          # (how deep the rim sits: not what its rounds alone would give)
             if e.get("rim_arc"):
                 # sewn by part of its rim only: how many stitches, and which way that part faces on the toy
                 a0, a1 = (float(x) for x in e["rim_arc"])
@@ -1650,8 +1661,8 @@ def pattern_model(toy):
                   "edge", "brushed", "thread"):
             if k in f:
                 it[k] = f[k]
-        if f["type"] == "felt" and "at" in f:
-            it["under_eye"] = _felt_under_eye(face, f, host)
+        if f["type"] in ("felt", "satin") and "at" in f:
+            it["under_eye"] = _covers_eye(face, f, host)
         if f["type"] == "button":
             it.update(_button_facts(f))
         if f["type"] == "satin" and "nose" in (str(f.get("role") or "") + str(f.get("id") or "")).lower():
@@ -2955,6 +2966,21 @@ def _range_ends_at(line, r, lang):
     return bool(m and int(m.group(2) or m.group(1)) == r)
 
 
+def _eyes_through(part, lang):
+    """What has to be ready before the safety eyes go in: the patches they sit on."""
+    ru, s = lang == "ru", ""
+    for pid in part.get("under_eyes", []):
+        if pid == "embroidered":
+            s += ("Сначала вышейте пятна, на которых сидят глазки (см. «Лицо»). " if ru else
+                  "First embroider the patches the eyes sit on (see “Face”). ")
+        else:
+            s += (f"Деталь «{part_name(pid, 'ru')}» свяжите заранее и проденьте ножки глазков сначала сквозь неё: она "
+                  "ложится под глазки. " if ru else
+                  f"Make the {part_name(pid, 'en').lower()} pieces beforehand and push the eyes through them first: they lie under "
+                  "the eyes. ")
+    return s
+
+
 def _stuff_note(part, lang):
     ru = lang == "ru"
     items = part["safety_items"]
@@ -2964,8 +2990,9 @@ def _stuff_note(part, lang):
         nose = "safety_nose" in items
         what_ru = " и ".join(x for x in (["глазки"] if eyes else []) + (["носик"] if nose else []))
         what_en = " and ".join(x for x in (["the safety eyes"] if eyes else []) + (["the safety nose"] if nose else []))
-        s = (f"Вставьте {what_ru} (места — в разделе «Лицо») и закрепите заглушки. " if ru
-             else f"Insert {what_en} now (positions: see “Face”) and fix the backs. ")
+        s = _eyes_through(part, lang)
+        s += (f"Вставьте {what_ru} (места — в разделе «Лицо») и закрепите заглушки. " if ru
+              else f"Insert {what_en} now (positions: see “Face”) and fix the backs. ")
     if part["stuff"] == "none":
         return "→ " + s + ("Деталь не набивается." if ru else "This piece is not stuffed.")
     w = STUFF_RU[part["stuff"]] if ru else STUFF_EN[part["stuff"]]
@@ -3212,10 +3239,71 @@ def _fibre_note(kind, lang):
                if kind in yarns.BLIND else "") + f"<!-- fibre {kind} -->")
 
 
+def _fur_yarn_note(d, raw, lang):
+    """Hair of a strand of fur yarn worked into some stitches of a piece: which stitches, how long, how to comb it."""
+    only, tips, comb, locks = d.get("only"), d.get("tips"), d.get("comb", "back"), float(d.get("locks") or 0.0)
+    r0, r1 = d.get("rounds") or (0, 0)
+    long = float(d.get("length_mm") or 0.0)
+    long = round(long) if long >= 10 else round(2 * long) / 2            # (hair is trimmed by eye)
+    if lang == "ru":
+        rows = f"в {r0}-м ряду" if r0 == r1 else f"в рядах {r0}–{r1}"
+        where = ("на петлях, связанных " + " и ".join(yarn_ru(c) for c in only) + "," if only else "") + (
+            (" " if only else "") + rows if r1 else "")
+        if d.get("curl"):
+            return (f"Шерсть-кудряшки: {where.rstrip(',')} возьмите пряжу букле (с мелкими петельками) той же толщины и того "
+                    f"же цвета, остальное вяжите основной нитью — петельки и дают кудрявую шёрстку.<!-- fluff {raw} -->")
+        out = (f"Мех: {where or 'на всех петлях'} добавьте к основной нити пряжу-травку (искусственный мех) того же цвета. "
+               "Готовый ворс вытяните крючком на лицевую сторону")
+        if long:
+            out += f" и подстригите до ≈ {_mm(long, lang)}"
+        out += {"back": ", расчешите назад, от мордочки.", "down": ", расчешите вниз.", "tip": ", расчешите к кончику.",
+                "point": ". Влажными пальцами скрутите его в один острый кончик.",
+                "crown": ", расчешите от макушки вниз во все стороны и подровняйте чёлку, чтобы глаза были открыты."}[comb]
+        if locks:
+            out += " Разберите ворс пальцами на мягкие прядки и чуть скрутите кончик каждой."
+        if d.get("spiky"):
+            out += " Влажными пальцами скрутите ворс маленькими пучками в острые иголочки."
+        if tips:
+            out += f" Кончики подкрасьте маркером для ткани (цвет: {colour_word(tips, lang)})."
+        return f"{out}<!-- fluff {raw} -->"
+    rows = f"in round {r0}" if r0 == r1 else f"in rounds {r0}–{r1}"
+    where = ("on the " + " and ".join(colour_word(c, lang) for c in only) + " stitches" if only else "") + (
+        (" " if only else "") + rows if r1 else "")
+    if d.get("curl"):
+        return (f"Curly coat: work {where} in a bouclé yarn (one with little loops) of the same weight and colour, the rest in "
+                f"the main yarn; the loops make the curls.<!-- fluff {raw} -->")
+    out = (f"Fur: hold a strand of eyelash (faux fur) yarn of the same colour together with the main yarn "
+           f"{where or 'on every stitch'}. Then pull the hairs out to the right side with the hook")
+    if long:
+        out += f", trim them to about {_mm(long, lang)}"
+    out += {"back": " and brush them back, away from the face.", "down": " and brush them down.",
+            "tip": " and brush them toward the tip.",
+            "point": ". Twist them between damp fingers into one sharp point.",
+            "crown": " and brush them down from the crown all round; trim the fringe so the eyes stay clear."}[comb]
+    if locks:
+        out += " Part the hair into soft locks with your fingers and twist the tip of each a little."
+    if d.get("spiky"):
+        out += " Roll small tufts between damp fingers into sharp little spines."
+    if tips:
+        out += f" Colour their tips with a fabric marker ({colour_word(tips, lang)})."
+    return f"{out}<!-- fluff {raw} -->"
+
+
+def _fur_yarn(fl):
+    """True for hair worked from a strand of fur yarn (toy._fluff), not brushed out of the yarn itself."""
+    return isinstance(fl, dict) and (any(fl.get(k) for k in ("only", "rounds", "tips", "spiky", "locks"))
+                                     or fl.get("comb") in ("tip", "point", "crown"))
+
+
 def _fluff_note(fl, lang):
     """How to brush a piece (part key `fluff`, toy._fluff); the exact values ride in a comment for the reader."""
-    raw = json.dumps(fl, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     d = fl if isinstance(fl, dict) else {"amount": float(fl)}
+    # (the reader knows a colour by its English word)
+    named = {k: [colour_word(c, "en").replace(" ", "_") for c in d[k]] if isinstance(d[k], list)
+             else colour_word(d[k], "en").replace(" ", "_") for k in ("only", "tips") if d.get(k)}
+    raw = json.dumps({**fl, **named} if named else fl, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    if _fur_yarn(d):
+        return _fur_yarn_note(d, raw, lang)
     a = float(d.get("amount", 0.7))
     if lang == "ru":
         if d.get("curl"):
@@ -3332,8 +3420,9 @@ def _finish_notes(part, lang):
             out.append("Fasten off leaving a long tail (30–40 cm) for sewing.")
         items = part["safety_items"]
         if items:
-            out.append("Вставьте носик/глазки сейчас, пока деталь открыта (места — в разделе «Лицо»)." if ru
-                       else "Insert the safety nose/eyes now, while the piece is open (positions: see “Face”).")
+            out.append(_eyes_through(part, lang) + (
+                "Вставьте носик/глазки сейчас, пока деталь открыта (места — в разделе «Лицо»)." if ru else
+                "Insert the safety nose/eyes now, while the piece is open (positions: see “Face”)."))
         if part.get("spoon", 0) > 0 or part.get("dish", 0) > 0:
             out.append(_press_text(part, lang))
         elif part["flatten"] >= 0.5:
@@ -3786,6 +3875,8 @@ def _assembly(model, lang):
             elif st.get("anchor") == "eye":
                 s += ("Деталь кладётся вокруг глазка своей стороны. " if ru else
                       "The piece goes around the eye on its side. ")
+            if st.get("under_eye") and st.get("anchor") != "eyes":
+                s += "Ножка глазка проходит сквозь неё. " if ru else "The post of the eye goes through it. "
             if st.get("drape") and st.get("hang"):
                 bname = part_name(st["hang_pid"], "ru" if ru else "en")
                 hid_d = f"<!-- drape_ext hang 1 thick {float(st.get('thick') or 0):g} -->"
@@ -4139,6 +4230,8 @@ def _face_extra(it, lang, hexes=None):
                      f"{_num(abs(oy), lang)} mm {'up' if oy >= 0 else 'down'}")
         if int(it.get("glints", 1) or 1) >= 2:
             b.append("бликов 2" if ru else "glints 2")
+        if it.get("lift_mm"):
+            b.append(f"приподнято на {_num(it['lift_mm'], lang)} мм" if ru else f"raised {_num(it['lift_mm'], lang)} mm")
         if it.get("colour", "black") != "black":
             b.append(f"цвет {colour_word(it['colour'], lang)}{_hx(it['colour'], hexes)}" if ru else
                      f"colour {it['colour']}{_hx(it['colour'], hexes)}")
@@ -4188,22 +4281,25 @@ def _face_extra(it, lang, hexes=None):
     return vis + _exact(b, lang, "Exact")
 
 
-def _felt_under_eye(face, f, host):
-    """A felt shape that an eye sits on (a mask or eye patch): the maker fixes the eye through it."""
+def _covers_eye(face, f, host):
+    """A felt or satin shape that an eye sits on (a mask or eye patch): the maker fixes the eye through it."""
     try:
         P0 = np.asarray(host.point(float(f["at"]["round"]), float(f["at"].get("az", 0.0)))[0], float)
     except Exception:       # noqa: BLE001 - a note, not geometry the pattern depends on
         return False
-    sz = f.get("size_mm", [10, 7])
-    reach = max(sz) / 2.0 if not np.isscalar(sz) else float(sz) / 2.0
-    for e, hosts, _ in face:
-        if e.get("type") not in ("safety_eye", "eye") or "at" not in e or host not in hosts:
-            continue
-        for az in {float(e["at"].get("az", 0.0)), -float(e["at"].get("az", 0.0))}:
-            P = np.asarray(host.point(float(e["at"]["round"]), az)[0], float)
-            if np.linalg.norm(P - P0) < reach:
-                return True
-    return False
+    if f["type"] == "satin":
+        reach = min(float(f.get(k, 0.0)) for k in ("width_mm", "height_mm")) / 2.0
+    else:
+        sz = f.get("size_mm", [10, 7])
+        reach = max(sz) / 2.0 if not np.isscalar(sz) else float(sz) / 2.0
+    return any(np.linalg.norm(P - P0) < reach for P in _eye_points(face, host))
+
+
+def _eye_points(face, host):
+    """Where the safety eyes of a piece go in."""
+    return [np.asarray(host.point(float(e["at"]["round"]), az)[0], float) for e, hosts, _ in face
+            if e.get("type") in ("safety_eye", "eye") and "at" in e and host in hosts
+            for az in {float(e["at"].get("az", 0.0)), -float(e["at"].get("az", 0.0))}]
 
 
 def _face(model, lang):
@@ -4376,13 +4472,18 @@ def _face(model, lang):
                 ttl_ru, ttl_en = "Глазки вышивкой", "Embroidered eyes"
             elif role == "glint":
                 ttl_ru, ttl_en = "Блик на глазке", "Eye glint"
+            elif role == "rim":
+                ttl_ru, ttl_en = "Ободок глазка", "Eye rim"
             else:
                 ttl_ru, ttl_en = "Вышивка гладью", "Satin stitch"
             if ru:
                 shp_ru = {"triangle": "треугольник", "oval": "овал", "heart": "сердечко",
-                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал"}.get(shp, "овал")
+                          "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал",
+                          "wedge": "клин остриём вниз"}.get(shp, "овал")
                 where = (f"центр — {pos_text(it['at'], lang)}" + (f", затем сместите {otxt}" if otxt else ""))
                 over = (" поверх уже вышитого глазка" if role == "glint" else
+                        " до того, как вставите глазок (он ляжет поверх)," if it.get("under_eye") else
+                        " поверх уже вышитого пятна" if role == "rim" else
                         " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else
                         " поверх 2–3 настилочных стежков (носик — пухлая подушечка со скруглёнными углами)" if is_nose else "")
                 L.append(f"- **{ttl_ru}** ({host}){pair}: {col}{over} — {shp_ru} {wtxt} и {htxt}, "
@@ -4390,10 +4491,13 @@ def _face(model, lang):
             else:
                 where = f"centred {pos_text(it['at'], lang)}" + (f", then moved {otxt}" if otxt else "")
                 over = (" over the embroidered eye" if role == "glint" else
+                        " before the eye goes in (it sits on top)" if it.get("under_eye") else
+                        " over the embroidered patch" if role == "rim" else
                         " in several layers so it stands out" if it.get("lift_mm") else
                         " over 2-3 padding stitches (the nose is a plump cushion with round corners)" if is_nose else "")
-                shp_en = {"rounded_triangle": "rounded triangle (point down)", "soft_oval": "soft oval"}.get(shp, shp)
-                L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, a {shp_en} {wtxt} and {htxt}, "
+                shp_en = {"rounded_triangle": "a rounded triangle (point down)", "soft_oval": "a soft oval", "oval": "an oval",
+                          "wedge": "a wedge (point down)"}.get(shp, f"a {shp}")
+                L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, {shp_en} {wtxt} and {htxt}, "
                          f"horizontal stitches{rtxt}; {where}.")
         elif t == "blush":
             s = it.get("size_mm", 8)
@@ -4644,6 +4748,23 @@ def render_markdown(model, lang):
                         f"{pre}about {_num(c['extra_m'], lang)} m for strands/chains/strips")
         L.append(f"  - {nm} `{c['hex']}` — ≈ {c['metres']} м ({' '.join(bits)})" if ru else
                  f"  - {nm} `{c['hex']}` — about {c['metres']} m ({' '.join(bits)})")
+    curly = [p for p in model["parts"] if isinstance(p.get("fluff"), dict) and p["fluff"].get("curl")]
+    if curly:
+        dyes = ", ".join(colour_word(c, lang) for c in dict.fromkeys(
+            c for p in curly for c in p["fluff"].get("only") or [p["main_colour"]]))
+        names_ = [part_name(p["id"], lang) for p in curly]
+        L.append(f"- Пряжа букле (с петельками) той же толщины, цвета: {dyes} — для кудрявой шёрстки "
+                 f"{'деталей' if len(names_) > 1 else 'детали'} «{'», «'.join(names_)}»" if ru else
+                 f"- Bouclé yarn of the same weight, {dyes}, for the curly coat of the {' and '.join(names_)}")
+    furry = [p for p in model["parts"] if _fur_yarn(p.get("fluff")) and not p["fluff"].get("curl")]
+    if furry:
+        dyes = dict.fromkeys(c for p in furry for c in p["fluff"].get("only")
+                             or [p["colour" if p["fluff"].get("rounds") else "main_colour"]])
+        names_ = [part_name(p["id"], lang) for p in furry]
+        dyes = ", ".join(colour_word(c, lang) for c in dyes)
+        L.append(f"- Пряжа-травка (искусственный мех), немного, цвета: {dyes} — для ворса "
+                 f"{'деталей' if len(names_) > 1 else 'детали'} «{'», «'.join(names_)}»; щётка-пуходёрка" if ru else
+                 f"- A little eyelash (faux fur) yarn, {dyes}, for the hair of the {' and '.join(names_)}; a slicker (pet) brush")
     eyes = [h for h in model["hardware"] if h["type"] in ("safety_eye", "eye")]
     noses = [h for h in model["hardware"] if h["type"] == "safety_nose"]
     threads = [h for h in model["hardware"] if h["type"] in ("stitch", "embroidery", "line", "satin")]
@@ -4823,11 +4944,14 @@ def render_markdown(model, lang):
                      "Safety eyes and noses go in before the piece is stuffed and closed (see the pieces above); "
                      "embroidery is easier before the piece is sewn on.")
         else:
-            L.append("Вся мордочка вышивается. Порядок: сначала глазки (чёрная гладь), потом блики белой нитью "
+            rims = any(it.get("role") == "rim" for it in model["face"])      # (a panda's: dark patches with pale rims)
+            L.append(f"Вся мордочка вышивается. Порядок: {'сначала пятна и ободки глазков, потом сами' if rims else 'сначала'} "
+                     "глазки (чёрная гладь), потом блики белой нитью "
                      "поверх них, затем носик и ротик, румянец — в самом конце. Перед вышивкой наметьте центры "
                      "булавками и сравните с картинкой. Концы ниток выводите в местах, которые потом закроет "
                      "пришитая деталь, или прячьте внутрь набивки." if ru else
-                     "The whole face is embroidered. Order: the eyes (black satin), then the white glints over them, "
+                     f"The whole face is embroidered. Order: {'the patches and the eye rims, then ' if rims else ''}"
+                     "the eyes (black satin), then the white glints over them, "
                      "then the nose and mouth, blush last. Mark the centres with pins first and compare with the "
                      "picture. Bring thread ends out where a sewn-on piece will cover them, or bury them in the "
                      "stuffing.")

@@ -991,6 +991,8 @@ class Renderer:
             # its round in the chart of stitch colours, what is rubbed on the yarn (a blush), the chart's own colour
             n_p = len(p["V"])
             YARN.append(np.full(n_p, float(yarns.KINDS.index(p.get("yarn") or ("plush" if p.get("chenille") else "cotton")))))
+            if p.get("PILE") is not None:           # (a coat on some of its stitches only)
+                YARN[-1][p["PILE"]] = float(yarns.KINDS.index("fur"))
             CNT.append(p["CNT"] if "CNT" in p else np.tile([-1.0, 0.0, 0.0, 0.0], (n_p, 1)))
             if p.get("CHART") is not None and not p.get("chenille"):
                 r_ = np.asarray(p["ROW"], float)
@@ -1122,10 +1124,13 @@ class Renderer:
         n, m = P.shape[:2]
         N = np.asarray(p["N"], float).reshape(n, m * sides, 3).mean(axis=1)
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-        C = np.asarray(p["C"], float).reshape(n, m * sides, 3).mean(axis=1)
+        C = np.asarray(p["C"], float).reshape(n, m, sides, 3).mean(axis=2)
+        if not p.get("TIPS"):
+            C = C.mean(axis=1)
         if self.use_calibration:
-            C = calibrated(C, self.cal_out)
-        return fuzz.combed(P, N, C, self.AO[self._roots(P)])
+            C = calibrated(C.reshape(-1, 3), self.cal_out).reshape(C.shape)
+        return fuzz.combed(P, N, C, self.AO[self._roots(P)], spiky=float(p.get("SPIKY", 0.0)), locks=float(p.get("LOCKS", 0.0)),
+                           apart=float(p.get("APART", 0.0)))
 
     def _with_coats(self, parts, drawn, light):
         """A value per drawn vertex as one per vertex of all the `parts` of the scene, the floor's last: what

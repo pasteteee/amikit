@@ -180,9 +180,9 @@ class Costume(Style):
                     az = abs((fa + 2.5) * math.sin(tt))
                     sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": round(r, 2), "az": round(az, 1)},
                              dir=[0.06 * (i - 1), -0.78, 0.68], mirror=True, lift=2.2)
-            sp.part(id="fin", rounds=["mr 4", "6", "8", "10", "12", "14", "16", "18", "20", "22", "even 1"], colour=cm,
-                    end="open", stuff="light", flatten=0.8, bend={"deg": 35, "at": 6, "over": 3,
-                                                                     "toward": [0, 0, -1]})
+            # (a plump fin: pressed flat it was a rod on the head when seen from the front)
+            sp.part(id="fin", rounds=["mr 5", "8", "11", "14", "17", "20", "23", "26"], colour=cm, end="open", stuff="light",
+                    flatten=0.5, bend={"deg": 35, "at": 5, "over": 3, "toward": [0, 0, -1]})
             fin_at = {"round": round(N * 0.60, 1), "az": 0} if worn else {"round": top + 3, "az": 180}
             sp.place(part="fin", on=host, at=fin_at, dir=[0, 1, -0.25], front=[1, 0, 0])
             sp.part(id="tailfin", rounds=["mr 4", "8", "12", "16", "even 2", "14", "12"], colour=cm, end="open",

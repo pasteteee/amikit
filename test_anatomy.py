@@ -4,7 +4,9 @@ Every op must build a toy the engine accepts in the styles the site makes, and l
 """
 import unittest
 
-from amikit import anatomy, custom, edit, starter
+import numpy as np
+
+from amikit import anatomy, coats, custom, edit, starter
 from amikit.rounds import counts
 from amikit.toy import Toy
 
@@ -30,6 +32,13 @@ def _ids(spec):
 
 def _face_ids(spec):
     return [str(f.get("id", "")) for f in spec.get("face", [])]
+
+
+def _is(toy, meshes, pid, at, colour):
+    """True when the stitch at (round, az) of a piece is of the colour."""
+    m = next(m for m in meshes if m["name"] == pid)
+    near = np.argmin(np.linalg.norm(m["V"] - [0, toy.ground_shift, 0] - toy.inst[pid].point(*at)[0], axis=1))
+    return bool(np.abs(m["C"][near] - toy.colours[colour]).max() < 0.03)
 
 
 class Registration(unittest.TestCase):
@@ -139,9 +148,23 @@ class Manes(unittest.TestCase):
         self.assertNotIn("forelock", _face_ids(fjord))
         mane = next(f for f in fjord["face"] if f.get("id") == "mane")
         self.assertLess(mane["droop"], 0.2)
-        lion = _apply(_make("cat", "chibi"), {"op": "mane", "kind": "lion", "colour": "caramel"})
-        self.assertTrue(any(i.startswith("mane_ring") for i in _face_ids(lion)))
-        Toy(lion)
+        with self.assertRaises(ValueError):
+            anatomy.op_mane(horse, {"kind": "no-such-mane"})
+
+    def test_a_lions_mane_covers_the_head_but_not_the_face(self):
+        for style in ("chibi", "mochi", "loaf", "realistic", "flatface"):        # its rounds run every way there is
+            with self.subTest(style=style):
+                lion = _apply(_make("cat", style), {"op": "mane", "kind": "lion", "colour": "caramel"})
+                host = anatomy.face_host(lion)
+                self.assertEqual(_part(lion, host)["fluff"]["only"], ["caramel"])
+                toy = Toy(lion)
+                meshes = toy.build(ku=3, kv=2)
+                self.assertIn(f"fringe@{host}~fluff", [m["name"] for m in meshes])
+                for f in coats.eye_items(lion):                   # no hair on the stitches round an eye
+                    self.assertFalse(_is(toy, meshes, host, coats._at(f), "caramel"))
+                hogged = _apply(lion, {"op": "mane", "kind": "upright", "colour": "brown"})
+                self.assertNotIn("fluff", _part(hogged, host))
+                self.assertNotIn("mane", [z.get("id") for z in _part(hogged, host).get("colours", [])])
 
     def test_horse_mane_runs_along_the_neck(self):
         spec = _apply(_make("horse", "realistic"), {"op": "stance", "kind": "horse"}, {"op": "mane"})
@@ -163,21 +186,25 @@ class Tails(unittest.TestCase):
         spec = _apply(_make("fox", "chibi"), {"op": "tail", "kind": "bushy", "tip": "white"})
         tail = custom.roles(spec)["tail"][0]
         self.assertTrue(any(z.get("id") == "tail_tip" for z in _part(spec, tail).get("colours", [])))
-        self.assertTrue(any(i.startswith("tail_fur_") for i in _face_ids(spec)))
+        self.assertEqual(_part(spec, tail)["fluff"]["comb"], "tip")
         cow = _apply(_make("cow", "chibi"), {"op": "tail", "kind": "tuft", "tuft": "black"})
-        self.assertTrue(any(i.startswith("tail_tuft_") for i in _face_ids(cow)))
+        tail = _part(cow, custom.roles(cow)["tail"][0])
+        tuft = next(z for z in tail["colours"] if z.get("id") == "tail_tuft")
+        self.assertEqual(tuft["colour"], "black")
+        self.assertEqual(tail["fluff"]["rounds"], tuft["rounds"])          # hair on the black end only
+        self.assertLess(tuft["rounds"][1], len(counts(tail["rounds"])))
 
     def test_standing_donkey_trades_its_hair_tail_for_a_tassel(self):
         spec = _apply(_make("horse", "realistic", "donkey_standard"), {"op": "stance", "kind": "donkey"},
                       {"op": "tail", "kind": "tuft"})
         self.assertIn("tail", _ids(spec))
         self.assertNotIn("tail_strands", _face_ids(spec))
-        self.assertIn("tail_tuft_tail", _face_ids(spec))
+        self.assertIn("rounds", _part(spec, "tail")["fluff"])
         Toy(spec)
 
     def test_old_kinds_still_go_to_the_engine_and_take_fluffy(self):
         spec = _apply(_make("dog", "chibi"), {"op": "tail", "kind": "curled", "fluffy": True})
-        self.assertTrue(any(i.startswith("tail_fur_") for i in _face_ids(spec)))
+        self.assertIn("fluff", _part(spec, custom.roles(spec)["tail"][0]))
         Toy(spec)
         with self.assertRaises(ValueError):
             custom.OPS["tail"](_make("dog", "chibi"), {"kind": "no-such-tail"})
@@ -197,16 +224,18 @@ class DogThreadCases(unittest.TestCase):
         self.assertTrue(any(z.get("id") == "tail_tip" for z in _part(spec, tail)["colours"]))
 
     def test_low_fluffy_thins_the_fur_and_zero_drops_it(self):
-        def strands(spec):
-            return sum(f["count"] for f in spec["face"] if str(f.get("id", "")).startswith("tail_fur_"))
-        full = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.9}))
-        thin = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.35}))
-        none = strands(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0}))
-        self.assertLess(thin, 0.5 * full)
+        def hair(spec):
+            """Hairs per stitch x their length, mm."""
+            fl = _part(spec, custom.roles(spec)["tail"][0]).get("fluff")
+            return fl["density"] * fl["length_mm"] if fl else 0
+        full = hair(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.9}))
+        thin = hair(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0.35}))
+        none = hair(_apply(_make("dog", "chibi", "shiba"), {"op": "tail", "kind": "spitz", "fluffy": 0}))
+        self.assertLess(thin, 0.6 * full)
         self.assertEqual(none, 0)
         spec = _apply(_make("dog", "chibi"), {"op": "tail", "kind": "curled", "fluffy": True})
-        self.assertGreater(strands(spec), 0)
-        self.assertEqual(strands(_apply(spec, {"op": "tail", "fluffy": 0})), 0)
+        self.assertGreater(hair(spec), 0)
+        self.assertEqual(hair(_apply(spec, {"op": "tail", "fluffy": 0})), 0)
 
     def test_bushy_on_a_sitting_dog_is_a_long_brush_beside_the_haunch(self):
         lengths = {}
@@ -292,10 +321,9 @@ class SharedNames(unittest.TestCase):
             self.assertIn(kind, str(cm.exception))
 
     def test_hedgehog_spines_need_no_kind_and_refuse_reptile_kinds_by_name(self):
-        spec = _apply(_make("hedgehog", "chibi"), {"op": "spines"})
-        self.assertTrue(any(i.startswith("spines_") for i in _face_ids(spec)))
-        spec = _apply(_make("hedgehog", "chibi"), {"op": "spines", "kind": "quills"})
-        self.assertTrue(any(i.startswith("spines_") for i in _face_ids(spec)))
+        for op in ({"op": "spines"}, {"op": "spines", "kind": "quills"}):
+            spec = _apply(_make("mouse", "chibi"), op)
+            self.assertEqual(_part(spec, "head")["fluff"]["spiky"], 1.0)
 
 
 class TrunkTusksSpines(unittest.TestCase):
@@ -315,12 +343,15 @@ class TrunkTusksSpines(unittest.TestCase):
         for style in ("chibi", "mochi", "realistic"):
             with self.subTest(style=style):
                 spec = _apply(_make("hedgehog", style), {"op": "spines", "colour": "brown", "mix": "cream"})
-                rows = [f for f in spec["face"] if str(f.get("id", "")).startswith("spines_")]
-                self.assertGreaterEqual(len(rows), 9)
-                again = _apply(spec, {"op": "spines"})
-                self.assertEqual(len([f for f in again["face"] if str(f.get("id", "")).startswith("spines_")]),
-                                 len(rows))
-                Toy(spec)
+                host = anatomy.face_host(spec)
+                self.assertEqual(_part(spec, host)["fluff"]["tips"], "cream")
+                toy = Toy(spec)
+                meshes, quill = toy.build(ku=3, kv=2), _part(spec, host)["fluff"]["only"][0]
+                back = custom.surface_place(spec, host, "back")
+                self.assertFalse(_is(toy, meshes, host, coats._at(coats.eye_items(spec)[0]), quill))
+                self.assertTrue(_is(toy, meshes, host, (back["round"], back["az"]), quill))
+                again = _apply(spec, {"op": "spines", "colour": "brown", "mix": "cream"})
+                self.assertEqual(_part(again, host)["colours"], _part(spec, host)["colours"])     # not twice
 
 
 if __name__ == "__main__":

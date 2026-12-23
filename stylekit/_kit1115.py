@@ -385,10 +385,9 @@ def _species_face(sp, species, L: Look, info, P, main, light, nose_c, inner, ear
             sp.place(part=P + "ear", on=head, at={"round": round(Nh * er_f * 2) / 2, "az": eaz},
                      dir=ed, front=[0, -1, 0.45], mirror=True)
     elif species == "pig":
-        sp.part(id=P + "ear", preset="ear", kind="pointed", max=int(0.26 * M * L.ear_rel), colour=main,
-                bend={"deg": 55, "at": 4, "over": 2, "toward": [0, -0.3, 1]})
-        sp.place(part=P + "ear", on=head, at={"round": round(Nh * 0.2 * 2) / 2, "az": 50},
-                 dir=[0.6, 1, 0.15], mirror=True)
+        sp.part(id=P + "ear", preset="ear", kind="flop_triangle", max=max(10, round(0.3 * M * L.ear_rel)), inner=inner,
+                colour=main)
+        sp.place(part=P + "ear", on=head, mirror=True)
     elif species == "elephant":
         from ..presets import ear_rounds as _er
         ear = sp.part(id=P + "ear", preset="ear", kind="lop", max=int(0.48 * M * L.ear_rel),

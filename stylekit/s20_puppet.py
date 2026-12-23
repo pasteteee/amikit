@@ -10,6 +10,7 @@ What makes the style (style-references/20-puppet):
 """
 from __future__ import annotations
 
+from ..farm import cow_ears, pig_ears
 from . import _late_common as C
 from .base import Style, register
 
@@ -73,8 +74,7 @@ class Puppet(Style):
         elif sp in ("cat", "fox", "pig"):
             C.part(spec, "ear", ["mr 4", "6", "8", "even 1"], end="open", stuff="none", spoon=0.35,
                    name_en="ear", name_ru="ушко")
-            C.entry(spec, "ear", on="tube", at={"round": 2.6, "az": 62}, dir=[0.65, 1, 0.15 if sp != "pig" else 0.45],
-                    mirror=True)
+            C.entry(spec, "ear", on="tube", at={"round": 2.6, "az": 62}, dir=[0.65, 1, 0.15], mirror=True)
         elif sp in ("dog", "cow"):
             # Drape neatly down the sides of the tube instead of sticking rigidly sideways
             C.part(spec, "ear", ["mr 6", "9", "even 4", "7"], end="open", stuff="light", spoon=0.5,
@@ -156,5 +156,10 @@ class Puppet(Style):
             # Neatly below the muzzle on bear and at the neck on bunny
             C.face(spec, type="strap", on="tube", points=[[10.2, a] for a in range(0, 361, 45)],
                    colour="scarf", thickness_mm=3.2, id="scarf")
+        if sp == "pig":
+            pig_ears(spec, "accent")
+        if sp == "cow":
+            next(p for p in spec["parts"] if p["id"] == "ear")["colour"] = "spots"
+            cow_ears(spec, "accent")
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)

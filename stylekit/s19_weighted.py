@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from . import _late_common as C
 from .base import Style, register
+from ..custom import add_muzzle
 
 PALETTES = {
     "yellow": {"main": "#f6d23c", "accent": "#fff4c2"},
@@ -87,8 +88,8 @@ class Weighted(Style):
                 C.entry(spec, "ear", on="body", at={"round": n - 2.0, "az": 50}, dir=[0.55, 1.0, 0.1], mirror=True,
                         sink=4)
             else:
-                _satin_eyes(spec, "body", er, 25 if sp != "whale" else 32, size=8.5)
-            if sp in ("ball", "bear"):
+                _satin_eyes(spec, "body", er, 25 if sp != "whale" else 32, size=9.5)
+            if sp == "ball":
                 C.smile(spec, "body", er - 0.8, w=6.5, depth=-0.45, thickness=1.7)
             if sp == "ball":
                 C.blush(spec, "body", er - 0.6, 42, 11)
@@ -97,6 +98,13 @@ class Weighted(Style):
                 C.part(spec, "ear", ["mr 6", "even 1", "6"], stuff="light", name_en="ear", name_ru="ушко")
                 C.entry(spec, "ear", on="body", at={"round": n - 2.0, "az": 52}, mirror=True, sink=5,
                         dir=[0.6, 1, 0.1])
+                C.face(spec, type="satin", on="body", at={"round": er - 0.8, "az": 0}, width_mm=9, height_mm=6.5,
+                       shape="oval", colour="mouth", thickness_mm=1.6, id="nose")
+                C.blush(spec, "body", er - 0.9, 46, 10)
+                snout = add_muzzle(spec, "body", "accent")
+                for f in spec["face"]:
+                    if f.get("on") == snout and f.get("type") == "stitch":
+                        f.update(thickness_mm=1.7, colour="mouth")
             if sp == "chick":
                 spec["colours"]["beak"] = "#f39a3c"
                 C.part(spec, "beak", ["mr 4", "6"], colour="beak", end="open", stuff="light", name_en="beak",

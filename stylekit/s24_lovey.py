@@ -8,6 +8,7 @@ and tail are left out.
 """
 from __future__ import annotations
 
+from ..coats import eye_contrast
 from .base import Style, register
 
 BLANKET_ROUNDS = 20    # a round blanket ~15 cm across in DK: the head stays the star
@@ -67,6 +68,15 @@ class Lovey(Style):
                 continue
             if f.get("type") == "safety_eye":
                 r, az = f["at"]["round"], f["at"]["az"]
+                patch = next((e for e in spec["assembly"] if e["part"] == "eye_patch"), None)
+                if patch is not None:
+                    # a panda's patches lie over the head there: its eyes are stitched on the patches
+                    patch.pop("anchor", None)
+                    patch["at"] = {"round": r, "az": az}
+                    spec["face"].append({"type": "stitch", "on": "eye_patch", "colour": dark, "thickness_mm": 2.4,
+                                         "id": "eye", "points": [[1.7, -95], [1.1, -35], [1.1, 35], [1.7, 95]],
+                                         "mirror": True})
+                    continue
                 for sg in ((1, -1) if f.get("mirror") else (1,)):
                     w = max(2.0, f.get("size_mm", 10) * 0.28)
                     spec["face"].append({"type": "stitch", "on": f["on"], "colour": dark, "thickness_mm": 2.4,
@@ -86,4 +96,5 @@ class Lovey(Style):
                                  "stuff": "none", "colours": [
                                      {"rounds": [BLANKET_ROUNDS - 3, BLANKET_ROUNDS - 3], "colour": head_colour(spec)},
                                      {"rounds": [BLANKET_ROUNDS - 1, BLANKET_ROUNDS], "colour": head_colour(spec)}]})
+        eye_contrast(spec)                       # (a closed eye on a cow's dark patch in a light thread)
         return spec

@@ -11,6 +11,8 @@ Use `series()` to build the whole set with one call.
 """
 from __future__ import annotations
 
+from ..custom import apply_op
+from ..farm import pig_ears
 from . import _late_common as C
 from .base import Style, register
 
@@ -53,12 +55,6 @@ class Blind(Style):
                      {"ellipse": {"center": [10.0, 0], "radii": [3.2, 32]}, "colour": "accent"}]
         elif sp in ("bear", "frog", "cat"):
             zones.append({"ellipse": {"center": [10.0, 0], "radii": [3.2, 34]}, "colour": "accent"})
-        elif sp == "panda":
-            # tilted oval patches (drop-shaped, lower toward the cheeks), not squares
-            for s in (1, -1):
-                zones.append({"shape": [[er + 1.4, s * (EYE_AZ - 6)], [er + 1.2, s * (EYE_AZ + 8)],
-                                        [er - 0.6, s * (EYE_AZ + 12)], [er - 2.0, s * (EYE_AZ + 7)],
-                                        [er - 1.4, s * (EYE_AZ - 4)]], "colour": "accent"})
         C.part(spec, "body", BASE, stuff="firm", name_en="head and body", name_ru="голова-тельце",
                colours=zones)
         C.entry(spec, "body", axis=[0, 1, 0])
@@ -122,6 +118,10 @@ class Blind(Style):
         # Blush placed cleanly on the cheeks for all species (frog slightly higher near its smile)
         blush_r = (er + 0.2) if sp == "frog" else (er - 1.1)
         C.blush(spec, "body", blush_r, 35, 5.5)
+        if sp == "pig":
+            pig_ears(spec, "inner")
+        if sp == "panda":
+            apply_op(spec, {"op": "marking", "kind": "panda", "colour": "accent"})
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)
 

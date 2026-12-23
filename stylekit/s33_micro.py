@@ -5,6 +5,8 @@ head as big as the rest, stub limbs, 2-3 mm bead eyes, one tiny detail in a brig
 """
 from __future__ import annotations
 
+from ..custom import apply_op
+from ..farm import pig_ears
 from ..stylegen import species as S
 from .base import Style, register
 
@@ -38,8 +40,6 @@ class Micro(Style):
         hz = []
         if sp.id == "fox":
             hz = [{"ellipse": {"center": [8.0, a], "radii": [2.0, 34]}, "colour": "light"} for a in (34, -34)]
-        if sp.id == "panda":
-            hz = [{"ellipse": {"center": [6.4, a], "radii": [1.25, 17]}, "colour": "dark"} for a in (33, -33)]
         add("head", "head", "голова", ["mr 6", "12", "18", "24", "even 4", "18", "12"], "main",
             {"on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 1.5, "sink_dir": "axis"},
             colours=hz, stuff="firm")
@@ -69,6 +69,10 @@ class Micro(Style):
         F.append({"type": "blush", "on": "head", "at": {"round": 7.7, "az": 46}, "size_mm": 5, "colour": "blush",
                   "mirror": True, "strength": 0.6, "id": "cheek"})
         spec["notes"] += ". Embroidery thread and a 1 mm hook make it about 3 cm tall; in DK yarn it is about 8 cm"
+        if sp.id == "pig":
+            pig_ears(spec, "inner")
+        if sp.id in ("koala", "panda"):
+            apply_op(spec, {"op": "marking", "kind": sp.id, "colour": "dark"})
         return spec
 
     @staticmethod
@@ -77,19 +81,25 @@ class Micro(Style):
         at, d = {"round": 3.0, "az": 72}, [0.55, 1, 0.05]
         if sp.ear in ("pointed", "pig"):
             tip = [{"rounds": [1, 1], "colour": "dark"}] if sp.id == "fox" else []
-            add("ear", "ear", "ушко", ["mr 4", "6", "9", "11"], "main", {"on": "head", "at": at, "dir": d, "mirror": True},
-                stuff="none", flatten=0.45, colours=inner + tip)
+            add("ear", "ear", "ушко", ["mr 5", "8", "11", "even 1"], "main", {"on": "head", "at": at, "dir": d, "mirror": True},
+                stuff="none", spoon=0.38, colours=[{"inner": True, "colour": "inner"}] + tip)
         elif sp.ear == "long":
             add("ear", "ear", "ушко", ["mr 5", "8", "even 5", "7"], "main",
                 {"on": "head", "at": {"round": 2.2, "az": 68}, "dir": [0.28, 1, 0], "mirror": True}, stuff="none",
                 flatten=0.5, colours=inner)
+        elif sp.id in ("koala", "mouse"):                 # big open discs, their inside to the front
+            add("ear", "ear", "ушко", ["mr 6", "12", "18", "even 1", "15"], "main",
+                {"on": "head", "at": {"round": 3.6, "az": 76}, "dir": [1, 0.5, 0], "face": [0.2, 0.1, 1], "attach": "edge",
+                 "sink": 4.0, "mirror": True}, stuff="none", dish=0.5, colours=[{"inner": True, "colour": "inner"}])
         elif sp.ear == "frog":
             add("bump", "eye bump", "бугорок для глаза", ["mr 6", "9", "even 1"], "main",
                 {"on": "head", "at": {"round": 3.2, "az": 58}, "dir": [0.5, 0.8, 0.5], "mirror": True})
+        elif sp.ear == "round" and sp.id != "capybara":   # (a bear's: a small one, half of it in the seam)
+            add("ear", "ear", "ушко", ["mr 9", "even 1"], "dark" if sp.id == "panda" else "main",
+                {"on": "head", "at": {"round": 3.4, "az": 72}, "dir": [0.8, 1, 0], "face": [0.12, 0.2, 1], "attach": "edge",
+                 "sink": 7.0, "mirror": True}, stuff="none", dish=0.5,
+                colours=[] if sp.id == "panda" else [{"rounds": [1, 1], "colour": "inner"}])
         else:
-            big = sp.id in ("koala", "mouse")
-            add("ear", "ear", "ушко", ["mr 6", "12", "15", "even 1", "11"] if big else ["mr 6", "8", "even 1"],
-                "dark" if sp.id == "panda" else "main",
-                {"on": "head", "at": {"round": 4.2 if big else 3.0, "az": 80}, "dir": [1, 0.55, 0] if big else [0.7, 1, 0],
-                 "mirror": True}, stuff="none", flatten=0.5,
-                colours=[] if sp.id in ("panda", "capybara") else [{"inner": True, "colour": "inner", "from": 1, "width": 0.5}])
+            add("ear", "ear", "ушко", ["mr 6", "8", "even 1"], "main",
+                {"on": "head", "at": {"round": 3.0, "az": 80}, "dir": [0.7, 1, 0], "mirror": True}, stuff="none", flatten=0.5,
+                colours=[] if sp.id == "capybara" else [{"inner": True, "colour": "inner", "from": 1, "width": 0.5}])

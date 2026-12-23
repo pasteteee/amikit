@@ -27,6 +27,10 @@ BARE = ({w for ws in starter.SPECIES_WORDS.values() for w in ws} | set(starter.F
            "хомяк", "хомячок", "кролик"})
 
 HERE = Path(__file__).resolve().parents[1]
+DARK = ("black", "charcoal", "chocolate")
+# leopard-spotted and dappled coats: how many small dots (the other pied ones have a few big patches; 0 = none at all)
+DOTS = {"appaloosa": 26, "knabstrupper": 26, "noriker": 22, "pony_of_the_americas": 24, "falabella": 22, "orlov_trotter": 20,
+        "percheron": 20, "english_spot": 18, "rex_dalmatian": 24, "spotted_pig": 18, "juliana_pig": 20, "scottish_blackface": 0}
 
 FILES = {"bunny": "bunny", "hamster": None, "horse": "horse", "cow": "cow", "highland-cow": "cow",
          "lamb": "sheep", "pig": "pig", "goat": "goat"}
@@ -193,15 +197,29 @@ def preset(entry, animal):
                           "length": 0.7, "clear_face": True})
     elif animal == "cow":
         species, animal_op = "cow", None
-        rest = drop(rest, "shape:legs", "ears")
+        rest = drop(rest, "shape:legs", "ears", "tail", "marking:tail_tip")
+        # (a dark ring round each eye makes goggles: a white cow has a patch of colour there, the shaded face of a cow of one
+        #  colour stays plain)
+        rest = [dict(o, kind="eye_patch", amount=0.2) if o.get("kind") == "mask" else o for o in rest
+                if o.get("kind") != "mask" or main in ("white", "cream")]
+        switch = marking_colour(entry, "tail")
+        feats.append({"op": "tail", "kind": "tuft", **({"tuft": switch} if switch else {})})
         feats.append({"op": "side_ears", "size": 1.0, "droop": 0.05})
         if gaps & {"horns", "horns_wide", "horns_lyre", "horns_curled"}:
             kind = "longhorn" if gaps & {"horns_wide", "horns_lyre"} or "longhorn" in entry["id"] else "cow"
             feats.append({"op": "horns", "kind": kind, "colour": "cream"})
+            if "topknot" in gaps:
+                feats[-1]["size"] = 0.75                     # (they come out of a shock of hair as wide as they are)
         if "coat_long" in gaps or "topknot" in gaps:
-            feats.append({"op": "coat", "kind": "teddy", "colour": main})
+            feats.append({"op": "coat", "kind": "long", "colour": main})
             feats.append({"op": "coat", "kind": "topknot", "colour": main})
         feats.append({"op": "hooves", "colour": "charcoal"})
+        if main not in DARK and not any(o.get("op") == "colour" and o.get("target") == "muzzle" for o in rest):
+            # a bare nose: slate on the grey breeds and those the catalog gives a black one, pink on a white coat, a
+            # paler flesh colour on a red or yellow one (in the coat's own colour the face had no middle)
+            nose = next((o.get("colour") for o in entry["engine"]["ops"] if o.get("op") == "nose"), None)
+            feats.append({"op": "colour", "target": "muzzle", "colour": "#7d7470" if nose in DARK or main in ("grey", "silver")
+                          else "#f2b9ae" if main in ("white", "cream") else "#ecc3ad"})
     elif animal == "pig":
         species, animal_op = "pig", None
         rest = drop(rest, "shape:legs")
@@ -269,6 +287,11 @@ def main():
                 an = "guinea" if ("species_guinea_pig" in e["engine"].get("gaps", []) or "cavy" in e["id"]
                                   or "pig" in e["id"]) else "hamster"
             species, ops = preset(e, an)
+            if e["id"] in DOTS:
+                spots = [o for o in ops if o.get("op") == "marking" and o.get("kind") == "spots"]
+                for o in spots:
+                    o["count"] = DOTS[e["id"]]
+                ops = [o for o in ops if o.get("count") != 0]
             h = HAND.get(e["id"], {})
             if "ops" in h:
                 ops = h["ops"]
@@ -279,7 +302,7 @@ def main():
             title = name if noun.lower() in name.lower() or (an == "bunny" and "lop" in name.lower()) else f"{name} {noun}"
             # a bare animal word ("pig", "корова") must stay the plain toy, never turn into this breed
             aliases = sorted({x.lower() for x in [name, title, *e.get("aliases", [])] if x}
-                             - BARE)
+                             - (BARE - set(h.get("aliases", []))))
             breeds[e["id"]] = {
                 "species": species, "animal": e.get("animal"), "slug": e.get("slug"), "name": title,
                 "name_ru": e.get("name_ru"), "aliases": aliases, "tier": e.get("popularity", {}).get("tier"),

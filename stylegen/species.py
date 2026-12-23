@@ -45,7 +45,7 @@ PALETTE = {
                  spike="#f2b24a"),
     "sloth": dict(main="#a58c72", light="#f1e3cc", inner="#a58c72", nose="#3a2a24", dark="#6b4a35"),
     "hedgehog": dict(main="#8a6246", light="#f3dfc2", inner="#f3dfc2", nose="#3a2a24", dark="#4a3226",
-                     spike="#6e4a34"),
+                     spike="#e9d3ae"),
     "axolotl": dict(main="#fbd3da", light="#fff1f0", inner="#fbd3da", nose="#e87f9a", dark="#5a3040",
                     gill="#ee8ba6"),
     "highland": dict(main="#c47a3f", light="#f2d3b3", inner="#f2d3b3", nose="#8a5038", dark="#a86230",
@@ -97,23 +97,6 @@ SPECIES = {
 }
 
 
-def small_cone(em, colour, inner):
-    """A small pointed ear (keychains, mochi, food): soft rounded tip (mr 5, not needle-sharp mr 4) with full
-    height (5 rounds at 15 st) and gentle flattening (0.55) for plush cat/fox ears."""
-    start = 5
-    step = 3 if em >= 12 else 2
-    steps, n = [f"mr {start}"], start
-    while n + step <= em:
-        n += step
-        steps.append(str(n))
-    if n < em:
-        steps.append(str(em))
-    p = dict(colour=colour, rounds=steps, end="open", stuff="light", flatten=0.55)
-    if inner:
-        p["colours"] = [{"inner": True, "colour": inner, "from": 2, "width": 0.50}]
-    return p
-
-
 def get(sid, colours=None) -> Species:
     s = SPECIES[sid]
     if colours:
@@ -150,14 +133,8 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
     if k == "none":
         return
     if k == "pointed":
-        em = _ear_max("pointed", M, sz)
-        if em <= 15:
-            p_ear = small_cone(em, c, inner_c)
-            p_ear["flatten"] = 0.45        # a small ear stands up as a plump triangle, not a curled petal
-            st.part("ear", **p_ear)
-        else:
-            st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c, stuff="light",
-                    spoon=0.38, cup=0.55)
+        em = max(12, _ear_max("pointed", M, sz))         # (twelve stitches: the least that has a hollow for the inside)
+        st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c, stuff="light", spoon=0.38, cup=0.55)
         st.place("ear", on=host.id, at={"round": host.r(min(0.32 * N, ear_round(host, em, 0.12 * N + 0.6))), "az": 52 * spread},
                  dir=[0.54, 0.96, 0.10], seat="curve", mirror=True, sink=(1.5 if em <= 15 else 2.5))
         if "ear_tips" in sp.marks:
@@ -173,8 +150,11 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                  dir=[0.95, 0.32, 0.04], face=[0.22, 0.12, 1.0], mirror=True)
         if inner:
             st.colour("inner", sp.colours["inner"])
-            st.part("inner_ear", rounds=["mr 6", "12"] if rm >= 18 else ["mr 6"], colour="inner", end="open",
-                    stuff="none")
+            # (long white hair hangs from the inside of the ear)
+            st.part("inner_ear", rounds=["mr 6", "12", "18"] if rm >= 24 else ["mr 6", "12"], colour="inner", end="open",
+                    stuff="none", fluff={"amount": 1.0, "length_mm": round(0.135 * rm * st.yarn["stitch_mm"], 1),
+                                         "comb": "down", "lift": 0.55, "droop": 0.8, "density": 1.6,
+                                         "only": ["inner"]})
             st.place("inner_ear", on="ear", at={"round": "start"}, applique=True, mirror=True, lift=0.6)
     elif k == "round":
         if sz < 0.5:                                  # tiny button ears (capybara)
@@ -238,25 +218,27 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.24 * N)), "az": min(84.0, 78 * spread)},
                  dir=[0.95, 0.14, 0.06], front=[0, -1, 0.45], mirror=True, sink=2.0)
     elif k == "pig":
-        em = _ear_max("pointed", M, 0.75 * sz)
-        if em <= 15:
-            st.part("ear", **small_cone(em, c, inner_c))
-        else:
-            st.part("ear", colour=c, preset="ear", kind="pointed", max=em, inner=inner_c)
-        st.place("ear", on=host.id, at={"round": host.r(min(0.32 * N, ear_round(host, em, 0.16 * N))), "az": 46 * spread},
-                 dir=[0.55, 0.9, 0.45], mirror=True, sink=1)
+        # soft triangles that flop over their own seam towards the eyes
+        st.part("ear", colour=c, preset="ear", kind="flop_triangle", max=max(10, _ear_max("flop_triangle", M, sz)), inner=inner_c)
+        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.27 * N)), "az": 58 * spread}, dir=[0.6, 0.6, 0.4],
+                 front=[0.2, 0.1, 1.0], mirror=True)
     elif k == "cow":
         st.colour("horn", sp.colours["horn"]); st.colour("dark", sp.colours["dark"])
-        st.part("ear", colour=c if "leaf_cap" in sp.marks else "dark", preset="ear", kind="floppy",
-                max=_ear_max("floppy", M, 0.8 * sz),
-                length=max(1, int(round(N * 0.08))), inner="inner")
-        st.place("ear", on=host.id, at={"round": host.r(max(2.8, 0.24 * N)), "az": 76 * spread},
-                 dir=[1, 0.75, 0.05], front=[0, 0.3, 1], mirror=True)
         big = "fringe" in sp.marks
         hl = max(1, int(round(N * (0.24 if big else 0.08))))
         if big:
-            ear = st.assembly[-1]
-            ear["at"]["round"], ear["dir"], ear["front"] = host.r(0.36 * N), [1, 0.12, 0.0], [0, -0.2, 1]
+            st.part("ear", colour="dark", preset="ear", kind="floppy", max=_ear_max("floppy", M, 0.8 * sz),
+                    length=max(1, int(round(N * 0.08))), inner="inner")
+            st.place("ear", on=host.id, at={"round": host.r(0.36 * N), "az": 76 * spread}, dir=[1, 0.12, 0.0],
+                     front=[0, -0.2, 1], mirror=True)
+        else:
+            # leaves that stick out of the sides of the head under the horns (up on the crown they were a mouse's)
+            w = max(8, int(round(0.105 * M * sz)) * 2)
+            leaf = ["mr 4", *(str(n) for n in range(6, w + 1, 2)), f"even {max(1, int(round(M / 30)))}", str(w - 2)]
+            st.part("ear", colour=c if "leaf_cap" in sp.marks else "dark", rounds=leaf, end="open", stuff="none", flatten=0.75,
+                    colours=[{"inner": True, "colour": "inner"}])
+            st.place("ear", on=host.id, at={"round": host.r(max(2.8, 0.33 * N)), "az": 84 * spread}, dir=[1, -0.05, 0.25],
+                     front=[0, 0.3, 1], seam="flat", mirror=True)
         horn = dict(rounds=["mr 4", "6", f"even {hl}"], colour="horn", end="open", stuff="firm")
         if big:
             horn.update(rounds=["mr 4", "6", "even 1", "8", f"even {hl}"],
@@ -281,23 +263,18 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         for i, (rf, az) in enumerate([(0.06, 0), (0.14, 180), (0.30, 180)]):
             st.place("spike", on=host.id, name=f"spike{i}", at={"round": host.r(max(1.2, rf * N)), "az": az}, sink=1.2)
     elif k == "hedgehog":
-        # small round ears at the edge of the face, and a coat of short plump spikes in staggered rows behind them
+        # small round ears at the edge of the face; the brown stitches round it and down the back are worked with a
+        # strand of fur yarn, its hair rolled into little points with light tips
         rm = 9 if M < 42 else 12
         st.part("ear", rounds=["mr 6", str(rm), "even 1"], colour="light", end="open", stuff="none", flatten=0.5)
         st.colour("light", sp.colours["light"])
         st.place("ear", on=host.id, at={"round": host.r(max(3.0, 0.30 * N)), "az": 62 * spread},
                  dir=[0.7, 0.8, 0.25], mirror=True)
         st.colour("spike", sp.colours["spike"])
-        st.part("spike", rounds=["mr 4", "6"] if M < 42 else ["mr 4", "6", "9"], colour="spike", end="open",
-                stuff="light")
-        rows = [(0.05, 0, False), (0.20, 45, True), (0.20, 135, True), (0.36, 180, False), (0.40, 100, True),
-                (0.54, 145, True)]
-        if M < 42:
-            rows = [(0.08, 0, False), (0.28, 110, True), (0.34, 180, False)]
-        for i, (rf, az, mir) in enumerate(rows):
-            kw = {"mirror": True} if mir else {}
-            st.place("spike", on=host.id, name=f"spike{i}", at={"round": host.r(max(1.2, rf * N)), "az": az},
-                     sink=0.8, **kw)
+        for p in st.parts:
+            if p["id"] in (host.id, "body"):
+                p["fluff"] = {"amount": 1.0, "length_mm": round(0.04 * M * st.yarn["stitch_mm"], 1), "only": [c],
+                              "lift": 0.95, "droop": 0.0, "density": 0.3, "spiky": 1.0, "tips": "spike"}
     elif k == "axolotl":
         # three feathery gills on each side of the head, fanned up, out and down
         st.colour("gill", sp.colours["gill"])
@@ -589,8 +566,17 @@ def add_tail(st, sp: Species, host, at_round, size=1.0, colour="main"):
         st.place("tail", on=host.id, at={"round": at_round, "az": 150}, dir=[0.65, 0.05, -0.8])
 
 
-def body_marks(st, sp: Species, body_part, n_body_rounds, crown_at_start=False):
-    """Belly patch, cow spots, panda legs and the like on a body piece (a dict already in st.parts)."""
+def coat(spec, sp: Species):
+    """The marks drawn on the face of the finished toy: a cow's patch round one eye, up to the ear."""
+    if "cow_spots" in sp.marks and "leaf_cap" not in sp.marks:
+        from ..custom import apply_op
+        apply_op(spec, {"op": "marking", "kind": "eye_patch", "colour": "dark", "side": "L"})
+    return spec
+
+
+def body_marks(st, sp: Species, body_part, n_body_rounds, one_piece=False):
+    """Belly patch, cow spots, panda legs and the like on a body piece (a dict already in st.parts); one_piece: the face
+    is on it too, and the patch round the eye is its spot on that side (coat)."""
     if "belly" in sp.marks or sp.id in ("fox",):
         st.colour("light", sp.colours["light"])
         mid = n_body_rounds * 0.45
@@ -599,6 +585,7 @@ def body_marks(st, sp: Species, body_part, n_body_rounds, crown_at_start=False):
     if "cow_spots" in sp.marks:
         st.colour("dark", sp.colours["dark"])
         n = n_body_rounds
-        for i, (rf, az, rr, ra) in enumerate([(0.5, 70, 0.18, 32), (0.35, -110, 0.2, 38), (0.65, 160, 0.16, 30)]):
+        beside = [] if one_piece and "leaf_cap" not in sp.marks else [(0.5, 70, 0.18, 32)]
+        for rf, az, rr, ra in [(0.35, -110, 0.2, 38), (0.65, 160, 0.16, 30)] + beside:
             body_part.setdefault("colours", []).append(
                 {"ellipse": {"center": [n * rf, az], "radii": [max(1.5, n * rr), ra]}, "colour": "dark"})

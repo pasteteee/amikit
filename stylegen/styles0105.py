@@ -23,7 +23,7 @@ def head_steps(M, even=None):
 
 def _flat_face_sp(sp: S.Species) -> S.Species:
     """Suppress 3D muzzles for flat food bodies (sushi/toast) while keeping a cute kawaii nose + mouth."""
-    if sp.muzzle == "none":
+    if sp.muzzle in ("none", "pig"):             # (a pig without its snout is a pink slice of toast)
         return sp
     nose = sp.nose if sp.nose != "none" else ("oval" if sp.ear != "frog" else "none")
     mouth = sp.mouth if sp.mouth != "none" else "u"
@@ -54,7 +54,7 @@ class MiniKeychain(Style):
             body = self.part("body", rounds=steps, colour="main", stuff="firm")
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
-            S.body_marks(self, sp, body, host.n)
+            S.body_marks(self, sp, body, host.n, one_piece=True)
             ear_sz = 0.85 if sp.ear in ("long", "lop") else (0.95 if sp.ear == "pointed" and sp.ear_size > 1.1 else 1.05)
             S.add_ears(self, sp, host, size=ear_sz, spread=1.08 if sp.ear == "pointed" else 1.0)
             eye_f = 0.44 if sp.muzzle != "none" else 0.50
@@ -77,7 +77,7 @@ class MiniKeychain(Style):
             host = Host("head", hs, crown_at_start=True)
             S.body_marks(self, sp, body, n_rounds(bs))
             if "cow_spots" in sp.marks:
-                body["colours"] = body.get("colours", [])[:1]
+                body["colours"] = body.get("colours", [])[-1:]
             S.add_ears(self, sp, host, size=1.0)
             S.add_face(self, sp, host, eye_from_top=host.n * 0.56, eye_az=25, eye_mm=6, blush_mm=5, mouth_k=0.6)
             self.part("arm", rounds=["mr 5", "6", "even 3"], colour=limb_col, end="open", stuff="light")
@@ -182,7 +182,7 @@ class LongLegged(Style):
 
 
 # ------------------------------------------------------------------------------------------- 03 chibi
-CHIBI_BOW = {"strawberrycow": "#7dbb6a", "axolotl": "#8fc7d9"}
+CHIBI_BOW = {"strawberrycow": "#7dbb6a", "axolotl": "#8fc7d9", "pig": "#8fc7d9"}
 
 
 @register
@@ -262,7 +262,7 @@ class Mochi(Style):
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
             if "cow_spots" in sp.marks or "belly" in sp.marks:
-                S.body_marks(self, sp, body, host.n)
+                S.body_marks(self, sp, body, host.n, one_piece=True)
             ear_sz = 0.55 if sp.ear in ("long", "lop") else (0.75 if o["plush"] else 0.85)
             S.add_ears(self, sp, host, size=ear_sz, spread=0.98)
             em = 14 if o["plush"] else 8
@@ -294,6 +294,10 @@ class FoodHybrid(Style):
     yarn = DK
     options = {"food": "toast", "topping": "salmon"}
 
+    @property
+    def wears_coat(self):                  # (a slice of toast has no spots)
+        return self.o["food"] == "strawberry"
+
     TOPPINGS = {"salmon": ("#ff8a5c", "#ffd9c4"), "tamago": ("#ffd84d", "#fff1a8"), "tuna": ("#e0485a", "#f59aa5")}
 
     def build(self, species, colours=None, **kw):
@@ -310,14 +314,14 @@ class FoodHybrid(Style):
         if food == "sushi":
             self._sushi(sp, o, orig_main)
         elif food == "toast":
-            self._toast(sp, o)
+            self._toast(sp, o, orig_main)
         elif food == "strawberry":
             self._strawberry(sp, o)
         else:
             raise ValueError(f"unknown food {food!r}")
         return spec
 
-    def _toast(self, sp, o):
+    def _toast(self, sp, o, animal_col):
         # Upright golden-crust toast slice (W/H ~ 0.95) with gentle loaf-top shoulder puff and flat BLO base
         steps = ["ch 8", "inc 6 to 40", "blo 40", "even 11", "46", "even 3", "40", "dec 6 to 16"]
         n = n_rounds(steps)
@@ -329,9 +333,10 @@ class FoodHybrid(Style):
         self.part("body", rounds=steps, colour="main", stuff="medium", flatten=0.50, colours=z)
         self.place("body", axis=[0, 1, 0])
         host = Host("body", steps, crown_at_start=False)
-        S.add_ears(self, sp, host, size=0.90, colour="crust", inner=False)
+        pig = sp.ear == "pig"
+        S.add_ears(self, sp, host, size=0.90, colour=self.colour("ear_col", animal_col) if pig else "crust", inner=pig)
         for ear in (a for a in self.assembly if a["part"] in ("ear", "bump")):
-            if sp.ear in ("pointed", "pig"):
+            if sp.ear == "pointed":
                 ear["at"]["round"] = host.r(host.n * 0.14)
                 ear["at"]["az"] = 48
                 ear["dir"] = [0.45, 1.0, 0.08]
@@ -340,6 +345,9 @@ class FoodHybrid(Style):
                 ear["at"]["az"] = 52
         face_sp = _flat_face_sp(sp)
         S.add_face(self, face_sp, host, eye_from_top=host.n * 0.56, eye_az=17, eye_mm=7.5, blush_mm=9, mouth_k=0.85)
+        for p in self.parts:
+            if p["id"] == "muzzle":
+                p["colour"] = "inner"
         # Melting butter pat nestled inside the top-right crumb (+az = toy's left = viewer's right)
         self.colour("butter", "#ffe27a")
         self.part("butter", flat={"width_st": 4, "rows": 3}, colour="butter")

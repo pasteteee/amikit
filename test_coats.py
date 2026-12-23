@@ -94,8 +94,9 @@ class Patterns(unittest.TestCase):
             with self.subTest(kind=kind):
                 base = _make(model, "chibi")
                 spec = _apply(base, dict({"op": "marking", "kind": kind}, **extra))
+                # colour changes in the rounds, or marks embroidered on them (leopard, cheetah)
                 added = sum(len(p.get("colours", [])) for p in spec["parts"]) - sum(
-                    len(p.get("colours", [])) for p in base["parts"])
+                    len(p.get("colours", [])) for p in base["parts"]) + len(spec["face"]) - len(base["face"])
                 self.assertGreater(added, 0)
                 Toy(spec).build(ku=2, kv=2)
 

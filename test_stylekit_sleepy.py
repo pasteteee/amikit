@@ -62,8 +62,8 @@ def test_fluffy_is_brushed_chibi():
 class HeroSpecies(unittest.TestCase):
     """Animals with their own features: a sloth is not a koala, a hedgehog is not a mouse."""
 
-    HEROES = {"sloth": None, "hedgehog": "spike", "axolotl": "gill", "highland cow": "horn", "strawberry cow": "leaf",
-              "capybara": "muzzle"}
+    HEROES = {"sloth": None, "hedgehog": None, "axolotl": "gill", "highland cow": "horn", "strawberry cow": "leaf",
+              "capybara": "muzzle", "panda": "eye_patch"}
 
     def test_native_and_clean(self):
         from amikit import starter

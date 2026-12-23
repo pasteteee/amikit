@@ -74,6 +74,7 @@ SPECIES_WORDS = {
 
 # a model without a class in a style starts from the closest anatomy, in this order (then cat / bear / bunny / dog)
 NEAREST = {
+    "dog": ("bear", "cat"),          # (a bear has the snout and the black nose already)
     "dragon": ("dino", "frog"), "dinosaur": ("dino",), "axolotl": ("frog", "mouse"), "hamster": ("mouse", "bear"),
     "guinea": ("mouse", "bear"), "rat": ("mouse",), "chinchilla": ("mouse", "bunny"), "ferret": ("mouse", "cat"),
     "lion": ("cat",), "tiger": ("cat",), "leopard": ("cat",), "lynx": ("cat",), "wolf": ("dog", "fox"),
@@ -233,7 +234,21 @@ def breed_ops(breed: str, site: bool = True) -> list[dict]:
     if breed not in breeds():
         raise KeyError(f"unknown breed {breed!r}; known: {', '.join(breeds())}")
     b = breeds()[breed]
-    return copy.deepcopy(b["ops"] + (b.get("site_ops", []) if site else []))
+    return copy.deepcopy(_spots_last(b["ops"]) + (b.get("site_ops", []) if site else []))
+
+
+def _spots_last(ops: list[dict]) -> list[dict]:
+    """The spots go on when the ears, the horns, the snout and the tail are where they stay (patches keep clear of them), but
+    before a long coat, which works them in."""
+    out, held = [], []
+    for o in ops:
+        if o.get("op") == "marking" and o.get("kind") == "spots":
+            held.append(o)
+            continue
+        if held and o.get("op") == "coat":
+            out, held = out + held, []
+        out.append(o)
+    return out + held
 
 
 def breeds_for(species: str) -> list[str]:
@@ -276,6 +291,77 @@ def apply_safely(spec: dict, ops: list[dict]) -> tuple[dict, list[dict], list[di
             skipped.append({"op": None, "error": f"the edited toy does not build: {ex}"})
         return cur2, ok, skipped
     return cur, applied, skipped
+
+
+YOUNG = re.compile(r"baby\d*_")         # ids of a baby's pieces beside its parent (the family style)
+GROWN_UP = ("mane",)                    # ops a baby does not get: a cub has no mane yet
+
+
+def _apply_to_each(spec: dict, ops: list[dict]) -> tuple[dict, list[dict], list[dict]]:
+    """apply_safely on a parent and on every baby beside it, each as a toy of its own: a baby gets its stripes, mask and
+    ears at its own size, not the ones that miss its small face. `applied` and `skipped` are the parent's."""
+    roots = [e["part"] for e in spec.get("assembly", []) if "on" not in e]
+    young = [m.group(0) for m in map(YOUNG.match, roots) if m]
+    if not young or not ops:
+        return apply_safely(spec, ops)
+    parent, babies = copy.deepcopy(spec), []
+    for prefix in young:
+        babies.append(_take_out(parent, prefix))
+    parent, applied, skipped = apply_safely(parent, ops)
+    for prefix, (baby, stand) in zip(young, babies):
+        baby, _, _ = apply_safely(baby, [o for o in ops if o.get("op") not in GROWN_UP])
+        _put_back(parent, baby, prefix, stand)
+    return parent, applied, skipped
+
+
+def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
+    """Cut the baby whose ids start with the prefix out of the spec: (a toy of its own at the origin, facing the front;
+    where it stood)."""
+    def own(name):
+        return isinstance(name, str) and name.startswith(prefix)
+
+    def bare(item):
+        return {k: v[len(prefix):] if k in ("id", "part", "on", "name", "name_r") and own(v) else v for k, v in item.items()}
+
+    baby = {k: copy.deepcopy(v) for k, v in spec.items() if k not in ("parts", "assembly", "face")}
+    baby["parts"] = [bare(p) for p in spec["parts"] if own(p["id"])]
+    baby["assembly"] = [bare(e) for e in spec["assembly"] if own(e["part"])]
+    baby["face"], seen = [], {}
+    for f in (bare(f) for f in spec.get("face", []) if own(f.get("on"))):
+        if f.get("id"):                                      # (its second eyes are "eye2" there: its own first ones here)
+            name = f["id"].rstrip("0123456789")
+            seen[name] = seen.get(name, 0) + 1
+            f["id"] = name if seen[name] == 1 else f"{name}{seen[name]}"
+        baby["face"].append(f)
+    spec["parts"] = [p for p in spec["parts"] if not own(p["id"])]
+    spec["assembly"] = [e for e in spec["assembly"] if not own(e["part"])]
+    spec["face"] = [f for f in spec.get("face", []) if not own(f.get("on"))]
+    root = next(e for e in baby["assembly"] if "on" not in e)
+    return baby, {k: root.pop(k) for k in ("pos", "front") if k in root}
+
+
+def _put_back(spec: dict, baby: dict, prefix: str, stand: dict) -> None:
+    """Stand the baby beside its parent again, its pieces named by the prefix."""
+    other = {name: prefix + name for name, value in baby["colours"].items() if spec["colours"].get(name, value) != value}
+    spec["colours"].update({other.get(name, name): value for name, value in baby["colours"].items()})
+
+    def dyed(value):
+        if isinstance(value, dict):
+            return {k: dyed(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [dyed(v) for v in value]
+        return other.get(value, value) if isinstance(value, str) else value
+
+    next(e for e in baby["assembly"] if "on" not in e).update(stand)
+    for p in baby["parts"]:
+        if p.get("name_en"):
+            p["name_en"] = f"Baby's {p['name_en'][0].lower()}{p['name_en'][1:]}"
+        if p.get("name_ru"):
+            p["name_ru"] = f"{p['name_ru']} малыша"
+    for key in ("parts", "assembly", "face"):
+        for item in baby.get(key, []):
+            item = dyed(item) if other else item
+            spec[key].append({k: prefix + v if k in ("id", "part", "on", "name", "name_r") else v for k, v in item.items()})
 
 
 def capabilities(spec: dict) -> dict:
@@ -343,22 +429,81 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     if not breed and asked == "fox" and sp != "fox":
         breed = "red_fox"      # a plain "fox" in a style that only has a cat: the cat must turn into a fox
     preset = breed if breed and NATIVE.get(breed) != sp else None
-    want = (breed_ops(preset, site=False) if preset else []) + list(ops or [])
+    plain = FARM.get(asked or "", asked)
+    plain = PLAIN.get("guinea" if plain == "guinea_pig" else plain) if sub and not breed else None
+    want = (breed_ops(preset, site=False) if preset else copy.deepcopy(plain or [])) + list(ops or [])
+    if (preset or plain) and sp == "dog" and any(f.get("iris") for f in spec.get("face", [])) and not any(
+            o.get("op") == "eyes" and o.get("colour") for o in want):
+        want.append({"op": "eyes", "colour": DOG_EYES})     # (the realistic dog's own eyes are a husky's: icy blue)
     from . import farm  # noqa: F401  (registers the farm ops: animal, mane, horns, wool, coat, emotion, accessory ...)
     farm_kind = _farm_animal(asked)
+    if asked and sub:
+        spec["subject"] = asked     # (the ops shape its ears and tail as this animal's: a pug made from a cat folds
+                                    #  its ears the way a dog does)
     if farm_kind and sp != farm_kind:
         # an animal without a style class (horse, sheep, goat, guinea pig, hamster): farm.py turns the nearest base
         # into it before the breed preset
         if not any(o.get("op") == "animal" for o in want):
             want = [{"op": "animal", "kind": farm_kind}] + want
-    spec, applied, skipped = apply_safely(spec, want)
+    spec, applied, skipped = _apply_to_each(spec, want)
+    _suit_bow(spec)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
-NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox"}   # preset -> class
-FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat",
+PINK_BOW, SKY_BOW = "#f4b8cc", "#8fc7d9"
+
+
+def _suit_bow(spec):
+    """The pink bow a style ties by itself is lost on a pink coat: there it is sky blue."""
+    from .custom import _lab
+    from .coats import _hex
+    coat = next((p.get("colour", "main") for p in spec["parts"] if p["id"] == "body"), None)
+    if coat and spec.get("colours", {}).get("bow") == PINK_BOW:
+        if sum((a - b) ** 2 for a, b in zip(_lab(_hex(spec, coat)), _lab(PINK_BOW))) < 20.0 ** 2:
+            spec["colours"]["bow"] = SKY_BOW
+
+
+# what a plain animal looks like where its style has no class for it and a bear, a cat or a dog stands in (its breeds have
+# cards of their own): the ops that turn the stand-in into it
+PLAIN = {
+    "cow": [{"op": "animal", "kind": "cow", "horn": "cream"}, {"op": "colour", "target": "all", "colour": "#f8f3ea"},
+            {"op": "colour", "target": "muzzle", "colour": "#f2b9ae"},
+            {"op": "marking", "kind": "half_face", "colour": "#4a3b36", "side": "L"},
+            {"op": "marking", "kind": "spots", "colour": "#4a3b36", "count": 4},
+            {"op": "colour", "target": "ears", "colour": "#4a3b36"}, {"op": "tail", "kind": "tuft", "tuft": "#4a3b36"},
+            {"op": "hooves", "colour": "charcoal"}],
+    "pig": [{"op": "colour", "target": "all", "colour": "#f4b9bd"}, {"op": "animal", "kind": "pig"},
+            {"op": "colour", "target": "ears", "colour": "#f4b9bd"}],
+    "sheep": [{"op": "animal", "kind": "sheep", "wool": "#f8f4ec", "face": "#e6cdb0"}],
+    "horse": [{"op": "colour", "target": "all", "colour": "#b0764b"},
+              {"op": "animal", "kind": "horse", "mane": "#57382a", "muzzle": "#ecd6ba"}],
+    "goat": [{"op": "colour", "target": "all", "colour": "#f3ebdd"},
+             {"op": "animal", "kind": "goat", "horn": "sand", "beard": "#f3ebdd"},
+             {"op": "colour", "target": "ears", "colour": "#c8a683"}],
+    "guinea": [{"op": "colour", "target": "all", "colour": "#c58c58"}, {"op": "animal", "kind": "guinea_pig"},
+               {"op": "marking", "kind": "blaze", "colour": "#f6eee0"}, {"op": "colour", "target": "muzzle", "colour": "#f6eee0"},
+               {"op": "marking", "kind": "belly", "colour": "#f6eee0"}],
+    "hamster": [{"op": "colour", "target": "all", "colour": "#dba56c"},
+                {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"}, {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
+                {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"}],
+    "dog": [{"op": "colour", "target": "all", "colour": "#c99a6a"}, {"op": "colour", "target": "muzzle", "colour": "#f6e8d6"},
+            {"op": "marking", "kind": "belly", "colour": "#f6e8d6"}, {"op": "ears", "kind": "floppy", "colour": "#7d5031"},
+            {"op": "tail", "kind": "up"}],
+    "bear": [{"op": "colour", "target": "all", "colour": "#9c6238"}, {"op": "ears", "kind": "round", "inner": "#e8c9a0"},
+             {"op": "colour", "target": "muzzle", "colour": "#e8c9a0"}, {"op": "nose", "colour": "#3a2a24"},
+             {"op": "tail", "kind": "stub"}],
+    "bunny": [{"op": "colour", "target": "all", "colour": "#f1e8dc"}, {"op": "ears", "kind": "long", "inner": "#f2b9b5"},
+              {"op": "tail", "kind": "stub"}],
+    "mouse": [{"op": "colour", "target": "all", "colour": "#b3aeab"}, {"op": "ears", "kind": "round", "size": 1.25, "inner": "#f2b9b5"},
+              {"op": "colour", "target": "muzzle", "colour": "#f1ebe2"}, {"op": "nose", "colour": "#e8919a"},
+              {"op": "tail", "kind": "long", "colour": "#e9b1ad"}],
+}
+DOG_EYES = "#7a4a22"         # the brown of a dog's eyes, for a breed card that names no eye colour
+NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox", "koala": "koala",
+          "giant_panda": "panda"}   # preset -> the class that draws this animal itself
+FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat", "cow": "cow", "pig": "pig",
         "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
 
 
