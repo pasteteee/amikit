@@ -14,8 +14,9 @@ from . import coats, custom
 
 
 class Face:
-    """`u` = half the distance between the eyes, `d` = an eye's size, `nose` and `mouth` = how far under the eyes the
-    middle of the nose (or of a sewn muzzle) and the lowest of the face are, `side` = how far out beside the eyes the
+    """`u` = half the distance between the eyes, `d` = an eye's size, `lid` = how far down an eye reaches (a closed one is a
+    stitched line that hangs), `nose` and `mouth` = how far under the eyes the middle of the nose (or of a sewn muzzle) and the
+    lowest of the face are, `snout` = half the width of a sewn muzzle (0 without one), `side` = how far out beside the eyes the
     face goes before it turns away; all mm along the surface."""
 
     def __init__(self, spec):
@@ -42,7 +43,9 @@ class Face:
         self._up = np.cross(self._out, self._left)
         down = np.arange(0.0, 2.2 * inst.p.max_radius(), 0.5)
         self._line = down, self._walk(np.zeros_like(down), down)
-        nose, mouth = [], []
+        nose, mouth, self.snout = [], [], 0.0
+        closed = [q for f in coats.eye_items(spec) for q in f.get("points", [])]
+        self.lid = max([self._depth(inst.point(float(r), float(a))[0]) for r, a, *_ in closed] or [0.5 * self.d])
         for f in spec.get("face", []):
             if coats._host_id(spec, f.get("on")) != self.host or f.get("type") in ("blush", "fringe", "strap", "safety_eye", "eye"):
                 continue
@@ -56,6 +59,7 @@ class Face:
                 rim = o.base(np.full(24, float(o.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
                 nose = nose or [self._depth(rim.mean(axis=0))]
                 mouth.append(max(self._depth(p) for p in rim))
+                self.snout = max(self.snout, 0.5 * float(np.ptp(rim @ self._left)))
         self.nose = float(np.mean(nose)) if nose else 0.45 * self.u
         self.mouth = max([*mouth, self.nose + 0.25 * self.d])
         across = np.arange(0.0, 2.2 * inst.p.max_radius(), 0.5)
@@ -71,6 +75,13 @@ class Face:
         """How far under the eyes a point of the face is."""
         down, line = self._line
         return float(down[int(np.argmin(np.linalg.norm(line - P, axis=1)))])
+
+    def chin(self):
+        """How far under the eyes the face turns away under the chin, or a toy in one piece comes to the floor."""
+        down, line = self._line
+        steep = -np.gradient(line @ self._up, down)
+        under = np.nonzero((down > 0.5 * self.d) & (steep < 0.45))[0]
+        return float(down[under[0]] if len(under) else down[-1])
 
     def area(self, beside, above, below, step=2.5):
         """Points all over the middle of the face, in space: `beside` mm to each side, from `above` mm over the eyes to

@@ -2061,9 +2061,11 @@ OPS.update(_REPTILE_OPS)
 
 def apply_op(spec, op):
     """Apply one customisation op to spec in place."""
-    from . import suits
+    from . import snack, suits
     if suits.worn(spec):
         return suits.apply(spec, op)
+    if snack.served(spec):
+        return snack.apply(spec, op)
     body = {k: v for k, v in op.items() if k != "op"}
     if op["op"] == "coat":
         from . import coats

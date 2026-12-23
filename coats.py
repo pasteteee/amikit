@@ -167,7 +167,7 @@ def _blend(spec, a, b, t):
 def _auto_rim(f, d):
     """The felt circle under a dark bead on a dark coat: a ring of white wide enough to read on a small eye too."""
     ed = float(f.get("size_mm", d) if np.isscalar(f.get("size_mm", d)) else f["size_mm"][0])
-    return round(ed + max(2.6, 0.28 * ed), 1)
+    return round(ed + max(2.0, 0.2 * ed), 1)
 
 
 def eye_contrast(spec):

@@ -344,33 +344,49 @@ def op_coat(spec, op):
             _pile(spec, pid, share * look["long"] * size, only=only, **{k: v for k, v in look.items() if k != "long"})
 
 
+def _little_round_ears(spec, share):
+    """Round ears no wider than this share of the widest round they are sewn on: a small head has a hamster's, not a
+    mouse's."""
+    from .presets import ear_rounds
+    want = share * _max(spec, face_host(spec))
+    for pid in _ears(spec):
+        p = _part(spec, pid)
+        if "rounds" not in p or max(counts(p["rounds"])) < 1.2 * want:
+            continue
+        p["rounds"] = ear_rounds("round", want) if want > 9.0 else ["mr 8", "even 1"]
+        c = counts(p["rounds"])
+        for e in _entries(spec, pid):              # (a ring alone stands on its edge: half of it goes into the seam)
+            e["sink"] = round((0.55 * (c.index(max(c)) + 1) if want > 9.0 else 1.9) * _mm(spec), 1)
+
+
+CHEEK = 1.1            # a hamster's cheek: how wide it is, in halves of the distance between the eyes
+
+
+def _dome(wide, stitch):
+    """The rounds of a small dome about `wide` mm across, and how wide it comes out."""
+    m = min((8, 10, 12, 15, 18, 24), key=lambda n: abs(n * stitch / np.pi - wide))
+    start = {8: ["mr 8"], 10: ["mr 5", "10"], 15: ["mr 5", "10", "15"]}.get(m, ["mr 6", f"inc 6 to {m}"])
+    return [*start, "even 1"], m * stitch / np.pi
+
+
 def op_cheeks(spec, op):
-    host = face_host(spec)
-    hc = _part(spec, host).get("colour", "main")
-    hx = "#151313" if hc == "black" else spec.get("colours", {}).get(hc, "#ffffff")
-    if isinstance(hx, dict):
-        hx = hx.get("hex", "#ffffff")
-    dark = isinstance(hx, str) and hx.startswith("#") and custom._lab(hx)[0] < 30
-    c = colour_name(spec, op.get("colour") or (hc if dark else "cream"))
-    k = _size_k(spec, host)
-    eyes = custom._eyes(spec)
-    if eyes and isinstance(eyes[0].get("at"), dict):
-        er, ea = float(eyes[0]["at"]["round"]), abs(float(eyes[0]["at"].get("az", 25)))
-    else:
-        er, ea = _place(spec, host, "cheek_L")
-    rt, _ = _place(spec, host, "top")
-    down = 1 if rt < n_rounds(spec, host) / 2 else -1
-    m = max(12, int(round(20 * k / 6)) * 6)
-    part = _ru_name({"id": "cheek_pouch", "rounds": ["mr 6", f"inc 6 to {m}", "even 1"], "colour": c, "end": "open",
-                     "stuff": "light"}, "щёчка", "cheek pouch")
-    entry = {"part": "cheek_pouch", "on": host, "at": {"round": round(er + down * 3.8, 1), "az": round(ea + 22, 1)},
-             "dir": [0.55, -0.2, 1], "mirror": True}
-    _add_part(spec, part, entry)
+    """A hamster's full cheeks: a soft dome on each side of the mouth, under the eyes, as big as the face has room for."""
+    from . import coats
+    from .facemap import Face
+    face = Face(spec)
+    coat = _part(spec, face.host).get("colour", "main")
+    c = colour_name(spec, op.get("colour") or (coat if coats.lightness(spec, coat) < 30 else "cream"))
+    chin = face.chin()
+    rounds, wide = _dome(min(CHEEK * face.u, chin - face.lid), float(spec.get("yarn", {}).get("stitch_mm", 4.0)))
+    x = max(1.02 * face.u, face.snout + 0.4 * wide)
+    y = max(face.lid + 0.5 * wide, min(face.mouth, chin - 0.45 * wide))
+    at = dict(zip(("round", "az"), face.places([(x, y)])[0]))
+    _add_part(spec, _ru_name({"id": "cheek_pouch", "rounds": rounds, "colour": c, "end": "open", "stuff": "light"},
+                             "щёчка", "cheek pouch"), {"part": "cheek_pouch", "on": face.host, "at": at, "mirror": True})
     # the blush moves onto the pouch
     for f in spec.get("face", []):
-        if f.get("type") == "blush" and f.get("on") == host:
-            f["on"] = "cheek_pouch"
-            f["at"] = {"round": 2.0, "az": 0}
+        if f.get("type") == "blush" and f.get("on") == face.host:
+            f.update(on="cheek_pouch", at={"round": 1.5, "az": 0}, strength=0.45)
 
 
 # a sewn snout: its width (a share of the head's widest round), its chain, straight rounds, how far the eyes move up for
@@ -385,23 +401,46 @@ def _eyes_on(spec, host):
     return [f for f in eye_items(spec) if named.get(f.get("on"), f.get("on")) == host]
 
 
+EYE_LINE = 0.68        # how high a snout may push the eyes: a share of the head (or the toy in one piece) from the chin up
+
+
 def _move_eyes(spec, host, by):
-    """The eyes, and what belongs to them (felt under them, brows, blush), `by` rounds along the piece they are on."""
+    """The eyes, and what belongs to them (felt under them, brows, blush), `by` rounds along the piece they are on: as far
+    apart as before, though the rounds near the crown are smaller."""
     eyes = _eyes_on(spec, host)
+    c = counts(_part(spec, host)["rounds"])
+
+    def moved(r, az):
+        old, new = (float(np.interp(q, np.arange(1, len(c) + 1), c)) for q in (r, r + by))
+        side = np.degrees(np.arcsin(np.clip(np.sin(np.radians(az)) * old / new, -0.94, 0.94))) if abs(az) < 80 else az
+        return round(r + by, 2), round(float(side), 1)
+
     for f in spec.get("face", []):
         if f.get("on") != host:
             continue
         if any(f is e for e in eyes) or f.get("type") in ("safety_eye", "eye", "felt", "blush") \
                 or f.get("role") in ("eye", "glint") or f.get("id") == "eye_ring" or "brow" in str(f.get("id", "")):
             if isinstance(f.get("at"), dict):
-                f["at"]["round"] = round(float(f["at"]["round"]) + by, 2)
+                f["at"]["round"], f["at"]["az"] = moved(float(f["at"]["round"]), float(f["at"].get("az", 0.0)))
             elif isinstance(f.get("points"), list):
-                f["points"] = [[round(q[0] + by, 2), *q[1:]] for q in f["points"]]
+                f["points"] = [[*moved(float(q[0]), float(q[1])), *q[2:]] for q in f["points"]]
+
+
+def _room_above(spec, host, eyes):
+    """How far up the eyes may still go for a snout, mm."""
+    from .coats import _at
+    if "_hood" in spec:
+        return 0.0
+    head = next(i for i in custom._toy(spec).inst.values() if i.p.id == host)
+    r, az = (float(np.mean([_at(f)[k] for f in eyes])) for k in (0, 1))
+    skin = head.samples()[0][:, 1]
+    return max(0.0, float(skin.min()) + EYE_LINE * float(np.ptp(skin)) - float(head.point(r, az)[0][1]))
 
 
 def _clear_snout(spec, muz):
-    """A snout off the floor under a toy in one piece, and clear of the eyes: they go up for it, on a toy that lies it goes
-    down. Where everything is, is read from the placed toy."""
+    """A snout off the floor under a toy in one piece, and clear of the eyes: they go up for it as far as they may
+    (EYE_LINE), then it goes down to the chin, then it is worked a size smaller; on a toy that lies it goes down. Where
+    everything is, is read from the placed toy."""
     from .coats import _at
     host = face_host(spec)
     entry, eyes = next(iter(_entries(spec, muz)), None), _eyes_on(spec, host)
@@ -410,7 +449,7 @@ def _clear_snout(spec, muz):
     alone = custom.role_of(host) == "body"
     lies = alone and custom.lying(spec)
     d = custom._eye_d(spec) if any("at" in f for f in eyes) else 2.0
-    for _ in range(3):
+    for _ in range(4):
         toy = custom._toy(spec)
         head = next(i for i in toy.inst.values() if i.p.id == host)
         snout = next(i for i in toy.inst.values() if i.p.id == muz).samples()[0]
@@ -418,7 +457,7 @@ def _clear_snout(spec, muz):
         eye, skin = head.point(r, az)[0], head.samples()[0][:, 1]
         near = snout[np.abs(np.abs(snout[:, 0]) - abs(eye[0])) < 0.35 * d][:, 1]
         over = float(near.max()) - (eye[1] - 0.42 * d) if len(near) else 0.0
-        under = float(skin.min()) + 0.06 * float(np.ptp(skin)) - float(snout[:, 1].min()) if alone else 0.0
+        under = float(skin.min()) + (0.06 if alone else -0.03) * float(np.ptp(skin)) - float(snout[:, 1].min())
         if over < 0.4 and under < 0.4:
             return
         at = entry["at"]
@@ -433,9 +472,20 @@ def _clear_snout(spec, muz):
         climb = head.point(r + 1.0, az)[0][1] - head.point(r - 1.0, az)[0][1]
         step = 2.0 / climb if abs(climb) > 0.5 else 0.0                       # rounds that take it 1 mm up
         up = max(0.0, under)
-        room = max(0.0, float(skin.min()) + 0.7 * float(np.ptp(skin)) - eye[1]) if "_hood" not in spec else 0.0
-        at["round"] = round(float(at["round"]) + up * step, 2)
-        _move_eyes(spec, host, min(max(0.0, over + up), room) * step)
+        rise = min(max(0.0, over + up), _room_above(spec, host, eyes))
+        rest = max(0.0, over + up - rise)
+        sink = min(rest, max(0.0, -under))
+        at["round"] = round(float(at["round"]) + (up - sink) * step, 2)
+        _move_eyes(spec, host, rise * step)
+        if rest - sink > 0.4:
+            _smaller_snout(_part(spec, muz))
+
+
+def _smaller_snout(p):
+    """The oval of a snout worked a round less."""
+    ch, wide = (re.fullmatch(k, str(s)) for k, s in zip((r"ch (\d+)", r"inc 6 to (\d+)"), p["rounds"]))
+    if ch and wide and int(wide.group(1)) > 2 * int(ch.group(1)) + 6:
+        p["rounds"][1] = f"inc 6 to {int(wide.group(1)) - 6}"
 
 
 def _seat_snout(spec, host, entry, rounds, lift):
@@ -452,8 +502,7 @@ def _seat_snout(spec, host, entry, rounds, lift):
     else:
         rt, _ = _place(spec, host, "top")
         down = 1 if rt < n_rounds(spec, host) / 2 else -1
-        if "_hood" not in spec:
-            _move_eyes(spec, host, -down * lift * n_rounds(spec, host) / 26.0)
+        _move_eyes(spec, host, -down * min(lift * n_rounds(spec, host) / 26.0, _room_above(spec, host, eyes) / _mm(spec)))
         r, az = float(np.mean([_at(f)[0] for f in eyes])) + down * gap, 0
     # it looks ahead, on a small head (its seat is already under the chin) a little down with the head's own curve:
     # straight ahead its upper edge stood over the eyes
@@ -490,14 +539,15 @@ def _long_snout(spec, kind):
         r, a = _place(spec, host, "front")
         entry = {"part": muz, "on": host, "at": {"round": r, "az": 0}, "dir": [0, -0.15, 1], "sink": 1}
         spec["assembly"].append(entry)
-    n_m = len(counts(rounds))
-    if entry is not None:
-        _seat_snout(spec, host, entry, n_m, lift)
     # nostrils + a small smile instead of the nose and mouth on the old muzzle, no husky's brows
     spec["face"] = [f for f in spec.get("face", []) if f.get("id") != "brow_spot" and not (
         f.get("on") == muz and f.get("type") in ("satin", "stitch", "safety_nose") and f.get("role") != "eye")]
     spec["face"] = [f for f in spec["face"] if not (f.get("id") in ("nose", "mouth", "smile", "line", "whisker")
                                                     and f.get("on") == host)]
+    if entry is not None:
+        _seat_snout(spec, host, entry, len(counts(rounds)), lift)
+        _clear_snout(spec, muz)
+    n_m = len(counts(_part(spec, muz)["rounds"]))
     dark = colour_name(spec, "charcoal") if kind == "horse" else colour_name(spec, "chocolate")
     k = _size_k(spec, host)
     a = n_m - 0.9
@@ -514,7 +564,6 @@ def _long_snout(spec, kind):
                              "colour": dark, "mirror": True, "id": "nostril"})
     spec["face"].append({"type": "stitch", "on": muz, "points": [[a, 150], [a + 0.35, 180], [a, 210]],
                          "colour": dark, "thickness_mm": 1.0, "id": "smile"})
-    _clear_snout(spec, muz)
     return muz, colour
 
 
@@ -652,6 +701,7 @@ def op_animal(spec, op):
     elif kind == "hamster":
         if rs.get("ear"):
             custom.op_ears(spec, {"kind": "round", "size": 0.7})
+            _little_round_ears(spec, 0.24 if rs.get("head") else 0.19)
         op_cheeks(spec, {"colour": op.get("cheeks")})
         if roles(spec).get("tail"):
             custom.op_tail(spec, {"kind": "stub"})

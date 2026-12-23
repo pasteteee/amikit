@@ -1201,43 +1201,72 @@ def _tail_dispatch(spec, op):
 
 # ------------------------------------------------------------------------------------------------ trunk, tusks, spines
 def op_trunk(spec, op):
-    """An elephant's trunk in place of the muzzle: a tube tapering from the face to a narrow tip whose end curls
-    up (`curl` up | down | straight), two nostrils at the tip, a small smile under it. `length` scales."""
+    """An elephant's trunk in place of the muzzle, the nose and the mouth: a tube tapering from the face to a narrow tip
+    whose end curls up (`curl` up | down | straight), two nostrils at the tip. `length` scales. On a toy in one piece it
+    is shorter; one that would hide the eyes or stand on the floor curls less and is worked shorter."""
+    from .facemap import Face
     host = face_host(spec)
-    rs = roles(spec)
-    muz = next(iter(rs.get("muzzle", [])), None)
-    H = _max(spec, host)
+    muz = next(iter(roles(spec).get("muzzle", [])), None)
+    H, alone = _max(spec, host), custom.role_of(host) == "body"
     yarn = spec.get("yarn", {})
     smm, rmm = float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
-    Dh = H * smm / 3.14159
-    L = max(8, int(round(0.95 * Dh * float(op.get("length", 1.0)) / rmm)))
-    base = _even(0.34 * H, 14)
+    colour = colour_name(spec, op["colour"]) if op.get("colour") else _part(spec, host).get("colour", "main")
+    base = _even((0.24 if alone else 0.34) * H, 12 if alone else 14)
+    entry = next(iter(_entries(spec, muz)), {}) if muz else {}
+    if alone or not isinstance(entry.get("at", {}).get("round"), (int, float)):
+        face = Face(spec)
+        at = dict(zip(("round", "az"), face.places([(0.0, max(face.nose, face.lid + 0.25 * base * smm / np.pi))])[0]))
+    else:
+        at = {"round": round(float(entry["at"]["round"]), 1), "az": 0}
+    if muz:
+        _remove_part(spec, muz)
+    spec["face"] = [f for f in spec.get("face", []) if str(f.get("id", "")) not in
+                    ("trunk_nostril", "trunk_smile", "nose", "mouth", "smile", "line") and f.get("type") != "safety_nose"]
+    part = _ru_name({"id": "trunk", "colour": colour, "end": "open", "stuff": "medium"}, "хобот", "trunk")
+    entry = {"part": "trunk", "on": host, "at": at, "dir": [0, -0.55, 1]}
+    _add_part(spec, part, entry)
+    part = _part(spec, "trunk")
+    curl, full = op.get("curl", "up"), (0.55 if alone else 0.95) * H * smm / np.pi * float(op.get("length", 1.0)) / rmm
+    for share, deg in [(k, d) for k in (1.0, 0.82, 0.66) for d in ((75, 50, 25) if curl == "up" else (45,))]:
+        L = max(6 if alone else 8, int(round(share * full)))
+        part["rounds"] = _fix_steps(_trunk_counts(L, base))
+        if curl != "straight":
+            part["bend"] = {"deg": deg, "at": round(0.5 * L, 1), "over": round(0.45 * L, 1),
+                            "toward": [0, 1, 0.4] if curl == "up" else [0, -1, -0.2]}
+        if _trunk_free(spec, host, alone):
+            break
+    else:
+        if alone:                                          # (thick yarn on a low cushion: the trunk and the eyes go up)
+            from .farm import _clear_snout
+            _clear_snout(spec, "trunk")
+    spec["face"].append({"type": "satin", "on": "trunk", "at": {"round": 1.0, "az": 28}, "width_mm": 2.6,
+                         "height_mm": 3.4, "shape": "oval", "colour": colour_name(spec, "#3a302c"), "mirror": True,
+                         "id": "trunk_nostril"})
+
+
+def _trunk_counts(L, base):
+    """The counts of a trunk, L rounds from its tip to the face."""
     tip = 8 if base < 24 else 10
     c = [tip, tip, tip]
     while len(c) < L:
-        t = len(c) / (L - 1)
-        c.append(int(max(c[-1], min(c[-1] + 3, round(tip + (base - tip) * t ** 1.6)))))
+        c.append(int(max(c[-1], min(c[-1] + 3, round(tip + (base - tip) * (len(c) / (L - 1)) ** 1.6)))))
     c[-1] = max(c[-1], base)
-    colour = colour_name(spec, op["colour"]) if op.get("colour") else _part(spec, host).get("colour", "main")
-    at = {"round": 0.6 * n_rounds(spec, host), "az": 0}
-    if muz:
-        es = _entries(spec, muz)
-        if es and isinstance(es[0].get("at", {}).get("round"), (int, float)):
-            at = dict(es[0]["at"])
-        _remove_part(spec, muz)
-    part = _ru_name({"id": "trunk", "rounds": _fix_steps(c), "colour": colour, "end": "open", "stuff": "medium"},
-                    "хобот", "trunk")
-    n = len(c)
-    curl = op.get("curl", "up")
-    if curl != "straight":
-        part["bend"] = {"deg": 75 if curl == "up" else 45, "at": round(0.5 * n, 1), "over": round(0.45 * n, 1),
-                        "toward": [0, 1, 0.4] if curl == "up" else [0, -1, -0.2]}
-    _add_part(spec, part, {"part": "trunk", "on": host, "at": {"round": round(float(at["round"]), 1), "az": 0},
-                           "dir": [0, -0.55, 1]})
-    dark = colour_name(spec, "#3a302c")
-    spec["face"] = [f for f in spec.get("face", []) if f.get("id") not in ("trunk_nostril", "trunk_smile")]
-    spec["face"].append({"type": "satin", "on": "trunk", "at": {"round": 1.0, "az": 28}, "width_mm": 2.6,
-                         "height_mm": 3.4, "shape": "oval", "colour": dark, "mirror": True, "id": "trunk_nostril"})
+    return c
+
+
+def _trunk_free(spec, host, alone):
+    """The outer half of the trunk below the eyes and, on a toy in one piece, above the floor: read from the placed toy."""
+    from .coats import _at, eye_items
+    toy = custom._toy(spec)
+    head, trunk = (next(i for i in toy.inst.values() if i.p.id == pid) for pid in (host, "trunk"))
+    eyes = [f for f in eye_items(spec) if f.get("on") in (host, head.name)]
+    if not eyes:
+        return True
+    P, n = trunk.samples()[0], trunk.p.N
+    tip = trunk.base(*np.meshgrid(np.linspace(0.1, 0.5 * n, 8), np.linspace(0, 2 * np.pi, 16), indexing="ij")).reshape(-1, 3)
+    eye = min(float(head.point(*_at(f))[0][1]) for f in eyes)
+    return tip[:, 1].max() < eye - 0.45 * custom._eye_d(spec) and (
+        not alone or P[:, 1].min() > float(head.samples()[0][:, 1].min()) + 1.0)
 
 
 def _fix_steps(c):

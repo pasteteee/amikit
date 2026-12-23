@@ -348,6 +348,8 @@ class FoodHybrid(Style):
         for p in self.parts:
             if p["id"] == "muzzle":
                 p["colour"] = "inner"
+            elif p["id"] == "body":              # (a fox's white cheeks stay inside the crust)
+                p["colours"].sort(key=lambda z: z["colour"] == crust)
         # Melting butter pat nestled inside the top-right crumb (+az = toy's left = viewer's right)
         self.colour("butter", "#ffe27a")
         self.part("butter", flat={"width_st": 4, "rows": 3}, colour="butter")

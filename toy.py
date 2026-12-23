@@ -170,7 +170,7 @@ def _inner_mask(inst, i, n, th, z):
     if i < int(z.get("from", 3 if not getattr(p, "dish", 0) else 1)):
         return np.zeros(n, bool)
     if getattr(p, "dish", 0) > 0:
-        last = int(round(p.dish_tw)) - int(z.get("margin_rounds", 1))
+        last = max(1, int(round(p.dish_tw)) - int(z.get("margin_rounds", 1)))      # (a tiny ear: its ring)
         return np.full(n, i <= last)
     th = np.asarray(th, float) + 2 * np.pi * LEAN * (i - _even_run_middle(p.counts, i)) / n
     a = np.abs((np.asarray(inst.az_of_theta(th), float) + 180) % 360 - 180)
@@ -5700,6 +5700,10 @@ class Toy:
         seat = 0.06 * r if sculpt_mm <= 0 else 0.0
         # (lift_mm: the eye sits on a patch sewn or embroidered there)
         c = P + n * (r * (0.40 - sink) + 0.20 - 0.65 * sculpt_mm - seat + float(f.get("lift_mm", 0.0)))
+        press = (r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r))) if sculpt_mm > 0 else (r * 1.35, 0.18 * r + seat)
+        white_mm = float(f.get("white_mm", 0.0) or 0.0)
+        if white_mm > 0.0:
+            c = c + n * self._felt_lift(host, P, n, c, 0.5 * white_mm, r, press)
         S = sphere(64, 48)
         aspect = f.get("aspect", 1.0)       # oval eyes: taller than wide
         up = _norm(WORLD_Y - (WORLD_Y @ n_dome) * n_dome)
@@ -5798,7 +5802,6 @@ class Toy:
                 V = np.vstack([V, HV @ Mh.T + p0 + nn * (0.03 + 0.06 * r * rad)])
                 C = np.vstack([C, np.tile(hex_rgb("#ffffff"), (len(HV), 1))])
         white = None
-        white_mm = float(f.get("white_mm", 0.0) or 0.0)
         if white_mm > 0.0:
             # an eye white: a felt disc put on the eye's post under the bead, so it shows as a white edge round it
             # (all round, or a crescent on the side it is shifted to: white_at = [out, up] mm, out = away from the
@@ -5822,10 +5825,7 @@ class Toy:
                      "C": np.tile(hex_rgb(EYE_WHITE), (len(WV), 1)),
                      "UV": np.stack([(WV - wc) @ side, (WV - wc) @ up], -1),
                      "H": np.ones(len(WV)), "mat": MAT["felt"]}
-        if sculpt_mm > 0:
-            self.dimples.append((inst.name, c, n, r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r)), True))
-        else:
-            self.dimples.append((inst.name, c, n, r * 1.35, 0.18 * r + seat))
+        self.dimples.append((inst.name, c, n, *press, sculpt_mm > 0))
         # the picture's own coordinates in the gaze plane (0 at the pupil's centre .. 1 at the nearest rim) for the
         # renderer's lens; the glints carry none (0, 0) and are told by EYE's count of dome vertices
         UVa = np.zeros((len(V), 2))
@@ -5837,6 +5837,17 @@ class Toy:
                         + (1.0 if int(f.get("glints", 1) or 1) >= 2 else 0.0),
                         "rho": np.where(SV[:, 2] >= 0, rho, 2.0)}}
         return [eye, white] if white is not None else eye
+
+    def _felt_lift(self, host, P, n, c, wr, r, press):
+        """How far an eye goes up for the felt disc on its post: the edge of the disc (radius wr) lies on the loops round the
+        socket (`press`: how wide and how deep the eye pulls the fabric in). A small eye's was lost between them."""
+        turn = np.linspace(0, 2 * np.pi, 32, endpoint=False)
+        side = _norm(np.cross(n, WORLD_Y if abs(float(n @ WORLD_Y)) < 0.9 else WORLD_X))
+        ring = P + wr * (np.cos(turn)[:, None] * side + np.sin(turn)[:, None] * np.cross(side, n))
+        loops = np.percentile((self._project(host, ring, n, 0.0) - P) @ n, 80)
+        socket = press[1] * np.exp(-(wr / press[0]) ** 2 * 1.5)
+        edge = float((c - P) @ n) + (EYE_WHITE_LIFT + EYE_WHITE_CUP) * r
+        return float(np.clip(loops - socket + 0.2 - edge, 0.0, 0.45 * r))
 
     def _nose(self, inst, host, f):
         size = f.get("size_mm", [10, 7])
