@@ -33,6 +33,7 @@ from __future__ import annotations
 import copy
 import functools
 import json
+import re
 
 import numpy as np
 
@@ -46,7 +47,8 @@ PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "
                "accent", "accent_colour", "spot_colour", "band_colour", "tassel_colour", "eye_colour",
                "lens_colour", "lens", "pad_colour", "pocket_colour", "leaf_colour", "stem_colour",
                "center_colour", "metal_colour", "sleeve_colour", "lid_colour", "cap_colour", "handle_colour",
-               "seed_colour", "length_mm", "bead", "sign_detail", "spots", "depth_mm", "button", "badge")
+               "seed_colour", "length_mm", "bead", "sign_detail", "spots", "depth_mm", "button", "badge", "points",
+               "gem_colour")
 
 # designers' library medians (amikit.library stats ear <kind>): widest round / head's widest round
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
@@ -1169,13 +1171,21 @@ def _beanie_dome(spec, entry, M, cuff, fold=True, size=1.0):
 
 
 @functools.lru_cache(maxsize=256)
-def _built_outline(key):
-    """(t, radius, depth below its start) along a piece's rounds as it is built, None when it cannot be."""
+def _built_piece(key):
+    """The piece `key` (its part and the yarn, as JSON) as it is built on its own, None when it cannot be."""
     from .piece import PieceDef
     d, y = json.loads(key)
     try:
-        pd = PieceDef("piece", d, y)
+        return PieceDef("piece", d, y)
     except Exception:  # noqa: BLE001 - rounds that cannot be built are reported where the piece itself is made
+        return None
+
+
+@functools.lru_cache(maxsize=256)
+def _built_outline(key):
+    """(t, radius, depth below its start) along a piece's rounds as it is built, None when it cannot be."""
+    pd = _built_piece(key)
+    if pd is None:
         return None
     t = np.linspace(0.0, float(pd.N), 4 * int(pd.N) + 1)
     return t, np.asarray(pd.r_t(t), float), np.abs(np.asarray(pd.z_t(t), float) - float(pd.z_t(0.0)))
@@ -1930,6 +1940,8 @@ SLEEVE_ROUNDS = (4, 6)      # a sleeve: a chain ring round the top of the limb, 
 OPEN_FRONT_GAP = 0.14       # an open-front (cardigan) row is this share of the round short: the fronts stand apart
 HOOD_REL = 0.55             # a lowered hood: its widest round this share of the head's widest
 CHARM_KINDS = ("bell", "heart", "tag")
+CHARM_BODY = 54             # a charm of the common size suits a body with so many stitches in its widest round
+CHARM_OUT, CHARM_REACH = 1.8, 14.0      # a flat one hangs so far (mm) out from its band, over the ribs, and so far down
 
 
 def _garment_frame(spec, entry):
@@ -2010,46 +2022,64 @@ def _stripe_zones(stripes, first, last):
     return zs
 
 
-def charm(pid, ch, spec, default="white"):
-    """A small charm hung on a collar or a vest front: `{"kind": "bell" | "heart" | "tag", "colour", "accent"}` -
+def charm(pid, ch, spec, stitches=None):
+    """A small charm hung on a collar or a vest front: `{"kind": "bell" | "heart" | "tag", "colour", "accent"}`, or just its
+    kind (gold unless a colour is given) -
     a bell is a little stuffed ball with a band (`accent`) round its waist; a heart a heart motif (an `accent`
-    border round); a tag a round tag (a 2-round circle motif, `accent` outer round). Returns the part."""
-    if ch is True:
-        ch = {}
+    border round); a tag a round tag (a 2-round circle motif, `accent` outer round). `stitches` in the widest round of the
+    body it hangs on: a small toy gets a smaller bell, a big one a bigger charm. Returns the part."""
+    ch = {"kind": ch} if isinstance(ch, str) else {} if ch is True else ch
     kind = str(ch.get("kind", "bell"))
     if kind not in CHARM_KINDS:
         raise ValueError(f"charm kind {kind!r} (one of {', '.join(CHARM_KINDS)})")
-    pal = spec.get("colours") or {}
-    col = ch.get("colour") or ("gold" if "gold" in pal else _button_colour(spec, default))
-    acc = ch.get("accent")
+    col = _ensure_colour(spec, ch.get("colour") or "gold")
+    acc = _ensure_colour(spec, ch["accent"]) if ch.get("accent") else None
+    big = 1.0 if not stitches else stitches / CHARM_BODY
+    more = 1 if big > 1.35 else 0
     names = {"bell": ("Bell", "Бубенчик"), "heart": ("Heart charm", "Подвеска-сердечко"),
              "tag": ("Name tag", "Жетон")}
     q = {"id": f"{pid}_charm", "name_en": names[kind][0], "name_ru": names[kind][1], "colour": col,
          "layer": "accessory"}
     if kind == "bell":
-        q.update({"rounds": ["mr 6", "12", "even 1", "9", "6"], "end": "closed", "stuff": "firm"})
+        steps = (["mr 6", "12", "18", "even 2", "12", "6"] if more else ["mr 6", "9", "even 1", "6"] if big < 0.85 else
+                 ["mr 6", "12", "even 1", "9", "6"])
+        q.update({"rounds": steps, "end": "closed", "stuff": "firm"})
         if acc:
-            q["colours"] = [{"rounds": [3, 3], "colour": acc}]
+            q["colours"] = [{"rounds": [3 + more, 3 + more], "colour": acc}]
     elif kind == "heart":
-        q["motif"] = {"kind": "heart", "rounds": 1 if acc else 0}
+        n = (1 if acc else 0) + more
+        q["motif"] = {"kind": "heart", "rounds": n, "sew": "notch"}
         if acc:
-            q["colours"] = [{"rounds": [2, 2], "colour": acc}]
+            q["colours"] = [{"rounds": [n + 1, n + 1], "colour": acc}]
     else:
-        q["motif"] = {"kind": "circle", "rounds": 3 if acc else 2}
+        n = (3 if acc else 2) + more
+        q["motif"] = {"kind": "circle", "rounds": n}
         if acc:
-            q["colours"] = [{"rounds": [3, 3], "colour": acc}]
+            q["colours"] = [{"rounds": [n, n], "colour": acc}]
     return q
 
 
-def charm_entry(q, on, at_round, az=0.0, front=(0.0, -0.35, 1.0)):
-    """A charm hangs from the lower edge of the band it is sewn on, at the front (`az` 0): a bell by a short
-    loop, its body clear below the band; a flat heart / tag by its top edge, face forward."""
+def charm_entry(q, on, at_round, az=0.0, lean=0.0):
+    """A charm at the front (`az` 0) of the band it is sewn on, hung from the band's lower edge: a bell by a short loop, its
+    body clear below the band; a flat heart by its notch, a tag by its rim, lying on the chest, which leans out by `lean`
+    degrees there (sewn on flat it was half under the chin)."""
     e = {"part": q["id"], "on": on, "at": {"round": round(float(at_round), 2), "az": az}}
-    if q.get("motif"):
-        e.update({"attach": "edge", "dir": [0.0, -1.0, 0.12], "face": list(front), "sink": 0.6})
-    else:
-        e.update({"dir": [0.0, -0.55, 1.0], "sink": 1.0})
-    return e
+    if not q.get("motif"):
+        return {**e, "dir": [0.0, -0.55, 1.0], "sink": 1.0}
+    y, z = round(float(np.cos(np.radians(lean))), 3), round(float(np.sin(np.radians(lean))), 3)
+    return {**e, "attach": "edge", "dir": [0.0, -y, z], "face": [0.0, z, y], "sink": -CHARM_OUT}
+
+
+def _chest_lean(spec, entry, low):
+    """How far (degrees) the chest leans out below a band at the neck of an upright body that reaches `low` mm down from it;
+    0 where it goes in."""
+    info = _host_info(spec, entry, default_on="body")
+    body = None if info["horizontal"] else _standing_body(spec, info)
+    if body is None:
+        return 0.0
+    y0, down = body["neck"] - low, np.linspace(0.3, 1.0, 8) * CHARM_REACH
+    out = [body["wide"](y0 - s) - body["wide"](y0) - 1.0 for s in down]
+    return round(float(np.degrees(np.arctan(max(0.0, max(o / s for o, s in zip(out, down)))))), 1)
 
 
 def garment(p, entry, spec, kind):
@@ -2215,7 +2245,7 @@ def garment(p, entry, spec, kind):
         # (a flat heart / tag is sewn on the garment's front as a badge - an applique that follows the garment's
         # fabric; a bell hangs from the body just above the garment's front edge, clear of the fabric that is
         # laid over everything else)
-        cq = charm(pid, p["charm"], spec, col)
+        cq = charm(pid, p["charm"], spec)
         az_c = 180.0 if horizontal else 0.0
         if cq.get("motif"):
             ce = {"part": cq["id"], "on": pid, "at": {"round": round(n_g - max(2.0, 0.3 * n_g), 1), "az": az_c},
@@ -2266,6 +2296,7 @@ _PRESET_PALETTE = {
     "brown": "#6c4529",
     "sky": "#8fc7e8",
     "blue": "#4b83c3",
+    "lilac": "#b9a4dd",
 }
 
 
@@ -3004,91 +3035,160 @@ def hat_preset(p, entry, spec):
     return steps, zones, extra, face, "wear"
 
 
+WING_REACH = {"angel": 1.7, "fairy": 1.55, "bee": 1.55, "bat": 1.6}    # the tips: so many half-widths of the toy from its middle
+WING_ROOT = (155.0, 0.8)          # ready-made wings are sewn on the back at this az, this share of the way up to the neck
+WING_RISE = {"angel": 22.0, "fairy": 36.0, "bee": 12.0, "bat": 28.0}     # they rise so steeply (degrees) under a head ...
+WING_RISE_FREE = {"angel": 30.0, "fairy": 40.0, "bee": 34.0, "bat": 28.0}     # ... on a toy without one on its body
+WING_BACK = 20.0                  # ... and lean back so far, clear of a head wider than the body
+WING_LYING = (28.0, 0.42, 48.0)   # on a lying body: so far from the middle of the back (az), at this share of its rounds, rising
+
+
+def _half_width(spec, info):
+    """Half the width of a toy seen from the front, by the rounds of its body, its head and the arms beside it (mm)."""
+    from .rounds import counts
+    parts, unit = {q.get("id"): q for q in spec.get("parts", [])}, info["sw"] / (2.0 * np.pi)
+    half = info["R_max"]
+    for e in spec.get("assembly", []):
+        q, name = parts.get(e.get("part"), {}), str(e.get("part")).lower()
+        if e.get("on") == info["on"] and "rounds" in q and q.get("layer") != "accessory":
+            r = max(counts(q["rounds"])) * unit
+            if "head" in name:
+                half = max(half, r)
+            elif "arm" in name:
+                half = max(half, info["R_max"] + 0.8 * r)
+    return half
+
+
+def _fitted_wing(options, want, yarn, high=None, up=0.0):
+    """The motif of `options` that stands out nearest to `want` mm from the edge it is sewn by, among those that stay over
+    the table when that edge is `high` mm over it and the wing rises at `up` degrees; also how far that one stands out."""
+    from .motif import MotifDef
+    up, sizes = np.radians(up), []
+    for m in options:
+        o = MotifDef("wing", {"motif": m}, {"stitch_mm": 4.0, "round_mm": 3.6, **yarn}).outline_local()
+        low = 0.0 if high is None else high + float((o[:, 0] * np.sin(up) - o[:, 1] * np.cos(up)).min())
+        sizes.append((max(1.0 - low, 0.0) if high is not None else 0.0, abs(float(o[:, 0].max()) - want), float(o[:, 0].max()), m))
+    fits = [q for q in sizes if q[0] == 0.0] or [min(sizes, key=lambda q: q[0])]
+    best = min(fits, key=lambda q: q[1])
+    return best[3], best[2]
+
+
 def wings_preset(p, entry, spec):
-    """Variability preset `wings`: symmetric L/R pair (bat, angel, bee, fairy) attached to body back (`attach: 'edge'`).
+    """Variability preset `wings`: a pair of flat wings (bat, angel, bee, fairy) sewn on the upper back by their narrow end and
+    spread to the sides, long enough to be seen from the front beside the head and the arms.
     Returns (extra_parts_entries, wing_mode) and populates `p` and `entry`."""
     pid = p["id"]
     kind = str(p.get("kind") or "angel").lower()
     if kind not in WING_KINDS:
         raise ValueError(f"part {pid}: wings kind {kind!r} (one of {', '.join(WING_KINDS)})")
     info = _host_info(spec, entry, default_on="body")
-    rb, N_b, sw, rh = info["R_max"], info["N"], info["sw"], info["rh"]
-    sz = _size_key(p)
-    defaults_col = {"bat": "black", "angel": "white", "bee": "white", "fairy": "mint"}
-    col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
+    N_b, yarn, sz = info["N"], info["yarn"], _size_key(p)
+    col = _ensure_colour(spec, p.get("colour") or {"bat": "black", "fairy": "mint"}.get(kind, "white"))
     p["colour"] = col
     p.setdefault("layer", "accessory")
     p.setdefault("group", pid)
     entry.setdefault("mirror", True)
-    extra = []
+    entry.setdefault("attach", "edge")
+    entry.setdefault("sink", 1.5)
 
-    # Back-shoulder placement defaults (supports upright and horizontal/loaf bodies)
+    # where they are sewn on: the upper back of a standing body, either side of the middle of a lying one's
+    body = None if info["horizontal"] else _standing_body(spec, info)
     at = dict(entry.get("at") or {})
     if info["horizontal"]:
-        at.setdefault("az", _az(52.0 + info["a0"]))
-        at.setdefault("round", round(0.62 * N_b, 1))
+        at.setdefault("az", _az(WING_LYING[0] + info["a0"]))
+        at.setdefault("round", round(WING_LYING[1] * N_b, 1))
+        aside, wide, rise = WING_LYING[0], info["R_max"], WING_LYING[2]
+        high = info["R_max"] * (1.0 + np.cos(np.radians(aside)))
     else:
-        at.setdefault("az", _az(138.0 + info["a0"]))
-        at.setdefault("round", round(0.72 * N_b, 1))
+        at.setdefault("az", _az(WING_ROOT[0] + info["a0"]))
+        if "round" not in at:
+            at["round"] = round(body["round"](WING_ROOT[1] * body["neck"]) if body else 0.72 * N_b, 1)
+        aside, high = abs(float(at["az"])), None
+        if body and isinstance(at["round"], (int, float)):
+            high = body["at"](at["round"])
+        wide = body["wide"](high) if high is not None else info["R_max"]
+        rise = (WING_RISE_FREE if body and body["neck"] >= body["tall"] else WING_RISE)[kind]
     entry["at"] = at
 
+    rise = float(entry.pop("rise", rise))
+    back = np.radians(float(entry.pop("sweep", WING_BACK)))
+
+    def out(up):
+        up = np.radians(up)
+        return [round(float(v), 3) for v in (np.cos(up) * np.cos(back), np.sin(up), -np.cos(up) * np.sin(back))]
+    facing = [round(float(np.sin(back)), 3), 0.0, round(float(np.cos(back)), 3)]
+    entry.setdefault("dir", out(rise))
+    entry.setdefault("face", facing)
+    # how long a wing has to be to reach that far
+    d = np.asarray(entry["dir"], float) / np.linalg.norm(entry["dir"])
+    up = float(np.degrees(np.arcsin(np.clip(d[1], -1.0, 1.0))))
+    root = wide * abs(np.sin(np.radians(aside)))
+    want = sz * max((WING_REACH[kind] * _half_width(spec, info) - root) / max(abs(float(d[0])), 0.4), 0.6 * wide)
+    extra = []
+
     if kind == "bat":
-        Hd = 2.0 * rh
-        rows_n = int(np.clip(int(p.get("rows") or round(WING_REL * sz * rb / Hd)), 3, 6))
         fingers = int(np.clip(int(p.get("fingers", WING_FINGERS)), 2, 5))
         rib_col = _ensure_colour(spec, p.get("rib_colour") or p.get("accent") or col)
+
+        def fan(rows):
+            return {"kind": "bat_wing", "rows": rows, "fingers": fingers, "stitch": "dc", "tall": "tr", "point": WING_POINT_CH}
         p.setdefault("name_en", "Bat wing")
         p.setdefault("name_ru", "Крыло летучей мыши")
-        p.setdefault("motif", {"kind": "bat_wing", "rows": rows_n, "fingers": fingers,
-                               "stitch": "dc", "tall": "tr", "point": WING_POINT_CH})
+        p.setdefault("motif", fan(int(np.clip(int(p["rows"]), 2, 8))) if p.get("rows") else
+                     _fitted_wing([fan(k) for k in range(2, 9)], want, yarn, high, up)[0])
         if rib_col != col:
-            nr = int(p["motif"].get("rows", rows_n)) + 1
+            nr = int(p["motif"].get("rows", 3)) + 1
             p.setdefault("colours", [{"rounds": [nr, nr], "colour": rib_col}])
         p.setdefault("ribs", {"colour": rib_col, "edge": True, "arm": True})
         return extra, "bat"
 
-    sw_deg = 36.0 if kind == "bee" else 42.0
-    ri_deg = 38.0 if kind == "bee" else (32.0 if kind == "fairy" else 26.0)
-    sw_r, ri_r = np.radians(sw_deg), np.radians(ri_deg)
-    u = np.array([np.cos(sw_r), 0.0, -np.sin(sw_r)])
-    def_dir = [round(float(v), 3) for v in (np.cos(ri_r) * u + np.sin(ri_r) * np.array([0.0, 1.0, 0.0]))]
-    def_face = [round(float(np.sin(sw_r)), 3), 0.0, round(float(np.cos(sw_r)), 3)]
-    entry.setdefault("attach", "edge")
-    entry.setdefault("dir", def_dir)
-    entry.setdefault("face", def_face)
-    entry.setdefault("sink", 1.5)
-
     if kind == "angel":
-        rows_n = int(np.clip(int(p.get("rows") or round(1.15 * rb * sz / (1.35 * rh))), 4, 6))
+        # a half circle held by one end of its straight edge, which is the wing's upper edge: the feathers hang from it
+        tips = _ensure_colour(spec, p.get("accent") or "cream")
+
+        def half(rows):
+            return {"kind": "half_circle", "rows": rows, "sew": "corner",
+                    "edging": {"kind": "feather", "every": 4, "st": "tr", "colour": tips}}
         p.setdefault("name_en", "Angel wing")
         p.setdefault("name_ru", "Крыло ангела")
-        p.setdefault("motif", {"kind": "half_circle", "rows": rows_n, "sew": "base",
-                               "edging": {"kind": "feather", "every": 4, "st": "dc", "where": "curve"}})
+        p.setdefault("motif", half(int(np.clip(int(p["rows"]), 3, 9))) if p.get("rows") else
+                     _fitted_wing([half(k) for k in range(3, 10)], want, yarn, high, up)[0])
         return extra, "motif"
+
+    def petal(chain, tall, border):
+        return {"kind": "petal", "chain": chain, "tall": tall, "sew": "base", "border": border}
 
     if kind == "bee":
-        ch_n = int(np.clip(int(p.get("length") or round(1.05 * rb * sz / sw) + 2), 5, 10))
         p.setdefault("name_en", "Bee wing")
         p.setdefault("name_ru", "Пчелиное крылышко")
-        p.setdefault("motif", {"kind": "petal", "chain": ch_n, "tall": "dc", "sew": "base"})
+        p.setdefault("motif", petal(int(np.clip(int(p["length"]), 4, 14)), "tr", 1) if p.get("length") else
+                     _fitted_wing([petal(k, "tr", 1) for k in range(4, 15)], want, yarn, high, up)[0])
+        if p.get("accent"):
+            p.setdefault("colours", [{"rounds": [2, 2], "colour": _ensure_colour(spec, p["accent"])}])
         return extra, "motif"
 
-    # kind == "fairy": double upper + lower petal wings
-    ch_hi = int(np.clip(int(p.get("length") or round(1.20 * rb * sz / sw) + 2), 6, 11))
-    ch_lo = max(4, ch_hi - 2)
-    lower_col = _ensure_colour(spec, p.get("accent") or col)
+    # kind == "fairy": a butterfly's: a long upper wing and a round lower one, both with an edge of another colour
+    edge = _ensure_colour(spec, p.get("accent") or "lilac")
     p.setdefault("name_en", "Upper fairy wing")
     p.setdefault("name_ru", "Верхнее крыло феи")
-    p.setdefault("motif", {"kind": "petal", "chain": ch_hi, "tall": "tr", "sew": "base"})
-    lo_dir = [round(float(np.cos(sw_r) * 0.92), 3), -0.32, round(float(-np.sin(sw_r) * 0.92), 3)]
-    lo = {"id": f"{pid}_lower", "name_en": "Lower fairy wing", "name_ru": "Нижнее крыло феи",
-          "motif": {"kind": "petal", "chain": ch_lo, "tall": "dc", "sew": "base"},
-          "colour": lower_col, "layer": "accessory", "group": pid}
-    lo_at = dict(at)
-    lo_at["round"] = round(max(2.0, float(at["round"]) - 2.2), 1)
-    lo_e = {"part": lo["id"], "on": info["on"], "at": lo_at, "attach": "edge",
-            "dir": lo_dir, "face": def_face, "mirror": True, "sink": 1.5}
-    extra.append((lo, lo_e))
+    upper, long = _fitted_wing([p["motif"]] if p.get("motif") else [petal(int(np.clip(int(p["length"]), 5, 14)), "tr", 2)]
+                               if p.get("length") else [petal(k, "tr", 2) for k in range(5, 15)], want, yarn, high, up)
+    p["motif"] = upper
+    p.setdefault("colours", [{"rounds": [3, 3], "colour": edge}])
+    low_at, low_y, down = dict(at), None, 4.0 if info["horizontal"] else -16.0
+    if high is not None and body:
+        low_y = 0.6 * high
+        low_at["round"] = round(body["round"](low_y), 1)
+    lows = [petal(k, "dc", 2) for k in range(4, 13)]
+    while True:                                 # (it droops as far as the table lets one of the right length)
+        low, low_long = _fitted_wing(lows, 0.75 * long, yarn, low_y, down)
+        if low_y is None or down >= 8.0 or low_long > 0.62 * long:
+            break
+        down += 4.0
+    lower = {"id": f"{pid}_lower", "name_en": "Lower fairy wing", "name_ru": "Нижнее крыло феи", "motif": low, "colour": col,
+             "colours": [{"rounds": [3, 3], "colour": edge}], "layer": "accessory", "group": pid}
+    extra.append((lower, {"part": lower["id"], "on": info["on"], "at": low_at, "attach": "edge", "dir": out(down),
+                          "face": facing, "mirror": True, "sink": 1.5}))
     return extra, "motif"
 
 
@@ -3172,7 +3272,11 @@ def headphones_preset(p, entry, spec):
 
     r_eye, _, _ = _eye_info(spec, info["on"], N)
     r_ear = round(float(np.clip(r_eye, 4.0, N - 4.0)), 1)
-    M_cup = _mult(int(round(0.40 * hm * sz)), 6, 18)
+    crown = _crown_of(spec, info)
+    whole = crown is not None and (crown["at"] == "end" or info["horizontal"])      # the toy in one piece is its own head
+    if info["horizontal"]:
+        r_ear = _top_place(spec, info)[0]["round"]
+    M_cup = _mult(int(round((0.32 if whole else 0.40) * hm * sz)), 6, 18)
     steps = ["mr 6", f"inc 6 to {M_cup}", f"blo {M_cup}", "even 2"]
     n_cup = len(expand_rounds(steps))
     zones = [{"rounds": [n_cup - 1, n_cup], "colour": pad_col}] if pad_col != col else []
@@ -3184,84 +3288,357 @@ def headphones_preset(p, entry, spec):
     entry.setdefault("seat", "curve")
     entry.setdefault("sink", 1.5)
 
-    # Arched headband: mirrored half-straps rising along az +-90 to meet cleanly at the crown
-    face = [{"id": f"{pid}_band", "type": "strap", "on": info["on"], "mirror": True,
-             "points": [[r_ear, 90.0], [round(0.65 * r_ear, 1), 90.0],
-                        [round(0.32 * r_ear, 1), 90.0], [1.0, 90.0], [1.0, 0.0]],
-             "colour": band_col, "width_mm": round(max(6.5, 2.0 * rh), 1),
-             "thickness_mm": 2.6, "layer": "accessory"}]
+    # the band: a flat strip from either cup up over the crown (on a lying toy: across the top of its back)
+    if info["horizontal"]:
+        over = [[r_ear, _az(a + info["a0"])] for a in (90.0, 60.0, 30.0, 0.0)]
+    else:
+        pole = float(N) if whole else 1.0
+        over = [[round(r_ear + f * (pole - r_ear), 1), 90.0] for f in (0.0, 0.35, 0.7, 1.0)] + [[pole, 0.0]]
+    face = [{"id": f"{pid}_band", "type": "strap", "on": info["on"], "mirror": True, "points": over, "colour": band_col,
+             "width_mm": round(max(6.5, 2.0 * rh), 1), "thickness_mm": 2.6, "layer": "accessory"}]
     return steps, zones, face
 
 
+PACK_WIDE = 1.38        # a backpack is this many of the body's radii wide (where it lies on the back) ...
+PACK_DEEP = 0.42        # ... and this share of its width deep
+PACK_TALL = 0.74        # its height: this share of the back between the head and the floor ...
+PACK_SQUARE = 0.95      # ... but no more than this many of its widths
+PACK_WALLS = (3, 11)    # its walls, in rounds: at least, at most
+PACK_FLAP = (0.44, 0.62)   # its flap (half a circle) reaches so much of its width down, but at most this share of its height
+PACK_ONE_PIECE = 0.74    # on a toy in one piece, all belly, it is this much smaller
+PACK_FLOOR_MM = 2.0     # what is on the back (its lower edge, a tail moved out of its way) stays so far off the floor
+
+
+def _standing_body(spec, info):
+    """An upright body as it is built, from its base up: {"tall": its height, "neck": how high up its back comes out from
+    under the head sewn on it (its height without one), "round": the round at a height, "wide": its radius there, "at":
+    the height of a round} (mm). None: it is not worked from its base up, or cannot be built."""
+    def outline(part):
+        return _built_outline(json.dumps([{k: v for k, v in part.items() if k in ("rounds", "end", "stuff")},
+                                          spec.get("yarn", {})], sort_keys=True))
+    asm = spec.get("assembly", [])
+    root = next((e for e in asm if e.get("part") == info["on"]), {})
+    built = outline(info["part"])
+    if built is None or "on" in root or float((root.get("axis") or [0, 1, 0])[1]) <= 0:
+        return None
+    t, r, z = built
+    neck = tall = float(z[-1])
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    for e in asm:
+        head = parts.get(e.get("part"), {})
+        if (e.get("on") != info["on"] or "head" not in str(e["part"]).lower() or "rounds" not in head
+                or e.get("attach", "end") != "end" or (e.get("at") or {}).get("round") != "end"):
+            continue
+        h = outline(head)
+        if h is None:
+            continue
+        rh, up = h[1][::-1], h[2][-1] - h[2][::-1]              # (the head from the end it is sewn on by, up)
+        up = up + tall - float(e.get("sink", 0.12 * float(rh.max())))
+        k = int(np.argmax(rh)) + 1
+        inside = np.interp(z, up[:k], rh[:k], left=0.0) > r     # (these rounds of the body are in the head)
+        if inside.any():
+            neck = min(neck, float(z[int(np.argmax(inside))]))
+    rise = np.maximum.accumulate(z)
+    return {"tall": tall, "neck": neck, "round": lambda y: float(np.interp(y, rise, t)) + 0.5,
+            "wide": lambda y: float(np.interp(y, rise, r)), "at": lambda q: float(np.interp(float(q) - 0.5, t, z))}
+
+
+def _pack_rounds(wide, tall, w, h, yarn):
+    """The rounds of a backpack worked up from an oval base, `wide` x `tall` mm; also its built height."""
+    deep = PACK_DEEP * wide
+    ch = max(4, int(round((wide - deep) / w)) + 1)
+    base = 2 * ch + 6 * max(1, int(round(((2 * (wide - deep) + np.pi * deep) / w - 2 * ch) / 6.0)))
+    best = None
+    for walls in range(PACK_WALLS[0], PACK_WALLS[1] + 1):
+        steps = [f"ch {ch}", f"inc 6 to {base}", f"blo {base}", f"even {walls - 1}", f"dec 6 to {2 * ch}"]
+        built = _built_outline(json.dumps([{"rounds": steps, "end": "closed", "stuff": "medium"}, yarn], sort_keys=True))
+        high = float(built[2][-1]) if built is not None else (walls + 1.0) * h
+        if best is None or abs(high - tall) < abs(best[1] - tall):
+            best = steps, high
+    return best
+
+
+def _make_room(spec, on, body, low):
+    """What hangs on the back in the way of a backpack whose lower edge is `low` mm up - a tail - is sewn on under it.
+    Returns the height of that edge: higher where the floor leaves no room for the tail."""
+    from .rounds import counts
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    w = float((spec.get("yarn") or {}).get("stitch_mm", 4.0))
+    for e in spec.get("assembly", []):
+        at, tail = e.get("at") or {}, parts.get(e.get("part"), {})
+        if (e.get("on") != on or "tail" not in str(e["part"]).lower() or "rounds" not in tail
+                or not isinstance(at.get("round"), (int, float)) or abs(float(at.get("az", 0.0))) < 130):
+            continue
+        thick = max(counts(tail["rounds"])) * w / (2 * np.pi)
+        if body["at"](at["round"]) + thick <= low:
+            continue
+        y = max(low - thick, thick + PACK_FLOOR_MM)
+        low = max(low, y + thick)
+        e["at"] = dict(at, round=round(body["round"](y), 1))
+        d = np.asarray(e.get("dir") or [0.0, 0.0, -1.0], float)
+        if d[1] < 0:
+            e["dir"] = [float(d[0]), 0.0, float(d[2])]          # (so near the floor it goes out level)
+    return low
+
+
 def backpack_preset(p, entry, spec):
-    """Variability preset `backpack`: stuffed oval pack on body back + flap/pocket + 2 shoulder straps."""
+    """Variability preset `backpack`: a little stuffed bag worked up from an oval base, laid with its side on the back, its
+    flap with a button hanging over the outside, two shoulder straps that go round the arms."""
     pid = p["id"]
     info = _host_info(spec, entry, default_on="body")
-    bm, N_b, a0 = info["M"], info["N"], info["a0"]
+    N_b, a0, rb, w, h = info["N"], info["a0"], info["R_max"], info["sw"], info["rh"]
     sz = _size_key(p)
     col = _ensure_colour(spec, p.get("colour") or "blue")
-    pocket_col = _ensure_colour(spec, p.get("pocket_colour") or p.get("accent") or "cream")
-    strap_col = _ensure_colour(spec, p.get("strap_colour") or pocket_col)
+    flap_col = _ensure_colour(spec, p.get("flap_colour") or p.get("pocket_colour") or p.get("accent") or "cream")
+    strap_col = _ensure_colour(spec, p.get("strap_colour") or flap_col)
     btn_col = _ensure_colour(spec, p.get("button_colour") or "gold")
     p["colour"] = col
     p.setdefault("layer", "accessory")
     p.setdefault("group", pid)
     p.setdefault("name_en", "Backpack")
     p.setdefault("name_ru", "Рюкзачок")
-
-    M_pk = _mult(int(round(0.62 * bm * sz)), 6, 24)
-    ch_n = max(4, min(7, M_pk // 6))
-    n0 = 2 * ch_n
-    M_pk = n0 + 6 * max(2, int(round((M_pk - n0) / 6.0)))
-    ev_pk = max(3, int(round(0.24 * N_b * sz)))
-    steps = [f"ch {ch_n}", f"inc 6 to {M_pk}", f"even {ev_pk}", f"dec 6 to {n0}"]
     p.setdefault("end", "closed")
-    p.setdefault("stuff", "firm")
-    p.setdefault("flatten", 0.35)
+    p.setdefault("stuff", "medium")
+    entry.setdefault("across", "body")
+    entry.setdefault("sink", 1.5)
 
-    if info["horizontal"]:
-        entry.setdefault("at", {"round": round(0.50 * N_b, 1), "az": _az(0.0 + a0)})
-        entry.setdefault("dir", [0.0, 1.0, -0.08])
-    else:
-        entry.setdefault("at", {"round": round(0.56 * N_b, 1), "az": _az(180.0 + a0)})
-        entry.setdefault("dir", [0.0, -0.05, -1.0])
-    entry.setdefault("sink", 3.5)
-
-    # Outer pocket/flap applique on the visible outer face of the pack
-    r_fl = max(3, min(5, int(round(M_pk / 9.0))))
-    pocket = {"id": f"{pid}_pocket", "name_en": "Backpack pocket", "name_ru": "Карман рюкзачка",
-              "motif": {"kind": "half_circle", "rows": r_fl, "sew": "base"},
-              "colour": pocket_col, "layer": "accessory", "group": pid}
-    pocket_e = {"part": pocket["id"], "on": pid, "at": {"round": 2.2, "az": 180.0},
-                "applique": True, "lift": 0.8}
-    extra = [(pocket, pocket_e)]
-
-    # Clasp button + 2 mirrored shoulder straps on the body
-    face = [{"id": f"{pid}_clasp", "type": "button", "on": pid, "at": {"round": 1.2, "az": 0.0}, "size_mm": 6.0,
-             "holes": 2, "colour": btn_col, "layer": "accessory"}]
-    if info["horizontal"]:
+    body = None if info["horizontal"] else _standing_body(spec, info)
+    wide = PACK_WIDE * rb * sz
+    if body is None:
+        # on the back of a lying animal, its opening to the head
+        steps, high = _pack_rounds(wide, min(PACK_SQUARE * wide, 0.42 * N_b * h), w, h, info["yarn"])
+        most = [i + 1 for i, q in enumerate(info["cp"]) if q == info["M"]]
+        entry.setdefault("at", {"round": round(0.5 * (most[0] + most[-1]), 1), "az": _az(a0)})
+        entry.setdefault("dir", [0.0, 0.0, 1.0])
+        entry.setdefault("face", [0.0, 1.0, 0.0])
         r0 = float((entry.get("at") or {}).get("round", 0.50 * N_b))
-        pts = [[r0, 28.0], [r0, 88.0], [r0, 148.0]]
+        path = [[r0, 12.0], [r0, 50.0], [r0, 95.0], [r0, 150.0]]
     else:
-        r_hi = round(min(N_b - 1.5, 0.82 * N_b), 1)
-        r_mid = round(0.60 * N_b, 1)
-        r_lo = round(max(2.5, 0.38 * N_b), 1)
-        pts = [[r_hi, 150.0], [r_hi, 96.0], [r_mid, 52.0], [r_lo, 96.0], [r_lo, 148.0]]
-    face.append({"id": f"{pid}_strap", "type": "strap", "on": info["on"], "mirror": True,
-                 "points": [[round(float(a), 1), _az(float(b) + a0)] for a, b in pts],
-                 "colour": strap_col, "width_mm": 5.5, "thickness_mm": 2.2, "layer": "accessory"})
+        headless = "end" not in info["part"] or info["part"]["end"] == "closed"
+        if headless:
+            wide *= PACK_ONE_PIECE
+        top = (0.86 if headless else 1.0) * body["neck"]        # (a toy in one piece narrows to its top)
+        steps, high = _pack_rounds(wide, min(PACK_SQUARE * wide, PACK_TALL * top * sz), w, h, info["yarn"])
+        low = _make_room(spec, info["on"], body, max(top - high, PACK_FLOOR_MM))
+        if top - low < 0.9 * high:
+            steps, high = _pack_rounds(wide, top - low, w, h, info["yarn"])
+        entry.setdefault("at", {"round": round(body["round"](low + 0.5 * high), 1), "az": _az(180.0 + a0)})
+        entry.setdefault("dir", [0.0, 1.0, 0.0])
+        entry.setdefault("face", [0.0, 0.0, -1.0])
+        path = _pack_straps(spec, info, body, low, high, wide, headless)
+
+    # the flap: half a circle, its straight edge along the top of the bag
+    rounds = expand_rounds(steps)
+    n, most = len(rounds), max(q.n for q in rounds)
+    walls = next(i for i, q in enumerate(rounds) if q.loop == "blo")
+    rows = max(3, int(round(min(PACK_FLAP[0] * wide, PACK_FLAP[1] * high) / h)))
+    top_wall = max(i for i, q in enumerate(rounds) if q.n == most) + 1
+    flap = {"id": f"{pid}_flap", "name_en": "Backpack flap", "name_ru": "Клапан рюкзачка",
+            "motif": {"kind": "half_circle", "rows": rows}, "colour": flap_col, "layer": "accessory", "group": pid}
+    at_f = round(max(walls + 1.5, min(top_wall + 0.6, n) - 0.5 * rows), 1)
+    extra = [(flap, {"part": flap["id"], "on": pid, "at": {"round": at_f, "az": 0.0}, "applique": True, "lift": 1.0,
+                     "pad": 1.0})]
+    face = [{"id": f"{pid}_button", "type": "button", "on": flap["id"], "at": {"round": max(1.0, rows - 1.0), "az": 180.0},
+             "size_mm": round(float(np.clip(0.17 * wide, 5.0, 9.0)), 1), "holes": 2, "colour": btn_col,
+             "layer": "accessory"},
+            {"id": f"{pid}_strap", "type": "strap", "on": info["on"], "mirror": True,
+             "points": [[round(float(a), 1), _az(round(float(b) + a0, 1))] for a, b in path],
+             "colour": strap_col, "width_mm": 5.5, "thickness_mm": 2.2, "layer": "accessory"}]
     return steps, extra, face
+
+
+def _pack_straps(spec, info, body, low, high, wide, headless):
+    """Where the left shoulder strap of a backpack runs on the body, [[round, az], ...]: from the upper corner of the bag
+    along the neck to the front, down beside the arm, under it and back to the lower corner. On a toy in one piece it
+    stays at the side: its face is in front."""
+    from .rounds import counts
+    parts = {q.get("id"): q for q in spec.get("parts", [])}
+    top = min(low + high, body["neck"])
+
+    def corner(y):
+        return 180.0 - float(np.degrees(np.arcsin(np.clip(0.3 * wide / max(body["wide"](y), 1.0), 0.0, 0.9))))
+    arms = [e for e in spec.get("assembly", []) if e.get("on") == info["on"] and "rounds" in parts.get(e.get("part"), {})
+            and any(q in str(e["part"]).lower() for q in ("arm", "paw_front", "front_leg", "flipper", "wing"))
+            and isinstance((e.get("at") or {}).get("round"), (int, float))]
+    front, under = (84.0 if headless else 34.0), low + 0.35 * high
+    if arms:
+        e = max(arms, key=lambda q: float(q["at"]["round"]))
+        seam = counts(parts[e["part"]]["rounds"])[-1] * info["sw"] / (2 * np.pi)
+        y = body["at"](e["at"]["round"])
+        half = float(np.degrees(seam / max(body["wide"](y), 1.0)))
+        if not headless:
+            front = float(np.clip(abs(float(e["at"].get("az", 80.0))) - half - 10.0, 22.0, 44.0))
+        under = y - 1.35 * seam - 3.0
+    under = float(np.clip(under, max(0.16 * body["tall"], PACK_FLOOR_MM + 4.0), max(0.6 * top, PACK_FLOOR_MM + 5.0)))
+    back = float(np.clip(under - 2.0, low + 3.0, low + 0.5 * high))
+    if headless:
+        way = [(top - 3.0, corner(top - 3.0)), (top - 1.0, 118.0), (0.5 * (top + under), front), (under, 112.0)]
+    else:
+        way = [(top - 3.0, corner(top - 3.0)), (top - 0.5, 122.0), (top - 0.5, front + 20.0), (top - 3.5, front + 2.0),
+               (0.5 * (top + under), front), (under + 2.0, front + 10.0), (under, 88.0)]
+    way.append((back, corner(back)))
+    return [[body["round"](y), az] for y, az in way]
+
+
+FLOWER_WIDE = 0.32            # a flower at the ear: its petals reach this share of the head's radius from its middle
+FLOWER_AT = (0.33, 38.0)      # ... on a head without ears: at this share of its rounds, this far round (az)
+FLOWER_ASIDE = 0.4            # ... and no nearer to the middle than this share of the radius
+CROWN_WIDE = 0.5              # a crown: this share of the stitches of the head's widest round
+CROWN_TILT = 0.3              # ... its points lean out this much
+HALO_WIDE, HALO_TIP = 0.56, 16.0     # a halo: this share of the head's radius, tipped forward so far (degrees)
+HALO_HIGH = 1.15              # ... raised over ears and eyes in its way, but no higher than this many of the head's radii
+CROWN_GAP = 2.0               # a crown keeps so far (mm) from round ears and a frog's eyes ...
+CROWN_YIELD = 0.1             # ... unless it is no more than this share of the head's radius too wide for the room there
+CROWN_TALLEST = 6             # ... behind something its band is up to so many rounds tall, so that its points are seen over it
+CROWN_LEAST = 15              # a crown has at least so many stitches (three to each of its five points)
+TOP_CLEAR = 0.55              # ears sewn on nearer to the top than this share of the head's radius leave no room between them
+
+
+def _ears(spec, on):
+    """The ears (left ones: az >= 0) sewn on a piece: [(round, az)]."""
+    out = []
+    for e in spec.get("assembly", []):
+        at = e.get("at") or {}
+        if (e.get("on") == on and "ear" in re.split(r"[^a-z]+", str(e.get("part")).lower()) and not e.get("applique")
+                and isinstance(at.get("round"), (int, float)) and float(at.get("az", 0.0)) >= 0.0):
+            out.append((float(at["round"]), float(at.get("az", 0.0))))
+    return out
+
+
+def _head_points(spec, info):
+    """Where the places (round, az) of a head's left half are: a function of them -> points (mm; x to the left, y up, z to
+    the front), the head's own shape (pressed, sculpted) kept. None: it cannot be built."""
+    shape = {k: v for k, v in info["part"].items() if k not in ("id", "colour", "colours", "name_en", "name_ru", "layer", "group")}
+    piece, crown = _built_piece(json.dumps([shape, spec.get("yarn", {})], sort_keys=True)), _crown_of(spec, info)
+    if piece is None or crown is None:
+        return None
+    along = 1.0 if info["horizontal"] or crown["at"] == "end" else -1.0
+
+    def point(rounds, az):
+        t, th = np.broadcast_arrays(np.asarray(rounds, float) - 0.5, np.radians(np.asarray(az, float)))
+        front, side, up = np.moveaxis(piece.local_points(t, th), -1, 0) * np.array([1.0, 1.0, along]).reshape(3, *[1] * t.ndim)
+        if info["horizontal"]:                      # (a lying toy's rounds run to the front, az 0 is the top of its back)
+            front, up = up, front
+        return np.stack([np.abs(side), up, front], -1)
+    return point
+
+
+def _by_the_ear(spec, info, half):
+    """Where a flower `half` mm in radius goes on a head: in front of the left ear's foot (on a head without ears, up at its
+    side), clear of the eye: (round, az)."""
+    N, point = info["N"], _head_points(spec, info)
+    if point is None:
+        return round(FLOWER_AT[0] * N, 1), FLOWER_AT[1]
+
+    def aside(az):
+        return abs(_az(az - info["a0"]))
+    ears = _ears(spec, info["on"])
+    if ears:
+        r, a = ears[0][0], aside(ears[0][1])
+        foot, near = point(r, a), point(np.array([r - 0.5, r + 0.5, r, r]), np.array([a, a, a - 4.0, a + 4.0]))
+        n = np.cross(near[1] - near[0], near[3] - near[2])
+        n /= np.linalg.norm(n)
+        ahead = np.array([0.0, 0.0, 1.0]) - n[2] * n                    # (along the head from the ear's foot to the face)
+        want = foot + ahead / max(float(np.linalg.norm(ahead)), 1e-6) * (half + 0.12 * info["R_max"])
+        want[0] = max(float(want[0]), FLOWER_ASIDE * info["R_max"])     # (not between ears close together)
+    else:
+        r = FLOWER_AT[0] * N
+        want = point(r if _crown_of(spec, info)["at"] == "start" else N - r, FLOWER_AT[1])
+    R, A = np.meshgrid(np.arange(1.0, N, 0.25), np.arange(0.0, 90.0, 2.0), indexing="ij")
+    P = point(R, A)
+    e_round, e_az, e_mm = _eye_info(spec, info["on"], N)
+    apart = np.linalg.norm(P - point(e_round, aside(e_az)), axis=-1) - (half + 0.6 * e_mm + 1.5)
+    cost = np.linalg.norm(P - want, axis=-1) + 3.0 * np.clip(-apart, 0.0, None)
+    k = np.unravel_index(int(np.argmin(cost)), cost.shape)
+    return round(float(R[k]), 1), round(float(A[k]), 1)
+
+
+def _standing_points(spec, info, crown, firm=False):
+    """Points of what stands on a head, both sides of it, in mm from the middle of its top (x to the left, y up, z to the
+    front): round ears on their rims, pointed ones pressed flat, horns, a frog's eyes. `firm`: only of what does not give
+    way (not of ears that are soft and lie down round a crown). One array to a piece."""
+    parts, y, out = {q.get("id"): q for q in spec.get("parts", [])}, spec.get("yarn", {}), []
+    for e, r0, z0, *_ in _standing(spec, info["on"], crown):
+        part, az = parts.get(e.get("part"), {}), np.radians(float(e["at"].get("az", 0.0)) - info["a0"])
+        own = None if "rounds" not in part else _built_outline(json.dumps(
+            [{q: v for q, v in part.items() if q in ("rounds", "end", "stuff")}, y], sort_keys=True))
+        stuffed = str(part.get("stuff", "none")) != "none"
+        if own is None or firm and not (part.get("dish") or stuffed):
+            continue
+        d = np.asarray(e.get("dir", [np.sin(az), 1.0, np.cos(az)]), float)
+        d /= np.linalg.norm(d)
+        w = np.cross(d, np.asarray(e.get("face", [0.0, 0.0, 1.0]), float))         # (across the piece, seen from the front)
+        w /= max(float(np.linalg.norm(w)), 1e-6)
+        foot = np.array([r0 * np.sin(az), -z0, r0 * np.cos(az)])
+        if part.get("dish"):
+            r = 0.92 * (own[0][-1] - 1.0) * info["rh"]
+            a = np.linspace(-r, r, 25)
+            along, half = a + r - float(e.get("sink", 0.0)), np.sqrt(np.maximum(r * r - a * a, 0.0))
+        else:
+            along, half = own[2][-1] - own[2], own[1] * (1.0 if stuffed else 1.4)       # (sewn on by its end; pressed flat it is wider)
+        P = foot + along[:, None, None] * d + (np.linspace(-1.0, 1.0, 11)[None, :] * half[:, None])[..., None] * w
+        front = np.cross(w, d)
+        if stuffed:
+            P = np.concatenate([P, P + half[:, None, None] * front], 1)
+        P = P.reshape(-1, 3)
+        for f in () if part.get("dish") else spec.get("face", []):
+            at = f.get("at") or {}
+            if f.get("on") == e["part"] and f.get("type") == "safety_eye" and isinstance(at.get("round"), (int, float)):
+                t, turn, size = at["round"] - 0.5, np.radians(float(at.get("az", 0.0))), f.get("size_mm", 10.0)
+                mid = foot + np.interp(t, own[0], along) * d + np.interp(t, own[0], own[1]) * (np.sin(turn) * w + np.cos(turn) * front)
+                up, a = (q.reshape(-1, 1) for q in np.meshgrid(np.linspace(-1.0, 1.0, 7), np.linspace(0.0, 2.0 * np.pi, 13)))
+                ball = up * d + np.sqrt(1.0 - up * up) * (np.cos(a) * w + np.sin(a) * front)
+                P = np.concatenate([P, mid + 0.5 * float(np.max(size)) * ball])
+        out.append(P)
+        if e.get("mirror"):
+            out.append(P * [-1.0, 1.0, 1.0])
+    return out
+
+
+def _crown_room(spec, info, crown, want, high):
+    """Where a crown `want` mm in radius and `high` mm tall stands on a head between round ears or behind a frog's eyes:
+    (its radius there, how far behind the middle of the top it stands, how high what is in front of it reaches)."""
+    firm = _standing_points(spec, info, crown, firm=True)
+    P = np.concatenate(firm) if firm else np.zeros((0, 3))
+    low = -float(np.interp(want, crown["r"], crown["z"]))
+    beside = P[(P[:, 1] > low) & (P[:, 1] < low + high)]
+    if not len(beside):
+        return want, 0.0, 0.0
+
+    def free(back):
+        return min(want, float(np.hypot(beside[:, 0], beside[:, 2] + back).min()) - CROWN_GAP)
+    if free(0.0) > want - CROWN_YIELD * info["R_max"]:
+        return want, 0.0, 0.0
+    back = max(np.arange(0.0, 0.31, 0.05) * info["R_max"], key=lambda b: free(b) - 0.4 * b)
+    r = free(back)
+    ahead = P[(P[:, 2] > -back) & (np.abs(P[:, 0]) < r)]
+    return r, float(back), float(ahead[:, 1].max()) if len(ahead) else 0.0
+
+
+def _top_place(spec, info):
+    """Where a thing stands on a head: (`at`, room to the ears either side of it is there). In the middle of its top; in
+    front of ears that are sewn on close together there; on a lying toy at the top of its back, between the ears."""
+    ears = _ears(spec, info["on"])
+    if info["horizontal"]:
+        return {"round": round(ears[0][0] if ears else 0.72 * info["N"], 1), "az": _az(info["a0"])}, True
+    crown = _crown_of(spec, info)
+    at = crown["at"] if crown else "start"
+    if crown and any(crown["wide"](r) * abs(np.sin(np.radians(a))) < TOP_CLEAR * info["R_max"]
+                     and crown["wide"](r) < 0.75 * info["R_max"] for r, a in ears):
+        r = ears[0][0] + (2.5 if at == "start" else -2.5)
+        return {"round": round(r, 1), "az": 0.0}, False
+    return {"round": at}, True
 
 
 def head_top_preset(p, entry, spec):
     """Variability preset `head_top`: sprout, flower, halo, crown, orange.
-    Returns (rounds, extra_parts_entries, face_items, around_flag)."""
+    Returns (rounds, extra_parts_entries, face_items, around_flag); rounds None: the part is a flat motif."""
     pid = p["id"]
     kind = str(p.get("kind") or "sprout").lower()
     if kind not in HEAD_TOP_KINDS:
         raise ValueError(f"part {pid}: head_top kind {kind!r} (one of {', '.join(HEAD_TOP_KINDS)})")
     info = _host_info(spec, entry, default_on="head")
-    hm, cp, sw, R_h = info["M"], info["cp"], info["sw"], info["R_max"]
+    hm, sw, R_h = info["M"], info["sw"], info["R_max"]
     sz = _size_key(p)
     defaults_col = {"sprout": "green", "flower": "pink", "halo": "gold", "crown": "gold", "orange": "orange"}
     col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
@@ -3277,7 +3654,7 @@ def head_top_preset(p, entry, spec):
         steps = ["mr 4", "even 3"]
         p.setdefault("end", "open")
         p.setdefault("stuff", "none")
-        entry.setdefault("at", {"round": "start"})
+        entry.setdefault("at", _top_place(spec, info)[0])
         entry.setdefault("dir", [0.0, 1.0, 0.0])
         entry.setdefault("sink", 1.2)
         leaf_col = _ensure_colour(spec, p.get("leaf_colour") or col)
@@ -3291,74 +3668,124 @@ def head_top_preset(p, entry, spec):
         return steps, extra, face, False
 
     if kind == "flower":
-        # Center round button + 5 petal motifs radially around it (on crown or ear/side)
-        center_col = _ensure_colour(spec, p.get("center_colour") or p.get("accent") or "yellow")
-        p["colour"] = center_col
-        p.setdefault("name_en", "Flower centre")
-        p.setdefault("name_ru", "Серединка цветка")
-        steps = ["mr 6", "12", "even 1"]
-        p.setdefault("end", "open")
-        p.setdefault("stuff", "light")
-        entry.setdefault("at", {"round": "start"})
-        if (entry.get("at") or {}).get("round") in ("start", 1, 1.0):
-            entry.setdefault("dir", [0.0, 1.0, 0.0])
-            face_vec = [0.0, 1.0, 0.0]
-        else:
-            entry.setdefault("dir_mode", "normal")
-            face_vec = list(entry.get("dir") or [0.0, 0.35, 0.94])
-        entry.setdefault("sink", 1.4)
-        ch_p = int(np.clip(round(5 * sz), 4, 8))
-        petal = {"id": f"{pid}_petal", "name_en": "Flower petal", "name_ru": "Лепесток цветка",
-                 "motif": {"kind": "petal", "chain": ch_p, "tall": "dc", "sew": "base"},
-                 "colour": col, "layer": "accessory", "group": pid}
-        for k in range(5):
-            az_k = round(k * 72.0 - 144.0, 1)
-            pe = {"part": petal["id"], "name": f"{pid}_petal{k + 1}", "on": pid,
-                  "at": {"round": 2.5, "az": az_k}, "attach": "edge",
-                  "dir_mode": "normal", "face": face_vec, "sink": 0.8}
-            extra.append((petal if k == 0 else None, pe))
-        return steps, extra, face, False
+        # five round petals in one piece and a round centre, sewn on flat in front of the ear
+        from .motif import MotifDef
+        # (tall petals rather than more rounds round them: those fill the gaps between the petals up)
+        options = [{"kind": "lobed", "lobes": 5, "tall": t, "stitches": 5, "rounds": r}
+                   for t, r in (("hdc", 0), ("dc", 0), ("tr", 0), ("dc", 1), ("tr", 1), ("tr", 2))]
+        radius = [MotifDef(pid, {"motif": m}, {"stitch_mm": sw, "round_mm": info["rh"], **info["yarn"]}).R_out for m in options]
+        k = min(range(len(options)), key=lambda i: abs(radius[i] - FLOWER_WIDE * R_h * sz))
+        half = radius[k]
+        p["colour"] = col
+        p.setdefault("motif", options[k])
+        p.setdefault("name_en", "Flower")
+        p.setdefault("name_ru", "Цветок")
+        if "at" not in entry:
+            r, a = _by_the_ear(spec, info, half)
+            entry["at"] = {"round": r, "az": _az(a + info["a0"])}
+        entry.setdefault("applique", True)
+        entry.setdefault("lift", 1.0)
+        centre = {"id": f"{pid}_centre", "name_en": "Flower centre", "name_ru": "Серединка цветка",
+                  "rounds": ["mr 6"] if half < 17.0 else ["mr 6", "12"], "end": "open", "stuff": "none",
+                  "colour": _ensure_colour(spec, p.get("center_colour") or p.get("accent") or "yellow"),
+                  "layer": "accessory", "group": pid}
+        extra.append((centre, {"part": centre["id"], "on": pid, "at": {"round": "start"}, "applique": True, "lift": 0.7,
+                               "pad": 1.2}))
+        return None, extra, face, False
 
     if kind == "halo":
-        # Short crocheted post at back-crown + horizontal golden cord ring (zero floating parts!)
-        stem_col = _ensure_colour(spec, p.get("stem_colour") or col)
-        p["colour"] = stem_col
+        # a short post at the back of the crown holds a thick gold ring over it, tipped to the front so that it is seen
+        p["colour"] = _ensure_colour(spec, p.get("stem_colour") or col)
         p.setdefault("name_en", "Halo post")
         p.setdefault("name_ru", "Стойка нимба")
-        steps = ["mr 4", "even 3"]
         p.setdefault("end", "open")
         p.setdefault("stuff", "none")
-        entry.setdefault("at", {"round": 2.0, "az": 180.0})
-        entry.setdefault("dir", [0.0, 1.0, -0.05])
+        r_halo, thick = float(np.clip(HALO_WIDE * R_h * sz, 13.0, 40.0)), float(np.clip(0.1 * R_h, 3.4, 6.0))
+        tip, post = np.radians(HALO_TIP), 4
+        crown = _crown_of(spec, info)
+        if "at" not in entry:
+            if info["horizontal"] or crown is None:
+                entry["at"] = _top_place(spec, info)[0]
+            else:
+                r = 2.0 if crown["at"] == "start" else info["N"] - 1.0
+                entry["at"] = {"round": r, "az": 180.0}
+                turn, stand = np.linspace(0.0, 2.0 * np.pi, 48), _standing_points(spec, info, crown)
+                ring = r_halo * np.stack([np.cos(turn), -np.sin(tip) * (1.0 + np.sin(turn)), np.cos(tip) * (1.0 + np.sin(turn))], -1)
+                ring += [0.0, -crown["depth"](r) - 1.5, -crown["wide"](r)]
+
+                def clear(k):                       # (how far the ring over a post of k rounds is from what stands there)
+                    at = ring + [0.0, (k + 1) * info["rh"], 0.0]
+                    return min((float(np.linalg.norm(at[:, None] - P[None], axis=-1).min()) for P in stand), default=np.inf)
+                post = next((k for k in range(4, max(5, int(HALO_HIGH * R_h / info["rh"]))) if clear(k) > 0.5 * thick + 2.0), post)
+        steps = ["mr 4", f"even {post}"]
+        entry.setdefault("dir", [0.0, 1.0, -0.12])
         entry.setdefault("sink", 1.5)
-        r_halo = float(np.clip(0.54 * R_h * sz, 13.0, 28.0))
         ring = {"id": f"{pid}_ring", "name_en": "Halo ring", "name_ru": "Кольцо нимба",
-                "cord": {"length_mm": round(2.0 * np.pi * r_halo, 1), "thickness_mm": 3.0,
+                "cord": {"length_mm": round(2.0 * np.pi * r_halo, 1), "thickness_mm": round(thick, 1),
                          "ring": True, "slip_back": True, "toward": [1.0, 0.0, 0.0]},
                 "colour": col, "layer": "accessory", "group": pid}
-        ring_e = {"part": ring["id"], "on": pid, "at": {"round": "start"},
-                  "dir": [0.0, 0.0, 1.0], "toward": [1.0, 0.0, 0.0]}
-        extra.append((ring, ring_e))
+        extra.append((ring, {"part": ring["id"], "on": pid, "at": {"round": "start"}, "toward": [1.0, 0.0, 0.0],
+                             "dir": [0.0, round(float(-np.sin(tip)), 3), round(float(np.cos(tip)), 3)]}))
         return steps, extra, face, False
 
     if kind == "crown":
-        # Ribbed/scalloped golden ring crown worn snugly on top of the head
+        # a band worked from a chain ring that sits round the top of the head, five or more points on it, a gem in front
         p["colour"] = col
         p.setdefault("name_en", "Crown")
         p.setdefault("name_ru", "Корона")
-        want_m = max(16, int(round(0.45 * hm * sz / 4.0)) * 4)
-        # Pick the head crown round whose stitch count matches want_m snugly
-        k_top = int(np.argmax(cp))
-        r_match = min(range(1, max(2, k_top + 1)), key=lambda i: abs(cp[i] - want_m))
-        M_cr = max(16, int(round(cp[r_match] / 4.0)) * 4)
-        steps = [f"ring {M_cr}", f"rib {M_cr} x1", "shells 5 dc every 4"]
         p.setdefault("end", "open")
         p.setdefault("stuff", "none")
-        entry.setdefault("at", {"round": float(r_match + 1)})
-        entry.setdefault("around", True)
-        entry.setdefault("dir", [0.0, 1.0, 0.0])
-        entry.setdefault("neck", False)
-        return steps, extra, face, True
+        M_cr = max(18, int(round((0.8 if info["horizontal"] else 1.0) * CROWN_WIDE * hm * sz)))
+        crown, tall, back = _crown_of(spec, info), max(2, int(round(M_cr / 14.0))), 0.0
+        if crown and not info["horizontal"] and "at" not in entry:
+            r, back, front = _crown_room(spec, info, crown, M_cr * sw / (2.0 * np.pi), (tall + 2) * info["rh"])
+            M_cr = max(CROWN_LEAST, min(M_cr, int(2.0 * np.pi * r / sw)))
+            tall = max(2, int(round(M_cr / 14.0)))
+            if back and front < CROWN_TALLEST * info["rh"]:            # (its points show over a frog's eyes)
+                tall = max(tall, int(np.ceil(front / info["rh"])))
+        around = not info["horizontal"] and not back
+        if around:
+            steps, first = [f"ring {M_cr}", f"even {tall - 1}"], 0
+            if "at" not in entry:
+                lie = M_cr * sw / (2.0 * np.pi)
+                rounds = np.arange(1.0, info["N"] + 0.1, 0.5)
+                top = [q for q in rounds if crown["depth"](q) <= crown["z"][-1]] if crown else []
+                entry["at"] = {"round": float(min(top, key=lambda q: abs(crown["wide"](q) - lie))) if top else 4.0}
+            entry.setdefault("around", True)
+            entry.setdefault("neck", False)
+        else:
+            # (round a lying body it would go as a belt, and off the middle of a head nothing goes round: there it has a
+            # floor and stands on that, between the ears or behind the eyes, leaning as the head slopes)
+            M_cr = max(18, 6 * (M_cr // 6))
+            steps, first = ["mr 6", f"inc 6 to {M_cr}", f"blo {M_cr}", f"even {tall - 1}"], M_cr // 6
+            if back:
+                rounds = np.arange(1.0, info["N"] + 0.1, 0.5)
+                top = [q for q in rounds if crown["depth"](q) <= crown["z"][-1]]
+                entry["at"] = {"round": float(min(top, key=lambda q: abs(crown["wide"](q) - back))), "az": 180.0}
+            entry.setdefault("at", _top_place(spec, info)[0])
+            entry.setdefault("attach", "start")
+            entry.setdefault("sink", 0.0 if back else 2.0)
+        if not back:
+            entry.setdefault("dir", [0.0, 1.0, 0.0])
+        n_pt = int(np.clip(int(p.get("points") or round(M_cr / 5.0)), 5, 9))
+        wide = M_cr / n_pt                                    # stitches of the band to a point
+        m_pt = max(6, 2 * int(round(1.7 * wide / 2.0)))
+        point = {"id": f"{pid}_point", "name_en": "Crown point", "name_ru": "Зубец короны",
+                 "rounds": ["mr 4", "6", *([f"{m_pt}"] if m_pt > 6 else []), "even 1"], "end": "open", "stuff": "light",
+                 "colour": col, "layer": "accessory", "group": pid}
+        for k in range(n_pt // 2 + 1):
+            a = 360.0 * k / n_pt
+            e = {"part": point["id"], "name": f"{pid}_point{k + 1}", "on": pid, "at": {"round": float(first + tall), "az": round(a, 1)},
+                 "dir": [round(float(CROWN_TILT * np.sin(np.radians(a))), 3), 1.0, round(float(CROWN_TILT * np.cos(np.radians(a))), 3)],
+                 "sink": 1.5}
+            if 0.0 < a < 180.0:
+                e["mirror"] = True
+            extra.append((point if k == 0 else None, e))
+        gem = _ensure_colour(spec, p.get("gem_colour") or p.get("accent") or "red")
+        g = round(float(np.clip(0.42 * tall * info["rh"] + 1.0, 3.5, 9.0)), 1)
+        face.append({"id": f"{pid}_gem", "type": "satin", "on": pid, "at": {"round": round(first + 0.5 * tall + 0.5, 1), "az": 0.0},
+                     "width_mm": g, "height_mm": g, "shape": "oval", "colour": gem, "thickness_mm": 1.4, "layer": "accessory"})
+        return steps, extra, face, around
 
     # kind == "orange": mini stuffed tangerine + tiny green leaf resting on head (capybara prop!)
     p["colour"] = col
@@ -3369,7 +3796,7 @@ def head_top_preset(p, entry, spec):
     steps = ["mr 6", f"inc 6 to {M_or}", "even 2", f"dec 6 to 6"]
     p.setdefault("end", "closed")
     p.setdefault("stuff", "firm")
-    entry.setdefault("at", {"round": "start"})
+    entry.setdefault("at", _top_place(spec, info)[0])
     entry.setdefault("dir", [0.0, 1.0, 0.0])
     entry.setdefault("sink", 3.0)
     leaf = {"id": f"{pid}_leaf", "name_en": "Orange leaf", "name_ru": "Листик мандаринки",
@@ -4067,8 +4494,9 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
                 # (a collar on a lying body goes round the head's base, as a bandana's band: round the chest end it
                 # hung like a hoop across the body)
                 _neck_band(p, entry, out)
+            p["colour"] = _ensure_colour(out, p.get("colour") or "red")
             ring_n = _mult(int(p.get("ring", 36)), 2, 18)
-            rows_n = max(1, int(p.get("rows", 3)))
+            rows_n = max(1, int(p.get("rows", 2 if p.get("charm") else 3)))      # (a pet's collar with its bell is narrow)
             if p.get("rib", True):
                 p.setdefault("rounds", [f"ring {ring_n}", f"rib {ring_n} x{rows_n}"])
             else:
@@ -4078,11 +4506,13 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             around_parts.add(p["id"])
             if p.get("charm") and entry is not None:
                 # a bell / heart / tag hung at the front (az 0) from the collar's lower edge, outside the neck
-                cq = charm(p["id"], p["charm"], out, p.get("colour", "red"))
+                host = next((q for q in parts if q.get("id") == entry.get("on")), {})
+                cq = charm(p["id"], p["charm"], out, max(q.n for q in expand_rounds(host["rounds"])) if "rounds" in host else None)
                 if not any(q.get("id") == cq["id"] for q in parts):
                     new_parts.append(cq)
-                    new_entries.append((None, charm_entry(cq, entry.get("name", p["id"]),
-                                                          len(expand_rounds(p["rounds"])))))
+                    n_c = len(expand_rounds(p["rounds"]))
+                    new_entries.append((None, charm_entry(cq, entry.get("name", p["id"]), n_c, lean=_chest_lean(
+                        out, entry, n_c * float(out.get("yarn", {}).get("round_mm", 3.6))) if cq.get("motif") else 0.0)))
         elif kind in GARMENT_KINDS:
             entry = next((e for e in out.get("assembly", []) if e.get("part") == p["id"]), None)
             if entry is None:
@@ -4218,7 +4648,8 @@ def expand(spec, keep=COMPOSITE_PRESETS, strict=False):
             if entry is None:
                 raise ValueError(f"part {p['id']}: preset head_top has no assembly entry")
             ht_steps, extra, face, is_around = head_top_preset(p, entry, out)
-            p.setdefault("rounds", ht_steps)
+            if ht_steps is not None:
+                p.setdefault("rounds", ht_steps)
             if is_around:
                 around_parts.add(p["id"])
             have = {q.get("id") for q in parts} | {q.get("id") for q in new_parts}

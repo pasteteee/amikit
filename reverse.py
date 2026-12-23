@@ -1653,7 +1653,7 @@ def parse_our_assembly(lines, by_name, parts):
             st["kind"] = "worn"
         elif "Lay the bow by its knot on this point" in rest:
             st["kind"] = "across"
-        elif "by the middle of its underside" in rest:
+        elif re.search(r"by the middle of its (?:underside|side)\b", rest):
             st["kind"] = "across"
             st["lies"] = True
         elif re.search(r"as a closed hoop: it sits level with round [\d.]+ of the", rest):
@@ -1676,7 +1676,7 @@ def parse_our_assembly(lines, by_name, parts):
         elif re.search(r"with [\w ]+, ch \d+ \(", rest) and "Sew its start" in rest or "<!-- cord {" in rest:
             st["kind"] = "cord"
         elif ("Stand the joined double circle on its edge" in rest or "Stand the dish on its rim" in rest
-              or "Stand the motif on its edge" in rest):
+              or "Stand the motif on its edge" in rest or "Hang the motif from this point" in rest):
             st["kind"] = "by_edge"
         elif "Sew it on by its middle only" in rest:
             st["kind"] = "applique"
@@ -1753,6 +1753,8 @@ def parse_our_assembly(lines, by_name, parts):
             st["sew"] = "side"
         if "sew it on by its notch (the dip between the two lobes)" in rest:
             st["sew"] = "notch"
+        if "sew it on by one end of its straight edge" in rest:
+            st["sew"] = "corner"
         mfv = re.search(r"facing \(([-\d., ]+)\)", rest)
         if mfv:
             st["face_vec"] = [float(x) for x in mfv.group(1).split(",")]

@@ -525,6 +525,24 @@ def _ref_dirs(inst):
     return _dominant(e1), _dominant(inst.az_sign * e2)
 
 
+def _side_pose(parent, inst, at):
+    """How a piece sewn on by its side is held: "lies" on top of the parent, or, against its side, "upright" (its
+    magic ring down), "upside_down" (the ring up) or "level"."""
+    _, n = parent.point(at.get("round", "end"), float(at.get("az", 0.0)))
+    if abs(float(n[1])) > 0.6:
+        return "lies"
+    up = float(inst.R[1, 2])
+    return "upright" if up > 0.7 else "upside_down" if up < -0.7 else "level"
+
+
+SIDE_POSE_EN = {"upright": "Stand the piece upright against this point by the middle of its side, its magic ring down",
+                "upside_down": "Stand the piece upright against this point by the middle of its side, its magic ring up",
+                "level": "Hold the piece level against this point by the middle of its side"}
+SIDE_POSE_RU = {"upright": "Приставьте деталь к этой точке стоя, серединой боковой стороны, кольцом амигуруми вниз",
+                "upside_down": "Приставьте деталь к этой точке стоя, серединой боковой стороны, кольцом амигуруми вверх",
+                "level": "Приложите деталь к этой точке горизонтально, серединой боковой стороны"}
+
+
 def position(inst, rnd, az):
     """Maker's position on a piece: which round(s) and how many stitches from the centre line, which side."""
     N = inst.p.N
@@ -1402,9 +1420,15 @@ def pattern_model(toy):
             st["rim_round"] = r_rim
             if getattr(pdef, "motif", None) is not None:
                 st["motif"] = pdef.kind; st["sew"] = pdef.sew
+                st["hangs"] = float(inst.R[:, 0] @ [0.0, -1.0, 0.0]) > 0.75
             P, _, T = inst.samples(per_round=3, per_stitch=1.0)
             sd, _, _ = parent.signed_distance(P)
             m = sd <= np.quantile(sd, 0.04)
+            if getattr(pdef, "motif", None) is not None and getattr(inst, "along", None) is None:
+                # (its sewn edge, as far as that touches: a wing that rises comes nearer to the body above its seam)
+                seam = (P - inst.origin) @ inst.R[:, 0] <= 0.6 * w_st
+                touch = seam & (sd <= max(sd[seam].min(initial=np.inf) + 0.5 * w_st, 0.6 * w_st))
+                m = touch if touch.sum() >= 3 else m
             t, az, _ = loc.locate(parent, P[m])
             st["footprint"] = _footprint(parent, t, az)
         elif e.get("around"):
@@ -1436,6 +1460,8 @@ def pattern_model(toy):
             # a puffy bow: sewn on by its knot (the narrowest middle round), its loops lying across the parent
             st["kind"] = "across"
             st["lies"] = e["across"] == "body"
+            if st["lies"]:
+                st["pose"] = _side_pose(parent, inst, at)
             st["knot_round"] = int(getattr(inst, "knot_round", max(1, pdef.N // 2)))
             P_, _, T_ = inst.samples(per_round=3, per_stitch=1.0)
             sd, _, _ = parent.signed_distance(P_)
@@ -2599,6 +2625,7 @@ MOTIF_SEW_EN = {("triangle", "base"): "its foundation chain (the longest straigh
                 ("triangle", "side"): "its straight side (the row ends that have no decreases)",
                 ("leaf", "base"): "its base (the end with 3 sc in one chain)",
                 ("half_circle", "base"): "its straight edge (the row ends)",
+                ("half_circle", "corner"): "one end of its straight edge (that edge on top, the curved one hanging down)",
                 ("peak", "base"): "its foundation chain (the longest edge)",
                 ("crescent", "base"): "the middle of its inner (chain) edge",
                 ("petal", "base"): "its narrow base (where the round starts and is joined)",
@@ -2610,6 +2637,7 @@ MOTIF_SEW_RU = {("triangle", "base"): "начальной цепочкой (са
                 ("triangle", "side"): "прямой стороной (краями рядов без убавок)",
                 ("leaf", "base"): "основанием (концом, где 3 сбн в одну петлю)",
                 ("half_circle", "base"): "прямым краем (краями рядов)",
+                ("half_circle", "corner"): "одним концом прямого края (прямой край сверху, дуга свисает вниз)",
                 ("peak", "base"): "начальной цепочкой (самым длинным краем)",
                 ("crescent", "base"): "серединой внутреннего края (по цепочке)",
                 ("petal", "base"): "узким основанием (там, где ряд начинается и замыкается)",
@@ -3706,11 +3734,13 @@ def _assembly(model, lang):
                   f"Stand the dish on its rim, hollow side forward, and sew it on by the lower arc of the rim — about "
                   f"{k} st of round {rr}, catching the back layer too; the seam covers {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "by_edge" and st.get("motif"):
-            key = (st["motif"], st.get("sew", "base"))
-            w_ru = MOTIF_SEW_RU.get(key, "нижним краем"); w_en = MOTIF_SEW_EN.get(key, "its lowest edge")
-            s += (f"Поставьте мотив ребром и пришейте его {w_ru}; шов — {_foot_text(fp, lang, of_ru)}." if ru else
-                  f"Stand the motif on its edge and sew it on by {w_en}; the seam covers "
-                  f"{_foot_text(fp, lang, of_en)}.")
+            key, hangs = (st["motif"], st.get("sew", "base")), st.get("hangs")
+            w_ru = MOTIF_SEW_RU.get(key, "верхним краем" if hangs else "нижним краем")
+            w_en = MOTIF_SEW_EN.get(key, "the top of its edge" if hangs else "its lowest edge")
+            s += (f"{'Подвесьте мотив к этому месту' if hangs else 'Поставьте мотив ребром'} и пришейте его {w_ru}; "
+                  f"шов — {_foot_text(fp, lang, of_ru)}." if ru else
+                  f"{'Hang the motif from this point' if hangs else 'Stand the motif on its edge'} and sew it on by {w_en}; "
+                  f"the seam covers {_foot_text(fp, lang, of_en)}.")
             if (st.get("fine") or {}).get("along"):
                 s += (" Ведите край точно по ряду, петля в петлю: он огибает основу без зазора и складок." if ru else
                       " Let the edge follow the round, stitch by stitch: it bends round the base with no gap and no fold.")
@@ -3861,6 +3891,13 @@ def _assembly(model, lang):
                 if gap >= 3:
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
+        elif st["kind"] == "across" and st.get("lies") and st["pose"] != "lies":
+            if ru:
+                s += (f"{SIDE_POSE_RU[st['pose']]}, и пришейте там, где она касается, не сминая; место касания — "
+                      f"{_foot_text(fp, lang, of_ru)}.")
+            else:
+                s += (f"{SIDE_POSE_EN[st['pose']]}, and sew it on where it touches, keeping its shape; it touches "
+                      f"{_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "across" and st.get("lies"):
             if ru:
                 s += (f"Положите деталь на эту точку серединой нижней стороны и пришейте её снизу, не сминая; место "
