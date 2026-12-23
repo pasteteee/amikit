@@ -1171,6 +1171,8 @@ def motif_part(p, kind, log):
     if mf and kind == "folded_leaf":
         params["fold"] = float(mf.group(1)); params["cup"] = float(mf.group(2))
         params["layers"] = int(mf.group(3))
+    elif "<!-- layers 2 -->" in notes_:
+        params["layers"] = 2
     mr = re.search(r"<!-- ribs colour (\S+) edge (\d) arm (\d) thick ([\d.]+) -->", notes_)
     if kind == "hexagon":
         params.pop("point_up", None)
@@ -1676,6 +1678,9 @@ def parse_our_assembly(lines, by_name, parts):
         elif ("Stand the joined double circle on its edge" in rest or "Stand the dish on its rim" in rest
               or "Stand the motif on its edge" in rest):
             st["kind"] = "by_edge"
+        elif "Sew it on by its middle only" in rest:
+            st["kind"] = "applique"
+            st["stiff"] = True
         elif "Sew it flat all round its edge" in rest or "against the lower front edge of the" in rest:
             st["kind"] = "applique"
         elif "by its closed end" in rest:
@@ -2201,12 +2206,16 @@ def _our_assembly(spec, doc, by_name, log):
                 if st.get("dir"):
                     e["dir"] = st["dir"]
                 _apply_exact(e, ex, ("dir", "front", "pad", "loft"))
+                if "bend" in ex:                      # (a pointed hat's tip bent over)
+                    e["bend_toward"] = ex["bend"]
                 entries.append(e)
                 toy = None
                 continue
             if st["kind"] == "applique":
                 e["applique"] = True
                 _apply_exact(e, ex, ("front", "pad", "inset", "lift"))
+                if st.get("stiff"):
+                    e["stiff"] = True
                 if st.get("drape"):
                     e["drape"] = True
                 if st.get("drape_over"):

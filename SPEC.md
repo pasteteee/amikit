@@ -238,9 +238,21 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   is honoured up to 6 stitches over what that edge needs). With `depth_back` different from `depth` the hat is
   worn back (or forward): the preset sets the entry's `dir` so the hat turns about the head's middle, and the
   pattern says by how many degrees it is pushed back. A worn piece seated at round 0 / 1 sits on the head's axis;
-  `{"id": "hat", "preset": "hat", "kind": "cap"|"deerstalker"|"helmet", "colour": "tan"}` with `{"part": "hat", "on":
-  "head"}` — a cap with a peak, the detective's cap (a peak in front and behind, the flaps' bow on top), a round helmet
-  with a brim all round: each worked to the head's own size, the peak sewn along its edge;
+  `{"id": "hat", "preset": "hat", "kind": k, "colour": c}` with `{"part": "hat", "on": "head"}` — a ready-made hat,
+  worked in one piece and made for the head as that is built: its edge goes round the head above the eyes and brows (a
+  few rounds higher where a brim hangs from it), its height goes by the head too. `k`:
+  - `witch` (a cone in one easy curve, a ribbon with a `buckle`, a wide level brim, the tip bent over twice), `santa` (the
+    same cone, a folded ribbed cuff, a pompom on the tip that hangs over), `straw` (a round crown, a ribbon, a wide
+    brim), `cowboy` (an oval lid, a ribbon, part key `"brim": "western"`), `bucket` (a flat top and a sloping brim);
+  - `cap` (a peak in front, a `button`), `deerstalker` (the detective's: a peak in front and behind, the flaps' bow on
+    top), `helmet` (a brim all round, a guard over the neck, a `badge`): the peak is sewn along the edge. Where the eyes
+    are high up on the head such a hat is pushed back (`dir`);
+  - `mushroom` (a toadstool's cap: a sharp rim, `blo`, and its underside worked on inward in `trim_colour`; `spots` 9),
+    `frog` (a round cap with two eyes on top), `grad` (a snug cap, a board in two layers held flat by card, `stiff`, and
+    a cord with a `tassel` hanging over its edge).
+  `size` 1 = made to measure (a smaller hat sits higher), `depth_mm` = how far below the top of the head its edge is in
+  front, `accent` / `trim_colour` / `band_colour` the second colour. On a toy in one piece it goes on the body. Ears that
+  stand under it are treated as under a `beanie`; ears that hang from the side of the head are sewn on below its brim;
   `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
   bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
   without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward);
@@ -514,6 +526,8 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   front unless the entry says `toward`; a toy may stand on it. Colours `wood` and `metal` exist by default.
   `"beads": [{"at": 0.2, "across_mm": 12, "colour": "wood"}, ...]` threads beads on the cord: `at` = the share of its
   length from the seam, wood unless `"material": "plastic"`.
+  `"tassel": mm` ties a tassel of strands that long to its end. A cord sewn on a board (`stiff`, below) lies on it to its
+  edge and hangs down over that.
   `{"id": "ring", "colour": "wood", "cord": {"ring": true, "material": "wood", "across_mm": 70, "thickness_mm": 9}}`
   with `{"part": "ring", "on": "head", "at": {"round": "end"}, "dir": [0, -1, 0], "sink": 5}` is a rattle.
 - **Brims and peaks**: a `peak` or `half_circle` motif sewn by its straight edge to a round of a hat runs along that
@@ -554,6 +568,7 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "fin", "motif": {"kind": "half_circle", "rows": 5, "edging": {"kind": "point", "every": 5, "length": 5, "where": "curve"}}}  // a fan with points
 {"id": "wing", "motif": {"kind": "bat_wing", "rows": 4, "fingers": 3, "stitch": "dc"}, "ribs": {"colour": "mint", "edge": true, "arm": true}}  // bat wing
 {"id": "ear", "motif": {"kind": "folded_leaf", "chain": 7, "tall": "dc", "border": 1, "fold": 0.78, "cup": 0.5, "layers": 2}}  // folded leaf ear
+{"id": "board", "motif": {"kind": "square", "rounds": 9, "layers": 2}}                   // two alike, joined all round: a board (`stiff` below)
 ```
 Other keys: triangle `stitch` (sc/hdc/dc), `every` (decrease every k rows: taller), `rows` (the depth in rows, ends "both": 0, 1 or 2 stitches off each end a row, spread evenly; a shallow bib uses sc3tog); leaf `tall` (hdc/dc/tr);
 heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the notch stays); star `points` (3..8),
@@ -576,6 +591,8 @@ Placement: `applique: true` (lies on the parent; flat x = the piece's up, `roll`
 out along `dir`, its face along `face`; rendered as one fabric layer with a rounded edge; the right copy of a pair is
 the mirror image — a one-sided triangle has its decreases on the other edge), or applique + `drape: true` (laid over
 the parent like cloth: lengths along the rows are kept on the curved surface — a kerchief, `roll: 180` = tip down;
+with `stiff: true` a flat motif is a board: card between its two layers (`layers: 2`) keeps it flat, it is sewn on by its
+middle only and its edges stay free, `lift` mm over the point (the top of a graduation cap); for cloth
 add `drape_over: true` to clear neighboring head/arms and `thick: 1.0` for plush 3D crocheted cloth thickness + edge;
 what is longer than the piece it lies on, like a cape's top at the neck, goes in under the one sewn on there; a
 half circle with its middle near the open end of its parent, a cape on a back, slides down until it hangs by its
@@ -613,6 +630,9 @@ straight edge or its hem is where the back turns in under the toy, and the patte
   fold (`blo` right after the last increase: a top hat, a pillbox) stays flat, a cone (a wizard's hat) stays a cone.
 - `"loft": mm` (optional, `beanie` writes it): the middle of its crown stands this far over the parent, on the stuffing
   under it; it is never pulled down further than it rests.
+- `bend` on a worn hat bends its tip (the start), its edge stays round the head: a witch's or Santa's hat. The pointed
+  top of a worn hat without a `bend` is empty and flops over to one side in pictures and GLBs (`soft.py`), with a
+  pompom on it further; the pattern says to leave it empty.
 - a brim (the rounds from the last `flo` round on, only wider ones after it) is soft cloth: in pictures and GLBs it
   hangs a little at the sides and behind and runs in a few easy waves, resting on what is under it (ears); the same
   goes for a flat tutu sewn `around` a body. The counts and the exact toy stay as they are (`soft.py`).

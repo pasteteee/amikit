@@ -276,8 +276,8 @@ class Hats(unittest.TestCase):
                 m, host = ms[e["name"]][0], ms[e["on"]][0]
                 seam = m["V"][m["T"] < 0.05]
                 self.assertGreater(len(seam), 10)
-                # sewn on straight, its corners stood a centimetre off the hat
-                self.assertLess(cKDTree(host["V"]).query(seam)[0].max(), 3.6, (kind, e["name"]))
+                # sewn on straight, its corners stood a centimetre off the hat (a helmet's guard hangs from under its brim)
+                self.assertLess(cKDTree(host["V"]).query(seam)[0].max(), 4.0 if kind == "helmet" else 3.6, (kind, e["name"]))
 
     def test_a_hat_is_read_back_whole(self):
         for kind in ("cap", "deerstalker", "helmet"):

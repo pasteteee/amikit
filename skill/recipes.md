@@ -303,12 +303,14 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - **Bob wig** on a 36-st head: `mr 6, inc 6 to 24, inc 6 to 42 every 2, 48, even 8`, `opening` from 11 with 16 st,
   `wear` + `pad` 3. On doll and angel heads a wig with `opening` hid the face, so their hair is head colour zones
   (rounds 1-10 + a polygon to the nape with a fringe line).
+- **Ready-made hats first:** preset `hat` (`witch`, `santa`, `straw`, `bucket`, `cowboy`, `cap`, `deerstalker`, `helmet`,
+  `mushroom`, `frog`, `grad`, `bonnet`) makes the hat for the head it is on. The recipes below are for special ones.
 - **Witch hat:** `mr 4, 6, 8, even 1, 10, 12, even 1, 14, inc 4 to 30 every 2, even 1, flo 30, 36, 42, 48`, band
-  rounds 15-16, `wear: true`, `dir [0,-1,0.12]`, pad 2. The cat's ears go below the brim.
+  rounds 15-16, `wear: true`, `dir [0,-1,0.12]`, pad 2. The cat's ears go below the brim. A level brim starts with
+  `flo M+12, M+24`, then +6 a round; `flo M, +6` a round hangs like a bell.
 - **Ribbed beanie:** `... even 3, rib 54 x2` worn at round end + a popcorn pompom.
-- **Santa hat / nightcap:** open cone (`mr 6, +3 every 2 to 30, +3 to 48`, rib cuff) attached by its end on the
-  crown (round 1.5, `dir [0,1,-0.12]`, sink 7), `bend` 115-150 to the side, white `popcorns every 2` brim, firm
-  pompom at `round: start`. Back-tilted placements bury the cuff.
+- **Santa hat / nightcap:** worn (`wear: true`), one cone from the tip down with `rib M x2`, `fold: 1` at its edge, `loft`
+  about the head's radius, `bend` 90-100 at 0.4 of its rounds (it bends the tip only), a pompom at round 1.
 - **Hat on a frog with eye bumps:** a worn cap centred behind the bumps (round end-2, az 180, dir [0,-1,0.12]).
   Strawberry hat: `mr 6, inc 6 to 24, inc 6 to 48 every 2, even 2`, calyx = 6-point star applique on top.
 - **Cowboy hat:** crown from `ch 7` to 40, 2 band rounds, `flo 40`, +12/round to 72, tilted back. Named a cowboy or
@@ -468,8 +470,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - No gravity sag of stuffed parts; `drape` only on unstuffed open pieces. Curled-up poses (a head on a tail) can't
   be posed.
 - No joining two pieces into one (a puffy heart shows a crease). One `bend` per piece (no S-neck).
-- A brim curls up only as a cowboy hat's (`"brim": "western"`). `bend` on a worn piece bends the brim end, not the
-  tip.
+- A brim curls up only as a cowboy hat's (`"brim": "western"`).
 - An unstuffed closed piece still renders ~3 cm thick. A root `bend` does not visibly curve a capsule.
 - **`opening` / ring-zone pattern bugs:**
   - `opening` allows no shaping after the window. Older engines print a false ERRORS line, so check the pattern.
