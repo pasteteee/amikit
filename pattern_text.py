@@ -2428,7 +2428,8 @@ def _panel_lines(part, lang):
         for side, who in (("front", "Передняя половинка" if ru else "Front half"),
                           ("back", "Задняя половинка" if ru else "Back half")):
             L.append(f"{who}: " + ", ".join(
-                f"Р{a}–{b} {yarn_ru(c)}" if ru else f"rows {a}-{b} in {colour_word(c, 'en')}" for c, a, b in halves[side])
+                (f"Р{a}{'' if a == b else f'–{b}'} {yarn_ru(c)}" if ru else
+                 f"{f'row {a}' if a == b else f'rows {a}-{b}'} in {colour_word(c, 'en')}") for c, a, b in halves[side])
                 + ".")
         L.append("")
     w0 = "" if two_ways else f"{c0} " if ru else f"with {c0}: "
