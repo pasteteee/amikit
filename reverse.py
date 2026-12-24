@@ -1841,11 +1841,11 @@ def parse_face_exact(rest):
                 break
         else:
             mw = re.match(r"^eye white: a white felt disc ([\d.]+) mm under the eye, on its post, "
-                          r"shifted ([\d.]+) mm (out|in) and ([\d.]+) mm (up|down)$", bit)
+                          r"(?:centred|shifted ([\d.]+) mm (out|in) and ([\d.]+) mm (up|down))$", bit)
             if mw:
                 out["white_mm"] = float(mw.group(1))
-                out["white_at"] = [float(mw.group(2)) * (1 if mw.group(3) == "out" else -1),
-                                   float(mw.group(4)) * (1 if mw.group(5) == "up" else -1)]
+                out["white_at"] = [float(mw.group(2) or 0) * (-1 if mw.group(3) == "in" else 1),
+                                   float(mw.group(4) or 0) * (-1 if mw.group(5) == "down" else 1)]
                 continue
             mg = re.match(r"^glints (\d+)$", bit)
             if mg:

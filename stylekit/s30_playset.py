@@ -135,7 +135,7 @@ class PlaySet(Style):
     def _palm(self, spec, w):
         trunk = ["mr 6", "inc 6 to 42", "even 8", "36", "even 3", "30", "even 2", "24", "even 2"]
         N = _n(trunk)
-        self._p("body", "ствол", trunk, "main", {"axis": [0, 1, 0]}, en="trunk",
+        self._p("body", "ствол", trunk, "main", {"axis": [0, 1, 0]}, en="palm trunk",
                 bend={"deg": 16, "at": 8, "over": 8, "toward": [1, 0, 0]})
         leaf = ["mr 4", "6", "8", "10", "12", "14", "16", "even 5", "12", "9", "6"]
         self._p("crown", "верхушка", ["mr 6", "12", "18", "24", "even 1"], "leaf",

@@ -156,6 +156,21 @@ class EyeWhiteAndGlints(unittest.TestCase):
         self.assertEqual(eye["white_at"], [1.0, -0.5])
         self.assertEqual(eye["glints"], 2)
 
+    def test_a_white_under_the_middle_of_the_eye_is_called_centred(self):
+        import tempfile
+        from pathlib import Path
+        from .pattern_text import write_patterns
+        from .reverse import to_spec
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(Toy(self._spec(white_mm=15.0)), Path(d))
+            en = (Path(d) / "PATTERN_EN.md").read_text(encoding="utf8")
+            ru = (Path(d) / "PATTERN_RU.md").read_text(encoding="utf8")
+        self.assertIn("under the eye, on its post, centred", en)
+        self.assertIn("надет на ножку, ровно по центру", ru)
+        self.assertNotIn("shifted 0 mm", en)
+        eye = next(f for f in to_spec(en, name="eyes")[0]["face"] if f["type"] == "safety_eye")
+        self.assertEqual((eye["white_mm"], eye["white_at"]), (15.0, [0.0, 0.0]))
+
     def test_white_renders_white_beside_the_bead(self):
         try:
             from .render import Renderer

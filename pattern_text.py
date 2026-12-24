@@ -1793,6 +1793,7 @@ PART_RU = {
     "body": ("тело", "тело", "тела", "телу", "теле"),
     "muzzle": ("мордочка", "мордочку", "мордочки", "мордочке", "мордочке"),
     "snout": ("мордочка", "мордочку", "мордочки", "мордочке", "мордочке"),
+    "trunk": ("хобот", "хобот", "хобота", "хоботу", "хоботе"),
     "ear": ("ушко", "ушко", "ушка", "ушку", "ушке"),
     "outer_ear": ("ушко", "ушко", "ушка", "ушку", "ушке"),
     "inner_ear": ("внутренняя часть ушка", "внутреннюю часть ушка", "внутренней части ушка",
@@ -3313,7 +3314,7 @@ def _fur_yarn_note(d, raw, lang):
         if d.get("spiky"):
             out += " Влажными пальцами скрутите ворс маленькими пучками в острые иголочки."
         if tips:
-            out += f" Кончики подкрасьте маркером для ткани (цвет: {colour_word(tips, lang)})."
+            out += f" Кончики подкрасьте маркером для ткани (цвет: {colour_word(tips, lang)}{_hx(tips, COLOUR_HEX)})."
         return f"{out}<!-- fluff {raw} -->"
     rows = f"in round {r0}" if r0 == r1 else f"in rounds {r0}–{r1}"
     where = ("on the " + " and ".join(colour_word(c, lang) for c in only) + " stitches" if only else "") + (
@@ -3334,7 +3335,7 @@ def _fur_yarn_note(d, raw, lang):
     if d.get("spiky"):
         out += " Roll small tufts between damp fingers into sharp little spines."
     if tips:
-        out += f" Colour their tips with a fabric marker ({colour_word(tips, lang)})."
+        out += f" Colour their tips with a fabric marker ({colour_word(tips, lang)}{_hx(tips, COLOUR_HEX)})."
     return f"{out}<!-- fluff {raw} -->"
 
 
@@ -4292,12 +4293,16 @@ def _face_extra(it, lang, hexes=None):
             # an eye white is a part the maker cuts: a felt disc on the eye's post, under the bead
             o = it.get("white_at") or [0, 0]
             ox, oy = float(o[0]), float(o[1])
-            b.append(f"белок: кружок белого фетра {_num(it['white_mm'], lang)} мм под глазком, надет на ножку, "
-                     f"сдвиг {_num(abs(ox), lang)} мм {'наружу' if ox >= 0 else 'к середине'} и "
-                     f"{_num(abs(oy), lang)} мм {'вверх' if oy >= 0 else 'вниз'}" if ru else
-                     f"eye white: a white felt disc {_num(it['white_mm'], lang)} mm under the eye, on its post, "
-                     f"shifted {_num(abs(ox), lang)} mm {'out' if ox >= 0 else 'in'} and "
-                     f"{_num(abs(oy), lang)} mm {'up' if oy >= 0 else 'down'}")
+            if ox or oy:
+                where = (f"сдвиг {_num(abs(ox), lang)} мм {'наружу' if ox >= 0 else 'к середине'} и "
+                         f"{_num(abs(oy), lang)} мм {'вверх' if oy >= 0 else 'вниз'}" if ru else
+                         f"shifted {_num(abs(ox), lang)} mm {'out' if ox >= 0 else 'in'} and "
+                         f"{_num(abs(oy), lang)} mm {'up' if oy >= 0 else 'down'}")
+            else:
+                where = "ровно по центру" if ru else "centred"
+            b.append(f"белок: кружок белого фетра {_num(it['white_mm'], lang)} мм под глазком, надет на ножку, {where}"
+                     if ru else
+                     f"eye white: a white felt disc {_num(it['white_mm'], lang)} mm under the eye, on its post, {where}")
         if int(it.get("glints", 1) or 1) >= 2:
             b.append("бликов 2" if ru else "glints 2")
         if it.get("lift_mm"):
@@ -4986,6 +4991,9 @@ def render_markdown(model, lang):
         if any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"]):
             L += ["| hdc | half double crochet |", "| dc | double crochet |", "| tr | treble crochet |",
                   "| picot | ch 3, sl st in the 3rd ch from hook |", "| hdc2tog | 2 hdc worked together |"]
+            joined = {w for p in model["parts"] if p.get("motif") for r in p["rounds"]
+                      for w in re.findall(r"\b(?:sc|hdc|dc|tr)\dtog\b", r["text_en"])} - {"hdc2tog"}
+            L += [f"| {w} | {w[-4]} {w[:-4]} worked together |" for w in sorted(joined)]
         L += [""]
         L += ["Work in a continuous spiral, no joins and no turning chains; mark the first stitch of every round. "
               "Left/right always means the toy's own left/right (the toy's left is on your right when it faces "
