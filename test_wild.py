@@ -296,11 +296,14 @@ class Pattern(unittest.TestCase):
         for breed, style in (("lion", "chibi"), ("giant_panda", "classic"), ("giant_panda", "micro"),
                              ("giant_panda", "weighted"), ("tiger", "chibi"), ("holstein_friesian", "chibi"),
                              ("highland_cattle", "food"), ("raccoon", "food"), ("hamster", "chibi")):
-            spec = _make(breed, style)
-            with tempfile.TemporaryDirectory() as tmp:
-                write_patterns(Toy(spec), tmp)
-                cls.text[breed, style] = [(Path(tmp) / f"PATTERN_{lang}.md").read_text("utf-8") for lang in ("EN", "RU")]
-            cls.spec[breed, style] = spec
+            cls.spec[breed, style] = _make(breed, style)
+            cls.text[breed, style] = cls._written(cls.spec[breed, style])
+
+    @staticmethod
+    def _written(spec):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_patterns(Toy(spec), tmp)
+            return [(Path(tmp) / f"PATTERN_{lang}.md").read_text("utf-8") for lang in ("EN", "RU")]
 
     def _says(self, key, english, russian):
         for text, words in zip(self.text[key], (english, russian)):
@@ -324,9 +327,15 @@ class Pattern(unittest.TestCase):
     def test_a_stripe_is_a_wedge(self):
         self._says(("tiger", "chibi"), ("a wedge (point down)",), ("клин остриём вниз",))
 
-    def test_a_cows_patches_are_sewn_on(self):
-        self._says(("holstein_friesian", "chibi"), ("### Large patch — make ", "Sew it flat all round its edge"),
-                   ("### Большое пятно — сделайте ", "Пришейте большое пятно плоско, по всему краю"))
+    def test_a_cows_patches_are_worked_in_or_sewn_on(self):
+        for text, stitches in zip(self.text["holstein_friesian", "chibi"], (r"\d sc in white, \d+ sc in black, \d",
+                                                                           r"\d сбн белым, \d+ сбн чёрным, \d")):
+            self.assertRegex(text, stitches)
+        spec, _ = edit.apply(self.spec["holstein_friesian", "chibi"], [
+            {"op": "marking", "kind": "spots", "colour": "black", "count": 4, "method": "sewn"}])
+        self.text["holstein_friesian", "sewn"] = self._written(spec)
+        self._says(("holstein_friesian", "sewn"), ("### Large patch", "Sew it flat all round its edge"),
+                   ("### Большое пятно", "Пришейте большое пятно"))
 
     def test_the_hair_of_a_slice_of_toast_grows_from_its_crust(self):
         self._says(("highland_cattle", "food"),

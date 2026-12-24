@@ -4890,6 +4890,7 @@ def _pack_straps(spec, info, body, low, high, wide, headless, over=False):
 
 
 FLOWER_WIDE = 0.32            # a flower at the ear: its petals reach this share of the head's radius from its middle
+FLOWER_EYE = 0.45             # ... and its round centre covers no more than this share of them
 FLOWER_AT = (0.33, 38.0)      # ... on a head without ears: at this share of its rounds, this far round (az)
 FLOWER_ASIDE = 0.4            # ... and no nearer to the middle than this share of the radius
 CROWN_WIDE = 0.5              # a crown: this share of the stitches of the head's widest round
@@ -5289,8 +5290,10 @@ def head_top_preset(p, entry, spec):
             entry["at"] = {"round": r, "az": _az(a + info["a0"])}
         entry.setdefault("applique", True)
         entry.setdefault("lift", 1.0)
+        eye = next((steps for n, steps in ((12, ["mr 6", "12"]), (6, ["mr 6"])) if n * sw < 2.0 * np.pi * FLOWER_EYE * half),
+                   ["mr 4"])
         centre = {"id": f"{pid}_centre", "name_en": "Flower centre", "name_ru": "Серединка цветка",
-                  "rounds": ["mr 6"] if half < 17.0 else ["mr 6", "12"], "end": "open", "stuff": "none",
+                  "rounds": eye, "end": "open", "stuff": "none",
                   "colour": _ensure_colour(spec, p.get("center_colour") or p.get("accent") or "yellow"),
                   "layer": "accessory", "group": pid}
         extra.append((centre, {"part": centre["id"], "on": pid, "at": {"round": "start"}, "applique": True, "lift": 0.7,

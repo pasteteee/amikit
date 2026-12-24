@@ -65,6 +65,18 @@ class TestPendantEars(unittest.TestCase):
         self.assertEqual(e["at"]["az"], custom.PENDANT_AT[1])
         self.assertAlmostEqual(e["at"]["round"], custom.PENDANT_AT[0] * _head_rounds(s), delta=0.6)
 
+    def test_a_piece_is_as_far_off_as_its_box(self):
+        """(a hanging ear asks only the pieces that can be near it: nothing of a piece lies outside its box, and the box
+        follows the piece when that is moved)"""
+        toy = Toy(starter.make("dog", "chibi")["spec"])
+        body = toy.inst["body"]
+        lo, hi = body.box()
+        P = body.kd()[1]
+        self.assertTrue(np.all((P >= lo) & (P <= hi)))
+        body.origin = np.asarray(body.origin, float) + [0.0, 5.0, 0.0]
+        body.invalidate()
+        np.testing.assert_allclose(body.box()[0], lo + [0.0, 5.0, 0.0], atol=1e-6)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -778,7 +778,10 @@ def split_document(text):
         lab = round_label(s)
         if lab and section not in ("assembly", "face", "check", "abbreviations"):
             a, b, is_row, rest = lab
-            if cur is None or a == 1 or (head_since_rounds and a <= last_label):
+            other_side = cur is not None and cur.get("_variant") is not None and not cur["variants"][-1]["rounds"]
+            if other_side:                                  # ("for the right piece these rounds differ", from round 1 on)
+                pass
+            elif cur is None or a == 1 or (head_since_rounds and a <= last_label):
                 if cur is not None and a != 1 and not head_since_rounds:
                     pass
                 elif cur is None or a == 1 or head_since_rounds:

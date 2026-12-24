@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections import Counter
 
 import numpy as np
 
@@ -765,11 +766,9 @@ def op_stance(spec, op):
     no_forelock = old_mane is not None and not any(f.get("id") == "forelock" for f in spec.get("face", []))
     old_tail = next((f for f in spec.get("face", []) if f.get("id") == "tail_strands"), None)
 
-    patched = {}                                             # (colour -> how many patches were sewn on: strewn anew below)
-    for e in spec.get("assembly", []):
-        if e["part"].startswith("coat_patch"):
-            c = _part(spec, e["part"])["colour"]
-            patched[c] = patched.get(c, 0) + 1
+    # the patches of the coat, strewn anew below: {colour: how many were sewn on}, and of those worked into the body
+    sewn = Counter(_part(spec, e["part"])["colour"] for e in spec.get("assembly", []) if e["part"].startswith("coat_patch"))
+    worked = Counter(z["colour"] for z in bp.get("colours", []) if z.get("id") == "spots")
     coats.drop_patches(spec)
     # 1. drop the sitting limbs, the old body's accessories and markings; keep the head and the tail pieces
     keep_on_body = {head} | set(rs.get("tail", []))
@@ -877,8 +876,10 @@ def op_stance(spec, op):
         op_mane(spec, {"colour": old_mane["colours"][0], "kind": mane_kind,
                        **({"forelock": False} if no_forelock else {})})
     _order_assembly(spec)
-    for c, n in patched.items():
+    for c, n in sewn.items():
         coats.spots(spec, {"colour": c, "count": n, "method": "sewn"})
+    for c, n in worked.items():
+        coats.spots(spec, {"colour": c, "count": n, "on": "body"})
     spec.setdefault("starter", {})["stance"] = kind
 
 

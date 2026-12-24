@@ -91,12 +91,20 @@ class Face:
         x, y = np.meshgrid(np.arange(-beside, beside + step, step), np.arange(-above, below + step, step))
         return self._walk(x.ravel(), y.ravel())
 
-    def where(self, P, step=2.5):
-        """The (x, y) in mm of the place on the sheet nearest to a point in space (where an ear is sewn on)."""
+    def _where(self, P, step=2.5):
+        """The (x, y) in mm of the place on the sheet nearest to a point in space (where an ear is sewn on): the best of every
+        fourth line of a grid, then of the lines round it."""
         reach = 1.25 * self.side + self.u
-        x, y = np.meshgrid(np.arange(-reach, reach + step, step), np.arange(-4.5 * self.u, 2.0 * self.u + step, step))
-        i = int(np.argmin(np.linalg.norm(self._walk(x.ravel(), y.ravel()) - np.asarray(P, float), axis=1)))
-        return float(x.ravel()[i]), float(y.ravel()[i])
+        xs, ys = np.arange(-reach, reach + step, step), np.arange(-4.5 * self.u, 2.0 * self.u + step, step)
+
+        def nearest(i, j):
+            x, y = (g.ravel() for g in np.meshgrid(xs[i], ys[j]))
+            k = int(np.argmin(np.linalg.norm(self._walk(x, y) - P, axis=1)))
+            return int(i[k % len(i)]), int(j[k // len(i)])
+
+        i, j = nearest(np.arange(2, len(xs), 4), np.arange(2, len(ys), 4))
+        i, j = nearest(np.arange(max(i - 4, 0), min(i + 5, len(xs))), np.arange(max(j - 4, 0), min(j + 5, len(ys))))
+        return float(xs[i]), float(ys[j])
 
     def ears(self):
         """Where the ears are sewn on: [(x, y, half the width of the ear)] in mm of the sheet."""
@@ -106,7 +114,7 @@ class Face:
                 continue
             rim = inst.base(np.full(24, float(inst.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
             half = 0.5 * float(np.linalg.norm(rim[:, None] - rim[None], axis=2).max())
-            out.append((*self.where(rim.mean(axis=0)), half))
+            out.append((*self._where(rim.mean(axis=0)), half))
         return out
 
     def places(self, points):

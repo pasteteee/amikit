@@ -199,7 +199,9 @@ collection.
   - Farm: `{"op": "animal", "kind": "cow" | "pig" | "sheep" | "goat" | "horse" | "guinea_pig" | "hamster"}`.
   - A whole breed: `starter.make("dog", "chibi", breed="beagle")["spec"]` (`skill/breeds*.json` lists them).
 - A stripe or a spot under five stitches wide is ragged as a colour change. Sew it: `blaze` (a drop of crochet), `spots` with
-  a `count` below 12 (round patches), satin for a brow or a stripe.
+  `method: "sewn"` (round patches), satin for a brow or a stripe.
+- The patches of a cow or a spaniel are large: two to five of them, a third to two thirds of the body wide, worked in the
+  other yarn, one of them on the flank where it is seen from the front. Small ones in the middle of the belly read as buttons.
 - A dog's mask is its muzzle. Dark patches round both eyes make a pug a bandit; if it must have them, they droop outwards.
 - Monkey face: a heart motif (5 rounds) with the safety eyes ON it (`on: <motif>`).
 - A patch or applique sewn over the nose or mouth hides them with no flag. Put the embroidery on the patch.

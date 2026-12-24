@@ -749,6 +749,13 @@ class Instance:
             self._kd = (cKDTree(P), P, N, T)
         return self._kd
 
+    def box(self):
+        """The two corners of the box round this piece."""
+        if not hasattr(self, "_box"):
+            P = self.kd()[1]
+            self._box = P.min(axis=0), P.max(axis=0)
+        return self._box
+
     def signed_distance(self, X):
         tree, P, N, _ = self.kd()
         d, i = tree.query(X, workers=_workers(len(X)))
@@ -818,7 +825,7 @@ class Instance:
         return Q, N
 
     def invalidate(self):
-        for k in ("_kd", "_top"):
+        for k in ("_kd", "_box", "_top"):
             if hasattr(self, k):
                 delattr(self, k)
 
@@ -3259,8 +3266,13 @@ class Toy:
             """Distance to the nearest stuffed piece (negative inside). The nearest sample's normal says inside
             or outside only near that piece and roughly along its normal: far away, or off to the side of it,
             the point counts as outside (a stuffed ear on the other side of the head is not under this one)."""
-            out = [np.full(len(X), 1e9) if table is None else X[:, 1] - table]
+            near = np.full(len(X), 1e9) if table is None else X[:, 1] - table
             for o in others:
+                lo_b, hi_b = o.box()
+                beside = np.linalg.norm(np.maximum(np.maximum(lo_b - 0.5 - X, X - hi_b - 0.5), 0.0), axis=1)
+                outside = beside > 0
+                if np.all(outside & (beside >= near)):              # (all of it is farther than what is found already)
+                    continue
                 sd, Q, _ = o.signed_distance(X)
                 d = np.linalg.norm(X - Q, axis=1)
                 # (only off the surface: right on it the sample spacing makes a just-inside point look sideways)
@@ -3271,12 +3283,8 @@ class Toy:
                 sd = np.where(d > o.p.max_radius() + 1.0, np.maximum(sd, d), sd)
                 # (nor outside its bounding box: the rim of an open piece - a body's neck under the head - has
                 # samples whose normals lean in, which made the air beside the head read as inside the body)
-                SPo = o.kd()[1]
-                lo_b, hi_b = SPo.min(0) - 0.5, SPo.max(0) + 0.5
-                outside = np.any((X < lo_b) | (X > hi_b), axis=1)
-                sd = np.where(outside, np.maximum(sd, d), sd)
-                out.append(sd)
-            return np.min(np.stack(out), axis=0)
+                near = np.minimum(near, np.where(outside, np.maximum(sd, d), sd))
+            return near
 
         s = np.arange(n) * ds
         # Reach full clearance over ~1.6 * clear (d(need)/ds ~ 0.62 < 1 so a single ds step can keep up)

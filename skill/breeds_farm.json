@@ -10646,11 +10646,6 @@
     },
     {
      "op": "marking",
-     "kind": "eyebrows",
-     "colour": "black"
-    },
-    {
-     "op": "marking",
      "kind": "belly",
      "colour": "black"
     },

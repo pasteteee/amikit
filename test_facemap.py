@@ -40,6 +40,15 @@ class FaceSheet(unittest.TestCase):
                 self.assertGreater(self._world(style, 0.0, -0.6)[1], self._world(style, 0.0, 0.6)[1])
                 self.assertAlmostEqual(self._world(style, 0.0, 0.5)[0], 0.0, delta=2.5)
 
+    def test_a_place_in_space_is_found_on_the_sheet(self):
+        """(looked for on every fourth line of a grid, then on the lines round the best of those)"""
+        for style, (face, _) in self.faces.items():
+            for x, y in ((0.9, -0.8), (-1.3, -1.5), (0.3, 0.5), (1.6, -0.2)):
+                with self.subTest(style=style, at=(x, y)):
+                    P = self._world(style, x, y)
+                    found = face._walk(*(np.array([v]) for v in face._where(P)))[0]
+                    self.assertLess(np.linalg.norm(found - P), 2.6)
+
     def test_the_nose_is_between_the_eyes_and_the_mouth(self):
         for style, (face, _) in self.faces.items():
             with self.subTest(style=style):

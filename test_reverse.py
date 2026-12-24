@@ -124,6 +124,17 @@ class ReverseTests(unittest.TestCase):
         self.assertTrue(e.get("mirror"))
         self.assertEqual(len(build_toy(spec2).inst), len(Toy(spec).inst))
 
+    def test_the_second_side_of_a_pair_may_differ_from_round_1_on(self):
+        """The patch on the tip of one paw only: "for the right piece these rounds differ in colour: R1 ...". The reader took
+        that round 1 for the start of one more piece."""
+        spec = self._spec()
+        next(p for p in spec["parts"] if p["id"] == "arm")["colours"] = [
+            {"rounds": [1, 3], "az": [-60, 60], "colour": "dark", "side": "R"}]
+        en, _, back = self._texts(spec)
+        self.assertIn("For the right piece", en)
+        self.assertEqual([p["id"] for p in back["parts"]], [p["id"] for p in spec["parts"]])
+        self.assertTrue(compare(spec, back)[0]["counts_ok"])
+
     def test_band_with_a_muzzle_sewn_over_it_is_written_and_read_back(self):
         """`under`: a band round a ball toy goes on before the muzzle, which is sewn on over it. Both texts say so
         and the reader puts the key back; the band is laid round the body but not out of the muzzle."""

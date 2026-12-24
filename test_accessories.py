@@ -198,6 +198,15 @@ class TestHeadTops(AccessoryBase):
                 self.assertGreater(float(np.median(outside(toy, "top", head.p.id))), 0.3)                   # ... on the outside
                 self.assertGreater(float(points(toy, "top_centre").mean(0) @ np.array([0, 0, 1.0])), float(middle[2]) - 0.5)
 
+    def test_the_middle_of_a_flower_leaves_its_petals_to_be_seen(self):
+        """(in thick yarn two rounds of it covered them)"""
+        def reach(P):
+            return float(np.linalg.norm(P - P.mean(0), axis=1).max())
+        for species, style in (("cat", "chibi"), ("cat", "weighted"), ("bear", "jumbo")):
+            with self.subTest(toy=f"{species} {style}"):
+                toy, _, _ = self.top(species, style, "flower")
+                self.assertLess(reach(points(toy, "top_centre")), 0.6 * reach(points(toy, "top")))
+
     def test_what_stands_on_a_head_stands_on_its_top(self):
         """A toy in one piece is worked from its base up: the top of its head is the last round, not the magic ring."""
         for species, style in BUILDS:

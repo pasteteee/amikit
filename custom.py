@@ -38,8 +38,9 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         mask (a dog's): the muzzle in this colour, the eyes in a plain, friendly face; `amount` from 0.7 puts a patch round
             each eye as well. On a white dog it is the coloured head of a spaniel or a hound, both ears in it; a white
             mask is a husky's face.
-        spots: `count` from 12 up = round embroidered dots all over (a Dalmatian), fewer = patches of crochet sewn on (a
-            cow, a spaniel); `size` small|medium|large or `size_mm`, `seed` = another way to strew them.
+        spots: `count` from 7 up = round embroidered dots all over (a Dalmatian), fewer (or none given) = large patches
+            worked in the other yarn (a cow, a spaniel), more and larger ones with `amount`; `size` small|medium|large or
+            `size_mm`, `seed` = another way to strew them, `method`: "sewn" = ovals of crochet sewn on.
         stripes on a cat = a tabby: the forehead, the cheeks, the back and a ringed tail.
         collar = the rounds at the neck (a collie, a Dutch rabbit); a toy in one piece and a sleeper have none to show.
         eyebrows = a dot over each eye. tan_points = a black and tan dog's (Rottweiler): those dots, the muzzle and the paws;
@@ -99,6 +100,7 @@ PALETTE = {   # name: (hex, Russian name) - the yarn shades a maker can buy, use
     "orange": ("#e9822f", "оранжевый"), "purple": ("#7a4f9a", "фиолетовый"), "amber": ("#b8742a", "янтарный"),
     "hazel": ("#8a6a3a", "орехово-карий"), "eye_blue": ("#6fa7d8", "голубой"),
 }
+OWN_SHADE = {"black": "#151313", "white": "#f6f3ec"}        # these two may be named without a place among a toy's colours
 
 
 def _hex(c):
@@ -134,19 +136,28 @@ def colour_name(spec, c):
             return key
         raise ValueError(f"unknown colour {c!r}: use a spec colour ({', '.join(cols)}), a common name or #rrggbb")
     lab = _lab(c)
-    for k, v in cols.items():
+    plain = {k: v for k, v in OWN_SHADE.items() if k not in cols and _names(spec, k)}
+    for k, v in {**cols, **plain}.items():
         if isinstance(v, str) and v.startswith("#") and np.linalg.norm(_lab(v) - lab) < 6.0:
             return k
     off = {k: float(np.linalg.norm(_lab(v[0]) - lab)) for k, v in PALETTE.items()}
     best = min(off, key=off.get)
     # (the name taken by another shade: the next one that fits, charcoal beside black, before "black2")
-    free = [k for k in sorted(off, key=off.get) if k not in cols and off[k] < off[best] + 8.0]
+    taken = {*cols, *plain}
+    free = [k for k in sorted(off, key=off.get) if k not in taken and off[k] < off[best] + 8.0]
     name, j = (free or [best])[0], 2
-    while name in cols:
+    while name in taken:
         name = f"{best}{j}"; j += 1
     cols[name] = c.lower()
     _ru(spec, name, PALETTE[name if name in PALETTE else best][1])
     return name
+
+
+def _names(node, colour) -> bool:
+    """Is a colour named anywhere in a spec? (Black and white are, without a place among its `colours`.)"""
+    if isinstance(node, dict):
+        return any(_names(v, colour) for v in node.values())
+    return node == colour if isinstance(node, str) else isinstance(node, (list, tuple)) and any(_names(v, colour) for v in node)
 
 
 def _ru(spec, name, ru):
@@ -251,7 +262,8 @@ _TOY = {}
 
 def _toy(spec):
     """The placed toy for geometry questions (where is the top of the head, which piece is under this point).
-    Colours do not move anything, so the cache ignores them: many spots in a row cost one build."""
+    Colours do not move anything, so the toy is kept when only they change: many spots in a row cost one build. Its pieces
+    are worked in the spec's own colours all the same (new spots keep clear of a coat that has their colour already)."""
     from .presets import expand
     from .toy import Toy
     geo = {"parts": [{k: v for k, v in p.items() if k not in ("colours", "colour")} for p in spec["parts"]],
@@ -263,6 +275,9 @@ def _toy(spec):
         _TOY[key] = Toy(expand(clean))
     toy = _TOY[key]
     toy.spec["face"] = copy.deepcopy(spec.get("face", []))      # eyes may have moved
+    plain = {p["id"]: p for p in spec["parts"] if "rounds" in p and "preset" not in p}
+    for piece in (i.p for i in toy.inst.values() if i.p.id in plain):
+        piece.colour, piece.zones = plain[piece.id].get("colour", "main"), plain[piece.id].get("colours", [])
     return toy
 
 
@@ -675,7 +690,7 @@ def _dog_mask(spec, op, c, a, d):
 
 def _low_contrast(spec, cname, eyes):
     """A dark mask round dark eyes: the bead would vanish into the patch."""
-    hexes = dict(spec.get("colours", {}), black="#151313", white="#f6f3ec")
+    hexes = {**spec.get("colours", {}), **OWN_SHADE}
     try:
         mask_l = _lab(hexes.get(cname, cname if str(cname).startswith("#") else "#808080"))[0]
     except (ValueError, TypeError):
@@ -1561,6 +1576,8 @@ DARK_COAT = 45.0            # a coat this dark or darker (its lightness, 0 to 10
 def _brow_dots(spec, op, sides, d):
     """The dots over a dog's eyes (rottweiler, schnauzer), embroidered: one over each eye however many marks ask for them (a
     card may name the brows and the tan points). They take the place of the style's own stitched brows."""
+    from .coats import lightness
+    apart = 0.15 if lightness(spec, op["colour"]) > 30 else 0.45                 # (a black one would run into the bead)
     for s in sides:
         name = f"{BROW_DOT}_{s}"
         spec["face"] = [f for f in spec.get("face", []) if f.get("id") != name]
@@ -1570,7 +1587,7 @@ def _brow_dots(spec, op, sides, d):
         ball = _eyeball(spec, s)
         k = d if ball is None else 0.5 * _size_of(spec, ball["part"])[0]            # (over an eyeball, not over the pupil on it)
         made = _spot(spec, {"near": f"eye_{s}", "place": "over", "colour": op["colour"], "size_mm": [0.75 * k, 0.65 * k],
-                            "offset_mm": [0, 0.15 * k], "wobble": 0, "method": op.get("method", "satin")})
+                            "offset_mm": [0, apart * k], "wobble": 0, "method": op.get("method", "satin")})
         for x in spec["face"] + [z for p in spec["parts"] for z in p.get("colours", [])]:
             if x.get("id") == made:
                 x["id"] = name
