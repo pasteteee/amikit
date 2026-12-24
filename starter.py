@@ -425,8 +425,6 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
         sp, sub = resolve_species(breeds()[breed]["species"], sid)
     if sp is None:
         raise ValueError(f"{model!r} names no animal the {sid} style can make")
-    if breed and sp == breeds()[breed]["species"] and NATIVE.get(breed) in matrix()[sid]:
-        sp = NATIVE[breed]      # (a highland cow has a class of its own beside the cow's)
     opts = dict(options or {})
     try:
         spec = _build_class(sid, sp, opts)

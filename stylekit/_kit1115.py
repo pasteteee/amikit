@@ -108,9 +108,9 @@ class Look:
     arm_az: float = 80
     arm_dir: tuple = (0.38, -1.0, 0.26)
     leg: tuple = ("mr 6", "12", "18", "21", "even 2", "18", "15", "even 6")
-    leg_up: float = 1.2            # rounds above the base (it sits flat on the floor)
+    leg_up: float = 0.4            # rounds above the base, and a little down: the legs of a toy that sits lie on the table
     leg_az: float = 36
-    leg_dir: tuple = (0.42, 0.0, 1.0)
+    leg_dir: tuple = (0.42, -0.1, 1.0)
     eye_mm: float = 12.5
     eye_at: float = 0.545          # eye round / head rounds, from the crown
     eye_az: float = 30
@@ -323,7 +323,7 @@ def bean(sp: Spec, sid: str, L: Look, B: int = 42, prefix: str = "", pos=None, p
     # (a baby's wings are smaller and sit higher: long ones lifted it off its feet)
     _wings(st, "body", {"round": round(host.n * (0.56 if small else 0.5), 1), "az": 86}, max(4, B // 9), 1 if small else 2, -75)
     st.part("foot", rounds=["ch 3", "10" if small else "12", "even 1"], colour="pad", end="open", stuff="light", flatten=0.8)
-    st.place("foot", on="body", at={"round": 4.0 if small else max(3.5, B / 6 - 1.5), "az": 31}, dir=[0.20, -0.05, 1],
+    st.place("foot", on="body", at={"round": 4.0 if small else round(max(3.5, B / 6 - 2.8), 1), "az": 31}, dir=[0.20, -0.2, 1],
              mirror=True)
     st.close()
     return {"body": host.id, "head": host.id, "Nh": host.n, "Nb": host.n, "M": B, "eye_r": er, "main": "main"}

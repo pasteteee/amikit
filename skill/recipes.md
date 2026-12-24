@@ -379,6 +379,10 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 
 - A prop must read as its object at thumbnail size and be **held at the body**. A plain ball lying by the feet
   read as "a yellow circle" and was removed. A prop under the toy makes it hover.
+- **A heart, ball, strawberry, carrot, mushroom, acorn, fish, cup of coffee, sign or toy knife in the paws:** the op
+  `{"op": "hold", "kind": "carrot"}` makes it, finds its place under the chin and turns the arms to it (SPEC, "Something in its
+  paws"). For anything else, write the piece, sew it on by the middle of its back (`"across": "body"`) and say `"holds": "<its
+  id>"` in the arm's entry: the paws go to it by themselves.
 - **Upright prop** (pumpkin, egg, cheese): a closed piece `attach: "start"` (or by its end pole),
   `dir [0,1,0..0.65]`, `sink_dir [0,0,1]`, sink ~0.5 x its radius, at body round ~3-6. Arms angled in to its sides.
 - **Heart held at the belly:** a puffy one, one piece worked from its point up, a dip pulled into its top (`cleft`), a

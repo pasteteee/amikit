@@ -78,7 +78,7 @@ class MiniKeychain(Style):
             self.place("arm", on="body", at={"round": host.r(host.n * 0.56), "az": 84}, dir=[0.9, -0.45, 0.2],
                        mirror=True, seam="flat")
             self.part("foot", rounds=["mr 6", "9", "even 1"], colour=limb_col, end="open", stuff="light", flatten=0.2)
-            self.place("foot", on="body", at={"round": 6.0, "az": 34}, dir=[0.2, -0.3, 1.0], mirror=True)
+            self.place("foot", on="body", at={"round": 5.2, "az": 34}, dir=[0.2, -0.4, 1.0], mirror=True)
             S.add_tail(self, sp, host, at_round=9.5, size=0.45)
             crown = "body"
         else:
@@ -177,7 +177,7 @@ class LongLegged(Style):
         if o["pose"] == "sit":
             leg_p["bend"] = {"deg": 24, "at": round(0.5 * n_rounds(leg)), "over": 6, "toward": [-1, 0, 0]}
             # Seated flat on the ground: legs project forward horizontally from separated hips (body_minY ~ 0)
-            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.42, 0.02, 1.0], mirror=True,
+            self.place("leg", on="body", at={"round": 7.0, "az": 40}, dir=[0.42, 0.02, 1.0], mirror=True,
                        seam="flat")
         else:
             self.place("leg", on="body", at={"round": 5.0, "az": 38}, dir=[0.08, -1, 0.05], mirror=True,
@@ -192,7 +192,7 @@ class LongLegged(Style):
         self.place("arm", on="body", at={"round": nb - 2.0, "az": 84},
                    dir=[0.5, -1.0, 0.1] if o["pose"] == "sit" else [0.3, -1.0, 0.05], mirror=True,
                    seam="flat")
-        S.add_tail(self, sp, Host("body", bs, False), at_round=8.0, size=0.95)
+        S.add_tail(self, sp, Host("body", bs, False), at_round=8.5, size=0.95)       # (a round one ends just above the table)
         return spec
 
 
@@ -234,7 +234,7 @@ class Chibi(Style):
         self.place("arm", on="body", at={"round": nb - 2.6, "az": 80}, dir=[0.62, -0.8, 0.4],
                    mirror=True, seam="flat")
         self.part("leg", rounds=["mr 6", "12", "18", "even 2", "15", "12"], colour=limb, end="open", stuff="medium")
-        self.place("leg", on="body", at={"round": 8.6, "az": 40}, dir=[0.34, 0.0, 1.0], mirror=True)
+        self.place("leg", on="body", at={"round": 8.0, "az": 40}, dir=[0.34, -0.18, 1.0], mirror=True)     # (on the table)
         S.add_tail(self, sp, Host("body", bs, False), at_round=9.5, size=0.7)
 
         if o.get("bow"):
@@ -366,7 +366,7 @@ class FoodHybrid(Style):
         self.part("arm", rounds=["mr 5", "7", "even 2"], colour="crust", end="open", stuff="light")
         self.place("arm", on="body", at={"round": 11.0, "az": 88}, dir=[0.8, -0.6, 0.1], mirror=True)
         self.part("paw", rounds=["mr 6", "9", "even 1"], colour="crust", end="open", stuff="light")
-        self.place("paw", on="body", at={"round": 5.0, "az": 29}, dir=[0.06, -0.3, 1.0], mirror=True)
+        self.place("paw", on="body", at={"round": 4.0, "az": 29}, dir=[0.06, -0.35, 1.0], mirror=True)
 
     # the ears of a slice are baked with it, small and plain: their rounds, where they stand on its upper corners and how
     TOAST_EARS = {"pointed": (["mr 4", "7", "10", "even 1"], {}, 1.6, 62, [0.34, 1.0, 0.05]),

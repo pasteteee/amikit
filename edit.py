@@ -39,6 +39,7 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "animal", "kind": "horse"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}         another animal    (farm.py)
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors
     {"op": "eyes", "size": 1.2, "colour": "amber"}   {"op": "nose", "colour": "pink"}
+    {"op": "hold", "kind": "heart"|"ball"|"strawberry"|"carrot"|"mushroom"|"acorn"|"fish"|"coffee"|"sign"|"knife"}     held.py
 """
 from __future__ import annotations
 import copy
@@ -51,11 +52,12 @@ class EditError(ValueError):
 
 
 # customisation ops in the words of a pet's owner (amikit/custom.py): colour, spot, marking, ears, tail, shape,
-# eyes, nose, muzzle
+# eyes, nose, muzzle, coat, and those of the modules named beside them
 CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat",
               "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs",   # birds.py
               "fish",                                                            # fish.py
-              "shell", "spines", "frill", "horns", "snout")                      # reptiles.py
+              "shell", "spines", "frill", "horns", "snout",                      # reptiles.py
+              "hold")                                                            # held.py
 
 
 def _ensure_ids(spec):
@@ -220,6 +222,9 @@ def apply(spec, ops, validate=True):
                         new["assembly"] = [e for e in new.get("assembly", [])
                                            if e.get("name", e["part"]) not in names]
                     new["face"] = [f for f in new.get("face", []) if f.get("on") not in names | gone_parts]
+                    for e in new["assembly"]:
+                        if e.get("holds") in names | gone_parts:          # (the paw that held it stays where it is)
+                            del e["holds"]
                 else:
                     obj, key = _resolve(new, path)
                     del obj[key]

@@ -1712,6 +1712,9 @@ def parse_our_assembly(lines, by_name, parts):
         st["pos"] = parse_pos(cm.group(1)) if cm else parse_pos(rest)
         st["spot"] = parse_spot(rest)
         st["dir"], st["dir_exact"] = parse_dir(rest)
+        mh_ = re.search(r"Lay its free end on the side of the ([\w ]+?) and catch it there", rest)
+        if mh_:
+            st["holds"] = _lookup(mh_.group(1), by_name)
         st["exact"] = parse_exact(rest)
         mra = re.search(r"<!-- rim arc ([-\d.]+) ([-\d.]+) -->", rest)
         if mra:
@@ -2315,6 +2318,8 @@ def _our_assembly(spec, doc, by_name, log):
                            "toward the toy's left": "left", "toward the toy's right": "right"}.get(w)
                     if key:
                         e["bend_toward"] = list(WORLD[key])
+                if st.get("holds"):
+                    e.update(holds=st["holds"], avoid=False)      # (it was turned until it lies there)
         entries.append(e)
         toy = None
         # chain-oval orientation: the text says which way the chain lies on the finished toy

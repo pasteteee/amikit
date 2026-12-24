@@ -96,8 +96,10 @@ specified.
 ```
 Cat ears: `{"id": "ear", "preset": "ear", "kind": "pointed", "max": 19, "inner": "pink"}` +
 `{"part": "ear", "on": "body", "at": {"round": 27.5, "az": 42}, "dir": [0.5, 1, 0.12], "mirror": true, "sink": 1}`.
-A held prop: a firm ball `mr 6, 12, 18, 24, even 3, 18, 12, 6` at `{"round": 10, "az": 0}`, `attach: "end"`,
-sink 5.
+A held prop: a firm ball `mr 6, 12, 18, 24, even 3, 18, 12, 6` with `{"on": "body", "at": {"round": 10, "az": 0},
+"across": "body", "dir": [0, 1, 0], "face": [0, 0, 1], "sink": 2}` (sewn on by the middle of its back), and `"holds": "<its id>"`
+in the arm's entry: the paws are turned until they lie on it. Ready ones: `{"preset": "held_prop", "kind": "heart"}` (ball,
+strawberry, carrot, mushroom, acorn, fish, coffee, sign, knife).
 
 ## 6. Head on body without a snowman
 

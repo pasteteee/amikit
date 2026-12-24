@@ -103,7 +103,7 @@ class Ugly(Style):
             # Grounded sitting feet along the floor plane (body rests solidly on the floor)
             C.part(spec, "leg", ["mr 6", "12", "even 2", "10"], end="open", stuff="firm",
                    name_en="leg", name_ru="ножка")
-            C.entry(spec, "leg", on="body", at={"round": 6.5, "az": 34}, dir=[0.25, -0.05, 1.0], mirror=True, sink=3)
+            C.entry(spec, "leg", on="body", at={"round": 5.7, "az": 34}, dir=[0.25, -0.2, 1.0], mirror=True, sink=3)
         elif sp == "frog":
             body = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 6", "dec 6 to 42 every 2", "dec 6 to 6"]
             C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело", squash=0)
@@ -119,7 +119,7 @@ class Ugly(Style):
             # Grounded forward sitting feet resting at floor level (not lifting body off ground)
             C.part(spec, "leg", ["mr 6", "12", "even 2", "9", "even 1"], end="open", stuff="light",
                    name_en="leg", name_ru="лапка")
-            C.entry(spec, "leg", on="body", at={"round": 6.5, "az": 36}, dir=[0.3, -0.05, 1.0], mirror=True, sink=3)
+            C.entry(spec, "leg", on="body", at={"round": 6.0, "az": 36}, dir=[0.3, -0.2, 1.0], mirror=True, sink=3)
         elif sp == "cat":
             body = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 9", "dec 6 to 42 every 2", "even 2",
                     "dec 6 to 6"]
@@ -196,6 +196,6 @@ class Ugly(Style):
             # Grounded forward stub legs resting on the floor plane
             C.part(spec, "leg", ["mr 6", "9", "even 1"], end="open", stuff="light", name_en="leg",
                    name_ru="ножка")
-            C.entry(spec, "leg", on="body", at={"round": 5.5, "az": 38}, dir=[0.3, -0.05, 1.0], mirror=True, sink=2.5)
+            C.entry(spec, "leg", on="body", at={"round": 4.6, "az": 38}, dir=[0.3, -0.2, 1.0], mirror=True, sink=2.5)
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)

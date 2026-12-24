@@ -972,6 +972,9 @@ class Toy:
         self._assemble()
         self._unbury_bent()
         self._off_the_table()
+        if any(e.get("holds") for e in self.entries):
+            from .held import take_hold
+            take_hold(self)
         self._redrape_hanging()
         self._wrap_around_solids()
         if self._join_below():
@@ -1052,7 +1055,7 @@ class Toy:
                   "drape_over", "thick", "drop_mm",
                   "around", "anchor", "shift", "fall", "sink_dir", "rim_arc", "wear", "loft", "join", "join_fit", "lay",
                   "hoop", "to", "across", "below", "beside", "hug", "lie", "neck", "hang",
-                  "under", "droop", "curl", "stiff"},
+                  "under", "droop", "curl", "stiff", "holds"},
         "face": {"id", "type", "on", "at", "mirror", "size_mm", "aspect", "sink", "sculpt_mm", "iris", "pupil",
                  "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
@@ -3507,9 +3510,9 @@ class Toy:
         """The height of the lowest point of a placed piece."""
         return float(inst.kd()[1][:, 1].min())
 
-    def _table(self):
-        """The height of the table the toy sits on: the lowest point of the pieces that carry it."""
-        hang = [e["name"] for e in self.entries if self._sticks_out(e)]
+    def _table(self, without=()):
+        """The height of the table the toy sits on: the lowest point of the pieces that carry it (but for those `without`)."""
+        hang = [*without, *(e["name"] for e in self.entries if self._sticks_out(e))]
         hang += [q["name"] for n in hang for _, q in self._sewn_on(n)]
         low = [self._low(o) for o in self.inst.values() if o.placed and o.name not in hang]
         return min(low or [self._low(o) for o in self.inst.values()] or [0.0])
@@ -6561,30 +6564,39 @@ class Toy:
             return self._satin_nose(inst, host, f, P, n, side, up, (wid, hgt, shape), col)
         # (what is no nose lies flat: padded as high as a big patch, a spot of a few millimetres was a bead)
         pad = float(f.get("pad_mm", min(0.09 * min(wid, hgt), 0.9)))
-        strands = []
-        for k in range(nstr):
-            s_ = (k + 0.5) / nstr                      # 0 top .. 1 bottom
-            half = max(0.5 * wid * satin_half(shape, s_), th_eff * 0.45)
-            strands.append((s_, hgt / 2 - s_ * hgt, np.linspace(-half, half, 18)))
+        # (how far across the patch each strand lies, its points in the drawing)
+        strands, run = [], np.linspace(-1.0, 1.0, 18)
+        if shape == "heart":
+            # worked from the top edge down, so the dip between the two lobes shows
+            nstr = max(7, int(f.get("strands", round(wid / (th_eff * 0.42)))))
+            for k in range(nstr):
+                u = 2.0 * (k + 0.5) / nstr - 1.0
+                top, low = heart_edges(abs(u))
+                strands.append(((k + 0.5) / nstr, np.full(18, 0.5 * wid * u),
+                                0.25 * hgt * (top + low + (top - low) * run)))
+        else:
+            for k in range(nstr):
+                s_ = (k + 0.5) / nstr                      # 0 top .. 1 bottom
+                half = max(0.5 * wid * satin_half(shape, s_), th_eff * 0.45)
+                strands.append((s_, half * run, np.full(18, hgt / 2 - s_ * hgt)))
         wrapped = shape == "wedge"
         # (a broad spot goes with the curve of the cheek under it: laid flat, the yarn came over its edge)
         broad = not wrapped and f.get("role") != "eye" and max(wid, hgt) > SATIN_FLAT_MM
         if broad:
             laid, lie = (np.split(q, nstr) for q in self._wrap_drawing(
-                host, P, n, side, up, np.concatenate([xs for _, _, xs in strands]),
-                np.repeat([y for _, y, _ in strands], len(strands[0][2])), lift, taut=True))
+                host, P, n, side, up, np.concatenate([xs for _, xs, _ in strands]),
+                np.concatenate([ys for _, _, ys in strands]), lift, taut=True))
         elif not wrapped:
-            flat = P + np.concatenate([xs[:, None] * side + y * up for _, y, xs in strands])
+            flat = P + np.concatenate([xs[:, None] * side + ys[:, None] * up for _, xs, ys in strands])
             laid = np.split(self._over_the_loops(host, flat, n, nstr, lift), nstr)
-        for k, (s_, y, xs) in enumerate(strands):
-            half = xs[-1]
+        for k, (s_, xs, ys) in enumerate(strands):
             # gentle plush dome puff in the center, smoothly tucked into the yarn at both strand ends
-            u_x = np.clip(1.0 - (xs / max(half, 1e-6)) ** 2, 0.0, 1.0)
+            u_x = 1.0 - run ** 2
             dome = np.sqrt(u_x) * np.sin(np.pi * s_)
             edge_tuck = (u_x ** 0.35 - 0.55) * (th_eff * 0.65)
             if wrapped:
                 # (a stripe is worked round a forehead: millimetres along the surface)
-                pts, nn = self._wrap_drawing(host, P, n, side, up, xs, np.full_like(xs, y), lift)
+                pts, nn = self._wrap_drawing(host, P, n, side, up, xs, ys, lift)
                 pts = pts + nn * (edge_tuck + pad * dome)[:, None]
             else:
                 nn = lie[k] if broad else np.tile(n, (len(xs), 1))
@@ -7156,6 +7168,12 @@ def sphere(nu, nv):
             a = i * nv + j; b = ((i + 1) % nu) * nv + j
             F += [[a, b, b + 1], [a, b + 1, a + 1]]
     return {"V": V, "F": np.array(F)}
+
+
+def heart_edges(u):
+    """The outline of a heart in satin stitch, in half heights, at u from its middle (0) to its side (1): (its upper edge over a
+    lobe, its lower edge from the point up)."""
+    return 0.42 + 0.58 * float(np.sqrt(max(0.0, 1.0 - (2.0 * u - 1.0) ** 2))), -1.0 + 1.42 * u ** 1.15
 
 
 def satin_half(shape, s):

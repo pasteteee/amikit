@@ -42,6 +42,8 @@ import re
 
 import numpy as np
 
+from .held import KINDS as HELD_PROP_KINDS, held_prop as held_prop_preset
+
 PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "ties", "bow", "depth_rounds",
                "preset", "kind", "max", "length", "oval", "crown", "inner", "hang", "cuff", "waist", "hem", "ruffle", "ring", "rows", "rib", "width", "pinch",
                "bodice", "straps", "buttons", "strap_colour", "button_colour", "ease", "knot", "loop", "bib_width", "bib_depth",
@@ -3365,7 +3367,6 @@ WING_KINDS = ("bat", "angel", "bee", "fairy")
 GLASSES_KINDS = ("round", "sunglasses")
 HEAD_TOP_KINDS = ("sprout", "flower", "halo", "crown", "orange")
 KEYCHAIN_KINDS = ("loop", "car_hanger")
-HELD_PROP_KINDS = ("heart", "carrot", "coffee", "fish", "acorn", "sign", "knife", "strawberry")
 SWIM_RING_KINDS = ("lifebuoy", "donut", "watermelon", "plain")
 VARIABILITY_PRESETS = ("hat", "wings", "glasses", "headphones", "backpack", "head_top", "keychain", "held_prop",
                        "swim_ring", "swing")
@@ -3390,6 +3391,8 @@ _PRESET_PALETTE = {
     "sky": "#8fc7e8",
     "blue": "#4b83c3",
     "lilac": "#b9a4dd",
+    "rust": "#b9602a",
+    "charcoal": "#45403d",
 }
 
 
@@ -5456,206 +5459,6 @@ def keychain_preset(p, entry, spec):
                   "dir": list(entry["dir"]), "sink": 1.5}
         extra.append((bead, bead_e))
     return extra
-
-
-def held_prop_preset(p, entry, spec):
-    """Variability preset `held_prop`: compact crocheted props sized to sit cleanly between front arms.
-    Kinds: heart, carrot, coffee, fish, acorn, sign, knife, strawberry."""
-    pid = p["id"]
-    kind = str(p.get("kind") or "heart").lower()
-    if kind not in HELD_PROP_KINDS:
-        raise ValueError(f"part {pid}: held_prop kind {kind!r} (one of {', '.join(HELD_PROP_KINDS)})")
-    info = _host_info(spec, entry, default_on="body")
-    N_b, a0 = info["N"], info["a0"]
-    sz = _size_key(p)
-    defaults_col = {"heart": "red", "carrot": "orange", "coffee": "cream", "fish": "sky",
-                    "acorn": "tan", "sign": "cream", "knife": "silver", "strawberry": "red"}
-    col = _ensure_colour(spec, p.get("colour") or defaults_col[kind])
-    p.setdefault("layer", "accessory")
-    p.setdefault("group", pid)
-
-    if info["horizontal"]:
-        r_prop = round(0.75 * N_b, 1)
-        az_f = _az(180.0 + a0)
-    else:
-        r_prop = _arm_round(spec, info["on"], N_b)
-        az_f = _az(0.0 + a0)
-
-    extra, face, zones = [], [], []
-
-    if kind == "heart":
-        p["colour"] = col
-        p.setdefault("name_en", "Heart")
-        p.setdefault("name_ru", "Сердечко")
-        r_h = int(np.clip(round(2 * sz), 1, 3))
-        p.setdefault("motif", {"kind": "heart", "rounds": r_h, "sew": "base"})
-        entry.setdefault("at", {"round": r_prop, "az": az_f})
-        entry.setdefault("attach", "edge")
-        entry.setdefault("dir", [0.0, 0.85, 0.52])
-        entry.setdefault("face", [0.0, -0.52, 0.85])
-        entry.setdefault("sink", 1.8)
-        return None, zones, extra, face
-
-    if kind == "carrot":
-        leaf_col = _ensure_colour(spec, p.get("leaf_colour") or p.get("accent") or "green")
-        p["colour"] = col
-        p.setdefault("name_en", "Carrot")
-        p.setdefault("name_ru", "Морковка")
-        steps = ["mr 6", "12", "15", "even 1", "12", "9", "6"]
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "firm")
-        entry.setdefault("at", {"round": r_prop, "az": az_f})
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.28, 0.72, 0.64])
-        entry.setdefault("sink", 2.5)
-        leaf = {"id": f"{pid}_leaf", "name_en": "Carrot top", "name_ru": "Ботва морковки",
-                "motif": {"kind": "leaf", "chain": 5, "tall": "sc", "tip": "none"},
-                "colour": leaf_col, "layer": "accessory", "group": pid}
-        leaf_e = {"part": leaf["id"], "on": pid, "at": {"round": "start"}, "attach": "edge",
-                  "dir": [0.50, 0.85, 0.16], "face": [0.0, -0.18, 0.98], "mirror": True, "sink": 0.8}
-        extra.append((leaf, leaf_e))
-        return steps, zones, extra, face
-
-    if kind == "coffee":
-        sleeve_col = _ensure_colour(spec, p.get("sleeve_colour") or p.get("accent") or "tan")
-        lid_col = _ensure_colour(spec, p.get("lid_colour") or "white")
-        logo_col = _ensure_colour(spec, "brown")
-        p["colour"] = col
-        p.setdefault("name_en", "Coffee cup")
-        p.setdefault("name_ru", "Стаканчик кофе")
-        steps = ["mr 6", "12", "18", "blo 18", "even 2", "21", "even 2", "blo 21", "18", "12", "6"]
-        zones.append({"rounds": [6, 8], "colour": sleeve_col})
-        zones.append({"rounds": [10, 13], "colour": lid_col})
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "firm")
-        entry.setdefault("at", {"round": round(max(2.0, r_prop - 1.5), 1), "az": az_f})
-        entry.setdefault("attach", "start")
-        entry.setdefault("dir", [0.0, 0.88, 0.47])
-        entry.setdefault("sink", 2.5)
-        face.append({"id": f"{pid}_logo", "type": "satin", "on": pid,
-                     "at": {"round": 7.0, "az": 0.0}, "width_mm": 5.5, "height_mm": 5.0,
-                     "shape": "heart", "colour": logo_col, "layer": "accessory"})
-        return steps, zones, extra, face
-
-    if kind == "fish":
-        fin_col = _ensure_colour(spec, p.get("accent") or col)
-        _ensure_colour(spec, "black")
-        p["colour"] = col
-        p.setdefault("name_en", "Fish")
-        p.setdefault("name_ru", "Рыбка")
-        steps = ["mr 6", "12", "18", "even 3", "12", "6"]
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "firm")
-        p.setdefault("flatten", 0.45)
-        entry.setdefault("at", {"round": r_prop, "az": _az(az_f - 10.0)})
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.82, 0.12, 0.56])
-        entry.setdefault("sink", 2.5)
-        fin = {"id": f"{pid}_tail", "name_en": "Fish tail", "name_ru": "Хвостик рыбки",
-               "motif": {"kind": "heart", "rounds": 0, "sew": "base"},
-               "colour": fin_col, "layer": "accessory", "group": pid}
-        fin_e = {"part": fin["id"], "on": pid, "at": {"round": "start"}, "attach": "edge",
-                 "dir": [0.82, 0.12, 0.56], "face": [-0.56, 0.0, 0.82], "sink": 0.8}
-        extra.append((fin, fin_e))
-        face.append({"id": f"{pid}_eye", "type": "satin", "on": pid,
-                     "at": {"round": 6.5, "az": 75.0}, "width_mm": 3.0, "height_mm": 3.0,
-                     "shape": "oval", "colour": "black", "layer": "accessory"})
-        return steps, zones, extra, face
-
-    if kind == "acorn":
-        cap_col = _ensure_colour(spec, p.get("cap_colour") or p.get("accent") or "brown")
-        p["colour"] = col
-        p.setdefault("name_en", "Acorn")
-        p.setdefault("name_ru", "Жёлудь")
-        steps = ["mr 6", "12", "18", "even 2", "blo 21", "even 1", "15", "9", "6"]
-        zones.append({"rounds": [6, 10], "colour": cap_col})
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "firm")
-        entry.setdefault("at", {"round": r_prop, "az": az_f})
-        entry.setdefault("attach", "start")
-        entry.setdefault("dir", [0.15, 0.82, 0.55])
-        entry.setdefault("sink", 2.5)
-        stem = {"id": f"{pid}_stem", "name_en": "Acorn stem", "name_ru": "Черенок жёлудя",
-                "cord": {"length_mm": 9.0, "thickness_mm": 2.4, "curl_deg": 25.0,
-                         "slip_back": False, "toward": [1.0, 0.0, 0.0]},
-                "colour": cap_col, "layer": "accessory", "group": pid}
-        stem_e = {"part": stem["id"], "on": pid, "at": {"round": "end"}, "dir": [0.12, 0.96, 0.24]}
-        extra.append((stem, stem_e))
-        return steps, zones, extra, face
-
-    if kind == "sign":
-        accent_col = _ensure_colour(spec, p.get("accent") or p.get("accent_colour") or "red")
-        p["colour"] = col
-        p.setdefault("name_en", "Sign")
-        p.setdefault("name_ru", "Табличка")
-        ch_w = int(np.clip(round(7 * sz), 5, 9))
-        n0 = 2 * ch_w
-        steps = [f"ch {ch_w}", "even 4", str(max(8, n0 - 4)), "6"]
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "light")
-        p.setdefault("flatten", 0.78)
-        entry.setdefault("at", {"round": r_prop, "az": az_f})
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.0, 0.72, 0.69])
-        entry.setdefault("front", [0.0, -0.69, 0.72])
-        entry.setdefault("sink", 2.2)
-        detail = str(p.get("sign_detail") or "heart").lower()
-        if detail in ("lines", "text"):
-            face.append({"id": f"{pid}_line1", "type": "stitch", "on": pid,
-                         "points": [[2.6, -32.0], [2.6, 32.0]], "colour": accent_col,
-                         "thickness_mm": 1.4, "layer": "accessory"})
-            face.append({"id": f"{pid}_line2", "type": "stitch", "on": pid,
-                         "points": [[4.0, -24.0], [4.0, 24.0]], "colour": accent_col,
-                         "thickness_mm": 1.4, "layer": "accessory"})
-        elif detail != "none":
-            face.append({"id": f"{pid}_heart", "type": "satin", "on": pid,
-                         "at": {"round": 3.2, "az": 0.0}, "width_mm": 8.5, "height_mm": 8.0,
-                         "shape": "heart", "colour": accent_col, "layer": "accessory"})
-        return steps, zones, extra, face
-
-    if kind == "knife":
-        handle_col = _ensure_colour(spec, p.get("handle_colour") or p.get("accent") or "black")
-        p["colour"] = handle_col
-        p.setdefault("name_en", "Knife handle")
-        p.setdefault("name_ru", "Рукоятка ножика")
-        steps = ["mr 6", "9", "even 3", "6"]
-        p.setdefault("end", "closed")
-        p.setdefault("stuff", "firm")
-        entry.setdefault("at", {"round": r_prop, "az": az_f})
-        entry.setdefault("attach", "end")
-        entry.setdefault("dir", [0.32, 0.68, 0.66])
-        entry.setdefault("sink", 2.2)
-        blade = {"id": f"{pid}_blade", "name_en": "Knife blade", "name_ru": "Лезвие ножика",
-                 "motif": {"kind": "triangle", "width": 5, "ends": "one", "every": 2, "sew": "base"},
-                 "colour": col, "layer": "accessory", "group": pid}
-        blade_e = {"part": blade["id"], "on": pid, "at": {"round": "start"}, "attach": "edge",
-                   "dir": [0.32, 0.68, 0.66], "face": [0.0, -0.70, 0.72], "sink": 1.0}
-        extra.append((blade, blade_e))
-        return steps, zones, extra, face
-
-    # kind == "strawberry": plump red berry + yellow seed dots + green 5-pointed star calyx
-    leaf_col = _ensure_colour(spec, p.get("leaf_colour") or "green")
-    seed_col = _ensure_colour(spec, p.get("seed_colour") or p.get("accent") or "yellow")
-    p["colour"] = col
-    p.setdefault("name_en", "Strawberry")
-    p.setdefault("name_ru", "Клубничка")
-    steps = ["mr 6", "12", "18", "even 2", "15", "12", "6"]
-    p.setdefault("end", "closed")
-    p.setdefault("stuff", "firm")
-    entry.setdefault("at", {"round": r_prop, "az": az_f})
-    entry.setdefault("attach", "end")
-    entry.setdefault("dir", [0.15, 0.78, 0.61])
-    entry.setdefault("sink", 2.5)
-    calyx = {"id": f"{pid}_calyx", "name_en": "Strawberry calyx", "name_ru": "Листики клубнички",
-             "motif": {"kind": "star", "points": 5, "length": 3, "tall": "hdc"},
-             "colour": leaf_col, "layer": "accessory", "group": pid}
-    calyx_e = {"part": calyx["id"], "on": pid, "at": {"round": "start"}, "applique": True, "lift": 0.6}
-    extra.append((calyx, calyx_e))
-    for k, (rr_s, az_s) in enumerate(((3.2, -35.0), (3.2, 35.0), (4.6, 0.0), (5.5, -28.0), (5.5, 28.0)), start=1):
-        face.append({"id": f"{pid}_seed{k}", "type": "satin", "on": pid,
-                     "at": {"round": rr_s, "az": az_s}, "width_mm": 2.2, "height_mm": 2.6,
-                     "shape": "oval", "colour": seed_col, "layer": "accessory"})
-    return steps, zones, extra, face
 
 
 EAR_KINDS = ("round", "pointed", "upright", "long", "floppy", "lop", "flop_triangle", "folded",

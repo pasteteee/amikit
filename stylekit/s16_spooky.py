@@ -106,7 +106,7 @@ class Spooky(Style):
                    name_en="foot", name_ru="лапка")
             # Grounded sitting feet tucked forward at floor level, wide enough to stay clear of held pumpkin
             foot_az = 36 if prop != "pumpkin" else 44
-            C.entry(spec, "foot", on="body", at={"round": n_bat - 3.5, "az": foot_az}, dir=[0.2, -0.25, 1.0],
+            C.entry(spec, "foot", on="body", at={"round": n_bat - 2.8, "az": foot_az}, dir=[0.2, -0.35, 1.0],
                     mirror=True, sink=2.0)
         elif sp == "monster":
             rounds = ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 9", "dec 6 to 48 every 2", "dec 6 to 6"]
@@ -130,7 +130,7 @@ class Spooky(Style):
                     seam="flat")
             C.part(spec, "foot", ["mr 6", "9", "even 1"], colour="main", end="open", stuff="light",
                    name_en="foot", name_ru="лапка")
-            C.entry(spec, "foot", on="body", at={"round": n_mon - 3.5, "az": 30}, dir=[0.15, -0.25, 1.0],
+            C.entry(spec, "foot", on="body", at={"round": n_mon - 3.0, "az": 30}, dir=[0.15, -0.3, 1.0],
                     mirror=True, sink=2.0)
         if prop == "pumpkin":
             # Upright pumpkin held right at belly height cleanly below the smile

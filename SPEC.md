@@ -325,8 +325,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   - `{"preset": "glasses", "kind": "round" | "sunglasses"}` before the eyes: a round rim of chain for each, a bridge over
     the muzzle and two arms to the ears, clear of the mouth. Without a `colour` the rim takes one that shows on the coat
     (gold on a black cat and on a panda). `lens`: `"satin"` (stitched) or `"felt"` for sunglasses;
-  - `{"preset": "keychain", "kind": "loop" | "car_hanger"}` on the top; `{"preset": "held_prop", "kind": "heart" |
-    "carrot" | "coffee" | "fish" | "acorn" | "sign" | "knife" | "strawberry"}` between the front paws;
+  - `{"preset": "keychain", "kind": "loop" | "car_hanger"}` on the top;
+  - `{"id": "heart", "preset": "held_prop", "kind": "heart" | "ball" | "strawberry" | "carrot" | "mushroom" | "acorn" | "fish" |
+    "coffee" | "sign" | "knife"}` before the belly, sewn on by the middle of its back (`across: "body"`): the thing alone, in its
+    own colours (`colour`, `leaf_colour`, `cap_colour`, `lid_colour` ...). The op `hold` (below) finds its place and turns the
+    paws to it;
   `{"id": "floaty", "preset": "swim_ring", "kind": "lifebuoy" | "donut" | "watermelon" | "plain"}` with
   `{"part": "floaty", "on": "body"}` (optional `at.round`) — a stuffed tube closed into a ring round the belly
   (`hoop`, below), its length counted from the body at that round. `segments` 4 = a lifebuoy's accent blocks,
@@ -532,6 +535,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `avoid_toward` (world vector) swings it that way instead of outward (front legs in front of a round belly:
   `[0, 0, 1]`); `max_turn` (deg, default 90) limits the swing. `avoid: false` keeps an arm exactly where `dir` puts
   it, also over two garments, where arms are turned out on their own.
+- `holds: "heart"` on an arm: the piece (its part id) that lies in the paw. Where the free half of the arm does not touch it the
+  toy turns the arm about its seam, as little as it takes, until it does; an arm too short for it is flagged. The second of a
+  pair goes the same way. The pattern says to catch the paw there with a few stitches.
 - `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
   way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
   (a baby ray, a fish) riding on another. `across: true` is the bow: sewn by its knot, loops following the parent.
@@ -976,6 +982,20 @@ stitches, `places` gives the round and the az of its points.
   elephant's trunk are made as big as the face has room for, clear of the eyes and off the floor; an eye above 0.68 of the
   face (`farm.EYE_LINE`) comes down for a long face, keeping its distance from the other.
 - Plain animals a style has no class for start from the nearest one it has and the ops in `starter.PLAIN`.
+
+### Something in its paws (`amikit/held.py`)
+
+`{"op": "hold", "kind": "heart" | "ball" | "strawberry" | "carrot" | "mushroom" | "acorn" | "fish" | "coffee" | "sign" | "knife",
+"colour": C, "size": 1.0}`: the toy holds the thing before its belly, a paw on each side of it.
+- The thing goes where the head, the legs and the table leave it room, under the chin rather than in the lap, its middle before
+  the middle of the belly. It covers neither the eyes nor the mouth, and most of it stays in sight. Where it has no room at its
+  usual size it is made smaller; a carrot, a fish and a knife are held across then.
+- The arms are turned to it. Where that does not do, they are sewn on nearer to the front, get two or four rounds more, or are
+  bent at the elbow (a long arm).
+- It takes the place of what the toy held before (the heart of a pocket hug, style 10) and of a bow on its chest. Taken off
+  (`remove`), it leaves the arms where they are.
+- Refused: a toy with no arms (a mochi, a loaf, a bird with flat wings), one that lies or stands on four legs, and a thing too
+  big for the room under a low face (a cup of coffee on a keychain bear).
 
 ### An animal in a suit, an animal on toast (`amikit/suits.py`, `amikit/snack.py`)
 

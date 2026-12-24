@@ -53,8 +53,8 @@ class Family(Style):
         if species in ("duck", "penguin"):
             return replace(mama, eye_mm=6)
         return replace(mama, head=30, body=24, body_even=3, body_top=18, sink=5, arm=("mr 6", "8", "even 2", "7"), arm_down=1.2,
-                       arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"), leg_az=34, eye_mm=6.5,
-                       tail=0.5)
+                       arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"), leg_up=1.0, leg_az=34,
+                       leg_dir=(0.42, 0.0, 1.0), eye_mm=6.5, tail=0.5)
 
     def build(self, species: str, palette: str | None = None, babies: int | None = None, where: str = "side",
               **opts) -> dict:

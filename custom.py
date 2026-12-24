@@ -53,7 +53,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         be seen (a sloth). long on a rabbit whose own ears stand = the same ears, longer. Ear tips in a colour of their own
         stay on every kind that has a tip.
   {"op": "tail",    "kind": curled|straight|up|stub|long|bob|plume|none, "length": 1.0, "colour": C, "add": true}
-        add: sew one on where the style was made without.
+        add: sew one on where the style was made without. A tail that comes out at the side of the rump, where the front
+        shows it, stays there; a stub and a bobtail are sewn in the middle.
   {"op": "shape",   "target": T, "size": f, "length": f, "width": f}       f = factor (1.2 = 20 % more)
         width of a body: a bigger flat base with the same wall on it. The front paws of a toy that sits stay on the table.
   {"op": "eyes",    "size": f | "size_mm": mm, "colour": C, "side": "L" | "R", "highlight": true}
@@ -63,6 +64,11 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         an existing sewn muzzle regrown from its tip: flat = a wide short pad (pug, Persian), long = a tapered
         cone pointing a little down (collie, greyhound), very_long = a horse's snout. A name sets a width to go
         with it; `width` overrides. `shape` with target muzzle and length / width does the same.
+
+  {"op": "hold",    "kind": heart|ball|strawberry|carrot|mushroom|acorn|fish|coffee|sign|knife, "colour": C, "size": f}
+        the toy holds the thing before its belly, a paw on each side of it (held.py). It takes the place of what the toy held
+        before and of a bow on its chest. Not for a toy without arms, one that lies or stands on four legs, or one so small that
+        the thing has no room under its face.
 
 Birds: beak, bird (wings / tail / feet), crest, comb, wattle, tufts and eye_discs live in birds.py (its module doc);
 fish in fish.py; shell, spines, frill, horns and snout in reptiles.py.
@@ -2361,6 +2367,21 @@ def _off_the_belly(spec, e):
     e["at"] = dict(e["at"], round=max(r, min(first + 1, last)) if up > 0 else min(r, max(last - 1, first)))
 
 
+def _tail_side(e):
+    """The side of the rump a tail comes out at, where it shows from the front: 1 the toy's left, -1 its right, 0 when it is
+    sewn in the middle of the back."""
+    az = (e.get("at") or {}).get("az")
+    return 0 if not isinstance(az, (int, float)) or not 100 <= abs(az) <= 170 else 1 if az > 0 else -1
+
+
+def _middle_of_the_rump(spec, e):
+    """The place of a stub or a bobtail: the middle of the back, whatever side the tail before it came out at."""
+    axis = next((h.get("axis") or [0, 1, 0] for h in _entries(spec, e.get("on")) if "on" not in h), None)
+    if axis is None or not _tail_side(e):
+        return
+    e["at"] = dict(e["at"], az=180) if abs(axis[1]) >= 0.7 else {"round": "start"} if axis[2] >= 0.7 else e["at"]
+
+
 def op_tail(spec, op):
     from .rounds import counts
     pids = roles(spec).get("tail")
@@ -2414,6 +2435,9 @@ def op_tail(spec, op):
         p = _part(spec, pid)
         N = len(counts(p["rounds"]))
         for e in _entries(spec, pid):
+            side = _tail_side(e)
+            if kind in ("bob", "stub"):
+                _middle_of_the_rump(spec, e)
             if kind in ("long", "up", "straight") and _wrapped(spec, p, e):
                 p["bend"].update(at=round(0.55 * N, 1), over=N - 4)
             elif kind == "curled":
@@ -2427,7 +2451,7 @@ def op_tail(spec, op):
                 e["bend_toward"] = [0, 1, 0.5]
             elif kind == "up":
                 p.pop("bend", None); e.pop("bend_toward", None)
-                e["dir"] = [0, 1, -0.7]
+                e["dir"] = [0.7 * side, 1, -0.45] if side else [0, 1, -0.7]
                 _off_the_belly(spec, e)
             elif kind == "bob":
                 p.pop("bend", None); e.pop("bend_toward", None)
@@ -2435,11 +2459,12 @@ def op_tail(spec, op):
             elif kind == "plume":
                 pass                        # a long full tail keeps the style's own pose (wrapped round or curved)
             elif kind == "long":                # an easy curve up, not a stick
-                p["bend"] = {"deg": 55, "at": round(0.5 * N, 1), "over": max(3, round(0.6 * N))}
-                e["dir"], e["bend_toward"] = [0, 0.15, -1], [0.3, 1, 0]
+                p["bend"] = {"deg": 55 if N > 8 else 30, "at": round(0.5 * N, 1), "over": max(3, round(0.6 * N))}
+                e["dir"] = [0.95 * side, 0.1, -0.45] if side else [0, 0.15, -1]
+                e["bend_toward"] = [0.3 * (side or 1), 1, 0]
             elif kind == "straight":
                 p.pop("bend", None); e.pop("bend_toward", None)
-                e["dir"] = [0, 0.25, -1]
+                e["dir"] = [0.95 * side, 0.35, -0.5] if side else [0, 0.25, -1]
             elif kind == "stub":
                 e["dir"] = [0, 0.3, -1]; e.pop("bend_toward", None)
                 _off_the_belly(spec, e)
@@ -2585,11 +2610,16 @@ from .fish import OPS as _FISH_OPS  # noqa: E402 - fish (fins, round fish body, 
 OPS.update(_FISH_OPS)
 from .reptiles import OPS as _REPTILE_OPS  # noqa: E402 - shell, spines, frill, horns, snout
 OPS.update(_REPTILE_OPS)
+from .held import op_hold  # noqa: E402 - what the toy holds in its paws
+OPS["hold"] = op_hold
 
 
 def apply_op(spec, op):
     """Apply one customisation op to spec in place."""
     from . import snack, suits
+    if op["op"] == "hold":                             # (in a suit or on toast it holds things in the same paws)
+        OPS["hold"](spec, op)
+        return
     if suits.worn(spec):
         return suits.apply(spec, op)
     if snack.served(spec):

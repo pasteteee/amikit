@@ -1025,7 +1025,7 @@ GROUP_RU = {"dress": "платье", "pinafore": "сарафан", "skirt": "ю�
 
 
 def _spec_name(spec_parts, pid, lang):
-    nm = (spec_parts.get(pid) or {}).get(f"name_{lang}")
+    nm = _given_name(spec_parts, pid, lang)
     if nm:
         return nm
     if lang == "ru" and pid not in PART_RU and not _derive_ru(pid) and pid in GROUP_RU:
@@ -1631,6 +1631,9 @@ def pattern_model(toy):
         st["dir"] = _direction(inst, e)
         st["fine"] = _fine(inst, e, attach, applique=bool(e.get("applique")))
         st["start_at"] = _dominant(-inst.R[:, 2])
+        held = next((q for q in toy.inst.values() if e.get("holds") in (q.name, q.p.id)), None)
+        if held is not None:
+            st["holds"] = held.p.id
         steps.append(st)
     spots = {e["name"]: e["_spot"] for e in toy.entries if e.get("_spot")}
     for st in steps:                             # (a place on a blanket the spec gives in words stays in words)
@@ -2023,9 +2026,33 @@ def ru_decline(phrase, case):
     return " ".join(out)
 
 
+YOUNG = re.compile(r"baby(\d*)_(.+)")        # the pieces of a little one beside its mother (the family style)
+
+
+def _little_ones(pid, name, lang):
+    """The name of a baby's piece, told from its mother's: 'baby sign', 'табличка малыша'; 'baby2 sign' of several."""
+    no = YOUNG.fullmatch(pid)[1]
+    if lang == "en":
+        return f"baby{no} {name[:1].lower()}{name[1:]}"
+    return f"{name} малыша" + (f" № {no}" if no else "")
+
+
+def _given_name(spec_parts, pid, lang):
+    """The name the spec gives a piece. A baby's piece that goes by the same name as its mother's says whose it is."""
+    name = (spec_parts.get(pid) or {}).get(f"name_{lang}")
+    young = YOUNG.fullmatch(pid)
+    if name and young and (spec_parts.get(young[2]) or {}).get(f"name_{lang}") == name:
+        return _little_ones(pid, name, lang)
+    return name
+
+
 def _derive_ru(pid):
     """A Russian name for an id the dictionary does not know: 'hind_foot' -> 'задняя стопа', 'toe_a' -> toe,
-    't_leg' -> leg; None when nothing is recognisable."""
+    't_leg' -> leg, 'baby_leg' -> 'ножка малыша'; None when nothing is recognisable."""
+    young = YOUNG.fullmatch(pid)
+    if young:
+        name = PART_RU[young[2]][0] if young[2] in PART_RU else _derive_ru(young[2])
+        return name and _little_ones(pid, name, "ru")
     words = [w for w in pid.lower().split("_") if w]
     while words and (len(words[-1]) == 1 or words[-1].isdigit() or words[-1] in ("l", "r")):
         words.pop()
@@ -4089,6 +4116,9 @@ def _assembly(model, lang):
                   f"Sew the piece on by its start (the magic ring side); it touches {_foot_text(fp, lang, of_en)}.")
         if dirt and st["kind"] != "applique" and not st.get("dish"):
             s += (f" Направление: {dirt}." if ru else f" It points {dirt}.")
+        if st.get("holds"):
+            s += (f" Свободный конец приложите сбоку к {pn(st['holds'], 'dat')} и прихватите 2–3 стежками." if ru else
+                  f" Lay its free end on the side of the {pn(st['holds']).lower()} and catch it there with 2–3 stitches.")
         s += fine_text(st, lang)
         L.append(s)
     return _group_repeats(L, model, lang)
@@ -5073,9 +5103,10 @@ def write_patterns(toy, out_dir):
     COLOUR_OVERRIDE.update(toy.spec.get("colour_names_ru", {}))
     COLOUR_HEX.clear()
     COLOUR_HEX.update(toy.spec.get("colours", {}))
+    spec_parts = {p["id"]: p for p in toy.spec.get("parts", [])}
     for p in toy.spec.get("parts", []):
         for lang in ("ru", "en"):
-            nm = p.get(f"name_{lang}")
+            nm = _given_name(spec_parts, p["id"], lang)
             if nm:
                 # a name given capitalised ('Тело') is still a common noun mid-sentence; keep acronyms ('DK')
                 if lang == "ru" and nm[:1].isupper() and nm[1:2].islower():

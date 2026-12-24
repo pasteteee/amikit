@@ -35,14 +35,15 @@ class Species(unittest.TestCase):
 
     def test_an_animal_with_a_class_of_its_own_is_that_class(self):
         """A highland cow is drawn by the class of its name and not made out of the plain cow; where a style has no such
-        class the breed's card does it."""
+        class, or the breed is asked for on a cow, the breed's card gives the cow its long coat."""
         for words in ("highland cow", "highland_cow", "шотландская корова"):
             res = starter.make(words, "chibi")
             self.assertEqual((res["species"], res["applied"], res["substitute"]), ("highland", [], False), words)
-        self.assertEqual(starter.make("cow", "chibi", breed="highland_cattle")["species"], "highland")
-        card = starter.make("highland cow", "classic")
-        self.assertEqual(card["breed"], "highland_cattle")
-        self.assertIn("horn", {p["id"] for p in card["spec"]["parts"]})
+        for card in (starter.make("highland cow", "classic"), starter.make("cow", "chibi", breed="highland_cattle")):
+            self.assertEqual(card["breed"], "highland_cattle")
+            parts = {p["id"]: p for p in card["spec"]["parts"]}
+            self.assertIn("horn", parts)
+            self.assertIn("fluff", parts["body"])
 
     def test_no_animal_no_species(self):
         self.assertEqual(starter.resolve_species("a sunny ball", "chibi"), (None, False))

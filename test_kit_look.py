@@ -178,6 +178,17 @@ class OnTheTable(unittest.TestCase):
         toy = self._ball(at={"round": "start"}, dir=[0, -1, 0])
         self.assertLess(low(toy.inst["tail"]), low(toy.inst["body"]) - 30.0)
 
+    def test_the_legs_of_a_toy_that_sits_lie_on_the_table(self):
+        """(they were stretched out 3 to 9 mm above it, and the toy balanced on its body)"""
+        for style in ("chibi", "classic", "clothes", "costume", "family", "food", "jellycat", "jointed", "jumbo", "longleg",
+                      "micro", "mini", "pocket", "realistic", "blind"):
+            with self.subTest(style=style):
+                toy = Toy(starter._build_class(style, "bear", {}))
+                floor = min(low(i) for i in toy.inst.values())
+                legs = [low(i) for i in toy.inst.values() if custom.role_of(i.p.id) == "hind_leg"]
+                self.assertTrue(legs)
+                self.assertLess(max(legs) - floor, 2.2)
+
     def test_the_two_wings_of_a_pair_go_the_same_way(self):
         spec = {"name": "t", "colours": {"main": "#a08060"}, "face": [],
                 "parts": [{"id": "body", "rounds": library.ball_steps(48), "colour": "main"},

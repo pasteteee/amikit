@@ -69,7 +69,7 @@ class Clothes(Style):
         NL = nrounds(leg_rounds)
         leg = {"id": "leg", "rounds": leg_rounds, "colour": "main", "end": "open", "stuff": "firm"}
         P.append(leg)
-        A.append({"part": "leg", "on": "body", "at": {"round": 9.2, "az": 42}, "dir": [0.22, -0.02, 1],
+        A.append({"part": "leg", "on": "body", "at": {"round": 8.4, "az": 42}, "dir": [0.22, -0.12, 1],
                   "mirror": True, "seam": "flat", "seam_line": [1, 0, 0]})
 
         features(spec, sp, pal, head_rounds, (0.55, 30, 10), ears={"size": 1.2 if sp == "bunny" else 1.0})

@@ -113,7 +113,7 @@ class Realistic(Style):
              "sink_dir": "axis"},
             {"part": "front_leg", "on": "body", "at": {"round": neck - 4.5, "az": 42}, "dir": [0.08, -1, 0.56], "mirror": True},
             {"part": "haunch", "on": "body", "at": {"round": base + 4.0, "az": 104}, "applique": True, "pad": 7, "mirror": True},
-            {"part": "hind_foot", "on": "body", "at": {"round": base + 0.6, "az": 78}, "dir": [0.4, -0.06, 1], "mirror": True},
+            {"part": "hind_foot", "on": "body", "at": {"round": base - 0.6, "az": 78}, "dir": [0.4, -0.06, 1], "mirror": True},
             {"part": "tail", "on": "body", **tail_e},
         ]
         features(spec, sp, pal, head, EYES[sp], ear=breed.get("ear"), ears={**EARS[sp], **breed.get("ears", {})},

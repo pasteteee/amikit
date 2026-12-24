@@ -40,7 +40,7 @@ class Costume(Style):
     def look(self, species: str) -> Look:
         return Look(yarn=self.yarn(), head=54, body=36, body_even=5, body_top=27, sink=8,
                     arm=("mr 6", "9", "even 2", "8", "even 3"), arm_down=1.5, arm_az=78, arm_dir=(0.5, -1.0, 0.48),
-                    leg=("mr 6", "12", "even 1", "10", "even 3"), leg_az=32, leg_dir=(0.32, 0.0, 1.0),
+                    leg=("mr 6", "12", "even 1", "10", "even 3"), leg_up=1.2, leg_az=32, leg_dir=(0.32, 0.0, 1.0),
                     eye_mm=11, eye_at=0.52, eye_az=28, muzzle=0.9, smile="hooks", pads=False, tail=0, ear_size=0.9)
 
     def build(self, species: str, palette: str | None = None, costume: str | None = None, **opts) -> dict:

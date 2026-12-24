@@ -37,6 +37,7 @@ import numpy as np
 
 from . import custom
 from .custom import _entries, _part, colour_name, roles
+from .held import holder, op_hold
 from .rounds import counts
 # hooves, mane, horns and hair tails live in anatomy.py (the body-part ops for any animal); same op names
 from .anatomy import op_hooves, op_horns, op_mane, op_tail_fringe  # noqa: F401
@@ -947,6 +948,9 @@ def op_accessory(spec, op):
             part["colour"] = colour
         entry = {"part": "ornament", "on": host}
     elif kind in ("carrot", "heart", "strawberry"):
+        if holder(spec):
+            op_hold(spec, op)
+            return
         part = {"id": "prop", "preset": "held_prop", "kind": kind}
         entry = {"part": "prop", "on": body or host}
     elif kind in ("bucket_hat", "santa_hat"):
