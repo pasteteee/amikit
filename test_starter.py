@@ -33,6 +33,17 @@ class Species(unittest.TestCase):
             self.assertEqual(starter.words_species(words), species, words)
         self.assertEqual(starter.find_breed("чёрный терьер"), starter.find_breed("черный терьер"))
 
+    def test_a_dinosaur_a_crocodile_and_a_hippo_are_known_by_name(self):
+        """(a T-rex was a Rex rabbit, a hippo and a crocodile no animal at all)"""
+        for words, species in (("a T-Rex", "trex"), ("ти-рекс", "trex"), ("тираннозавр", "trex"), ("rex rabbit", "bunny"),
+                               ("my dog Rex", "dog"), ("трицератопс", "triceratops"), ("stegosaurus", "stegosaurus"),
+                               ("dinosaur", "dino"), ("крокодил Гена", "crocodile"), ("a baby alligator", "crocodile"),
+                               ("a crochet cat", "cat"), ("бегемотик", "hippo"), ("hippopotamus", "hippo"), ("носорог", "rhino")):
+            self.assertEqual(starter.words_species(words), species, words)
+        res = starter.make("a T-Rex", "chibi")
+        self.assertEqual((res["species"], res["breed"], res["skipped"]), ("dino", None, []))
+        self.assertEqual((res["spec"]["title"], res["spec"]["title_ru"].split()[0]), ("Chibi T-Rex", "Ти-рекс"))
+
     def test_an_animal_with_a_class_of_its_own_is_that_class(self):
         """A highland cow is drawn by the class of its name and not made out of the plain cow; where a style has no such
         class, or the breed is asked for on a cow, the breed's card gives the cow its long coat."""

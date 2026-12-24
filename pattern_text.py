@@ -875,7 +875,8 @@ def _fine(inst, e, attach, applique=False):
             if k in e:
                 f[k] = float(e[k])
         if getattr(inst, "along", None) is not None:
-            f["along"] = True                   # its edge bends with the round it is sewn to: a brim, a peak
+            # its edge bends with the round it is sewn to (a brim, a peak) or with the line over the piece (a neck frill)
+            f["along"] = "over" if e.get("along") == "over" else True
             f.update({k: float(e[k]) for k in ("droop", "curl") if e.get(k)})
         elif e.get("along") is False:
             f["along"] = False
@@ -2312,8 +2313,9 @@ def fine_text(st, lang):
         if f.get("free"):
             bits.append("торчит свободно, к телу не прижата" if ru else "stands free, not laid on the body")
         if "along" in f:
-            bits.append(("край идёт по ряду" if f["along"] else "край пришит по прямой") if ru else
-                        ("its edge follows the round" if f["along"] else "its edge is sewn on straight"))
+            bits.append({"over": "край идёт поперёк детали", True: "край идёт по ряду", False: "край пришит по прямой"}[f["along"]]
+                        if ru else {"over": "its edge runs across the piece", True: "its edge follows the round",
+                                    False: "its edge is sewn on straight"}[f["along"]])
         for k, w_ru, w_en in (("droop", "край опущен", "droops"), ("curl", "бока подогнуты", "sides curl")):
             if k in f:
                 bits.append(f"{w_ru} {_num(f[k], lang, 3)}" if ru else f"{w_en} {_num(f[k], lang, 3)}")
@@ -2709,6 +2711,7 @@ MOTIF_SEW_EN = {("triangle", "base"): "its foundation chain (the longest straigh
                 ("half_circle", "base"): "its straight edge (the row ends)",
                 ("half_circle", "corner"): "one end of its straight edge (that edge on top, the curved one hanging down)",
                 ("peak", "base"): "its foundation chain (the longest edge)",
+                ("fan", "base"): "its foundation chain (the shorter one of the two long edges)",
                 ("crescent", "base"): "the middle of its inner (chain) edge",
                 ("petal", "base"): "its narrow base (where the round starts and is joined)",
                 ("folded_leaf", "base"): "its pinched base (the folded end with 3 sc in one chain)",
@@ -2721,6 +2724,7 @@ MOTIF_SEW_RU = {("triangle", "base"): "начальной цепочкой (са
                 ("half_circle", "base"): "прямым краем (краями рядов)",
                 ("half_circle", "corner"): "одним концом прямого края (прямой край сверху, дуга свисает вниз)",
                 ("peak", "base"): "начальной цепочкой (самым длинным краем)",
+                ("fan", "base"): "начальной цепочкой (более коротким из двух длинных краёв)",
                 ("crescent", "base"): "серединой внутреннего края (по цепочке)",
                 ("petal", "base"): "узким основанием (там, где ряд начинается и замыкается)",
                 ("folded_leaf", "base"): "прищипнутым основанием (сложенным концом, где 3 сбн в одну петлю)",
@@ -3932,7 +3936,13 @@ def _assembly(model, lang):
                   f"шов — {_foot_text(fp, lang, of_ru)}." if ru else
                   f"{'Hang the motif from this point' if hangs else 'Stand the motif on its edge'} and sew it on by {w_en}; "
                   f"the seam covers {_foot_text(fp, lang, of_en)}.")
-            if (st.get("fine") or {}).get("along"):
+            along = (st.get("fine") or {}).get("along")
+            if along == "over":
+                s += (" Ведите край поперёк детали, от одного бока до другого, серединой в этом месте: он огибает основу без "
+                      "зазора и складок." if ru else
+                      " Let the edge run across the piece from one side to the other, its middle at this place: it bends over the "
+                      "base with no gap and no fold.")
+            elif along:
                 s += (" Ведите край точно по ряду, петля в петлю: он огибает основу без зазора и складок." if ru else
                       " Let the edge follow the round, stitch by stitch: it bends round the base with no gap and no fold.")
         elif st["kind"] == "by_edge":

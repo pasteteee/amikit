@@ -469,7 +469,8 @@ def op_cheeks(spec, op):
 # a sewn snout: its width (a share of the head's widest round), its chain, straight rounds, how far the eyes move up for
 # it (rounds of a 26-round head)
 SNOUTS = {"horse": (0.50, 5, 3, 4.5), "unicorn": (0.42, 5, 1, 2.5), "goat": (0.46, 4, 1, 1.5), "sheep": (0.40, 3, 1, 1.0),
-          "guinea": (0.40, 4, 1, 0.5), "cow": (0.54, 6, 2, 1.5), "dragon": (0.50, 5, 3, 1.5)}
+          "guinea": (0.40, 4, 1, 0.5), "cow": (0.54, 6, 2, 1.5), "dragon": (0.50, 5, 3, 1.5), "croc": (0.50, 7, 6, 1.5),
+          "lizard": (0.42, 5, 1, 0.5), "hippo": (0.62, 7, 3, 2.0), "rhino": (0.48, 5, 3, 1.5)}
 
 
 PASTELS = ("#f3a6c5", "#c9b5ef", "#a9dcd6")            # a unicorn's mane
@@ -593,14 +594,17 @@ def _seat_snout(spec, host, entry, rounds, lift):
     entry.pop("applique", None)
 
 
-def _long_snout(spec, kind):
+def _long_snout(spec, kind, size=1.0):
     """Horse / goat / sheep / cow muzzle: a wider, taller oval sewn low on the face, nostrils instead of a nose (a sheep
-    and a guinea pig keep a little nose)."""
+    and a guinea pig keep a little nose). `size` makes it wider and longer."""
     host = face_host(spec)
     muz = next(iter(roles(spec).get("muzzle", [])), None)
     share, ch, straight, lift = SNOUTS[kind]
+    share, straight = share * size, max(1, int(round(straight * size)))
     M = _max(spec, host)
-    if M < 44:                                     # (few big stitches: a chain made for a big head goes right across it)
+    if kind in WIDE_MOUTHS:                        # (as long and as wide on a small head for its size)
+        ch, straight = max(3, int(round(ch * min(M / 50.0, 1.0)))), max(1, int(round(straight * min(M / 60.0, 1.0))))
+    elif M < 44:                                   # (few big stitches: a chain made for a big head goes right across it)
         ch, straight = max(3, int(round(ch * M / 44.0))), max(1, straight - (M < 36))
     w = share * M * (0.7 if custom.role_of(host) == "body" else 0.8 if "_hood" in spec else 1.0)
     w = max(2 * ch + 6, int(round((w - 2 * ch) / 6)) * 6 + 2 * ch)
@@ -628,6 +632,9 @@ def _long_snout(spec, kind):
     if entry is not None:
         _seat_snout(spec, host, entry, len(counts(rounds)), lift)
         _clear_snout(spec, muz)
+    if kind in WIDE_MOUTHS:
+        _wide_mouth(spec, muz, kind)
+        return muz, colour
     n_m = len(counts(_part(spec, muz)["rounds"]))
     dark = colour_name(spec, "charcoal") if kind == "horse" else colour_name(spec, "chocolate")
     nostril = colour_name(spec, "nose_pink") if kind == "unicorn" else dark
@@ -653,6 +660,34 @@ def _long_snout(spec, kind):
     spec["face"].append({"type": "stitch", "on": muz, "points": [[a, 150], [a + 0.35, 180], [a, 210]],
                          "colour": dark, "thickness_mm": 1.0, "id": "smile"})
     return muz, colour
+
+
+# snouts with a wide mouth along the lower edge of their front: where the nostrils are (a share of the way from the middle of the
+# front to its edge, degrees from the top) and their size
+LIPS = {"croc": 1.9, "hippo": 2.0}                             # how many rounds of the front are the lower lip (else 0.9)
+WIDE_MOUTHS = {"croc": (0.85, 42, 0.0), "lizard": (0.5, 66, 0.6), "hippo": (0.62, 52, 1.1), "rhino": (0.55, 62, 0.8)}
+
+
+def _wide_mouth(spec, muz, kind):
+    """The nostrils and the mouth of a crocodile's, a lizard's, a hippo's or a rhino's snout, which has no nose on it."""
+    c = counts(_part(spec, muz)["rounds"])
+    edge = c.index(max(c)) + 1                                    # the round its front ends at
+    share, az, size = WIDE_MOUTHS[kind]
+    k, dark = _size_k(spec, face_host(spec)), colour_name(spec, "chocolate")
+    at = {"round": round(max(1.0, share * edge), 1), "az": az}
+    if size:
+        spec["face"].append({"type": "satin", "on": muz, "at": at, "width_mm": round(size * (3.2 * k + 1), 1),
+                             "height_mm": round(size * (4.2 * k + 1), 1), "shape": "oval", "colour": dark, "mirror": True, "id": "nostril"})
+    else:                                                         # (a crocodile's stand up on the tip of its snout)
+        _add_part(spec, _ru_name({"id": "nostril", "rounds": ["mr 6", "even 1"], "colour": _part(spec, muz)["colour"], "end": "open",
+                                  "stuff": "light"}, "ноздря", "nostril"),
+                  {"part": "nostril", "on": muz, "at": at, "dir": [0.2, 1, 0.7], "mirror": True, "sink": 0.6})
+        spec["face"].append({"type": "satin", "on": "nostril", "at": {"round": 1, "az": 0}, "width_mm": round(1.6 * k + 0.6, 1),
+                             "height_mm": round(1.6 * k + 0.6, 1), "shape": "oval", "colour": dark, "mirror": True, "id": "nostril_dot"})
+    low = max(1.0, edge - LIPS.get(kind, 0.9))
+    half = [[round(edge - 0.1, 2), 98], [round(low + 0.45, 2), 122], [round(low + 0.08, 2), 150]]
+    spec["face"].append({"type": "stitch", "on": muz, "colour": dark, "thickness_mm": 1.1, "id": "smile",
+                         "points": [*half, [round(low, 2), 180], *([r, 360 - a] for r, a in reversed(half))]})
 
 
 def op_animal(spec, op):

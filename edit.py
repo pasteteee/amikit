@@ -122,6 +122,10 @@ def scale_steps(steps, factor):
         return ball
     rounds = expand(steps)
     c = [r.n for r in rounds]
+    if len(c) == 1 and rounds[0].start == "mr":
+        # one ring, the lining of a small ear: fewer or more stitches in it. As two rounds it was twice as wide when made smaller
+        n = max(4, int(round(c[0] * factor)))
+        return [f"mr {n}"] if n <= 9 else [f"mr {int(round(n / 2))}", str(2 * int(round(n / 2)))]
     if rounds[0].start == "ch":
         # chain ovals: scale the chain and keep +inc steps around the turns
         ch = max(3, int(round(rounds[0].chain * factor)))

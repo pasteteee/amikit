@@ -38,6 +38,7 @@ COSTUMES = {
 OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", "dino": "динозавра", "bunny": "зайки", "dragon": "дракона",
          "whale": "кита", "octopus": "осьминога", "axolotl": "аксолотля", "turtle": "черепахи", "fish": "рыбки",
          "clownfish": "рыбы-клоуна"}
+WORN_BY = {"cat": "shark", "pig": "bear", "bear": "frog", "bunny": "dino", "dog": "shark", "duck": "dino"}
 WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
           "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#e8d2b4"},
           "pig": {"light": "#f7bfc7"}}
@@ -65,8 +66,7 @@ class Costume(Style):
 
     def build(self, species: str, palette: str | None = None, costume: str | None = None, **opts) -> dict:
         sp_ = self.check_species(species)
-        cos = costume or palette or {"cat": "shark", "pig": "bear", "bear": "frog", "bunny": "dino",
-                                     "dog": "shark", "duck": "dino"}[sp_]
+        cos = costume or palette or WORN_BY[sp_]
         if cos not in COSTUMES:
             raise KeyError(f"costume {cos!r}; have: {', '.join(COSTUMES)}")
         C = COSTUMES[cos]

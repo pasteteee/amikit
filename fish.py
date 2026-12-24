@@ -324,12 +324,11 @@ def side_fins(spec, host, kind, col, tip, k, D, eye_az):
                              "face": _perp([0.25, 0.15, 1], d), "mirror": True})
 
 
-def _mouth(spec, host, kind, eye_r, eye_d, r_mouth):
-    if kind != "o":
-        return
+def _mouth(spec, host, at, eye_d):
+    """A little round mouth at a place (round, az), in the middle under the eyes."""
     cols = spec.get("colours", {})
     c = "dark" if "dark" in cols else "black"
-    spec["face"].append({"id": "mouth", "type": "satin", "on": host, "at": {"round": r_mouth, "az": 0},
+    spec["face"].append({"id": "mouth", "type": "satin", "on": host, "at": {"round": at[0], "az": at[1]},
                          "width_mm": round(max(3.0, 0.5 * eye_d), 1), "height_mm": round(max(2.5, 0.42 * eye_d), 1),
                          "colour": c})
 
@@ -417,17 +416,17 @@ def op_fish(spec, op):
         if v not in kinds:
             raise ValueError(f"{what}: {', '.join(kinds)} (got {v!r})")
     k = _num(op.get("size"))
-    from .birds import _beak_round
+    from .birds import _beak_place
     host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
     try:
-        r_mouth = _beak_round(spec, host, eye_r, eye_d)       # where the old bill / nose was
+        at_mouth = _beak_place(spec, host, eye_r, eye_d)      # where the old bill / nose was
     except ValueError:
-        r_mouth = None
+        at_mouth = None
     host = head_as_body(spec)
     tail_col = strip_animal(spec, host, keep_mouth=mouth == "smile")
     host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
-    if r_mouth is None:
-        r_mouth = _beak_round(spec, host, eye_r, eye_d)
+    if at_mouth is None:
+        at_mouth = _beak_place(spec, host, eye_r, eye_d)
     s_mm, _ = _mm(spec)
     D = M * s_mm / np.pi                     # the fish's diameter
     col = _fin_colour(spec, op.get("colour"), tail_col, hp)
@@ -437,7 +436,7 @@ def op_fish(spec, op):
     side_fins(spec, host, fins, col, tip, k, D, eye_az)
     if mouth == "o":
         spec["face"] = [f for f in spec["face"] if not (f.get("on") == host and f.get("id") == "mouth")]
-        _mouth(spec, host, mouth, eye_r, eye_d, r_mouth)
+        _mouth(spec, host, at_mouth, eye_d)
     if op.get("belly"):
         _pale_belly(spec, host, op["belly"], op.get("grooves"))
     if op.get("bands"):

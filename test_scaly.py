@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from amikit import custom, edit, fish, reptiles, starter
+from amikit.birds import face_host
 from amikit.pattern_text import write_patterns
 from amikit.reverse import to_spec
 from amikit.roundtrip import compare
@@ -39,7 +40,7 @@ PLANS = {
     "iguana": ("dino", [{"op": "spines", "kind": "spikes"}, {"op": "snout", "kind": "lizard"}]),
 }
 MINE_OPS = set(fish.OPS) | set(reptiles.OPS)
-MINE = ("caudal", "dorsal", "pectoral", "shell", "spike", "plate", "sail", "ridge", "frill", "horn", "snout")
+MINE = ("caudal", "dorsal", "pectoral", "shell", "spike", "plate", "sail", "ridge", "frill", "horn", "muzzle", "nostril")
 BAD = ("at round", "cannot be crocheted", "covers the face", "floats", "parallel", "buried", "presses",
        "not defined", "unknown key")
 
@@ -51,6 +52,12 @@ def _make(model, style, ops):
 
 def _part(spec, pid):
     return next((p for p in spec["parts"] if p["id"] == pid), None)
+
+
+def _eye(toy, spec):
+    """Where the left eye is, mm."""
+    f = next(f for f in spec["face"] if f.get("type") == "safety_eye" and f["at"].get("az", 0) >= 0)
+    return toy.inst[f["on"]].point(f["at"]["round"], f["at"]["az"])[0]
 
 
 class TestPlansOnSiteStyles(unittest.TestCase):
@@ -158,6 +165,15 @@ class TestFish(unittest.TestCase):
         spec, _ = _make("cat", "classic", [{"op": "fish"}])
         self.assertIn("bow", " ".join(p["id"] for p in spec["parts"]))
 
+    def test_a_round_mouth_is_under_the_eyes(self):
+        for st in ("chibi", "loaf", "sprawl", "flatface"):
+            with self.subTest(style=st):
+                spec, _ = _make("cat", st, [{"op": "fish", "mouth": "o"}])
+                toy, mouth = Toy(copy.deepcopy(spec)), next(f for f in spec["face"] if f.get("id") == "mouth")
+                x, y, _ = toy.inst[mouth["on"]].point(mouth["at"]["round"], mouth["at"]["az"])[0]
+                self.assertLess(y, _eye(toy, spec)[1] - 3.0)
+                self.assertLess(abs(x), 1.0)
+
     def test_frog_eyes_move_off_the_bumps(self):
         spec, _ = _make("frog", "mini", [{"op": "fish"}])
         self.assertIsNone(_part(spec, "bump"))
@@ -210,10 +226,87 @@ class TestReptiles(unittest.TestCase):
         spec, skipped = _make("dino", "mochi", [{"op": "snout", "kind": "croc", "teeth": True},
                                                 {"op": "frill"}, {"op": "horns", "kind": "three"}])
         self.assertEqual(skipped, [])
-        for pid in ("snout", "frill", "horn", "horn_nose"):
+        for pid in ("muzzle", "nostril", "frill", "horn", "horn_nose"):
             self.assertTrue(_part(spec, pid), pid)
-        self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "horn_nose")["on"], "snout")
-        self.assertTrue([f for f in spec["face"] if f.get("on") == "snout" and f.get("colour") == "white"])
+        self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "horn_nose")["on"], "muzzle")
+        self.assertTrue([f for f in spec["face"] if f.get("on") == "muzzle" and f.get("colour") == "white"])
+
+    def test_the_snout_is_under_the_eyes_and_the_horns_over_them(self):
+        """On a head and on the faces whose rounds are rings about their middle: on those a snout sat on the forehead."""
+        for st in ("chibi", "loaf", "sprawl", "flatface"):
+            for kind in ("croc", "lizard", "hippo", "rhino"):
+                with self.subTest(style=st, kind=kind):
+                    spec, skipped = _make("dino", st, [{"op": "snout", "kind": kind}, {"op": "horns", "kind": "three"}])
+                    self.assertEqual(skipped, [])
+                    toy = Toy(copy.deepcopy(spec))
+                    eye = _eye(toy, spec)
+                    snout, horn, nose = (np.array(toy.inst[pid].box()) for pid in ("muzzle", "horn_L", "horn_nose"))
+                    self.assertLess(snout[:, 1].mean(), eye[1] - 3.0)
+                    self.assertLess(abs(snout[:, 0].mean()), 2.5)                   # (a chibi's head is tilted)
+                    self.assertGreater(horn[0, 1], eye[1])
+                    self.assertLess(abs(horn[:, 0].mean() - eye[0]), 7.0)
+                    self.assertGreater(nose[1, 2], eye[2] + 3.0)
+
+    def test_a_snout_fits_the_head_it_is_on(self):
+        """The chain it starts from was made for a head of 60: round a finger puppet's of 24 it went half the way."""
+        for st in ("chibi", "flatface", "puppet", "weighted"):
+            for kind in ("croc", "hippo"):
+                with self.subTest(style=st, kind=kind):
+                    spec, _ = _make("dino", st, [{"op": "snout", "kind": kind}])
+                    toy = Toy(copy.deepcopy(spec))
+                    wide = [np.ptp(np.array(toy.inst[pid].box())[:, 0]) for pid in ("muzzle", face_host(spec))]
+                    self.assertGreater(wide[0], 0.35 * wide[1])
+                    self.assertLess(wide[0], 0.75 * wide[1])
+
+    def test_the_tooth_of_an_ugly_face_goes_with_its_mouth(self):
+        self.assertTrue([f for f in _make("cat", "ugly", [])[0]["face"] if str(f.get("id")).startswith("tooth")])
+        for teeth in (False, True):
+            spec, _ = _make("cat", "ugly", [{"op": "snout", "kind": "croc", "teeth": teeth}])
+            self.assertEqual({f["on"] for f in spec["face"] if str(f.get("id")).startswith("tooth")}, {"muzzle"} if teeth else set())
+
+    def test_a_frill_stands_round_the_head(self):
+        """Sewn over it from side to side, it is seen from the front all round the crown. Along the flat top of a slice of
+        toast it was torn to rags: the way out of a curve that is none was any way."""
+        for st in ("chibi", "loaf", "flatface", "puppet", "food"):
+            with self.subTest(style=st):
+                spec, skipped = _make("dino", st, [{"op": "spines", "kind": "none"}, {"op": "frill", "colour": "pink", "edge": "red"}])
+                self.assertEqual(skipped, [])
+                toy = Toy(copy.deepcopy(spec))
+                frill, head = toy.inst["frill"], np.array(toy.inst[face_host(spec)].box())
+                V, flat = np.concatenate([m["V"] for m in toy.build(ku=3, kv=2) if m["name"] == "frill"]), frill.p.outline_local()
+                self.assertGreater(V[:, 1].max(), head[1, 1] + 5.0)
+                self.assertLess(abs(V[:, 0].max() + V[:, 0].min()), 6.0)
+                self.assertGreater(np.ptp(V[:, 0]), (0.5 if st == "food" else 0.95) * np.ptp(head[:, 0]))
+                self.assertLess(np.ptp(V[:, 0]), np.ptp(flat[:, 1]) + 4.0)
+                if st == "food":
+                    self.assertGreater(V[:, 1].min(), head[1, 1] - 8.0)
+
+    def test_a_frill_leaves_what_is_far_behind_it_alone(self):
+        """Up to half its width behind it counted as inside it: a saucer was folded up in front of the cup, 50 mm below the
+        frill, and overalls hung open at the back."""
+        for st, worn in (("inobject", "saucer"), ("clothes", "pants")):
+            with self.subTest(style=st):
+                spec, _ = _make("dino", st, [{"op": "spines", "kind": "none"}, {"op": "frill"}])
+                bare = copy.deepcopy(spec)
+                bare["assembly"] = [e for e in bare["assembly"] if e["part"] != "frill"]
+                with_it, without = (Toy(s).inst[worn].samples()[0] for s in (spec, bare))
+                self.assertLess(np.abs(with_it - without).max(), 0.5)
+
+    def test_the_plates_of_a_stegosaurus_go_left_and_right_by_turns(self):
+        """Each is turned between the side and the front: on edge they were thin horns from the front."""
+        for st in ("chibi", "loaf", "realistic"):
+            with self.subTest(style=st):
+                spec, _ = _make("dino", st, [{"op": "spines", "kind": "plates", "colour": "orange"}])
+                toy = Toy(copy.deepcopy(spec))
+                row = [e for e in spec["assembly"] if re.fullmatch(r"plate\d+", str(e.get("name")))]
+                self.assertGreaterEqual(len(row), 3)
+                x = [toy.inst[e["name"]].origin[0] for e in row]
+                self.assertTrue(all(a * b < 0 for a, b in zip(x, x[1:])), x)
+                for e in row:
+                    side, _, front = np.abs(np.array(e["front"]) / np.linalg.norm(e["front"]))
+                    self.assertGreater(side, 0.5)
+                    if e is row[0]:
+                        self.assertGreater(front, 0.5)
 
 
 class TestValidation(unittest.TestCase):

@@ -1507,8 +1507,8 @@ def parse_exact(rest):
             out["conform_parent"] = False; continue
         if bit == "stands free, not laid on the body":
             out["lay"] = False; continue
-        if bit in ("its edge follows the round", "its edge is sewn on straight"):
-            out["along"] = "round" if "follows" in bit else False; continue
+        if bit in ("its edge follows the round", "its edge runs across the piece", "its edge is sewn on straight"):
+            out["along"] = "round" if "follows" in bit else "over" if "across" in bit else False; continue
         for rx, key in _EXACT_NUM:
             mn = re.search(rx, bit)
             if mn:

@@ -71,9 +71,27 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         before and of a bow on its chest. Not for a toy without arms, one that lies or stands on four legs, or one so small that
         the thing has no room under its face.
 
-Birds: beak, bird (wings / tail / feet), crest, comb, wattle, tufts and eye_discs live in birds.py (its module doc);
-fish in fish.py; shell, spines, frill, horns and snout in reptiles.py; smile, eye_bumps (a frog), gills (an axolotl),
-tentacles (an octopus), ghost, spout (a whale) and dragon_wings in creatures.py.
+Birds, fish, reptiles and other creatures (in full in the module docs of birds.py, fish.py, reptiles.py and creatures.py). Each
+also takes "colour": C and "size": f; every key but the kind may be left out:
+  {"op": "beak",    "kind": small|cone|pointed|hooked|owl|duck|long|toucan|puffin|flamingo, "tip": C, "lower": C}
+  {"op": "bird",    "wings": folded|long|flipper|stub|spread|none, "tail": fan|feathers|long|duck|penguin|none,
+                    "feet": webbed|toes, "tip": C, "bar": C, "tail_colour": C, "tail_tip": C, "feet_colour": C}
+        what is left out stays as the toy has it.
+  {"op": "crest",   "kind": cockatiel|cockatoo|tuft (one plume)|punk (a cardinal's, swept back)|none}
+  {"op": "comb",    "lobes": 3..6}   {"op": "wattle"}      a rooster's
+  {"op": "tufts",   "kind": ears (an owl's)|plumes (a crested penguin's), "tip": C}
+  {"op": "eye_discs", "kind": round (an owl's)|cheeks (a macaw's)}
+  {"op": "fish",    "tail": fan|heart|veil|double|crescent|fluke|none, "dorsal": sail|shark|long|none,
+                    "fins": small|long|paddle|none, "mouth": o|smile|none, "gills": true, "tip": C, "belly": C, "bands": C,
+                    "grooves": C}      the whole toy becomes a fish, a shark or a whale
+  {"op": "shell",   "scute": C, "rim": C, "flippers": true}      a turtle's
+  {"op": "spines",  "kind": spikes|plates (a stegosaurus)|sail|ridge (a crocodile)|none, "count": n}
+  {"op": "frill",   "edge": C}      a triceratops'
+  {"op": "horns",   "kind": three|brow|nose|dragon}
+  {"op": "snout",   "kind": croc|lizard|dragon|hippo|rhino, "teeth": true}
+  {"op": "smile",   "width": f, "tooth": true}      in place of the nose and the snout
+  {"op": "eye_bumps"} a frog's   {"op": "gills"} an axolotl's   {"op": "tentacles", "under": C} an octopus   {"op": "ghost"}
+  {"op": "spout"} a whale's   {"op": "dragon_wings"}
 
 Sides: L / R are the TOY's (and the dog's own) left / right - the toy's left eye is on the viewer's RIGHT in a
 front photo. Colours: a name already in the spec, a common name (brown, cream, ...) or "#rrggbb"; new hex colours get

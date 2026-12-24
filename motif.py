@@ -11,6 +11,7 @@ comes from its written rows. Opt-in: a part with a "motif" key instead of "round
     {"id": "disc", "motif": {"kind": "circle", "rounds": 4, "edging": {"kind": "shell", "k": 5, "every": 4}}}
     {"id": "mask", "motif": {"kind": "mask", "chain": 8, "rounds": 3}}
     {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}
+    {"id": "frill", "motif": {"kind": "fan", "width": 24, "rows": 7, "grow": 2, "edging": {"kind": "shell", "k": 5, "every": 4}}}
     {"id": "blanket", "motif": {"kind": "square", "rounds": 20}}
 
 Kinds (what a crocheter does):
@@ -34,11 +35,13 @@ Kinds (what a crocheter does):
                over the tip in each (a butterfly's wing with an edge of another colour).
   peak         a foundation row as long as the piece of the hat's edge it is sewn to, then turned rows of sc that get
                shorter at both ends (a cap's peak, a helmet's neck guard, a turned-up brim);
+  fan          a foundation row as long as the line it is sewn along, then turned rows of sc with `grow` more stitches in each
+               (a dinosaur's neck frill, a peacock's or a turkey's tail). Sewn `along` a line it opens like a fan;
   square       `rounds`: from the middle out, rounds of sc with 3 sc in each of the four corners (a comforter's blanket:
                its border is its last rounds); without it a foundation chain of `width` stitches and turned rows all
                of the same length (`rows` of them, else as many as make it square).
 heart `rounds`: sc rounds around the heart (into the stitches only; 2 incs per lobe, 3 sc in the point).
-`edging` (circle, hexagon, half_circle, mask, a square in rounds): a last round/row of shells ("shell": skip, k dc in one st, skip,
+`edging` (circle, hexagon, half_circle, mask, fan, a square in rounds): a last round/row of shells ("shell": skip, k dc in one st, skip,
 sl st per `every` stitches), picots ("picot": `every` sc then a ch-3 picot), chain points ("point": ch k worked back
 with graded stitches, skip 1, sl sts: bat-wing spikes) or feather tips ("feather": sc, hdc... rising to 2 tall in one
 st, sl st).
@@ -67,18 +70,18 @@ HEART_UNIT, HEART_WIDE = 0.2, 0.88                 # a heart: the size (in round
 KIND_EN = {"triangle": "triangle", "leaf": "pointed leaf", "hexagon": "hexagon", "circle": "circle",
            "half_circle": "half circle", "crescent": "crescent", "heart": "heart", "mask": "two-lobed mask",
            "star": "star", "lobed": "lobes round a magic ring", "petal": "rounded petal",
-           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak", "square": "square",
+           "folded_leaf": "pointed leaf with a sc border, folded into a cup", "peak": "cap peak", "square": "square", "fan": "fan",
            "bat_wing": "bat wing: a fan of rows with pointed fingers and hollow arches"}
 KIND_RU = {"triangle": "треугольник", "leaf": "заострённый листик", "hexagon": "шестиугольник", "circle": "круг",
            "half_circle": "полукруг", "crescent": "полумесяц", "heart": "сердечко", "mask": "маска из двух долей",
            "star": "звёздочка", "lobed": "мотив из долей", "petal": "округлый лепесток",
-           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк", "square": "квадрат",
+           "folded_leaf": "заострённый листик с обвязкой, свёрнутый кульком", "peak": "козырёк", "square": "квадрат", "fan": "веер",
            "bat_wing": "крыло летучей мыши: веер рядов с острыми пальцами и вогнутыми арками"}
 KINDS = tuple(KIND_EN)
-EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask", "square")
+EDGING_KINDS = ("circle", "hexagon", "half_circle", "mask", "square", "fan")
 MOTIF_KEYS = {"kind", "width", "ends", "every", "stitch", "chain", "tall", "tip", "rounds", "rows", "edging", "sew",
               "point_up", "points", "length", "lobes", "stitches",
-              "border", "fold", "cup", "layers", "fingers", "point"}
+              "border", "fold", "cup", "layers", "fingers", "point", "grow"}
 SQUARE_ROW = 1.11            # a square of sc needs so many rows a stitch of its width (a round is 0.9 of a stitch high)
 ARCH_LADDER = ["sl", "sc", "hdc", "dc", "tr"]        # a bat wing's arches: tall at the fingers, low between them
 FOLD_RANGE = (0.4, 0.95)                             # a folded leaf's `fold` is kept within this
@@ -520,6 +523,17 @@ def gen_rows(m):
             end = [f"tog:sc:{off + 1}"] if off else []
             rows.append(row("row", end + ["sc"] * (n - 2 * (off + 1 if off else 0)) + end, pre=[("turn", (1,))]))
         return rows
+    if kind == "fan":
+        W, R, grow = int(m.get("width", 18)), int(m.get("rows", 5)), int(m.get("grow", 2))
+        if W < 4 or not 2 <= R <= 24 or not 0 <= grow <= 6:
+            raise MotifError("fan: width >= 4, rows 2..24, grow 0..6")
+        for i, rr in enumerate(expand([f"ring {W}", f"inc {grow} to {W + grow * (R - 1)}" if grow else f"even {R - 1}"])):
+            ops = ["sc" if o == "sc" else "inc:sc:2" for o in rr.ops]
+            rows.append(row("row", ops, pre=[("turn", (1,))] if i else [("chain", (W + 1,)), ("hook", (2,))]))
+        if m.get("edging"):
+            rows.append(_edging_rows(rows[-1]["n"], m["edging"], "row"))
+            rows[-1]["pre"] = [("turn", (1,))]
+        return rows
     if kind == "square" and m.get("rounds"):
         for r_ in range(1, int(m["rounds"]) + 1):
             # (a round starts in the middle of a side, so the corner stitch is always the middle one of the last 3)
@@ -926,6 +940,23 @@ def layout(kind, m, rows, w, h):
             closed.append(False)
         half = widths[0] * w / 2
         return curves, closed[1:], {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * h / 2, 0.0)
+    if kind == "fan":
+        main = [r for r in rows if not r.get("edging")]
+        s = np.linspace(0.0, 1.0, 49)
+        for k, n in enumerate([main[0]["n"]] + [r["n"] for r in main]):
+            curves.append(_Curve(s, np.stack([np.full_like(s, k * h), (s - 0.5) * n * w], -1), False))
+        for r in rows[len(main):]:
+            nb = main[-1]["n"]
+            sb = (np.arange(nb) + 0.5) / nb
+            base = np.stack(curves[-1](sb), -1)
+            S, P = _bump_knots(base, _outward_normals(base, False), r["ops"], h, sb, closed=False, w=w)
+            for e in (0.0, 1.0):                             # (its ends sit on the ends of the row below)
+                S.append(e); P.append([len(main) * h + 0.3 * h, (e - 0.5) * nb * w])
+            keep = [i for i, x in enumerate(S) if 0.0 <= x <= 1.0]
+            curves.append(_Curve([S[i] for i in keep], [P[i] for i in keep], False,
+                                 linear=any(o.startswith("pt:") for o in r["ops"])))
+        half = main[0]["n"] * w / 2
+        return curves, [False] * len(rows), {"base": ((0.0, -half), (0.0, half), (1.0, 0.0))}, (len(rows) * h / 2, 0.0)
     if kind == "square" and not m.get("rounds"):
         half, H = rows[0]["n"] * w / 2, HT[m.get("stitch", "sc")] * h
         for k in range(len(rows) + 1):
@@ -1579,6 +1610,11 @@ def infer(kind, rows_ops, phrases_by_row, edging_hint=None):
         cands.append({"kind": kind, "width": W, "stitch": st, "ends": "both", "rows": n_rows})
     elif kind == "peak":
         cands.append({"kind": kind, "width": sum(op_cp(o)[1] for o in rows_ops[0]), "rows": n_rows})
+    elif kind == "fan":
+        for e in eds:
+            R = n_rows - (1 if e else 0)
+            grow = len(rows_ops[1]) + sum(o.startswith("inc") for o in rows_ops[1]) - len(rows_ops[0]) if R > 1 else 0
+            cands.append({"kind": kind, "width": len(rows_ops[0]), "rows": R, "grow": grow, **({"edging": e} if e else {})})
     elif kind == "square":
         cands += [{"kind": kind, "rounds": n_rows - (1 if e else 0), **({"edging": e} if e else {})} for e in eds]
         cands.append({"kind": kind, "width": len(rows_ops[0]), "stitch": rows_ops[0][0], "rows": n_rows})

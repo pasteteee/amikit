@@ -141,6 +141,13 @@ def is_soft(p):
     return p.stuff == "light" and getattr(p, "spoon", 0) > 0
 
 
+def inside_depth(p):
+    """How deep (mm) a point can lie in a piece: its widest radius, or the fabric of a flat one, which has no inside. (What
+    lay up to half its width behind it counted as in it: a saucer was folded up in front of the cup by the neck frill of the
+    dinosaur in it, 50 mm above.)"""
+    return float(p.max_radius() if getattr(p, "motif", None) is None else p.thick)
+
+
 def seam_pinch_rounds(p, e):
     """Over how many rounds a flat seam presses the opening flat. A stuffed limb (arm, leg, tail) is stuffed up
     to just below the seam, so it flattens gradually over ~2.4 rounds (a soft rounded shoulder, not a box with a
@@ -836,21 +843,46 @@ class Instance:
                 delattr(self, k)
 
 
+def _round_line(parent, t, th0):
+    """The line along a round of a piece from the middle of a seam both ways: 361 places on the fabric and its normals there."""
+    th = th0 + np.linspace(-np.pi, np.pi, 361)
+    return parent.base(np.full_like(th, t), th), parent.base_normal(np.full_like(th, t), th)
+
+
+def _over_line(parent, P, nP, side):
+    """The line over a piece from side to side through a place on it (its normal `nP` there): over a head from cheek to cheek.
+    It is where the plane of `side` and the normal cuts the piece."""
+    side = _norm(side - (side @ nP) * nP)
+    reach = 2.2 * float(np.linalg.norm(np.ptp(parent.samples()[0], axis=0)))
+    down = np.linspace(0.02, 1.0, 200) * reach
+    inside = parent.signed_distance(P - down[:, None] * nP)[0] < 0
+    through = float(down[np.nonzero(inside)[0].max()]) if inside.any() else 0.5 * reach
+    C = P - 0.5 * through * nP
+    a = np.linspace(-np.pi, np.pi, 361)
+    rays = np.cos(a)[:, None] * nP + np.sin(a)[:, None] * side
+    lo, hi = np.zeros(361), np.full(361, reach)
+    for _ in range(16):                                        # (where each ray from the middle leaves the piece)
+        mid = 0.5 * (lo + hi)
+        out = parent.signed_distance(C + mid[:, None] * rays)[0] > 0
+        lo, hi = np.where(out, lo, mid), np.where(out, mid, hi)
+    B = C + (0.5 * (lo + hi))[:, None] * rays
+    return B, parent.signed_distance(B)[2]
+
+
 class _Along:
-    """Where a flat piece goes whose edge is sewn stitch to stitch along a round of its parent - a cap's peak, a
-    helmet's neck guard, a turned-up brim. Its edge bends with that round instead of standing straight across it with
-    its corners in the air, so hat and brim are one. Local x = out of the seam, y = along it.
+    """Where a flat piece goes whose edge is sewn stitch to stitch along a line on its parent: a round (a cap's peak, a helmet's
+    neck guard, a turned-up brim) or the way over it from side to side (a dinosaur's neck frill). `line`: 361 places and normals,
+    the middle of the seam in the middle. Its edge bends with that line instead of standing straight across it with its corners in
+    the air, so hat and brim are one. Local x = out of the seam, y = along it.
 
     Every row keeps its own length: a peak that stands out from the head turns through a smaller angle row by row.
     `droop` (degrees): how much further the ends of the edge turn down onto the parent than its middle; `curl`: how
     much further the free edge turns than the seam."""
 
-    def __init__(self, parent, t, th0, out, side, size, droop=0.0, curl=0.0, sink=0.0):
+    def __init__(self, line, out, side, size, droop=0.0, curl=0.0, sink=0.0, over=False):
         self.length, half = size
         self.droop, self.curl, self.sink = np.radians(droop), np.radians(curl), sink
-        th = th0 + np.linspace(-np.pi, np.pi, 361)
-        B = parent.base(np.full_like(th, t), th)
-        N = parent.base_normal(np.full_like(th, t), th)
+        B, N = line
         if float((B[181] - B[179]) @ side) < 0:
             B, N = B[::-1], N[::-1]
         ker = np.hanning(17)[1:-1] / np.hanning(17).sum()          # (the parent's stitches are not in the seam's line)
@@ -866,10 +898,15 @@ class _Along:
         N = _norm(N - np.einsum("ij,ij->i", N, T)[:, None] * T)
         self.B, self.N, self.A = B, N, np.cross(T, N)
         # how fast the round turns, and which way is out of its curve: rows further out span a smaller angle
-        turn = np.gradient(T, self.s, axis=0)
-        self.k = float(np.linalg.norm(turn[np.abs(self.s) <= max(half, 6.0)], axis=1).mean())
-        self.hub = np.stack([np.einsum("ij,ij->i", -turn, N), np.einsum("ij,ij->i", -turn, self.A)], 1)
-        self.hub /= np.maximum(np.linalg.norm(self.hub, axis=1, keepdims=True), 1e-9)
+        if over:                                                   # (it lies in one plane with its normals: straight up from it)
+            a, b = np.searchsorted(self.s, [-max(half, 6.0), max(half, 6.0)])
+            self.k = float(np.arccos(np.clip(T[a] @ T[min(b, 360)], -1.0, 1.0)) / (self.s[min(b, 360)] - self.s[a]))
+            self.hub = np.tile([1.0, 0.0], (361, 1))
+        else:
+            turn = np.gradient(T, self.s, axis=0)
+            self.k = float(np.linalg.norm(turn[np.abs(self.s) <= max(half, 6.0)], axis=1).mean())
+            self.hub = np.stack([np.einsum("ij,ij->i", -turn, N), np.einsum("ij,ij->i", -turn, self.A)], 1)
+            self.hub /= np.maximum(np.linalg.norm(self.hub, axis=1, keepdims=True), 1e-9)
         self.half = max(half, 1e-6)
         out = out - (out @ T[180]) * T[180]
         self.a0 = float(np.arctan2(out @ self.A[180], out @ self.N[180]))
@@ -2595,16 +2632,20 @@ class Toy:
             rim_local = inst.p.local_points(np.array([t_rim]), np.array([np.pi]))[0]   # the edge point at -x
         inst.origin = P - inst.R @ rim_local - nP * float(e.get("sink", 0.3 * inst.p.w))
         inst.edge_face = face                       # rendered as two layers: front (with its colours) + plain back
-        if self._runs_along(e, inst.p, parent):
-            e["along"] = "round"
-            at = e.get("at", {"round": "end"})
+        over = e.get("along") == "over"
+        if over or self._runs_along(e, inst.p, parent):
             ol = inst.p.outline_local()
-            last = not parent.p.closed and at["round"] == parent.p.N
-            inst.along = _Along(parent, float(parent.p.M) - 0.35 if last else parent.t_of_round(at["round"]),
-                                parent.theta(at.get("az", 0.0)), dd, inst.R[:, 1],
-                                (float(ol[:, 0].max()), float(np.abs(ol[:, 1]).max())),
+            if over:
+                line = _over_line(parent, P, _norm(nP), inst.R[:, 1])
+            else:
+                e["along"] = "round"
+                at = e.get("at", {"round": "end"})
+                last = not parent.p.closed and at["round"] == parent.p.N
+                line = _round_line(parent, float(parent.p.M) - 0.35 if last else parent.t_of_round(at["round"]),
+                                   parent.theta(at.get("az", 0.0)))
+            inst.along = _Along(line, dd, inst.R[:, 1], (float(ol[:, 0].max()), float(np.abs(ol[:, 1]).max())),
                                 float(e.get("droop", 0.0)), float(e.get("curl", 0.0)),
-                                float(e.get("sink", 0.3 * inst.p.w)))
+                                float(e.get("sink", 0.3 * inst.p.w)), over)
         inst.invalidate()
         inst.placed = True
         self.inst[inst.name] = inst
@@ -3809,7 +3850,7 @@ class Toy:
                 for o in others:
                     sd, Q, NQ = o.signed_distance(P)
                     near = np.linalg.norm(P - Q, axis=1) < np.abs(sd) * 1.6 + 2.5
-                    hit = lies & near & (sd < pen_thresh) & (sd > -o.p.max_radius())
+                    hit = lies & near & (sd < pen_thresh) & (sd > -inside_depth(o.p))
                     if np.any(hit):
                         P[hit] += (lift - sd[hit])[:, None] * NQ[hit]
                         moved = True
@@ -3947,7 +3988,7 @@ class Toy:
         for _ in range(LAY_PASSES if ring or band else 5):
             moved = False
             for o in others:
-                R = float(o.p.max_radius())
+                R = inside_depth(o.p)
                 near = o.in_reach(P, 1.6 * max(float(need.max()), R) + 2.0)
                 X, lies = P[near], need[near]
                 sd, Q, NQ = o.signed_distance(X)

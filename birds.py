@@ -271,11 +271,11 @@ def _beak_place(spec, host, eye_r, eye_d):
             return float(at["round"]), 180 if abs(at.get("az", 0)) > 90 else 0
     if eye_r is None:
         raise ValueError("this toy has no eyes to place the beak by")
+    from .custom import flat_face, lying
+    if lying(spec) or flat_face(spec):
+        from .facemap import Face
+        return tuple(Face(spec).places([(0.0, 0.9 * eye_d)])[0])
     return _walk(spec, host, eye_r, 0.9 * eye_d), 0
-
-
-def _beak_round(spec, host, eye_r, eye_d):
-    return _beak_place(spec, host, eye_r, eye_d)[0]
 
 
 def _in_rings(eye_az):

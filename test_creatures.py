@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import coats, colourways, creatures, custom, starter
+from . import birds, coats, colourways, creatures, custom, fish, reptiles, starter
 from .birds import face_host
 from .facemap import Face
 from .pattern_text import write_patterns
@@ -425,6 +425,34 @@ class Costumes(unittest.TestCase):
         for animal in starter.costumes():
             spec = _make("cat", "costume", options={"costume": animal})
             self.assertGreater(colourways.apart(spec["colours"]["main"], spec["colours"]["costume"]), 30, animal)
+
+    def test_a_face_shows_in_its_hood(self):
+        """A crocodile wore the suit of a frog in its own green."""
+        for animal, suit in (("crocodile", "shark"), ("stegosaurus", "shark"), ("hippo", "frog"), ("triceratops", "frog")):
+            with self.subTest(animal=animal):
+                spec = _make(animal, "costume")
+                self.assertEqual(spec["title"], f"{animal.title()} in a {suit} costume")
+                self.assertIn(" в костюме ", spec["title_ru"])
+                face = next(o["colour"] for o in creatures.PLAIN[animal] if o.get("target") == "all")
+                self.assertGreater(colourways.apart(face, spec["colours"]["costume"]), 35.0)
+        self.assertIn("in a frog costume", _make("crocodile", "costume", options={"costume": "frog"})["title"])       # (asked for)
+
+    def test_a_snout_leaves_the_hood_its_eyes(self):
+        for animal in ("hippo", "rhino", "triceratops"):
+            spec = _make(animal, "costume")
+            bump = _part(spec, "bump")
+            self.assertEqual(bump and bump["colour"], "costume", animal)
+            self.assertTrue([f for f in spec["face"] if str(f.get("on")).startswith("bump")], animal)
+
+
+class Reference(unittest.TestCase):
+    def test_the_editor_is_told_of_every_animal_op_and_its_kinds(self):
+        """It reads `custom.__doc__`: it had these ops by name only and had to guess their kinds."""
+        for module in (birds, fish, reptiles, creatures):
+            for op in module.OPS:
+                self.assertIn(f'"op": "{op}"', custom.__doc__)
+            for kind in {k for name, kinds in vars(module).items() if name.endswith("_KINDS") for k in kinds}:
+                self.assertRegex(custom.__doc__, rf"\b{kind}\b")
 
 
 class Horns(unittest.TestCase):

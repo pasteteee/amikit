@@ -635,6 +635,8 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   round stitch by stitch (entry key `"along": "round"`, the default when its id says brim, visor, peak or kokoshnik;
   `false` keeps the edge straight). `droop` (degrees) = how much further its ends turn down than its middle, `curl` =
   how much further its free edge turns than the seam: hat and brim are one piece, no corner stands off.
+- **Frills and fans**: `"along": "over"` runs that edge over the piece from side to side instead, its middle at `at` (a
+  triceratops' neck frill from cheek to cheek over the back of the head: a `fan` motif, `dir` = the normal there).
 - **Flat rows** (ch W+1, W sc, turn; R rows): `{"id": "bow", "flat": {"width_st": 8, "rows": 5}, "colour":
   "red", "pinch": 0.85}`; placed on the parent at (round, az) facing outward, `lift` mm off it, `roll` turns
   it, `conform: true` lays it along the curve (scarf, bib, blanket) without stretching: every stitch keeps its
@@ -661,6 +663,7 @@ chain stand perpendicular to it, increases lengthen the outer edge). Written int
 {"id": "heart", "motif": {"kind": "heart", "rounds": 3}}                                  // + 3 sc rounds (2 incs per lobe, 3 sc in the point): ~2x
 {"id": "star", "motif": {"kind": "star", "points": 5, "length": 5}}                       // MR 10 sc; (ch 5, sc/hdc/dc back along it, skip 1, sl st) x5
 {"id": "visor", "motif": {"kind": "peak", "width": 20, "rows": 5}}                      // a cap's peak: turned sc rows, shorter at both ends
+{"id": "frill", "motif": {"kind": "fan", "width": 24, "rows": 7, "grow": 2, "edging": {"kind": "shell", "k": 5, "every": 4}}}  // turned sc rows, each `grow` sts longer
 {"id": "blanket", "motif": {"kind": "square", "rounds": 24}, "colours": [{"rounds": [22, 24], "colour": "pink"}]}  // from the middle out, 3 sc in each corner
 {"id": "blanket", "motif": {"kind": "square", "width": 40, "stitch": "hdc"}}             // a chain and turned rows, as many as make it square
 {"id": "clover", "motif": {"kind": "lobed", "lobes": 3, "tall": "dc", "stitches": 5}}    // MR: (ch 3, 5 dc, ch 3, sl st) x3, pull tight
@@ -678,9 +681,10 @@ heart `rounds` (0..8 sc rounds into the stitches only, the posts skipped: the no
 lobed `lobes` (3..6), `tall` (hdc/dc/tr; the posts are ch 2/3/4), `stitches` (tall stitches per lobe, 3..9),
 `rounds` (sc rounds: sc in the chain spaces, sc/inc over the lobe, the sl st skipped; then a dec after each dent and 3
 incs per lobe — the lobes soften as it grows); petal `chain` (>= 4), `tall` (sc/hdc/dc/tr; fan of 3/4/6/7 in the
-last chain: a rounded tip, not a point), `border` (0..3 sc rounds all round it, 3 increases at the tip); square `rounds` (round r has 8r sc; its last rounds are the border: colour
+last chain: a rounded tip, not a point), `border` (0..3 sc rounds all round it, 3 increases at the tip); fan `width`
+(stitches of the edge it is sewn by), `rows` (2..24), `grow` (0..6 stitches more in each row); square `rounds` (round r has 8r sc; its last rounds are the border: colour
 zones) or `width` with `stitch` (sc/hdc/dc/tr) and `rows` (default: square);
-`edging` (circle, hexagon, half_circle, mask, a square in rounds): `{"kind": "shell", "k": 5, "every": 4, "st": "dc"}` (skip, k st in one
+`edging` (circle, hexagon, half_circle, mask, fan, a square in rounds): `{"kind": "shell", "k": 5, "every": 4, "st": "dc"}` (skip, k st in one
 st, skip, sl st per `every` stitches: scallops) or `{"kind": "picot", "every": 3}` or `{"kind": "point", "every": 4,
 "length": 5, "st": "dc"}` (per `every` stitches one chain point worked back with graded stitches, skip 1, the rest sl
 st: bat-wing spikes) or `{"kind": "feather", "every": 5, "st": "tr"}` (sc, hdc, ... rising to 2 `st` in one st, sl
@@ -1069,14 +1073,19 @@ Same idea as the bird ops: plain pieces sized from the toy's face piece and body
 - Shell: a dome with a centre plate and a ring of six plates as colour zones and a BLO rim round. A toy that sits has it
   sewn to its back as a cushion wider than the body, whose edge shows all round behind it; what lies on its belly or is one
   ball looks out of a bowl worn over its top and its back (`wear`, `pad` 2). Clothes go under the shell.
-- Plates: flattened kites (front `[1, 0, 0]`: flat across the toy) in two staggered rows down the back and onto the tail;
+- Plates: plump kites (`flatten` 0.45), up to four on the head and `count` on the body, to the left and to the right of the
+  middle line by turns, each turned half to the front (edge on, a kite is a thin horn), and two flat ones on the tail;
   spikes: small firm cones in one row; ridge: low bumps in two rows in the body colour; sail: a half-circle motif with
   points. The row follows the middle line over the top of the head and the body (`reptiles._over_the_top`), which on a lying
   toy is not its `az` 180; it has as many spikes as fit with a third of their width between them. Those on the tail are
   separate entries along its top (a RUN entry only works for presets).
-- Croc snout: worked from the tip on a chain, wide and flattened (0.45), two dark satin nostrils; `teeth` = a white
-  zigzag stitch along each side. A nose horn goes on the snout when there is one. A dragon's snout is a plump round one, a
-  little paler than its coat, with nostrils and a smile; its horns are two short plump ones, wide apart.
+- Snouts of a crocodile, a lizard, a hippo and a rhino (`farm.SNOUTS`, `farm.WIDE_MOUTHS`): worked from the tip on a chain,
+  as long and as wide as the head has stitches for, with a wide mouth along the lower edge of the front; `teeth` = white
+  satin triangles that hang from it. A crocodile's nostrils are two bumps. A nose horn goes on the snout when there is one. A
+  dragon's snout is a plump round one, a little paler than its coat, with nostrils and a smile; its horns are two short plump
+  ones, wide apart. What is in the yarn of a costume stays: the eyes of a frog on its hood.
+- Frill: a `fan` motif with a scalloped edge, sewn `along: "over"` just behind the top of the head from cheek to cheek. On a
+  slice of toast it goes along the top edge only.
 
 ### Creatures without fur (`amikit/creatures.py`)
 

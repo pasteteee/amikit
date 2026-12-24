@@ -66,7 +66,7 @@ SPECIES_WORDS = {
     "whale": ("whale", "кит", "китёнок"),
     "koala": ("koala", "коала"),
     "capybara": ("capybara", "капибара"),
-    "dino": ("dino", "dinosaur", "trex", "динозавр", "дино"),
+    "dino": ("dino", "dinosaur", "динозавр", "дино"),
     "sloth": ("sloth", "ленивец"),
     "hedgehog": ("hedgehog", "ёжик", "ежик", "ёж"),
     "axolotl": ("axolotl", "аксолотль"),
@@ -89,7 +89,8 @@ NEAREST = {
     "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("dog",), "horse": ("dog",), "pony": ("dog",),
     "goat": ("dog", "bear"), "giraffe": ("dog",),
     "turtle": ("bear",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
-    "clownfish": ("blob",),
+    "clownfish": ("blob",), "trex": ("dino", "bear"), "triceratops": ("dino", "bear"), "stegosaurus": ("dino", "bear"),
+    "crocodile": ("dino", "bear"), "hippo": ("bear",), "rhino": ("bear",),
     "mouse": ("bear",), "dino": ("bear",), "highland": ("cow",), "strawberrycow": ("cow",),
 }
 # words for the NEAREST keys that are not species words already
@@ -109,6 +110,10 @@ EXTRA_WORDS = {
     "shark": ("shark", "акула"), "clownfish": ("clownfish", "clown fish", "рыба-клоун", "рыбка-клоун"),
     "fish": ("fish", "goldfish", "рыбка", "рыба"), "owl": ("owl", "сова", "совёнок"),
     "parrot": ("parrot", "попугай"),
+    "trex": ("t-rex", "trex", "tyrannosaurus", "ти-рекс", "т-рекс", "тираннозавр"),
+    "triceratops": ("triceratops", "трицератопс"), "stegosaurus": ("stegosaurus", "стегозавр"),
+    "crocodile": ("crocodile", "croc", "alligator", "крокодил", "крокодильчик", "аллигатор"),
+    "hippo": ("hippo", "hippopotamus", "бегемот", "бегемотик", "гиппопотам"), "rhino": ("rhino", "rhinoceros", "носорог"),
 }
 FALLBACK_ORDER = ("cat", "bear", "bunny", "dog")
 
@@ -477,6 +482,8 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
     dressed = sid == "costume" and sub and asked in costumes()
     if dressed:
         sp, opts = "cat", {"costume": asked, **opts}         # (a whale, a dragon: the animal is the suit, on a ginger kitten)
+    elif sid == "costume" and sub and not breed and not (opts.get("costume") or opts.get("palette")):
+        opts["costume"] = _suit_that_shows(sp, PLAIN.get(asked, []))
     try:
         spec = _build_class(sid, sp, opts)
     except Exception:  # noqa: BLE001 - a sub-style option the class does not take: the plain class
@@ -561,10 +568,22 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
+SUIT_APART = 35.0         # how far the yarn of a hood is from that of the face in it (CIE Lab)
+
+
 def costumes() -> tuple[str, ...]:
     """The animals there is a costume of (style 11)."""
     from .stylekit.s11_costume import COSTUMES
     return tuple(COSTUMES)
+
+
+def _suit_that_shows(wearer: str, ops: list) -> str:
+    """The costume of an animal made from `wearer` by a recipe: the one that animal wears, unless a face in the recipe's colour
+    would be lost in its hood (a green crocodile in a green frog): then the first of the others that is far enough from it."""
+    from .stylekit.s11_costume import COSTUMES, WORN_BY
+    skin = next((o["colour"] for o in ops if o.get("op") == "colour" and o.get("target") == "all"), None)
+    ways = (WORN_BY[wearer], "shark", "bunny", "bear", "frog")
+    return next((w for w in ways if not skin or colourways.apart(skin, COSTUMES[w]["main"]) >= SUIT_APART), ways[0])
 
 
 def _dye_costume(spec: dict, animal: str, coat: dict | None) -> None:
@@ -612,9 +631,9 @@ def _name_animal(spec, drawn, name, name_ru=None):
     if n:
         spec["title"] = title
         spec["name"] = re.sub(rf"(?<=realistic_){drawn}_\w+", re.sub(r"\W+", "_", name.lower()), str(spec.get("name") or drawn))
-        spec.pop("title_ru", None)
+        suit = re.search(r" в костюме .*", str(spec.pop("title_ru", None) or ""))
         if name_ru:
-            spec["title_ru"] = name_ru
+            spec["title_ru"] = name_ru + (suit.group(0) if suit else "")
 
 
 def _for_this_toy(spec, style, ops):
