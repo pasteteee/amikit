@@ -34,6 +34,8 @@ def _centred(widths):
 
 def _flat_face_sp(sp: S.Species) -> S.Species:
     """Suppress 3D muzzles for flat food bodies (sushi/toast) while keeping a cute kawaii nose + mouth."""
+    if sp.id == "blackcat":                      # (no white felt round the eyes on pale rice or crumb)
+        sp = replace(sp, id="cat")
     if sp.muzzle in ("none", "pig"):             # (a pig without its snout is a pink slice of toast)
         return replace(sp, eye_lift=0.0)
     if sp.muzzle == "cow":                       # (without its muzzle it is a kitten with horns)
@@ -314,6 +316,8 @@ class FoodHybrid(Style):
         o = {**self.o, **kw}
         food = o["food"]
         orig_main = (colours or {}).get("main", S.SPECIES[species].colours["main"])
+        if species == "blackcat" and food in ("sushi", "toast"):       # (a dark mouth there, not the pale one of its coat)
+            colours = {"dark": S.PALETTE["cat"]["dark"], **(colours or {})}
         if food == "sushi":
             colours = {"main": "#fdfbf7", "light": "#ffffff", **(colours or {})}
         elif food == "toast":
@@ -377,7 +381,8 @@ class FoodHybrid(Style):
             self.place("ear", on="body", at={"round": host.r(down), "az": az}, dir=way, mirror=True)
             if "ear_tips" in sp.marks:                        # (a fox's are taller, with dark tips)
                 self.colour("dark", sp.colours["dark"])
-                self.parts[-1].update(rounds=["mr 4", "6", "9", "12", "14", "even 1"], colours=[{"rounds": [1, 2], "colour": "dark"}])
+                self.parts[-1].update(rounds=["mr 4", "6", "9", "12", "14", "even 1"],
+                                      colours=[{"id": "ear_tips", "rounds": [1, 2], "colour": "dark"}])
             return
         dog = kind in ("floppy", "lop", "hound")
         S.add_ears(self, replace(sp, ear="hound") if dog else sp, host, size=0.8 if dog or kind == "koala" else 0.95,

@@ -215,7 +215,7 @@ def animal(sp: Spec, sid: str, L: Look, prefix: str = "", pos=None, pal: dict | 
     Nb, base = n_rounds(b_rounds), blo_round(b_rounds)
     body = st.part("body", rounds=b_rounds, colour="main", end="open", stuff=L.stuff_body)
     if L.belly:
-        body["colours"] = [{"ellipse": {"center": [Nb * 0.5, 0], "radii": [Nb * 0.42, 48]}, "colour": "light"}]
+        body["colours"] = [{"id": "belly", "ellipse": {"center": [Nb * 0.5, 0], "radii": [Nb * 0.42, 48]}, "colour": "light"}]
     _root(st, "body", pos, yaw)
 
     h_rounds = head_steps(L.head, L.head_even)

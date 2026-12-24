@@ -59,7 +59,7 @@ PRESET_KEYS = ("rope_colour", "height_mm", "rise_mm", "segments", "sprinkles", "
 EAR_MAX_REL = {"round": 0.36, "pointed": 0.31, "upright": 0.42, "long": 0.33, "floppy": 0.35, "lop": 0.31,
                "flop_triangle": 0.30,
                # breed ears (BREED_EARS): a folded ear is small (it shows half its length), a side ear a leaf
-               "fold": 0.27, "rose": 0.26, "curl": 0.31, "side": 0.24, "petal": 0.25,
+               "fold": 0.27, "rose": 0.38, "curl": 0.31, "side": 0.24, "petal": 0.25,
                # a spaniel / basset ear: broad at its round end, narrower at the seam
                "pendant": 0.36}
 # how far each ear construction is pressed (spoon / dish amount)
@@ -80,7 +80,8 @@ FLOP_BEND = {"drape": True, "deg": 120, "over": 2, "relax_mm": 1.5, "toward": [0
 #   fold   Scottish Fold, terrier button ear, pug: a small ear pressed FLAT (a spoon cannot fold flat: bent across
 #          its hollow it rolls into a tube), its upper half folded forward and down onto its own front, the tip
 #          toward the eye; the ear leans forward, so the pair reads as a cap on a round head
-#   rose   greyhound, whippet, bulldog: a small flat ear folded back and out at its middle, the edge rolled over
+#   rose   greyhound, whippet, bulldog: a flat triangle that stands up at the corner of the head and falls over outward, its
+#          tip to the side and down (folded back against the head it was a round nub: a bear's ear)
 #   curl   American Curl: a cupped pointed ear whose upper half arcs smoothly back
 #   side   sheep, goat, calf: a flat leaf sewn low on the side of the head, sticking out sideways and a little down
 #   petal  guinea pig, piglet: a small thin round ear drooping forward and out from the top of the head
@@ -89,8 +90,8 @@ FLOP_BEND = {"drape": True, "deg": 120, "over": 2, "relax_mm": 1.5, "toward": [0
 BREED_EARS = {
     "fold": ("pointed", ("flatten", 0.9), 0.5, {"deg": 165, "over": 1, "toward": [0.0, -0.2, 1.0]},
              (0.24, 60), [0.5, 0.75, 0.42], [0.0, 0.35, 1.0]),
-    "rose": ("flop_triangle", ("flatten", 0.85), 0.55, {"deg": 110, "over": 2, "toward": [0.5, 0.7, -0.5]},
-             (0.28, 74), [0.9, 0.5, -0.3], [0.7, 0.6, 0.4]),
+    "rose": ("flop_triangle", ("flatten", 0.85), 0.6, {"deg": 100, "over": 2, "toward": [0.8, -0.75, 0.0]},
+             (0.27, 68), [0.5, 0.85, 0.1], [0.0, 0.2, 1.0]),
     "curl": ("pointed", ("spoon", 0.4), 0.6, {"deg": 115, "over": 0.5, "toward": [0.0, 0.15, -1.0]},
              (0.22, 56), [0.48, 1.0, 0.04], None),
     "side": ("floppy", ("flatten", 0.7), 0.5, {"deg": 55, "over": 3, "toward": [0.0, -1.0, 0.1]},

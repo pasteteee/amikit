@@ -68,7 +68,7 @@ class Costume(Style):
                 p["colour"] = cm
                 p["colours"] = []
         body = next(p for p in sp.s["parts"] if p["id"] == "body")
-        body["colours"] = [{"shape": self._belly(body["rounds"], info["blo_r"], L.yarn["stitch_mm"]), "colour": cl}]
+        body["colours"] = [{"id": "belly", "shape": self._belly(body["rounds"], info["blo_r"], L.yarn["stitch_mm"]), "colour": cl}]
         # paws peek out of the sleeves in the wearer's colour
         for p in sp.s["parts"]:
             if p["id"] in ("arm", "leg"):

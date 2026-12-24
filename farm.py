@@ -180,11 +180,29 @@ def op_beard(spec, op):
             thick=3.0 * min(1.3, max(0.7, k)), seed=9, fid="beard")
 
 
+def _pair_ears(spec):
+    """Two ears worked one by one, each in a shape of its own (an ugly-cute animal's), as one piece made twice: the ears a farm
+    animal gets are a pair. The left one stays."""
+    single = {pid: e[0] for pid in _ears(spec) for e in [_entries(spec, pid)] if len(e) == 1 and not e[0].get("mirror")}
+    side = {pid: float((e.get("at") or {}).get("az", 0.0)) for pid, e in single.items()}
+    left, right = ([pid for pid in side if way * side[pid] > 0] for way in (1, -1))
+    if len(single) != 2 or len(left) != 1 or len(right) != 1 or single[left[0]]["on"] != single[right[0]]["on"]:
+        return
+    _remove_part(spec, right[0])
+    ear, entry = _part(spec, left[0]), _entries(spec, left[0])[0]
+    for key in ("name_en", "name_ru"):
+        ear.pop(key, None)
+    if "ear" not in {p["id"] for p in spec["parts"]}:
+        ear["id"] = entry["part"] = "ear"
+    entry.pop("name", None)
+    entry["mirror"] = True
+
+
 def op_side_ears(spec, op):
     """Ears that stick out sideways and a little down (sheep, goats, calves), or long hanging ones (Nubian)."""
-    rs = roles(spec)
-    if not rs.get("ear"):
+    if not roles(spec).get("ear"):
         raise ValueError("this toy has no ears")
+    _pair_ears(spec)
     host = face_host(spec)
     size = float(op.get("size", 1.0))
     custom.op_ears(spec, {"kind": "pointed", "size": 0.85 * size})
@@ -233,12 +251,16 @@ def _line_ears(spec, colour):
                 z["colour"] = colour_name(spec, colour)
 
 
+EARS_CROSS = 0.8       # a pig's ears nearer to the middle than this share of half their seam stand across each other
+
+
 def pig_ears(spec, inside):
     """A pig's ears in place of the toy's own: the broad soft triangles every pig has here, `inside` = their lining, if the
     old ones had one."""
     from .stylegen.species import pig_ear
     if not roles(spec).get("ear"):
         return
+    _pair_ears(spec)
     custom.op_ears(spec, {"kind": "pointed"})
     piece, seam = pig_ear(_max(spec, face_host(spec)))
     for pid in _ears(spec):
@@ -250,7 +272,26 @@ def pig_ears(spec, inside):
             for key in ("seam", "seam_line", "attach", "face", "sink", "seat", "roll", "cup"):
                 e.pop(key, None)
             e.update(copy.deepcopy(seam))
+    _ears_apart(spec)
     _line_ears(spec, inside)
+
+
+def _ears_apart(spec):
+    """Broad ears stand at the two upper corners of the face: where the seams of the two cross on a body that is narrow at the
+    top (an ugly-cute one), they go down its sides until there is room between them."""
+    host = face_host(spec)
+    rt, rl = (_place(spec, host, where)[0] for where in ("top", "left"))
+    down = 1.0 if rl > rt else -1.0
+    inst = next(i for i in custom._toy(spec).inst.values() if i.p.id == host)
+    for pid in _ears(spec):
+        half = 0.25 * counts(_part(spec, pid)["rounds"])[-1] * float(spec.get("yarn", {}).get("stitch_mm", 4.0))
+        for at in [e["at"] for e in _entries(spec, pid) if isinstance((e.get("at") or {}).get("round"), (int, float))]:
+            r, az = float(at["round"]), float(at.get("az", 0.0))
+            if abs(inst.point(r, az)[0][0]) > EARS_CROSS * half:
+                continue
+            while abs(inst.point(r, az)[0][0]) < half + 3.0 and (rl - r) * down > 1.0:
+                r += 0.5 * down
+            at["round"] = round(r, 1)
 
 
 def cow_ears(spec, inside, size=1.0):
@@ -607,6 +648,7 @@ def op_animal(spec, op):
     if kind not in ANIMALS:
         raise ValueError(f"animal: {', '.join(ANIMALS)} (got {kind!r})")
     host = face_host(spec)
+    _pair_ears(spec)
     rs = roles(spec)
     if kind == "horse":
         if rs.get("ear"):
@@ -744,6 +786,8 @@ def op_animal(spec, op):
                 p = _part(spec, t)
                 p["rounds"] = ["mr 6", "even 1"]
         spec["subject"] = "hamster"
+    for muz in roles(spec).get("muzzle", [])[:1]:
+        custom.tooth_onto(spec, host, muz)
 
 
 # ------------------------------------------------------------------------------------------------ emotions

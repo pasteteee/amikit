@@ -416,8 +416,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   (`flatten` 0.9: a spoon cannot fold flat, bent across its hollow it rolls into a tube), its upper half folded
   forward and down onto its own front (`bend` 165 deg over 1 round toward the front), the ear leaning forward
   (`dir` [0.5, 0.75, 0.42], at 0.24 of the head's rounds, az 60): the pair reads as a cap on a round head; no
-  coloured inside (the flap covers it). `rose` — greyhound, whippet, bulldog: a small flat triangle laid back
-  with its tip folded out. `curl` — American Curl: a cupped pointed ear whose upper 40 % arcs back. `side` —
+  coloured inside (the flap covers it). `rose` — greyhound, whippet, bulldog: a flat triangle (0.38 of the
+  head) that stands up at the corner of the head and falls over outward, its tip to the side and down. `curl` — American Curl: a cupped pointed ear whose upper 40 % arcs back. `side` —
   sheep, goat, calf: a flat teardrop sewn on the side of the head (0.32, az 84) sticking out sideways, its outer
   half drooping. `petal` — guinea pig, piglet: a small thin round ear sticking out from the top of the head and
   drooping. A dog's button ear (pug, terrier) is `flop_triangle`;
@@ -894,7 +894,8 @@ construction kind (ears: long / floppy / round / pointed; arms and legs: paw / t
 {"op": "marking", "kind": "points" | "van" | "calico" | "bicolor", "colour": C, "dark": C}                    // cats (cats.py)
 {"op": "marking", "kind": "tiger" | "giraffe" | "fawn" | "monkey" | "raccoon" | "red_panda" | "otter" | "wolf" | "puff" |
                   "koala" | "panda" | "sloth" | "tear_lines" | "rings", "colour": C}                          // wild.py
-{"op": "ears", "kind": "pointed" | "round" | "floppy" | "long" | "folded" | "pendant" | "button" | "rose" | "curl" |
+{"op": "marking", "kind": "belly", "amount": 0}                          // takes it off
+{"op": "ears", "kind": "pointed" | "upright" | "round" | "floppy" | "long" | "folded" | "pendant" | "button" | "rose" | "curl" |
                 "side" | "petal" | "fan" | "cup" | "koala" | "small" | "none", "size": 1.2, "inner": "pink", "length": 1.5}
 {"op": "tail", "kind": "curled" | "straight" | "up" | "stub" | "long" | "bushy" | "tuft", "add": true}   // add: sew one on
 {"op": "animal", "kind": "horse" | "sheep" | "goat" | "cow" | "pig" | "guinea_pig" | "hamster"}               // farm.py
@@ -914,10 +915,25 @@ below 1 widens the pad unless `width` is given). `width` (0.6..1.6) changes the 
 chain stitch; a chain is never under 3 (a chibi's ch 3 muzzle asked narrower loses the 2 a round off its rounds).
 A face without a muzzle piece (fox, cat on chibi / mochi / classic) asked `medium` or longer gets one
 (`custom.add_muzzle`): the chibi dog's chain oval, about 0.3 of the host's widest round (ch 3, 12, 18, even 1 on a
-60-stitch head), in the face's `light` colour, sewn one eye diameter below the eyes (whichever way the host's rounds
+60-stitch head), in the colour of the face there, sewn one eye diameter below the eyes (whichever way the host's rounds
 run: a one-piece body is worked from the bottom); the nose moves onto its tip, the head's mouth becomes the dog's
 line and smile on it, and eyes nearer the middle than az 28 move out to it. `flat` / `short` there stay flat
 (an error: nothing to regrow).
+One of a kind (`custom.ONE_OF_A_KIND`): a blaze, chest, belly, bib, saddle, back patch, tail tip, pair of ear tips and set of
+socks are zones (or pieces) with the marking's name as their `id`; a new one takes the place of the old one, the style's own
+included, and `amount` 0 only takes it off. Socks also take the place of a style's paw pads and cover at least their rounds.
+Ears that are of the asked kind already stay the toy's own, only their size and colours change; `fresh: true` draws new ones
+(a hand-made pair goes back to the kind's own shape).
+Upright ears (`kind: "upright"`, the preset's spoon ear on a head): French bulldog, Boston terrier; `custom.UPRIGHT_SHARE` of
+the head's widest round, seated at `custom.EAR_PLACE`. `op_ears` keeps the lining, and ear tips in a colour of their own on
+every kind worked from the tip (`custom.TIPPED_EARS`), scaled to the new number of rounds.
+`long` on a rabbit whose own ears stand (mochi, jumbo, micro) makes those longer, their lining with them, instead of putting
+new ones in their place (`custom.LONG_EAR` of the head's widest round, in rounds).
+`shape` width on a piece begun as a flat circle (nearly every body): a bigger or smaller circle, the same wall on it, its round
+in back loops still at the edge and a closed top closed the same way (`custom._widen_from_the_base`); zones and seats go along.
+The front paws of a toy that sits are seated again so that they stand on the table (`custom._stand_on_paws`).
+A face whose pupils are on eyeballs (the ugly-cute animals): muzzles, brow dots and patches by an eye go on the piece the
+eyeballs are sewn to, beside the whole eyeball (`custom._eyeball`); a lid is skin and takes the coat's colour.
 Pendant ears (`kind: "pendant"`, `presets.pendant_ear_rounds`): spaniel, springer, cavalier, setter, basset,
 bloodhound. Worked from the free end: a broad round end (+6 a round), a long flat leaf, narrowing to a seam about
 0.6 as wide (`PENDANT_SEAM`); pressed flat (0.7), sewn low on the side of the head (`custom.PENDANT_AT`) and hanging
@@ -936,7 +952,8 @@ Blaze (`coats.blaze`): a long drop of crochet (motif `petal`) sewn on between th
 which takes its colour; `amount` = its width, `length` = how far up it goes (1 = to the crown), `method: "yarn"` = worked
 in as a colour change.
 Spots (`coats.spots`): `count` from 12 (`coats.DOTS`) up = round embroidered dots of a few sizes on the head, the body and
-the legs; fewer = patches of crochet sewn on, on the head only where it is still plain. In a long or curly coat they are
+the legs, closer together on the side the toy is looked at from (`coats.DOTS_FRONT`) and none on a stitched brow; fewer =
+patches of crochet sewn on, on the head only where it is still plain. In a long or curly coat they are
 worked in, since the hair takes the colour of the stitch it grows from.
 Bases: `toys/pets/dog.json`, `toys/pets/cat.json`. Photo -> toy: `python -m amikit.pet_llm photo.jpg out
 --base dog [--notes "..."]` (Claude vision, needs ANTHROPIC_API_KEY) or `--ops ops.json` (an agent wrote the ops).

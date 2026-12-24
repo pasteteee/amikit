@@ -42,7 +42,7 @@ PALETTE = {
     "penguin": dict(main="#435a78", light="#faf8f4", inner="#faf8f4", nose="#f2993c", dark="#2c3445"),
     "koala": dict(main="#aaa8ab", light="#f5f3ef", inner="#f5f3ef", nose="#2b2a2e", dark="#2f3138"),
     "mouse": dict(main="#bdb7be", light="#f7f4f6", inner="#f4a6b4", nose="#ee8698", dark="#4a424d"),
-    "capybara": dict(main="#c49a6c", light="#8a5e3c", inner="#8a5e3c", nose="#3e271b", dark="#3e271b"),
+    "capybara": dict(main="#c49a6c", light="#8f6241", inner="#8f6241", nose="#2a1912", dark="#3e271b"),
     "dino": dict(main="#86cba6", light="#f5e6a6", inner="#f2b24a", nose="#487556", dark="#35513f",
                  spike="#f2b24a"),
     "sloth": dict(main="#a58c72", light="#f1e3cc", inner="#a58c72", nose="#3a2a24", dark="#6b4a35"),
@@ -52,7 +52,7 @@ PALETTE = {
                     gill="#ee8ba6"),
     "highland": dict(main="#c47a3f", light="#f2d3b3", inner="#f2d3b3", nose="#8a5038", dark="#a86230",
                      horn="#f2e2b8", hair="#d58f52"),
-    "strawberrycow": dict(main="#f7a9bc", light="#fff6ee", inner="#fff6ee", nose="#d9607f", dark="#fff6ee",
+    "strawberrycow": dict(main="#f7a9bc", light="#fff6ee", inner="#fff6ee", nose="#c2456a", dark="#fff6ee",
                           horn="#fff6ee", leaf="#7dbb6a"),
 }
 
@@ -200,7 +200,7 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                  dir=[0.54, 0.96, 0.10], front=[0.1, 0, 1], seat="curve", mirror=True, sink=(1.5 if small else 2.5))
         if "ear_tips" in sp.marks:
             st.colour("dark", sp.colours["dark"])
-            ep.setdefault("colours", []).append({"rounds": [1, 2 if small else 3], "colour": "dark"})
+            ep.setdefault("colours", []).append({"id": "ear_tips", "rounds": [1, 2 if small else 3], "colour": "dark"})
     elif k == "pig":
         piece, seam = pig_ear(M, sz)
         st.part("ear", colour=c, **piece)
@@ -364,13 +364,6 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
             st.place("leaf", on=host.id, name=f"leaf{i}", at={"round": host.r(1.4), "az": az},
                      dir=[round(math.sin(a), 2), 0.12, round(math.cos(a), 2)], face=[0, 1, 0],
                      **({"mirror": True} if m else {}))
-        # seeds: short stitches scattered over the crown and the back, clear of the face
-        st.colour("light", sp.colours["light"])
-        for i, (rf, az, m) in enumerate(((0.24, 0, False), (0.34, 24, True), (0.30, 112, True), (0.44, 150, True),
-                                         (0.56, 118, True), (0.62, 180, False))):
-            r = host.r(rf * N)
-            st.add_face(type="stitch", on=host.id, points=[[r, az], [host.down(r, 0.7), az]], colour="light",
-                        thickness_mm=1.6, id=f"seed{i}", **({"mirror": True} if m else {}))
     if "fringe" in sp.marks:
         # shaggy bangs falling from the crown to the eyes
         st.colour("hair", sp.colours["hair"])
@@ -383,6 +376,8 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
 
 # no brows: birds, frogs and an axolotl have none, a fox has its own, on the others something else is over the eyes
 NO_BROWS = {"duck", "penguin", "frog", "axolotl", "fox", "panda", "sloth", "hedgehog", "highland"}
+# the seeds of a strawberry: how far down the head (a share of its rounds), how far round it
+SEEDS = ((0.23, 0), (0.25, 42), (0.24, 130), (0.27, 180), (0.40, 108), (0.40, 155), (0.55, 125), (0.55, 180), (0.70, 100), (0.70, 150))
 
 
 # the muzzles of bears and dogs, for heads from this many stitches: their rounds, and on which of them the middle of the nose
@@ -425,6 +420,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
     nose_mm = nose_mm or max(3.0, round(0.125 * host.m * st_mm / math.pi, 1))
     st.colour("nose", sp.colours["nose"]); st.colour("dark", sp.colours["dark"])
     st.colour("light", sp.colours["light"])
+
+    line = "nose" if "leaf_cap" in sp.marks else "dark"      # (a strawberry cow's "dark" is the cream of its spots)
 
     # Pre-plan muzzle so eyes are always spaced clear of the muzzle on every head size
     mz_steps = None
@@ -509,7 +506,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         eye = st.add_face(**eye_kw)
         if brows and sp.id not in NO_BROWS:
             from ..stylekit.charm import brow
-            st.add_face(**brow(counts(host.steps), st.yarn, eye, "dark", 1 if host.crown_at_start else -1))
+            st.add_face(**brow(counts(host.steps), st.yarn, eye, line, 1 if host.crown_at_start else -1))
 
     # muzzle / nose / mouth
     if mz_steps is not None:
@@ -529,15 +526,16 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         mn = len(counts(mz_steps))
         # a smile right under a snout, where the face goes on below it; else a pig smiles on its snout
         under = host.n - eff_from_top - mz_h / gauge
+        chin = sp.muzzle in ("pig", "cow") and under > 0.225 * host.n and not {"big_muzzle", "small_muzzle"} & set(sp.marks)
         if sp.muzzle == "pig" and under <= 0.225 * host.n and mn >= 5:
             st.add_face(type="stitch", on="muzzle", points=[[2.2, -128], [2.6, -154], [2.7, 180], [2.6, 154], [2.2, 128]],
                         colour="dark", thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
-        elif sp.muzzle in ("pig", "cow") and under > 0.225 * host.n and not {"big_muzzle", "small_muzzle"} & set(sp.marks):
+        elif chin:
             r = host.down(mz_r, mz_h / gauge + 1.0)
             w = 0.42 * mz_w * deg_per_mm
             st.add_face(type="stitch", on=host.id,
                         points=[[r, -w], [host.down(r, 0.65), -w * 0.5], [host.down(r, 0.85), 0], [host.down(r, 0.65), w * 0.5], [r, w]],
-                        colour="dark", thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
+                        colour=line, thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
         if sp.muzzle == "bill":
             pass
         elif sp.muzzle == "pig":
@@ -549,7 +547,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
             st.add_face(type="satin", on="muzzle", at={"round": 1.5 if small else 2.0, "az": 60 if small else 70},
                         width_mm=round(max(1.6, 0.27 * nose_mm), 1), height_mm=round(max(2.2, 0.42 * nose_mm), 1),
                         shape="oval", colour="nose", thickness_mm=1.1, strands=7, mirror=True, id="nostril")
-            if mn >= 5 or small:                 # a wide muzzle has room for a smile under the nostrils
+            if small or mn >= 5 and not chin:    # a wide muzzle has room for a smile under the nostrils
                 k = 0.57 if small else 1.0
                 st.add_face(type="stitch", on="muzzle", points=[[2.6 * k, 180], [2.9 * k, 160], [2.7 * k, 138]],
                             colour="nose", thickness_mm=0.9 if small else 1.1, mirror=True, id="smile")
@@ -596,6 +594,18 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         st.add_face(type="blush", on=host.id, at={"round": b_rnd, "az": b_az},
                     size_mm=blush_mm or round(max(5.0, 1.45 * eye_mm), 1), colour="blush", mirror=True, strength=0.6)
     # markings
+    if "leaf_cap" in sp.marks:
+        # a strawberry's seeds: short stitches in staggered rows over the back and the sides, on the forehead only above the
+        # brows (`coat` takes off those on a pale patch); none on a slice of bread, where they are not seen
+        from ..coats import _apart
+        from ..stylekit.charm import BROW
+        forehead = eye_from_top - sp.eye_lift * host.n - (BROW[0] * eye_mm + 4.0) / gauge
+        for i, (share, az) in enumerate(SEEDS if _apart({"colours": st.colours}, "main", "light") > 15 else ()):
+            if az < 90 and share * host.n > forehead:
+                continue
+            r = host.r(share * host.n)
+            st.add_face(type="stitch", on=host.id, points=[[r, az], [host.down(r, 0.85), az]], colour="light",
+                        thickness_mm=1.8, id=f"seed{i}", **({"mirror": True} if az % 180 else {}))
     if "panda" in sp.marks and not panda_patch_placed:
         st.part("eye_patch", rounds=["mr 6", "inc 6 to 12"] if host.m < 48 else ["ch 5", "inc 6 to 22"],
                 colour="dark", end="open", stuff="none")
@@ -688,14 +698,23 @@ def add_tail(st, sp: Species, host, at_round, size=1.0, colour="main"):
         L = max(3, int(round(8 * sz)))
         st.part("tail", rounds=["mr 6", "12", "18" if sz >= 0.8 else "15", f"even {L}", "15", "12"],
                 colour=colour, end="open", stuff="medium",
-                colours=[{"rounds": [1, 4 if L >= 4 else 3], "colour": "light",
+                colours=[{"id": "tail_tip", "rounds": [1, 4 if L >= 4 else 3], "colour": "light",
                           "zigzag": {"teeth": 6, "amp": 0.9, "edge": "end"}}],
                 bend={"deg": 65, "at": max(3, L // 2 + 2), "over": 3, "toward": [0.7, 0.8, 0.1]})
         st.place("tail", on=host.id, at={"round": at_round, "az": 150}, dir=[0.65, 0.05, -0.8])
 
 
 def coat(spec, sp: Species):
-    """The marks drawn on the face of the finished toy: a cow's patch round one eye, up to the ear."""
+    """The marks drawn on the face of the finished toy: a cow's patch round one eye, up to the ear. A strawberry's seeds that
+    ended up on a pale patch are not seen: they go."""
+    if "leaf_cap" in sp.marks:
+        from ..coats import _apart, _zone_colour_at
+
+        def shows(seed):
+            return all(_apart(spec, _zone_colour_at(spec, seed["on"], r, a), seed["colour"]) > 15
+                       for r, az in seed["points"] for a in (az, -az))
+
+        spec["face"] = [f for f in spec["face"] if not str(f.get("id")).startswith("seed") or shows(f)]
     if "cow_spots" in sp.marks and "leaf_cap" not in sp.marks:
         from ..custom import apply_op
         apply_op(spec, {"op": "marking", "kind": "eye_patch", "colour": "dark", "side": "L"})
@@ -709,7 +728,7 @@ def body_marks(st, sp: Species, body_part, n_body_rounds, one_piece=False):
         st.colour("light", sp.colours["light"])
         mid = n_body_rounds * 0.45
         body_part.setdefault("colours", []).append(
-            {"ellipse": {"center": [mid, 0], "radii": [n_body_rounds * 0.33, 50]}, "colour": "light"})
+            {"id": "belly", "ellipse": {"center": [mid, 0], "radii": [n_body_rounds * 0.33, 50]}, "colour": "light"})
     if "cow_spots" in sp.marks:
         st.colour("dark", sp.colours["dark"])
         n = n_body_rounds

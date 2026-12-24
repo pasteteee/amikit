@@ -3401,10 +3401,13 @@ class Toy:
         pattern says, but a curl drawn toward the body ends up inside it and disappears. If more than a tenth of its
         free part is inside a stuffed piece, the piece is turned out about its seam (its `dir` tipped toward the
         parent's outward normal, in steps) until it lies on the outside; the entry states the `dir` used, so the
-        written pattern and the 3D model agree. If no turn frees it, it is flagged."""
+        written pattern and the 3D model agree. If no turn frees it, it is flagged. An ear bent down against the head
+        is meant to touch it: one sewn on by itself hangs as a pair does."""
         for k, e in enumerate(list(self.entries)):
             inst = self.inst.get(e.get("name"))
             if inst is None or not inst.p.bend or inst.p.bend.get("drape") or is_soft(inst.p):
+                continue
+            if re.match(r"ears?(?![a-z])", inst.p.id):
                 continue
             if inst.app is not None or e.get("around") or e.get("wear") or "on" not in e or e.get("mirror")                     or e.get("_mirror") or e.get("_pair_left") or e.get("attach", "end") != "end":
                 continue

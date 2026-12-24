@@ -46,7 +46,7 @@ class Blind(Style):
         colours = spec["colours"]
         zones = []
         if sp in ("bear", "frog", "cat", "fox"):
-            zones.append({"ellipse": {"center": [10.0, 0], "radii": [3.2, 34]}, "colour": "accent"})
+            zones.append({"id": "belly", "ellipse": {"center": [10.0, 0], "radii": [3.2, 34]}, "colour": "accent"})
         C.part(spec, "body", BASE, stuff="firm", name_en="head and body", name_ru="голова-тельце",
                colours=zones)
         C.entry(spec, "body", axis=[0, 1, 0])

@@ -131,7 +131,7 @@ class Weighted(Style):
             # Wide flat-bottomed cozy comfort frog sitting solidly on its heavy bottom (body_minY ~0)
             body = ["ch 4", "inc 6 to 38", "blo 38", "even 5", "dec 6 to 26 every 2", "dec 6 to 8"]
             C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело", oval_axis="front",
-                   colours=[{"ellipse": {"center": [9.5, 0], "radii": [2.9, 36]}, "colour": "accent"}])
+                   colours=[{"id": "belly", "ellipse": {"center": [9.5, 0], "radii": [2.9, 36]}, "colour": "accent"}])
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
             C.part(spec, "eyebump", ["mr 6", "12", "even 1", "9"], end="open", stuff="firm",

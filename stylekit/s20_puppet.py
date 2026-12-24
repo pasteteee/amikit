@@ -46,7 +46,7 @@ class Puppet(Style):
         n_tube = C.nrounds(TUBE)
         zones = []
         if sp == "fox":
-            zones.append({"ellipse": {"center": [7.0, 0], "radii": [2.2, 50]}, "colour": "accent"})
+            zones.append({"id": "belly", "ellipse": {"center": [7.0, 0], "radii": [2.2, 50]}, "colour": "accent"})
         if sp == "cow":
             colours["spots"] = info["spots"]
             zones += [{"ellipse": {"center": [12, 60], "radii": [3, 40]}, "colour": "spots"},

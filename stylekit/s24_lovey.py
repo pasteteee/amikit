@@ -66,7 +66,7 @@ class Lovey(Style):
         if sp in ("panda", "sloth", "blackcat") and "light" in spec["colours"]:
             dark = "light"                       # closed lids on a dark eye patch are stitched in the pale yarn
         for f in src["face"]:
-            if f.get("on") not in keep:
+            if f.get("on") not in keep or f.get("id") == "eye_backing":       # (the felt under a black cat's beads)
                 continue
             if f.get("type") == "safety_eye":
                 r, az = f["at"]["round"], f["at"]["az"]

@@ -352,10 +352,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -480,10 +479,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -631,10 +629,9 @@
      "count": 18
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "ears",
@@ -813,10 +810,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -1225,10 +1221,9 @@
      "colour": "chocolate"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "chocolate",
-     "size": "large"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -1598,10 +1593,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -2002,10 +1996,9 @@
      "colour": "white"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "ginger",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -2156,7 +2149,6 @@
    "name": "Silver Fox Rabbit",
    "name_ru": "Серебристая лисица (кролик)",
    "aliases": [
-    "silver fox",
     "silver fox rabbit",
     "серебристая лисица (кролик)"
    ],
@@ -2860,10 +2852,9 @@
      "colour": "chocolate"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "chocolate",
-     "size": "large"
+     "size": 1.35
     },
     {
      "op": "colour",

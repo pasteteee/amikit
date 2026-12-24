@@ -31,7 +31,7 @@ class Micro(Style):
         P, A = spec["parts"], spec["assembly"]
         limb = "dark" if sp.id in ("fox", "panda") else "main"
         belly = [] if sp.id in ("mouse", "pig", "capybara") else [
-            {"ellipse": {"center": [4.6, 0], "radii": [2.2, 48]}, "colour": "light"}]
+            {"id": "belly", "ellipse": {"center": [4.6, 0], "radii": [2.2, 48]}, "colour": "light"}]
 
         def add(pid, en, ru, rounds, colour, entry, **kw):
             P.append({"id": pid, "name_en": en, "name_ru": ru, "rounds": rounds, "colour": colour,

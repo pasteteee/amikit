@@ -108,7 +108,7 @@ FALLBACK_ORDER = ("cat", "bear", "bunny", "dog")
 
 
 def _norm(text: str) -> str:
-    return " " + re.sub(r"[^a-zа-яё0-9]+", " ", (text or "").lower().replace("-", " ")).strip() + " "
+    return " " + re.sub(r"[^a-zа-я0-9]+", " ", (text or "").lower().replace("ё", "е")).strip() + " "
 
 
 def _has(text_n: str, word: str) -> bool:
@@ -152,7 +152,8 @@ def _build_class(style: str, species: str, opts: dict) -> dict:
 
 
 def words_species(text: str) -> str | None:
-    """The animal a text names (EN / RU), species words first, then the NEAREST models ("дракон" -> dragon)."""
+    """The animal a text names (EN / RU), species words first, then the NEAREST models ("дракон" -> dragon). A word that is
+    part of a breed's name is no animal: a bull terrier is no bull, a fox terrier no fox, "карликовый баран" a rabbit."""
     t = _norm(text)
     best = None
     for sp, words in list(SPECIES_WORDS.items()) + list(EXTRA_WORDS.items()):
@@ -160,8 +161,14 @@ def words_species(text: str) -> str | None:
             if _has(t, w):
                 pos = t.index(_norm(w))
                 if best is None or pos < best[0]:
-                    best = (pos, sp)
-    return best[1] if best else None
+                    best = (pos, sp, _norm(w))
+    if best is None:
+        return None
+    breed = find_breed(text)
+    if breed and NATIVE.get(breed) != best[1] and any(
+            _has(t, name) and best[2] != _norm(name) and best[2] in _norm(name) for name in _breed_names(breed)):
+        return breeds()[breed]["species"]
+    return best[1]
 
 
 def resolve_species(model: str, style: str) -> tuple[str | None, bool]:
@@ -211,6 +218,10 @@ def breeds() -> dict[str, dict]:
     return out
 
 
+def _breed_names(breed: str) -> tuple[str, ...]:
+    return (breed.replace("_", " "), *breeds()[breed].get("aliases", ()))
+
+
 def find_breed(text: str, species: str | None = None) -> str | None:
     """The breed (or coat) preset a text names, the longest alias wins ("british shorthair" over "british"). Of breeds that
     share the name the one it is the whole name of ("mini lop"), or the plain breed and not one of its varieties: a
@@ -220,7 +231,7 @@ def find_breed(text: str, species: str | None = None) -> str | None:
     for bid, b in breeds().items():
         if species and b["species"] != species:
             continue
-        named += [(a, bid) for a in (bid.replace("_", " "), *b.get("aliases", ())) if _has(t, a)]
+        named += [(a, bid) for a in _breed_names(bid) if _has(t, a)]
     if not named:
         return None
     longest = max(len(a) for a, _ in named)
@@ -414,6 +425,8 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
         sp, sub = resolve_species(breeds()[breed]["species"], sid)
     if sp is None:
         raise ValueError(f"{model!r} names no animal the {sid} style can make")
+    if breed and sp == breeds()[breed]["species"] and NATIVE.get(breed) in matrix()[sid]:
+        sp = NATIVE[breed]      # (a highland cow has a class of its own beside the cow's)
     opts = dict(options or {})
     try:
         spec = _build_class(sid, sp, opts)
@@ -437,7 +450,7 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     preset = breed if breed and NATIVE.get(breed) != sp else None
     plain = FARM.get(asked or "", asked)
     plain = PLAIN.get("guinea" if plain == "guinea_pig" else plain) if sub and not breed else None
-    want = (breed_ops(preset, site=False) if preset else copy.deepcopy(plain or [])) + list(ops or [])
+    want = (_for_this_toy(spec, sid, breed_ops(preset, site=False)) if preset else copy.deepcopy(plain or [])) + list(ops or [])
     if (preset or plain) and sp == "dog" and any(f.get("iris") for f in spec.get("face", [])) and not any(
             o.get("op") == "eyes" and o.get("colour") for o in want):
         want.append({"op": "eyes", "colour": DOG_EYES})     # (the realistic dog's own eyes are a husky's: icy blue)
@@ -446,17 +459,87 @@ def make(model: str, style: str, *, breed: str | None = None, cm: float | None =
     if asked and sub:
         spec["subject"] = asked     # (the ops shape its ears and tail as this animal's: a pug made from a cat folds
                                     #  its ears the way a dog does)
-    if farm_kind and sp != farm_kind:
+    if farm_kind and sp not in (farm_kind, NATIVE.get(breed or "")):
         # an animal without a style class (horse, sheep, goat, guinea pig, hamster): farm.py turns the nearest base
         # into it before the breed preset
         if not any(o.get("op") == "animal" for o in want):
             want = [{"op": "animal", "kind": farm_kind}] + want
     spec, applied, skipped = _apply_to_each(spec, want)
+    if preset:
+        _name_animal(spec, sp, breeds()[preset]["name"], breeds()[preset]["name_ru"])
+    elif sub and asked:
+        _name_animal(spec, sp, asked.replace("_", " ").title())
+    if preset or plain:
+        _suit_pads(spec)
+        if sp == "dog" and not any(o.get("inner") or o.get("target") == "inner_ears" or o.get("kind") == "inner_ears" for o in want):
+            _suit_lining(spec)
     _suit_bow(spec)
     custom.settle_curls(spec)
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
+
+
+# what a style calls its animal, with the coat it wears there: "Realistic husky dog", "Tabby cat asleep"
+COAT_OF_TITLE = r"(?:(?:husky|tabby|tuxedo|calico|ginger|grey|white|black|brown|cream|tan|beige|caramel|honey|pink)\s+)?"
+CALLED = {"dog": "dog|puppy", "cat": "cat|kitty", "bunny": "bunny|rabbit", "bear": "bear|teddy", "duck": "duckling|duck",
+          "dino": "dinosaur|dino"}
+
+
+def _name_animal(spec, drawn, name, name_ru=None):
+    """What the toy was made into, in its title, instead of the animal the style drew ("Realistic husky dog" was a poodle and
+    a fox too)."""
+    title, n = re.subn(rf"\b{COAT_OF_TITLE}(?:{CALLED.get(drawn, re.escape(drawn))})\b", name, str(spec.get("title") or ""),
+                       count=1, flags=re.I)
+    if n:
+        spec["title"] = title
+        spec["name"] = re.sub(rf"(?<=realistic_){drawn}_\w+", re.sub(r"\W+", "_", name.lower()), str(spec.get("name") or drawn))
+        spec.pop("title_ru", None)
+        if name_ru:
+            spec["title_ru"] = name_ru
+
+
+def _for_this_toy(spec, style, ops):
+    """A breed's ops as this toy takes them. The long body of a corgi or a basset is for one that lies or stands on four
+    legs: one that sits up grew tall by it. The long ears of a rabbit are its own where the style lets them hang."""
+    from .anatomy import STANCE_STYLES
+    from .custom import LOP_SUBJECTS, ear_kind, lying, roles
+    if not (lying(spec) or style in STANCE_STYLES and any(o.get("op") == "stance" for o in ops)):
+        ops = [o for o in ops if not (o.get("op") == "shape" and o.get("target") == "body" and float(o.get("length", 1)) > 1)]
+    if spec.get("subject") in LOP_SUBJECTS and "floppy" in {ear_kind(spec, pid) for pid in roles(spec).get("ear", [])}:
+        ops = [{k: v for k, v in o.items() if k != "kind"} if o.get("op") == "ears" and o.get("kind") == "long" else o for o in ops]
+    return ops
+
+
+def _suit_pads(spec):
+    """The cream soles and paw tips of a style (classic, jumbo, family) on a breed: in the colour of its muzzle where that
+    is paler than the coat, as the style has it, else in a soft shade of the coat. A golden retriever wore white socks."""
+    from .coats import _blend, _hex, lightness
+    from .custom import _is_pad, _lab, is_worn, role_of
+    for limb in spec["parts"]:
+        if is_worn(limb) or role_of(limb["id"]) not in ("front_leg", "hind_leg"):
+            continue
+        prefix = YOUNG.match(limb["id"])                     # (a baby's by its own muzzle)
+        own = f"{prefix.group(0) if prefix else ''}muzzle"
+        muzzle = next((p.get("colour") for p in spec["parts"] if p["id"] == own), None)
+        coat = limb.get("colour", "main")
+        for zone in limb.get("colours", []):
+            light, a, b = _lab(_hex(spec, zone["colour"])) if _is_pad(zone) else (0, 0, 0)
+            if light > 80 and a * a + b * b < 25.0 ** 2:     # (pink and grey ones stay)
+                pale = muzzle and lightness(spec, muzzle) > lightness(spec, coat) + 8
+                zone["colour"] = muzzle if pale else _blend(spec, coat, zone["colour"], 0.4)
+
+
+def _suit_lining(spec):
+    """The white inside of a husky's ears (the realistic dog's own) on another breed: a dusky pink shade of its coat."""
+    from .coats import _blend, _hex, lightness
+    from .custom import _lab, role_of
+    for ear in (p for p in spec["parts"] if role_of(p["id"]) == "ear"):
+        coat = ear.get("colour", "main")
+        for zone in (z for z in ear.get("colours", []) if z.get("inner")):
+            light, a, b = _lab(_hex(spec, zone["colour"]))
+            if light > 85 and a * a + b * b < 15.0 ** 2 and lightness(spec, coat) < 75:
+                zone["colour"] = _blend(spec, coat, "#eab6a8", 0.35)
 
 
 PINK_BOW, SKY_BOW = "#f4b8cc", "#8fc7d9"
@@ -510,9 +593,10 @@ PLAIN = {
 }
 DOG_EYES = "#7a4a22"         # the brown of a dog's eyes, for a breed card that names no eye colour
 NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox", "koala": "koala",
-          "giant_panda": "panda", "elephant": "elephant"}   # preset -> the class that draws this animal itself
-FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat", "cow": "cow", "pig": "pig",
-        "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
+          "giant_panda": "panda", "elephant": "elephant",
+          "highland_cattle": "highland"}                    # preset -> the class that draws this animal itself
+FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat", "cow": "cow", "highland": "cow",
+        "pig": "pig", "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
 
 
 def _farm_animal(asked: str | None) -> str | None:

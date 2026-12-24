@@ -25,15 +25,16 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "spot", "on": "body", "where": "back", "colour": "black", "size_mm": [30, 24]}
     {"op": "marking", "kind": "blaze"|"mask"|"eye_patch"|"eyebrows"|"tan_points"|"socks"|"tail_tip"|"ear_tips"|
                       "chest"|"belly"|"saddle"|"spots"|"stripes"|"muzzle"|"inner_ears"|"half_face"|"collar"|
-                      "points"|"calico"|"bicolor"|"van", "colour": C}
+                      "points"|"calico"|"bicolor"|"van", "colour": C}    "amount": 0 takes a blaze, chest, belly, saddle,
+                                                                         tail_tip, ear_tips or socks off (no colour)
     {"op": "marking", "kind": "tiger"|"giraffe"|"fawn"|"monkey"|"raccoon"|"red_panda"|"otter"|"wolf"|"koala"|"panda"|"sloth",
                       "colour": C}                                          the whole face of a wild animal          (wild.py)
     {"op": "marking", "kind": "bib"|"cap"|"cheek_patch"|"wrinkles", "colour": C}                       (coats.py)
     {"op": "marking", "kind": "merle"|"brindle"|"roan"|"leopard"|"cheetah", "colour": C, "amount": 0.5}
     {"op": "marking", "kind": "tortie", "colours": [C, C]}           a breed's coat pattern, worked as a maker would
     {"op": "coat", "kind": "brushed"|"boucle"|"silky", "amount": 0.8}   brushed halo / boucle curls / long silky coat
-    {"op": "ears", "kind": "pointed"|"round"|"floppy"|"long"|"folded"|"pendant"|"side"|"fan"|"cup"|"none", "size": 1.1,
-                   "inner": "pink"}
+    {"op": "ears", "kind": "pointed"|"upright"|"round"|"floppy"|"long"|"folded"|"pendant"|"side"|"fan"|"cup"|"none",
+                   "size": 1.1, "inner": "pink"}                                        upright = a French bulldog's
     {"op": "tail", "kind": "curled"|"straight"|"up"|"stub"|"long"|"bushy"|"tuft", "length": 1.2, "add": true}
     {"op": "animal", "kind": "horse"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}         another animal    (farm.py)
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors

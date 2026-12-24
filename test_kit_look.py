@@ -9,7 +9,7 @@ import unittest
 
 import numpy as np
 
-from amikit import coats, custom, library, starter
+from amikit import coats, custom, library, rounds, starter
 from amikit.rounds import counts
 from amikit.toy import Toy
 
@@ -352,6 +352,371 @@ class Breeds(unittest.TestCase):
                 self.assertLess(inside.mean(), 0.3)
                 self.assertGreater(low(tail), low(body) - 1.0)
                 self.assertLess(np.ptp(X, axis=0).max(), 0.65 * high_and_wide(body)[1])
+
+
+class OneOfAKind(unittest.TestCase):
+    """A toy has one belly, one blaze, one set of socks: a new marking takes the place of the old one, also of the style's own."""
+
+    def marks(self, spec, kind):
+        zones = [z["colour"] for p in spec["parts"] for z in p.get("colours", []) if z.get("id") == kind]
+        return zones + [p["colour"] for p in spec["parts"] if p["id"] == kind]
+
+    def test_a_new_marking_takes_the_place_of_the_old_one(self):
+        for species, style, kind in (("fox", "chibi", "belly"), ("fox", "chibi", "tail_tip"), ("fox", "chibi", "ear_tips"),
+                                     ("cat", "chibi", "chest"), ("cat", "realistic", "chest"), ("dog", "realistic", "saddle"),
+                                     ("dog", "chibi", "blaze"), ("bear", "classic", "belly"), ("cat", "loaf", "belly")):
+            with self.subTest(toy=f"{species} {style}", kind=kind):
+                ops = [{"op": "marking", "kind": kind, "colour": c, "amount": a} for c, a in (("white", 0.4), ("chocolate", 0.6))]
+                spec = made(species, style, None, *ops)
+                self.assertEqual(self.marks(spec, kind), ["chocolate"])
+                self.assertEqual(self.marks(made(species, style, None, *ops, {"op": "marking", "kind": kind, "amount": 0}), kind), [])
+                self.assertFalse([f for f in Toy(spec).flags if "colour" in f and "unknown" in f])
+
+    def test_a_belly_is_seen_between_the_legs_and_the_chin(self):
+        """(a small one was hidden behind the legs of a sitting toy)"""
+        for species, style in (("cat", "chibi"), ("dog", "classic"), ("bunny", "jumbo")):
+            with self.subTest(toy=f"{species} {style}"):
+                size = []
+                for amount in (0.2, 0.9):
+                    spec = made(species, style, None, {"op": "marking", "kind": "belly", "colour": "white", "amount": amount})
+                    oval = next(z["ellipse"] for z in part(spec, "body")["colours"] if z.get("id") == "belly")
+                    size.append(oval["radii"])
+                    self.assertEqual(oval["center"][1], 0)
+                self.assertTrue(np.all(np.greater(size[1], np.multiply(size[0], 1.3))), size)
+                self.assertGreater(size[0][0], 0.2 * len(counts(part(spec, "body")["rounds"])))
+
+    def test_socks_cover_the_paw_pads(self):
+        """(a pale pad wider than the sock was a ring round it)"""
+        for style in ("classic", "jumbo", "family"):
+            with self.subTest(style=style):
+                own = max(z["rounds"][1] for z in part(made("dog", style), "leg")["colours"] if custom._is_pad(z))
+                spec = made("dog", style, None, {"op": "marking", "kind": "socks", "colour": "black", "amount": 0.1})
+                for pid in ("arm", "leg"):
+                    self.assertEqual([z["id"] for z in part(spec, pid)["colours"]], ["socks"])
+                self.assertGreaterEqual(part(spec, "leg")["colours"][0]["rounds"][1], own)
+
+    def test_a_clean_coat_has_no_tabbys_stitches(self):
+        spec = made("cat", "realistic", None, {"op": "colour", "target": "all", "colour": "#8a8f98"})
+        self.assertFalse([f["id"] for f in spec["face"] if str(f.get("id")).startswith("tabby")])
+
+
+class NewEars(unittest.TestCase):
+    """Ears an owner asks for: on their place, with the lining and the tips they had, on both sides."""
+
+    def test_upright_ears_stand_on_the_head(self):
+        for species, style in (("dog", "chibi"), ("dog", "classic"), ("dog", "mini"), ("cat", "realistic"), ("bunny", "jumbo")):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = Toy(made(species, style, None, {"op": "ears", "kind": "upright", "size": 1.2}))
+                left, right = (i for i in toy.inst.values() if custom.role_of(i.p.id) == "ear")
+                host = toy.inst.get("head") or toy.inst["body"]
+                for ear in (left, right):
+                    skin = ear.samples()[0]
+                    self.assertGreater(skin[:, 1].max(), host.samples()[0][:, 1].max() + 0.3 * np.ptp(skin[:, 1]))
+                    self.assertLess((host.signed_distance(skin)[0] < -3.0).mean(), 0.15)               # (it stands on it, not in it)
+
+    def test_dark_tips_stay(self):
+        for style in ("chibi", "mini", "loaf"):
+            for kind in ("upright", "floppy", "pendant", "folded", "long"):
+                with self.subTest(style=style, kind=kind):
+                    spec = Toy(made("fox", style, None, {"op": "ears", "kind": kind})).spec
+                    ear = part(spec, "ear")
+                    tip = [z for z in ear["colours"] if z.get("id") == "ear_tips"]
+                    self.assertEqual([z["rounds"][0] for z in tip], [1])
+                    self.assertTrue(0.1 < tip[0]["rounds"][1] / len(counts(ear["rounds"])) < 0.5, tip)
+        self.assertFalse(part(made("fox", "chibi", None, {"op": "ears", "kind": "round"}), "ear").get("colours", [])[1:])
+
+    def test_ears_of_the_kind_already_stay_unless_new_ones_are_asked_for(self):
+        plain = made("dog", "chibi")
+        shaped = copy.deepcopy(plain)
+        ear = part(shaped, "ear")
+        ear.update(rounds=["mr 6", "12", "even 14"], bend=None)
+        ear.pop("preset", None)
+        ear.pop("kind", None)
+        ear["bend"] = {"deg": 60, "at": 12, "over": 4, "toward": [0, -1, 0]}
+        self.assertEqual(custom.ear_kind(shaped, "ear"), "floppy")
+        kept, drawn = copy.deepcopy(shaped), copy.deepcopy(shaped)
+        custom.apply_op(kept, {"op": "ears", "kind": "floppy"})
+        self.assertEqual(part(kept, "ear"), ear)
+        custom.apply_op(drawn, {"op": "ears", "kind": "floppy", "fresh": True})
+        self.assertNotEqual(part(drawn, "ear"), ear)
+        self.assertEqual(custom.ear_kind(drawn, "ear"), "floppy")
+        Toy(drawn)
+
+    def test_a_right_ear_of_its_own_is_the_left_one_turned_over(self):
+        """(both were sewn on the left side, and one that hangs down was turned out like a tail that curls into the body)"""
+        for species, style in (("dog", "chibi"), ("fox", "chibi"), ("cat", "mochi")):
+            pair = made(species, style)
+            two = copy.deepcopy(pair)
+            seam, ear = next(e for e in two["assembly"] if e["part"] == "ear"), part(two, "ear")
+            del seam["mirror"]
+            two["parts"].append(dict(copy.deepcopy(ear), id="ear_r"))
+            two["assembly"].append(dict(copy.deepcopy(seam), part="ear_r"))
+            custom._turn_over(two["parts"][-1], two["assembly"][-1])
+            for op in ({"kind": "upright"}, {"kind": "floppy"}, {"kind": "folded"}, {"size": 1.3}):
+                with self.subTest(toy=f"{species} {style}", **op):
+                    seen = []
+                    for spec in (pair, two):
+                        toy = Toy(custom.apply_op(copy.deepcopy(spec), dict(op, op="ears")) or spec)
+                        boxes = [np.r_[X.min(0), X.max(0)] for X in (i.samples()[0] for i in toy.inst.values()
+                                                                     if custom.role_of(i.p.id) == "ear")]
+                        seen.append(sorted(boxes, key=lambda b: b[0]))
+                    np.testing.assert_allclose(seen[0], seen[1], atol=0.05)
+
+
+class Faces(unittest.TestCase):
+    """What is stitched on a face can be seen, and is there once."""
+
+    def test_every_line_shows_on_the_coat_under_it(self):
+        """(a white cow's brows and smile were white too, a black cat's mouth on its toast was black)"""
+        for style in ("mini", "mochi", "chibi", "food", "longleg", "lovey"):
+            for species in ("cow", "strawberrycow", "blackcat", "greycat", "capybara", "highland"):
+                if species not in starter.matrix()[style]:
+                    continue
+                spec = made(species, style)
+                for f in spec["face"]:
+                    if f.get("type") == "stitch" and f.get("points"):
+                        rnd, az = f["points"][len(f["points"]) // 2]
+                        coat = coats._zone_colour_at(spec, coats._host_id(spec, f["on"]), rnd, az)
+                        with self.subTest(toy=f"{species} {style}", line=f.get("id"), coat=coat):
+                            self.assertGreater(coats._apart(spec, coat, f["colour"]), 14)
+
+    def test_a_cow_has_one_mouth(self):
+        for style in ("mini", "mochi", "chibi", "classic", "longleg", "food"):
+            for species in ("cow", "strawberrycow"):
+                if species in starter.matrix()[style]:
+                    mouths = [f["id"] for f in made(species, style)["face"] if f.get("id") in custom.MOUTH_IDS]
+                    self.assertEqual(len(mouths), 1, f"{species} {style}")
+
+    def test_only_a_nose_gets_a_mouth_under_it(self):
+        """(a tabby's forehead stripe had one on the crown)"""
+        for style in ("realistic", "sleepy"):
+            self.assertFalse([f for f in made("cat", style)["face"] if f.get("id") == "mouth"])
+
+    def test_a_sleeping_black_cat_has_closed_eyes(self):
+        """(on two white discs, which were all that could be seen of them)"""
+        self.assertFalse([f for f in made("blackcat", "lovey")["face"] if f.get("type") == "felt"])
+
+    def test_strawberry_seeds_stay_off_the_eyes(self):
+        for style in ("chibi", "mini", "mochi"):
+            toy = _toy("strawberrycow", style)
+            host = toy.inst.get("head") or toy.inst["body"]
+            eye = next(f for f in toy.spec["face"] if f.get("id") == "eye")
+            middle = host.point(eye["at"]["round"], eye["at"]["az"])[0]
+            seeds = [f for f in toy.spec["face"] if str(f.get("id")).startswith("seed")]
+            self.assertTrue(seeds)
+            for f in seeds:
+                for az in (f["points"][0][1], -f["points"][0][1]):
+                    gap = np.linalg.norm(host.point(f["points"][0][0], az)[0] - middle)
+                    self.assertGreater(gap, 0.9 * eye["size_mm"], style)
+
+
+class CoatOfABreed(unittest.TestCase):
+    def test_paw_pads_follow_the_coat(self):
+        """(every breed wore the cream soles of the kit's white and brown puppy, like socks)"""
+        for breed in ("golden_retriever", "chocolate_labrador", "vizsla", "pug"):
+            for style in ("classic", "jumbo"):
+                with self.subTest(toy=f"{breed} {style}"):
+                    spec = made("dog", style, breed)
+                    for pid in ("arm", "leg"):
+                        for z in (z for z in part(spec, pid).get("colours", []) if custom._is_pad(z)):
+                            self.assertLess(coats._apart(spec, z["colour"], part(spec, pid)["colour"]), 25)
+
+    def test_the_dots_over_the_eyes_are_on_the_head(self):
+        """(one of them was on the ear beside it)"""
+        for breed in ("doberman", "rottweiler", "bernese_mountain_dog"):
+            spec = made("dog", "realistic", breed)
+            dots = [f for f in spec["face"] if str(f.get("id")).startswith("spot_brow")]
+            self.assertEqual([f["on"] for f in dots], ["head", "head"])
+            left, right = (f["at"] for f in dots)
+            self.assertEqual((left["round"], left["az"]), (right["round"], -right["az"]))
+
+    def test_ears_are_lined_for_the_coat(self):
+        """A husky's white lining is a husky's."""
+        spec = made("dog", "realistic", "doberman")
+        lining = next(z["colour"] for z in part(spec, "ear")["colours"] if z.get("inner"))
+        self.assertLess(coats.lightness(spec, lining), 60)
+        self.assertGreater(coats.lightness(spec, lining), coats.lightness(spec, part(spec, "ear")["colour"]) + 5)
+        husky = made("dog", "realistic")
+        self.assertGreater(coats.lightness(husky, next(z["colour"] for z in part(husky, "ear")["colours"] if z.get("inner"))), 85)
+
+
+class LegsAndBodies(unittest.TestCase):
+    """The build of a breed on a toy that sits."""
+
+    def test_front_paws_stand_on_the_table(self):
+        """(a corgi's hung in front of its belly, a greyhound's held it up in the air)"""
+        for species, breed in (("dog", "corgi"), ("dog", "basset_hound"), ("dog", "greyhound"), ("dog", "doberman"), ("cat", "munchkin")):
+            with self.subTest(breed=breed):
+                toy = _toy(species, "realistic", breed)
+                lows = [low(i) for i in toy.inst.values() if i.p.id == "front_leg"]
+                table = min(low(i) for i in toy.inst.values())
+                self.assertEqual(len(lows), 2)
+                self.assertTrue(all(0 <= v - table < 6 for v in lows), (lows, table))
+                neck = toy.inst["body"].p.N
+                self.assertLess(next(e for e in toy.spec["assembly"] if e["part"] == "front_leg")["at"]["round"], neck - 1)
+
+    def test_a_corgi_that_sits_is_no_column(self):
+        """Its long body is for the toys that lie."""
+        for style, longer in (("chibi", False), ("classic", False), ("realistic", False), ("loaf", True)):
+            high = [len(counts(part(made("dog", style, breed), "body")["rounds"])) for breed in (None, "corgi")]
+            self.assertEqual(high[1] > high[0], longer, style)
+
+    def test_a_muzzle_sewn_on_has_the_colour_of_the_face(self):
+        """(a red dachshund got a white one)"""
+        for style in ("loaf", "mochi", "chibi"):
+            self.assertEqual(part(made("dog", style, "dachshund"), "muzzle")["colour"], "rust")
+        self.assertEqual(part(made("fox", "chibi", None, {"op": "muzzle", "length": "long"}), "muzzle")["colour"], "light")
+
+    def test_the_title_names_the_breed(self):
+        """("Realistic husky dog" was a poodle and a fox too)"""
+        for species, style, breed, title in (
+                ("dog", "realistic", "golden_retriever", "Realistic Golden Retriever"), ("cat", "sleepy", "siamese", "Siamese asleep"),
+                ("bird", "loaf", "barn_owl", "Barn Owl loaf"), ("fox", "realistic", None, "Realistic Red Fox"),
+                ("horse", "chibi", None, "Chibi Horse"), ("fox", "chibi", "red_fox", "Chibi Fox"), ("dog", "chibi", None, "Chibi Puppy")):
+            self.assertEqual(made(species, style, breed)["title"], title)
+        self.assertEqual(made("cat", "sleepy", "siamese")["title_ru"], "Сиамская кошка")
+
+
+class BodiesOfABreed(unittest.TestCase):
+    """Slim and stout dogs: nearly every body here begins as a flat circle, and none of them could be made wider."""
+
+    def test_a_greyhound_is_slim_and_a_bulldog_stout(self):
+        for style in ("chibi", "classic", "jumbo", "realistic", "clothes"):
+            slim, plain, stout = (max(counts(part(made("dog", style, breed), "body")["rounds"]))
+                                  for breed in ("greyhound", None, "bulldog"))
+            self.assertTrue(slim < plain < stout, (style, slim, plain, stout))
+
+    def test_a_wider_body_is_worked_the_same_way(self):
+        """A flat circle to a wider edge, the round in back loops at that edge, the same wall, a top that closes to the same
+        ring."""
+        for style, species in (("chibi", "dog"), ("classic", "bear"), ("pocket", "cat"), ("blind", "bear"), ("weighted", "cat")):
+            for factor in (0.85, 1.2):
+                with self.subTest(style=style, factor=factor):
+                    spec = made(species, style)
+                    old = rounds.expand(part(spec, "body")["rounds"])
+                    custom.change_width(spec, "body", factor)
+                    new = rounds.expand(part(spec, "body")["rounds"])
+                    was, now = [r.n for r in old], [r.n for r in new]
+                    self.assertEqual(max(now) > max(was), factor > 1.0)
+                    flat = next(i for i, n in enumerate(now) if n != now[0] * (i + 1))
+                    self.assertEqual([i for i, r in enumerate(new) if r.loop == "blo"], [flat] * any(r.loop == "blo" for r in old))
+                    if was[-1] == was[0]:
+                        self.assertEqual(now[-1], was[-1], "the top is closed")
+                    self.assertLessEqual(max(abs(b - a) for a, b in zip(now, now[1:])), max(abs(b - a) for a, b in zip(was, was[1:])))
+
+    def test_what_is_sewn_on_goes_along(self):
+        """The legs of a wide bulldog stay at the edge of its base."""
+        for breed in (None, "bulldog"):
+            spec = made("dog", "classic", breed)
+            body = counts(part(spec, "body")["rounds"])
+            leg = next(e for e in spec["assembly"] if e["part"] == "leg")
+            flat = next(i for i, n in enumerate(body) if n != body[0] * (i + 1))
+            self.assertLess(abs(leg["at"]["round"] - flat), 4.0, breed)
+
+
+class EarsOfABreed(unittest.TestCase):
+    def test_a_rose_ear_folds_back_and_out(self):
+        """(a bulldog and a greyhound had the round ears of a bear)"""
+        for style in ("chibi", "classic", "realistic"):
+            for breed in ("bulldog", "whippet"):
+                with self.subTest(breed=breed, style=style):
+                    ear = one(_toy("dog", style, breed), "ear")
+                    skin = ear.samples()[0]
+                    tip, seam = (np.mean([ear.point(r, a)[0] for a in (0, 90, 180, 270)], axis=0) for r in (1, ear.p.N))
+                    self.assertLess(tip[1], skin[:, 1].max() - 2.0, "the tip falls over")
+                    self.assertGreater(abs(tip[0]), abs(seam[0]), "outward")
+
+    def test_a_rabbits_own_ears_grow_long(self):
+        """Its breed's `long` ears are the style's own, longer, with the lining still sewn on: not a new pair without one."""
+        for style in ("mochi", "jumbo"):
+            plain, long_ = (made("bunny", style, breed) for breed in (None, "californian"))
+            ears = [counts(part(spec, "ear")["rounds"]) for spec in (plain, long_)]
+            self.assertGreater(len(ears[1]), len(ears[0]))
+            self.assertEqual(max(ears[1]), max(ears[0]))
+            inside = [[len(counts(p["rounds"])) * counts(p["rounds"])[0] for p in spec["parts"] if custom.role_of(p["id"]) == "inner_ear"]
+                      for spec in (plain, long_)]
+            self.assertEqual([len(i) for i in inside], [style == "mochi"] * 2)
+            for before, after in zip(*inside):
+                self.assertGreater(after, before, "a lining to match")
+
+    def test_a_jellycat_rabbits_ears_hang_whatever_its_breed(self):
+        plain, breed = (made("bunny", "jellycat", b) for b in (None, "californian"))
+        self.assertEqual(part(breed, "ear")["rounds"], part(plain, "ear")["rounds"])
+
+    def test_a_dark_nose_is_the_nose(self):
+        """The smut of a Himalayan rabbit is a bigger black nose, not a blot between the eyes."""
+        for style in ("chibi", "mochi", "classic"):
+            plain, dark = (made("bunny", style, breed) for breed in (None, "californian"))
+            was, now = (next(f for f in spec["face"] if f.get("id") == "nose" or f.get("role") == "nose") for spec in (plain, dark))
+            self.assertAlmostEqual(now["width_mm"] / was["width_mm"], 1.35, delta=0.05)
+            self.assertLess(coats.lightness(dark, now["colour"]), 30)
+            self.assertFalse([f for f in dark["face"] if str(f.get("id", "")).startswith("spot")], style)
+
+
+class UglyCute(unittest.TestCase):
+    """The animals of the ugly-cute style have their pupils on eyeballs: a face is where the eyeballs are sewn on."""
+
+    def test_the_face_is_not_on_an_eyeball(self):
+        """(a dog's muzzle and a pig's snout were)"""
+        for species, breed in (("dog", None), ("bear", None), ("pig", None), ("dog", "rottweiler")):
+            spec = made(species, "ugly", breed)
+            self.assertEqual({e["on"] for e in spec["assembly"] if e["part"] == "muzzle"}, {"body"}, species)
+            self.assertEqual({f["on"] for f in spec["face"] if "ball" in f["on"]}, {"eyeLball", "eyeRball"})
+            self.assertEqual({f["type"] for f in spec["face"] if "ball" in f["on"]}, {"safety_eye"})
+            self.assertLessEqual(sum(f.get("id") == "nose" for f in spec["face"]), 1)
+
+    def test_a_lid_is_skin(self):
+        spec = made("bear", "ugly")
+        self.assertEqual(part(spec, "eyeLlid")["colour"], part(spec, "body")["colour"])
+
+    def test_the_dots_over_the_eyes_are_over_the_eyeballs(self):
+        toy = _toy("dog", "ugly", "rottweiler")
+        dots = [f for f in toy.spec["face"] if str(f.get("id", "")).startswith(custom.BROW_DOT)]
+        self.assertEqual([f["on"] for f in dots], ["body", "body"])
+        for f in dots:
+            at = toy.inst["body"].point(f["at"]["round"], f["at"]["az"])[0]
+            ball = toy.inst["eyeLball" if at[0] > 0 else "eyeRball"].samples()[0]
+            self.assertGreater(at[1], ball[:, 1].max() - 3.0)
+            self.assertLess(abs(at[0] - ball[:, 0].mean()), 0.5 * np.ptp(ball[:, 0]))
+
+    def test_a_farm_animals_ears_are_a_pair(self):
+        """(both ears of a horse were on its left, a cow had four)"""
+        for species in ("horse", "cow", "pig", "sheep"):
+            toy = _toy(species, "ugly")
+            ears = [i for i in toy.inst.values() if custom.role_of(i.p.id) == "ear"]
+            x = sorted(float(i.samples()[0][:, 0].mean()) for i in ears)
+            self.assertEqual(len(x), 2, species)
+            self.assertAlmostEqual(x[0], -x[1], delta=1.0)
+            self.assertGreater(x[1], 8.0)
+
+    def test_the_tooth_goes_along_with_the_mouth(self):
+        """Onto a dark muzzle; on a white one it cut the smile in two and could not be seen."""
+        for species, breed, where in (("cat", None, ["body"]), ("dog", "rottweiler", ["muzzle"]), ("dog", None, []), ("pig", None, [])):
+            face = made(species, "ugly", breed)["face"]
+            self.assertEqual([f["on"] for f in face if str(f.get("id", "")).startswith("tooth")], where, breed or species)
+
+
+class Dots(unittest.TestCase):
+    def test_a_dalmatians_dots_are_seen_from_the_front(self):
+        """At least half of them, none on a stitched brow."""
+        for style in ("chibi", "classic", "realistic"):
+            with self.subTest(style=style):
+                toy = _toy("dog", style, "dalmatian")
+                items = [f for f in toy.spec["face"] if str(f.get("id", "")).startswith("spot")]
+                at = [(i.point(f["at"]["round"], f["at"]["az"]), f) for f in items for i in toy.inst.values() if i.p.id == f["on"]]
+                self.assertGreater(len(at), 20)
+                self.assertGreater(np.mean([normal[2] > 0 for (_, normal), _ in at]), 0.5)
+                head = toy.inst["head"]
+                brows = [head.point(r, s * a)[0] for f in toy.spec["face"] if str(f.get("id", "")).startswith("brow")
+                         for r, a in f["points"] for s in (1, -1)]
+                for (p, _), f in at:
+                    if f["on"] == "head" and brows:
+                        self.assertGreater(min(np.linalg.norm(p - q) for q in brows), 0.5 * f["width_mm"])
+
+    def test_a_toy_of_a_few_thick_rounds_has_them_on_its_body(self):
+        """(all sixteen were on the crown of a tiny one)"""
+        spec = made("dog", "micro", "dalmatian")
+        self.assertEqual({f["on"] for f in spec["face"] if str(f.get("id", "")).startswith("spot")}, {"head", "body"})
 
 
 class Pairs(unittest.TestCase):

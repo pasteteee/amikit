@@ -55,7 +55,9 @@ def tilt_head(spec) -> bool:
 def _front_face(spec, on):
     """Nose and centre stitches of a head whose crown is round 1 and whose face looks along az 0."""
     items = [f for f in spec.get("face", []) if f.get("on") == on]
-    nose = next((f for f in items if f.get("type") == "satin" and abs(float((f.get("at") or {}).get("az", 99))) < 0.5), None)
+    # (not every satin stitch on the middle line is the nose: a tabby's forehead stripe is one too)
+    nose = next((f for f in items if f.get("type") == "satin" and str(f.get("id", "nose")).startswith("nose")
+                 and abs(float((f.get("at") or {}).get("az", 99))) < 0.5), None)
     mouths = [f for f in items if f.get("type") == "stitch" and f.get("points")
               and min(abs(p[1]) for p in f["points"]) < 0.5]
     return nose, mouths

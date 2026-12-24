@@ -51,7 +51,7 @@ def _snout(spec, colour):
     """The toy's sewn muzzle in the colour; a toy without one gets a small plump one, with its nose on it. (A pale patch
     of a few stitches under the nose would end in a row of points: too few of them to draw a round cheek.) Draw the face
     after it: the eyes make room."""
-    for pid in roles(spec).get("muzzle") or [custom.add_muzzle(spec)]:
+    for pid in roles(spec).get("muzzle") or [custom.add_muzzle(spec, colour=colour)]:
         _part(spec, pid)["colour"] = colour
 
 

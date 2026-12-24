@@ -31,9 +31,9 @@
     },
     {
      "op": "ears",
-     "kind": "pointed",
+     "kind": "upright",
      "inner": "pink",
-     "size": 1.4
+     "size": 1.2
     },
     {
      "op": "shape",
@@ -1940,9 +1940,9 @@
     },
     {
      "op": "ears",
-     "kind": "pointed",
+     "kind": "upright",
      "inner": "pink",
-     "size": 1.4
+     "size": 1.1
     },
     {
      "op": "eyes",
@@ -2716,7 +2716,7 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "count": 16,
+     "count": 24,
      "seed": 5
     },
     {
@@ -4284,7 +4284,6 @@
    "slug": "weimaraner",
    "tier": 2,
    "aliases": [
-    "grey ghost",
     "weim",
     "weimaraner",
     "веймаранер",

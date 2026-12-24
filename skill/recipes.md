@@ -216,7 +216,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 | Tiny (capybara) | small dish | `mr 4, 8, even 2, 7` at az 80 |
 | Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 5-6 (soft rounded tip, avoid sharp mr 4 on chibi/mochi), +3 per round to the widest | bean cat: preset `pointed` max 19 at round 27.5, az 42, sink 2-2.5; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel |
 | Folded kitten ear | spoon 0.4 cone `mr 6 -> 26` + inner zone, `bend` 80 at round 4 with drape | `dir [0.8,1,0.3]`, `front [-0.2,-0.5,1]`, az 66 (dish ears made it a mouse) |
-| Bat ears (French bulldog) | pointed preset `mr 6`, +3-4/round to 30, `even 5`, `stuff: light`, pink `inner` | dir [0.55, 1, 0.08] at az 60; shorter or wider reads as a fox or a chihuahua |
+| Bat ears (French bulldog) | the `upright` preset (the `ears` op, kind `upright`, size 1.1-1.2), pink `inner` | tall and round at the top, open to the front; a pointed ear reads as a fox or a chihuahua |
 | Halloween bat | `mr 4, inc 2 to 10, inc 3 to 25 every 2, even 4`, spoon 0.45, light | reject `cute`'s "shrink ears" |
 | Huge (fennec) | cone `mr 4, inc 3 to 13, inc 3 to 37 every 2`, spoon 0.55 + `inner` | dir ~[1.05, 1, -0.3]; reject "shrink ears" |
 | Long (bunny, upright) | spoon 0.3, ~3 more even rounds than you think (the fold eats length); ears in a slight V | |

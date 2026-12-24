@@ -118,7 +118,7 @@ class Loaf(Style):
             # a thick brush with a white tip, laid round the side of the body
             spec["parts"].append({"id": "tail", "rounds": ["mr 6", "12", "18", "even 9", "15", "12"],
                                   "colour": "main", "end": "open", "stuff": "medium",
-                                  "colours": [{"rounds": [1, 5], "colour": "light",
+                                  "colours": [{"id": "tail_tip", "rounds": [1, 5], "colour": "light",
                                                "zigzag": {"teeth": 6, "amp": 0.9, "edge": "end"}}],
                                   "bend": {"deg": 95, "at": 8, "over": 7, "toward": [0, 0, 1]}})
             spec["assembly"].append({"part": "tail", "on": "body", "at": {"round": 4.2, "az": 112},

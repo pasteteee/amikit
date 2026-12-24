@@ -48,6 +48,14 @@ def lightness(spec, name) -> float:
         return 50.0
 
 
+def _apart(spec, a, b) -> float:
+    """How far apart two colours look (CIE Lab): a pink line on a pale pink snout shows by its red alone."""
+    try:
+        return float(np.linalg.norm(np.subtract(custom._lab(_hex(spec, a)), custom._lab(_hex(spec, b)))))
+    except (ValueError, TypeError):
+        return 100.0
+
+
 def _host_id(spec, on):
     """The part id an `on` names (an assembly name or a part id)."""
     ids = {p["id"] for p in spec.get("parts", [])}
@@ -172,8 +180,9 @@ def face_frame(spec):
 
 
 def _zone_colour_at(spec, pid, rnd, az):
-    """The colour a piece's chart gives the stitch at (round, az), from its plain round / az / shape zones (patches
-    placed in millimetres are left out: they need the built toy)."""
+    """The colour a piece's chart gives the stitch at (round, az), from its round / az / shape / ellipse / spots zones
+    (patches placed in millimetres are left out: they need the built toy)."""
+    from .toy import _in_polygon, spot_mask
     p = custom._part(spec, pid)
     col = p.get("colour")
     for z in p.get("colours", []):
@@ -186,10 +195,11 @@ def _zone_colour_at(spec, pid, rnd, az):
             a0, a1 = z["az"]
             if not ((a0 <= az <= a1) or (a0 <= az + 360 <= a1) or (a0 <= az - 360 <= a1)):
                 continue
-        if "shape" in z:
-            from .toy import _in_polygon
-            if not bool(np.asarray(_in_polygon(rnd, np.array([az]), z["shape"])).any()):
-                continue
+        if "shape" in z and not bool(np.asarray(_in_polygon(rnd, np.array([az]), z["shape"])).any()):
+            continue
+        ovals = [[*z[k]["center"], *z[k]["radii"]] for k in ("ellipse", "within") if k in z]
+        if not all(spot_mask([oval], rnd, [az])[0] for oval in ovals) or "spots" in z and not spot_mask(z["spots"], rnd, [az])[0]:
+            continue
         col = z["colour"]
     return col
 
@@ -250,9 +260,9 @@ def eye_contrast(spec):
 
 
 def thread_contrast(spec):
-    """Stitched features in a thread that shows on the coat under them: a closed eye in a pale thread on a dark coat, in a
-    nearly black one on a grey or a brown coat; the smile and the line under the nose in a pale one on a dark face piece (not
-    on a light muzzle)."""
+    """Stitched features in a thread that shows on the coat under them: a closed eye and a mouth in a pale thread on a dark
+    coat, in a nearly black one on a grey or a brown coat (a brown smile on a grey cat was a frown: its upturned ends were
+    lost); a brow in a pale one on a dark face piece (not on a light muzzle)."""
     ids = {p["id"] for p in spec.get("parts", [])}
     eyes = {id(f) for f in eye_items(spec) if f.get("type") == "stitch"}
     for f in spec.get("face", []):
@@ -272,8 +282,15 @@ def thread_contrast(spec):
                 f["colour"] = custom.colour_name(spec, thread)
             continue
         coat = _zone_colour_at(spec, host, float(f["points"][0][0]), abs(float(f["points"][0][1])))
-        if coat and lightness(spec, coat) < DARK_L - 10 and line < DARK_L:
+        if not coat:
+            continue
+        shows = lightness(spec, coat) - lightness(spec, DARK_THREAD) >= LINE_L       # (a dark thread does)
+        if lightness(spec, coat) < DARK_L - 10 and line < DARK_L:
             f["colour"] = custom.colour_name(spec, LIGHT_THREAD)
+        elif shows and _hex(spec, f.get("colour", "black")) == LIGHT_THREAD:         # (it was on a dark coat before)
+            f["colour"] = custom.colour_name(spec, DARK_THREAD)
+        elif str(f.get("id", "")).startswith(custom.MOUTH_IDS) and _apart(spec, coat, f.get("colour", "black")) < LINE_L:
+            f["colour"] = custom.colour_name(spec, DARK_THREAD if shows else LIGHT_THREAD)
 
 
 # ------------------------------------------------------------------------------------------- face patches
@@ -971,6 +988,7 @@ def _spotted(spec, op, rng, rosette):
     return made
 
 
+DOTS_FRONT = 0.45       # how much closer than at its side the dots of a coat stand on the front of the toy
 DOTS = 12               # from this many spots a coat is dotted all over (a Dalmatian); fewer are patches (a cow, a spaniel)
 FRONT = np.array([0.6, 0.05, 0.8])      # the first patch goes where the toy is seen from
 
@@ -1019,6 +1037,11 @@ def _strewn(spec, pieces, size, n, colour, rng, brow=1.0):
                 for s in (1.0, -1.0) if f.get("mirror") else (1.0,):
                     Q = inst.point(float(f["at"]["round"]), s * float(f["at"].get("az", 0.0)))[0]
                     good &= np.linalg.norm(P - Q, axis=1) > 0.5 * (size + wide)
+        for f in spec.get("face", []) if brow <= 1.0 else ():        # (a dot on a stitched brow is a smudge)
+            if f.get("type") == "stitch" and f.get("points") and _host_id(spec, f.get("on")) == pid:
+                for r, a in f["points"]:
+                    for s in (1.0, -1.0) if f.get("mirror") else (1.0,):
+                        good &= np.linalg.norm(P - inst.point(float(r), s * float(a))[0], axis=1) > 0.5 * size + 1.5
         if sheet is not None and sheet.host == pid:
             keep = sheet.area(sheet.u + 0.6 * sheet.d, 0.6 * sheet.d + (brow - 1.0) * 0.4 * size, sheet.mouth + 0.2 * sheet.d)
             good &= np.min(np.linalg.norm(P[:, None] - keep[None], axis=2), axis=1) > 0.55 * size
@@ -1026,18 +1049,20 @@ def _strewn(spec, pieces, size, n, colour, rng, brow=1.0):
                 for i, row in enumerate(toy.chart(inst)) for k, c in enumerate(row) if c == colour]
         if same:
             good &= np.min(np.linalg.norm(P[:, None] - np.array(same)[None], axis=2), axis=1) > 0.55 * size
-        pool += [(pid, *q, p, inst.mirror) for q, p, g in zip(at, P, good) if g]
+        pool += [(pid, *q, p, inst.mirror, up) for q, p, up, g in zip(at, P, N, good) if g]
     if not pool:
         return []
     P = np.array([q[3] for q in pool])
     middle = P.mean(axis=0)
     way = (P - middle) / np.maximum(np.linalg.norm(P - middle, axis=1), 1e-6)[:, None]
+    # (dots stand closer on the side a toy is looked at from: strewn evenly, two thirds of a Dalmatian's are out of sight)
+    near = 1.0 + (DOTS_FRONT * np.array([q[5] for q in pool]) @ FRONT if brow <= 1.0 else np.zeros(len(pool)))
     i, out, far = int(np.argmax(way @ FRONT)), [], np.full(len(pool), np.inf)
     while len(out) < n:
         out.append(pool[i][:3])
         for p in (P[i], P[i] * [-1.0, 1.0, 1.0])[:2 if pool[i][4] else 1]:
             far = np.minimum(far, np.linalg.norm(P - p, axis=1))
-        i = int(np.argmax(far * rng.uniform(0.8, 1.0, len(pool))))
+        i = int(np.argmax(far * near * rng.uniform(0.8, 1.0, len(pool))))
         if far[i] < 1.35 * size:
             break
     return out
@@ -1105,15 +1130,17 @@ def spots(spec, op):
     rng = np.random.default_rng(int(op.get("seed", 3)))
     word = custom._size_word(op, d)
     size = float(np.max(op["size_mm"])) if "size_mm" in op else word[0] if word else None
-    pieces = []
+    plain = {}
     for pid, role in _pattern_pieces(spec, op.get("on") or (("body", "head", "legs") if dots else ("body", "head"))):
         pc = _Piece(spec, pid)
         marked = role == "head" and not dots and "on" not in op and any(
             "rounds" not in z or z.get("id") == "mask" for z in pc.p.get("colours", []))
-        if pc.N >= 9 and pc.p.get("colour") != colour and not marked:
-            pieces.append(pid)
-    if not pieces:
+        if pc.p.get("colour") != colour and not marked:
+            plain[pid] = pc.N
+    if not plain:
         raise ValueError("spots: no plain piece of the coat to put them on")
+    # (a little paw stays plain, but a toy of few thick rounds has no longer piece than this)
+    pieces = [pid for pid, rounds in plain.items() if rounds >= min(9.0, 0.6 * max(plain.values()))]
     wide = max(max(_Piece(spec, pid).c) * _Piece(spec, pid).sw / np.pi for pid in pieces)
     if size is None:
         size = min(d * float(np.clip(0.62 * np.sqrt(18.0 / n), 0.42, 0.75)), 0.16 * wide) if dots else min(1.9 * d, 0.42 * wide)
