@@ -4,27 +4,31 @@ Like birds.py and fish.py, every op writes ordinary pieces sized from the toy's 
 fits a keychain, a chibi and a mochi ball and the written pattern still makes exactly this model.
 
   {"op": "shell", "colour": C, "scute": C2, "rim": C3, "size": f, "flippers": false}
-        A turtle's / tortoise's shell: a crocheted dome worn on the back (on a one-piece toy: on its top and back,
-        the face peeking out in front), a centre plate and a ring of six plates in `scute`, the edge round in `rim`.
+        A turtle's / tortoise's shell: a crocheted dome with a centre plate and a ring of six plates in `scute` and its edge in
+        `rim`. A toy that sits has it as a cushion on its back, wider than the body, whose edge shows all round behind it; one
+        that lies on its belly or is a single ball looks out of it: there it is a bowl worn over the top and the back.
         Ears, a frog's eye bumps and back spikes go (eyes move onto the head). `flippers`: the paws become flat
         flippers (sea turtles).
   {"op": "spines", "kind": K, "colour": C, "count": n, "size": f}
         A row along the back (the head's crown, down the back, along the tail): spikes (small cones: dragon,
         iguana) | plates (two rows of flat kites: stegosaurus) | sail (one fan with points: spinosaurus,
         dimetrodon) | ridge (low bumps in two rows: crocodile, alligator) | none (removes the toy's own spikes).
+        At most three stand on the head, `count` (4) on the body and three on the tail: as many as fit with room between them.
   {"op": "frill", "colour": C, "size": f}                    a triceratops' neck frill (a scalloped fan)
-  {"op": "horns", "kind": "three" | "brow" | "nose", "colour": C, "size": f}
-        three = two long brow horns and a short nose horn (triceratops); brow = the two; nose = one (rhino-like).
-  {"op": "snout", "kind": "croc" | "lizard", "colour": C, "teeth": true, "size": f}
+  {"op": "horns", "kind": "three" | "brow" | "nose" | "dragon", "colour": C, "size": f}
+        three = two long brow horns and a short nose horn (triceratops); brow = the two; nose = one (rhino-like);
+        dragon = two short plump ones, wide apart on the crown.
+  {"op": "snout", "kind": "croc" | "lizard" | "dragon", "colour": C, "teeth": true, "size": f}
         croc = a long, wide, flat snout with two nostril bumps (crocodile, alligator, gharial with size 1.4);
-        lizard = a short rounded one (gecko, iguana, dragon). `teeth`: a white zigzag along each side.
+        lizard = a short rounded one (gecko, iguana); dragon = a plump round one with nostrils and a smile.
+        `teeth`: a white zigzag along each side.
 """
 from __future__ import annotations
 
 import numpy as np
 
-from .birds import (_beak_round, _colour, _cone, _counts, _drop, _entries, _even, _host_info, _inst, _num, _part, _ru,
-                    _top_round, _walk, body_id, face_host, side_point)
+from .birds import (_at_of, _beak_round, _colour, _cone, _counts, _drop, _entries, _even, _grid, _host_info, _inst, _num,
+                    _part, _ru, _top_round, _walk, body_id, face_host, side_point)
 from .fish import _names, _perp
 
 
@@ -35,61 +39,88 @@ def _mm(spec):
 
 def _strip(spec, host, roles_=("ear", "inner_ear"), ids=("bump", "spike", "horn", "plate", "frill", "sail")):
     """Drop ears and the toy's own spikes / bumps; eyes on a dropped piece (a frog's bumps) move onto the host."""
+    from .coats import closed_eye, closed_lid, lid_width
     from .custom import role_of
-    moved = []
+    from .facemap import Face
+    moved, lid = [], lid_width(spec)
     for p in list(spec["parts"]):
         pid = p["id"]
         if pid == host or _part(spec, pid) is None:
             continue
-        if role_of(pid) in roles_ or pid in ids or pid.startswith(tuple(i + "_" for i in ids)):
+        if role_of(pid) in roles_ or pid.removeprefix("eye") in ids or pid.startswith(tuple(i + "_" for i in ids)):
             names = _names(spec, {pid})
-            moved += [f for f in spec.get("face", []) if f.get("on") in names and f.get("type") == "safety_eye"]
+            moved += [f for f in spec.get("face", []) if f.get("on") in names and (f.get("type") == "safety_eye" or closed_eye(f))]
             _drop(spec, pid)
     if moved:
         at = side_point(spec, host, 0.58, out=(np.sin(np.radians(34)), 0.0, np.cos(np.radians(34))))
-        f = dict(moved[0], on=host, at={"round": at["round"], "az": round(abs(float(at["az"])), 1)}, mirror=True)
+        at["az"] = round(abs(float(at["az"])), 1)
+        f = dict(moved[0], on=host, mirror=True)
+        if "at" in f:
+            f["at"] = {"round": at["round"], "az": at["az"]}
+        else:
+            inst = _inst(spec, host)
+            low, high = (inst.point(at["round"] + d, at["az"])[0][1] for d in (0.5, -0.5))
+            f["points"] = closed_lid(spec, host, at, lid, down=1 if low < high else -1)
         spec["face"].insert(0, f)
+        Face(spec).put_blush(1.6, 0.45)                     # (it was by the mouth, under the bumps)
 
 
 # ------------------------------------------------------------------------------------------------- shell
 def op_shell(spec, op):
+    from .anatomy import _sits_in
+    from .custom import flat_face, lying
+    from .snack import served
     known = {"colour", "scute", "rim", "size", "flippers"}
     extra = set(op) - known
     if extra:
         raise ValueError(f"shell takes {', '.join(sorted(known))} (not {', '.join(sorted(extra))})")
     host = face_host(spec)
     _strip(spec, host)
-    body = body_id(spec)
-    bp = _part(spec, body)
-    Mb = max(_counts(bp))
+    body = host if _sits_in(spec) else body_id(spec)        # (what is in the cup is not seen)
     k = _num(op.get("size"))
-    one_piece = body == host
     col = _colour(spec, op.get("colour"), "#6f8f3a")
     scute = _colour(spec, op.get("scute"), "#4f6b2a")
     rim = _colour(spec, op.get("rim"), "#d9c27a")
     if _part(spec, "shell"):
         _drop(spec, "shell")
-    # a dome: magic ring, +6 a round to the width, then straight rounds; the last two rounds are the rim
-    W = max(24, int(round(Mb * (0.78 if one_piece else 1.0) * k / 6.0)) * 6)
-    rounds = ["mr 6", f"inc 6 to {W}", f"even {max(2, W // 12)}", "blo " + str(W), str(W)]
-    n = len(_counts({"rounds": rounds}))
-    inc_rounds = W // 6
-    c0 = max(2, int(round(inc_rounds * 0.3)))              # the centre plate
-    r0, r1 = c0 + 2, max(c0 + 3, n - 3)                    # the ring of plates, clear of the rim
+    P = _grid(_inst(spec, body))[2].reshape(-1, 3)
+    (wide, tall, _), low = np.ptp(P, axis=0), float(P[:, 1].min())
+    stitch, row = _mm(spec)
+    round_ball = body == host and not flat_face(spec) and not _sits_in(spec) and not served(spec) and tall < 1.3 * wide
+    e = {"part": "shell", "on": body}
+    if lying(spec) and not flat_face(spec) or round_ball and not _part(spec, "loop"):
+        # a bowl over the top and the back of a toy that lies on its belly or is one ball, which looks out of it
+        W = max(24, 6 * int(round(1.05 * k * np.pi * wide / stitch / 6.0)))
+        low_one = tall < 0.6 * wide                          # (curled up asleep: it lies flat on the back)
+        deep = min(0.225 * np.pi * wide * k / row - W // 6, 0.35 * tall / row)
+        dome, foot = [f"inc 6 to {W}", f"even {2 if low_one else max(2, int(round(deep)))}"], []
+        over = 104.0 if low_one else 122.0 if lying(spec) else 138.0 if tall > 0.8 * wide else 128.0
+        e.update(at=_over_the_top(spec, body, over, over)[0][0], wear=True, pad=2,
+                 dir=[0, round(-np.sin(np.radians(over)), 2), round(-np.cos(np.radians(over)), 2)])
+    else:
+        # a cushion on the back, wider than the body: its edge shows all round behind it
+        across = min(1.45 * wide, 1.25 * tall) * k
+        W = max(24, 6 * int(round(np.pi * across / stitch / 6.0)))
+        # (its opening is smaller than the body, which would stand out through a flat shell)
+        half = 6 * int(round(min(0.6 * W, 0.62 * np.pi * wide / stitch) / 6.0))
+        dome, foot = [f"inc 6 to {W}"], [f"dec 6 to {max(12, half)}"]
+        up = np.clip((0.5 * W * stitch / np.pi + 0.06 * across - max(low, 0.0)) / tall, 0.45, 0.85)
+        e.update(at=side_point(spec, body, float(up), out=(0, 0, -1)), dir=[0, 0.1, -1])
+        if not flat_face(spec):
+            e["at"]["az"] = 180
+        for q in spec["assembly"]:                           # (sewn on over its clothes)
+            if q.get("around") and q.get("on") == body:
+                q["under"] = [*(q.get("under") or ()), "shell"]
+    rounds = ["mr 6", *dome, f"blo {W}", str(W), *foot]
+    # the plates, in `scute`: one in the middle and a ring of six, clear of the edge
+    n = len(_counts({"rounds": ["mr 6", *dome]}))
+    c0 = max(2, int(round(W / 6.0 * 0.3)))
     zones = [{"rounds": [1, c0], "colour": scute}]
-    for a in range(0, 360, 60):
-        zones.append({"rounds": [r0, r1], "az": [a - 20 - 180, a + 20 - 180], "colour": scute})
-    zones.append({"rounds": [n - 1, n], "colour": rim})
+    zones += [{"rounds": [c0 + 2, max(c0 + 3, n - 1)], "az": [a - 20 - 180, a + 20 - 180], "colour": scute} for a in range(0, 360, 60)]
+    zones.append({"rounds": [n + 1, len(_counts({"rounds": rounds}))], "colour": rim})
     p = {"id": "shell", "rounds": rounds, "colour": col, "end": "open", "stuff": "light", "colours": zones}
     spec["parts"].append(_ru(p, "панцирь", "shell"))
-    if one_piece:
-        at = side_point(spec, body, 0.82, out=(0, 0.55, -1))
-        d = [0, -0.55, 1]
-    else:
-        at = side_point(spec, body, 0.68, out=(0, 0, -1))
-        d = [0, -0.1, 1]
-    at["az"] = 180
-    spec["assembly"].append({"part": "shell", "on": body, "at": at, "wear": True, "dir": d, "pad": 2})
+    spec["assembly"].append(e)
     if op.get("flippers"):
         _flippers(spec)
     return spec
@@ -118,16 +149,54 @@ def _flippers(spec):
 SPINE_KINDS = ("spikes", "plates", "sail", "ridge", "none")
 
 
-def _back_line(spec, pid, n, lo, hi, out=(0, 0.25, -1)):
-    """n stitches down the back of piece `pid`, from height `hi` to `lo` (0 = its bottom, 1 = its top)."""
-    pts = []
-    for u in np.linspace(hi, lo, n):
-        at = side_point(spec, pid, float(u), out=out)
-        pts.append({"round": at["round"], "az": 180})
-    return pts
+def _over_the_top(spec, pid, first, last):
+    """The middle line of a piece over its top, from the front to the back: (place, point) every 2 degrees from `first` to
+    `last`, seen from the toy's side (0 = the front, 90 = the top, 180 = the back). It is the line of the back of a body that
+    lies on the table as well as of one that sits."""
+    inst = _inst(spec, pid)
+    T, TH, P = _grid(inst)
+    lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0)
+    way = (P - 0.5 * (lo + hi)) / np.maximum(0.5 * (hi - lo), 1e-6)
+    turn = np.degrees(np.arctan2(way[..., 1], way[..., 2])) % 360.0
+    line = []
+    for a in np.arange(first, last + 1.0, 2.0):
+        off = np.abs(way[..., 0]) + np.abs(turn - a) / 40.0
+        k = np.unravel_index(int(np.argmin(off)), off.shape)
+        at = _at_of(inst, T, TH, k)
+        straight = 90.0 * round(at["az"] / 90.0)
+        line.append(({"round": at["round"], "az": straight if abs(at["az"] - straight) < 5.0 else at["az"]}, P[k]))
+    return line
+
+
+def _spread(line, n, wide):
+    """Up to n places of a line, evenly apart: each `wide` (mm) and a third of that clear of the next (at least two of them,
+    if both have room on it)."""
+    P = np.array([p for _, p in line])
+    way = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    n = min(n, max(int(way[-1] / (1.33 * wide)), 1 if way[-1] > wide else 0) + 1)
+    return [dict(line[int(np.argmin(np.abs(way - w)))][0]) for w in np.linspace(0.0, way[-1], n)]
+
+
+def _down_the_back(spec, on_head, on_body, wide):
+    """Places for a row from the crown down the back: `on_head` on the head, the first of them a little in front of the very
+    top where it is seen, and `on_body` on the body, clear of the head by half of `wide` (mm); on a toy of one piece all of
+    them are on it."""
+    from .custom import lying
+    host, body = face_host(spec), body_id(spec)
+    taken = any(_part(spec, pid) for pid in ("loop", "key_ring", "horn"))              # (what stands on the crown already)
+    first = 104.0 if taken else 66.0 if lying(spec) and body == host else 80.0
+    if body == host:
+        return [dict(at, on=host) for at in _spread(_over_the_top(spec, host, first, 164.0 if lying(spec) else 192.0),
+                                                    on_head + on_body - 2, wide)]
+    head = _inst(spec, host)
+    line = _over_the_top(spec, body, 40.0 if lying(spec) else 90.0, 160.0 if lying(spec) else 196.0)
+    bare = [(at, p) for at, p in line if head.signed_distance(np.atleast_2d(p))[0][0] > 0.6 * wide]
+    row = [dict(at, on=host) for at in _spread(_over_the_top(spec, host, first, 150.0), on_head, wide)]
+    return row + [dict(at, on=body) for at in (_spread(bare, on_body, wide) if bare else [])]
 
 
 def op_spines(spec, op):
+    from .custom import lying
     known = {"kind", "colour", "count", "size"}
     extra = set(op) - known
     if extra:
@@ -160,9 +229,11 @@ def op_spines(spec, op):
         p = {"id": "sail", "colour": col,
              "motif": {"kind": "half_circle", "rows": rows, "edging": {"kind": "point", "every": 4, "length": 3}}}
         spec["parts"].append(_ru(p, "парус", "back sail"))
-        at = side_point(spec, body, 0.72 if one_piece else 0.55, out=(0, 0.6, -1))
-        at["az"] = 180
-        d = [0, 1, -0.45]
+        if lying(spec):
+            at, d = _over_the_top(spec, body, 100.0, 100.0)[0][0], [0, 1, -0.1]
+        else:
+            at, d = side_point(spec, body, 0.72 if one_piece else 0.55, out=(0, 0.6, -1)), [0, 1, -0.45]
+            at["az"] = 180
         spec["assembly"].append({"part": "sail", "on": body, "at": at, "attach": "edge", "dir": d,
                                  "face": _perp([1, 0, 0], d)})
         return spec
@@ -175,15 +246,12 @@ def op_spines(spec, op):
         small = dict(big, id="plate_s", rounds=_cone(4, Bs) + [str(max(4, Bs - 2))])
         spec["parts"].append(_ru(big, "пластина", "back plate"))
         spec["parts"].append(_ru(small, "малая пластина", "small back plate"))
-        n = int(op.get("count") or (4 if one_piece else 5))
-        line = _back_line(spec, body, n, 0.3, 0.92 if one_piece else 0.85)
-        if not one_piece:
-            line = [dict(a, on=host) for a in _back_line(spec, host, 2, 0.35, 0.6)] + line
+        line = _down_the_back(spec, 3, int(op.get("count") or 4), B * s_mm / np.pi)
         for i, at in enumerate(line):
-            on = at.pop("on", body)
+            on = at.pop("on")
             pid = "plate" if 0 < i < len(line) - 1 else "plate_s"
-            az = 180 + (10 if i % 2 else -10)
-            spec["assembly"].append({"part": pid, "on": on, "name": f"plate{i}", "at": dict(at, az=az),
+            aside = 0 if i == 0 else 10 if i % 2 else -10
+            spec["assembly"].append({"part": pid, "on": on, "name": f"plate{i}", "at": dict(at, az=at["az"] + aside),
                                      "dir": [(-0.25 if i % 2 else 0.25), 1, -0.35], "front": [1, 0, 0],
                                      "seam": "flat"})
         for t in tails:
@@ -192,38 +260,39 @@ def op_spines(spec, op):
     # spikes / ridge: small cones in one row (spikes) or low bumps in two (ridge)
     if kind == "spikes":
         B = _even(max(6, 0.17 * max(M, Mb) * k), 2)
-        p = {"id": "spike", "rounds": _cone(4, B, 2), "colour": col, "end": "open", "stuff": "firm", "squash": 0.6}
-        rows_az = (180,)
+        steps = _cone(4, B, 2) + (["even 1"] if B < 8 else [])                     # (two rounds of thick yarn are a button)
+        p = {"id": "spike", "rounds": steps, "colour": col, "end": "open", "stuff": "firm", "squash": 0.6}
+        rows = (0,)
     else:
         B = _even(max(6, 0.09 * Mb * k), 2)
         p = {"id": "ridge", "rounds": ["mr 6", str(B), "even 1"], "colour": col, "end": "open", "stuff": "light",
              "squash": 0.5}
-        rows_az = (168, 192)
+        rows = (-12, 12)
     spec["parts"].append(_ru(p, "шип" if kind == "spikes" else "бугорок", "spike" if kind == "spikes" else "ridge"))
-    n = int(op.get("count") or (4 if one_piece else 4))
-    line = _back_line(spec, body, n, 0.3, 0.9 if one_piece else 0.85)
-    if not one_piece:
-        top = _top_round(spec, host)
-        line = [{"round": top, "az": 180, "on": host}] + [dict(a, on=host) for a in _back_line(spec, host, 2, 0.4,
-                                                                                                 0.75)] + line
     i = 0
-    for at in line:
-        on = at.pop("on", body)
-        for az in rows_az:
-            spec["assembly"].append({"part": p["id"], "on": on, "name": f"{p['id']}{i}", "at": dict(at, az=az),
+    for at in _down_the_back(spec, 3, int(op.get("count") or 4), B * s_mm / np.pi):
+        on = at.pop("on")
+        for aside in rows:
+            spec["assembly"].append({"part": p["id"], "on": on, "name": f"{p['id']}{i}", "at": dict(at, az=at["az"] + aside),
                                      "sink": 1.0})
             i += 1
-    _tail_run(spec, tails, p["id"], 3)
+    _tail_run(spec, tails, p["id"], 3, B * s_mm / np.pi)
     return spec
 
 
-def _tail_run(spec, tails, pid, count):
-    """`count` more along the top of the tail (a RUN entry only works for presets)."""
+def _tail_run(spec, tails, pid, count, wide):
+    """Up to `count` more along the top of the tail, each `wide` mm, if it is long enough to have a top: a pompom has none."""
     for t in tails:
-        if len(_counts(_part(spec, t))) < 5:
+        n = len(_counts(_part(spec, t)))
+        if n < 7:
             continue
-        for i, u in enumerate(np.linspace(0.85, 0.35, count)):
-            at = side_point(spec, t, float(u), out=(0, 1, 0))
+        inst, ring, line = _inst(spec, t), np.arange(-180.0, 180.0, 10.0), []
+        for u in np.linspace(0.8, 0.35, 16):
+            r = round(float(1.0 + u * (n - 1.0)), 1)
+            top = [inst.point(r, a)[0] for a in ring]
+            k = int(np.argmax([p[1] for p in top]))
+            line.append(({"round": r, "az": float(ring[k])}, top[k]))
+        for i, at in enumerate(_spread(line, count, wide)):
             spec["assembly"].append({"part": pid, "on": t, "name": f"{pid}_t{i}", "at": at, "sink": 1.0})
 
 
@@ -282,7 +351,23 @@ def op_frill(spec, op):
     return spec
 
 
-HORN_KINDS = ("three", "brow", "nose")
+HORN_KINDS = ("three", "brow", "nose", "dragon")
+
+
+def _dragon_horns(spec, colour, k):
+    """Two short plump horns, wide apart on the crown. On a toy that lies or is all face the crown is over its eyes, not where the
+    head of a sitting one has it: there they stood at its sides, in front of the wings."""
+    from .anatomy import _horns_mammal
+    from .creatures import _on_top
+    from .custom import flat_face, lying
+    from .facemap import Face
+    _horns_mammal(spec, {"kind": "cow", "colour": colour, "size": 0.85 * k})
+    if lying(spec) or flat_face(spec):
+        face = Face(spec)
+        x = 0.85 * face.u
+        r, az = face.places([(x, _on_top(face, x, 0.8))])[0]
+        _entries(spec, "horn")[0].update(at={"round": r, "az": az}, dir=[0.6, 1, 0.1])
+    return spec
 
 
 def op_horns(spec, op):
@@ -294,9 +379,11 @@ def op_horns(spec, op):
     if kind not in HORN_KINDS:
         raise ValueError(f"horns kind: {', '.join(HORN_KINDS)} (got {kind!r})")
     _strip(spec, face_host(spec), roles_=(), ids=("bump",))
-    host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
     k = _num(op.get("size"))
-    col = _colour(spec, op.get("colour"), "#f2e2b8")
+    col = _colour(spec, op.get("colour"), "#f3c65a" if kind == "dragon" else "#f2e2b8")
+    if kind == "dragon":
+        return _dragon_horns(spec, col, k)
+    host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
     for pid in ("horn", "horn_nose"):
         if _part(spec, pid):
             _drop(spec, pid)
@@ -328,7 +415,7 @@ def op_horns(spec, op):
 
 
 # ------------------------------------------------------------------------------------------------- snout
-SNOUT_KINDS = ("croc", "lizard")
+SNOUT_KINDS = ("croc", "lizard", "dragon")
 
 
 def op_snout(spec, op):
@@ -340,6 +427,13 @@ def op_snout(spec, op):
     if kind not in SNOUT_KINDS:
         raise ValueError(f"snout kind: {', '.join(SNOUT_KINDS)} (got {kind!r})")
     _strip(spec, face_host(spec), roles_=(), ids=("bump",))
+    if kind == "dragon":
+        from .farm import _long_snout
+        from .coats import _blend
+        coat = _part(spec, face_host(spec)).get("colour", "main")
+        colour = _colour(spec, op["colour"], coat) if op.get("colour") else _blend(spec, coat, "white", 0.22)
+        _part(spec, _long_snout(spec, kind)[0])["colour"] = colour
+        return spec
     host, hp, M, eye_r, eye_az, eye_d = _host_info(spec)
     k = _num(op.get("size"))
     r = _beak_round(spec, host, eye_r, eye_d)

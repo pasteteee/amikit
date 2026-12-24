@@ -103,10 +103,13 @@ their `spec.json` too.
  roundtrip.py  spec -> PATTERN_EN.md -> reverse -> 3D vs the original, per piece (point-to-surface mm): a difference
                is something the written pattern does not say
  llm_edit.py / cute_llm.py / pet_llm.py   Claude API helpers: text edits, choosing cute suggestions, pet photo -> ops
+ birds.py, fish.py, reptiles.py, creatures.py, farm.py, wild.py   the pieces that make one animal of another: beaks and
+             wings, fins, shells and spikes, gills, tentacles, a ghost's hem, snouts and horns, crocheted curls, painted faces
  starter.py  ready toys for every model x style (style classes + skill/breeds.json breed presets: corgi, husky,
              siamese, scottish fold, ...); ops a style has no piece for are skipped, a missing model starts from the
-             nearest anatomy; `coat=` (or a colour said in the model's words: "chocolate lab", "чёрная овечка") dresses
-             it in another coat; `python -m amikit.starter bank OUT --breeds` writes and checks them all
+             nearest anatomy (an axolotl from a frog, a dragon from a dino, a unicorn from a dog); `coat=` (or a colour said
+             in the model's words: "chocolate lab", "чёрная овечка", "mint dragon") dresses it in another coat;
+             `python -m amikit.starter bank OUT --breeds` writes and checks them all
  colourways.py  coats named in words, English or Russian (chocolate, black and tan, blue merle, seal point ...) -> ops:
              skill/coats.json has the coats a breed comes in (written by skill/scripts/gen_coats.py from the breed
              cards' lists), any other coat is mixed from its colours and pattern

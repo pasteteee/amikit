@@ -840,6 +840,10 @@ eyes, nose, mouth, brows, blush, spots stay with the character.
 {"type": "fringe", "on": "head", "points": [[2, 0], [8, 0], [14, 0]], "count": 14, "length_mm": 22,
  "colours": ["pink", "yellow", "mint"], "droop": 0.7, "curl": 0, "spread": 0.25}
      // yarn strands knotted along a line (lark's head, both ends hang): manes, cow fringe, hair; curl > 0 curls them
+{"type": "fringe", "on": "head", "points": [[4, 40], [7, 120], [16, 170]], "count": 6, "length_mm": 40, "ringlet": 9,
+ "colours": ["light_pink", "sky", "lemon"], "fall": "left"}
+     // crocheted corkscrew curls, `ringlet` mm across, one after another in these colours: a chain with 2 sc in every stitch
+     // back, sewn on by one end and laid to the toy's `fall`: left | right | front | back
 `points` are `[round, az]` on the piece (embroidery follows the surface, taking the short way round between
 points). Mirrored items flip az (and `rotate`). Also read: eye `colour` (default black), satin `strands`
 (default from the height), legacy satin `width_st` / `height_rounds`, fringe `seed` / `doubled` / `spread`,
@@ -981,7 +985,8 @@ stitches, `places` gives the round and the az of its points.
 - Farm animals (`farm.py`, op `animal`): a snout, a hamster's cheeks (a stuffed dome on each side of the mouth) and an
   elephant's trunk are made as big as the face has room for, clear of the eyes and off the floor; an eye above 0.68 of the
   face (`farm.EYE_LINE`) comes down for a long face, keeping its distance from the other.
-- Plain animals a style has no class for start from the nearest one it has and the ops in `starter.PLAIN`.
+- Plain animals a style has no class for start from the nearest one it has and the ops in `starter.PLAIN` (see
+  "Creatures without fur").
 
 ### Something in its paws (`amikit/held.py`)
 
@@ -1004,6 +1009,9 @@ hood, the snout and the paws, and sews its blaze and its ears where they show; t
 a strawberry (style 05) the bread, the rice and the berry stay food: the breed shows in the ears, the horns, the muzzle, the
 tail and the marks of the face; hair a breed has grows from the crust. An op with nothing left to change is reported as
 skipped.
+The costume itself is of any animal of `starter.costumes()` (shark, frog, dino, dragon, whale, octopus, axolotl, turtle,
+clownfish ...): `starter.make("bunny", "costume", options={"costume": "dragon"})`. An animal of that list which is not drawn
+as a wearer is worn by a kitten: `starter.make("dragon", "costume")`.
 
 
 ### Birds (`amikit/birds.py`)
@@ -1026,7 +1034,7 @@ the module doc.
 - Wings: the paw arms go (role `front_leg`) and a flattened unstuffed teardrop is sewn flat at the shoulder (just
   under the head; half way up a one-piece toy, bent in along the round side), tip down and back. `long` = longer
   and more swept back; `flipper` hugs the side; `spread` = a half-circle motif with a feather edging, sewn by its
-  edge. Wing role: `wing`.
+  edge. Wing role: `wing`. A bird in a cup leans them out over its rim.
 - Tail: `fan` = an upright half-circle motif (profile); others are flattened tubes sewn flat at the rump. A long tail
   is capped by the body's height so it reaches the floor behind without lifting the toy.
 - Feet: a short-legged toy's paws become flat three-toed `lobed` motifs sewn under the front (webbed = one more
@@ -1039,25 +1047,54 @@ the module doc.
 
 Same idea as the bird ops: plain pieces sized from the toy's face piece and body. Full key lists in the module docs.
 ```json
-{"op": "fish", "tail": "fan" | "heart" | "veil" | "double" | "crescent" | "none", "dorsal": "sail" | "shark" | "long" | "none",
-               "fins": "small" | "long" | "none", "colour": C, "tip": C, "mouth": "o" | "smile" | "none", "gills": true}
+{"op": "fish", "tail": "fan" | "heart" | "veil" | "double" | "crescent" | "fluke" | "none",
+               "dorsal": "sail" | "shark" | "long" | "none", "fins": "small" | "long" | "paddle" | "none",
+               "colour": C, "tip": C, "belly": C, "grooves": C, "bands": C, "mouth": "o" | "smile" | "none", "gills": true}
 {"op": "shell", "colour": C, "scute": C, "rim": C, "flippers": true}
 {"op": "spines", "kind": "spikes" | "plates" | "sail" | "ridge" | "none", "colour": C, "count": 5}
-{"op": "frill", "colour": C}   {"op": "horns", "kind": "three" | "brow" | "nose"}   {"op": "snout", "kind": "croc" | "lizard", "teeth": true}
+{"op": "frill", "colour": C}   {"op": "horns", "kind": "three" | "brow" | "nose" | "dragon"}
+{"op": "snout", "kind": "croc" | "lizard" | "dragon", "teeth": true}
 ```
 - Fish: ears, paws, legs, the animal's tail, a muzzle / bill and back spikes go. A toy with a separate head keeps
   only the head, which becomes the root piece (`axis [0, -1, 0]`: worked from the crown, the face stays upright)
   and the whole round fish. Fins have the role `fin` (ids `caudal`, `dorsal`, `pectoral`; never `tail_...`, which
-  would read as the tail role). Fans and the dorsal are `half_circle` motifs sewn by their straight edge, sewn high
-  enough up the back that the lower half stays off the floor; `heart` = a heart motif sewn by its point (two
-  lobes); `crescent` = two flattened cones in a V, the upper one longer; side fins = `leaf` motifs. Mouth `o` = a
-  small dark satin oval where the bill / nose was; `gills` = three stitched slits behind each eye.
+  would read as the tail role). The end of the body is a stalk (id `tail`: a cone sewn to the back by its wide end) that
+  swings to the toy's left and rises, so that the fin at its tip is seen from the front. Fans and the dorsal are
+  `half_circle` motifs sewn by their straight edge (`double` = two of them on the back itself, high enough that the lower
+  half stays off the floor); `heart` = a heart motif sewn by its point (two lobes); `crescent` = two plump flattened cones
+  one over the other, the upper one longer; `fluke` = two side by side; side fins = `leaf` motifs, `paddle` = stuffed
+  flippers. Mouth `o` = a small dark satin oval where the bill / nose was; `gills` = three stitched slits behind each eye.
 - Eyes on a frog's bumps count as on the piece the bumps are sewn to (`birds.face_host`); an op that removes the
   bumps moves the eyes onto that piece.
-- Shell: a worn dome (`wear`, `pad` 2) on the back (a one-piece toy: on its upper back), a centre plate and a ring of
-  six plates as colour zones, a BLO rim round. Plates: flattened kites (front `[1, 0, 0]`: flat across the toy) in
-  two staggered rows down the back and onto the tail; spikes: small firm cones in one row; ridge: low bumps in two
-  rows in the body colour; sail: a half-circle motif with points. Spikes on the tail are separate entries along the
-  tail's top (a RUN entry only works for presets).
+- Shell: a dome with a centre plate and a ring of six plates as colour zones and a BLO rim round. A toy that sits has it
+  sewn to its back as a cushion wider than the body, whose edge shows all round behind it; what lies on its belly or is one
+  ball looks out of a bowl worn over its top and its back (`wear`, `pad` 2). Clothes go under the shell.
+- Plates: flattened kites (front `[1, 0, 0]`: flat across the toy) in two staggered rows down the back and onto the tail;
+  spikes: small firm cones in one row; ridge: low bumps in two rows in the body colour; sail: a half-circle motif with
+  points. The row follows the middle line over the top of the head and the body (`reptiles._over_the_top`), which on a lying
+  toy is not its `az` 180; it has as many spikes as fit with a third of their width between them. Those on the tail are
+  separate entries along its top (a RUN entry only works for presets).
 - Croc snout: worked from the tip on a chain, wide and flattened (0.45), two dark satin nostrils; `teeth` = a white
-  zigzag stitch along each side. A nose horn goes on the snout when there is one.
+  zigzag stitch along each side. A nose horn goes on the snout when there is one. A dragon's snout is a plump round one, a
+  little paler than its coat, with nostrils and a smile; its horns are two short plump ones, wide apart.
+
+### Creatures without fur (`amikit/creatures.py`)
+
+A style draws only some of the animals. For any other one of its own stands in (`starter.NEAREST`: a cat, a bear, a frog) and
+the ops in `starter.PLAIN` make the animal of it: `starter.make("octopus", "loaf")`.
+```json
+{"op": "smile", "width": 1.0, "colour": C, "tooth": true}   {"op": "eye_bumps", "colour": C}   {"op": "gills", "colour": C}
+{"op": "tentacles", "under": C}   {"op": "ghost", "colour": C}   {"op": "spout", "colour": C}   {"op": "dragon_wings", "colour": C}
+{"op": "marking", "kind": "penguin", "colour": C}   {"op": "tail", "kind": "thick", "add": true}
+{"op": "animal", "kind": "unicorn", "mane": [C, C, C]}   {"op": "mane", "kind": "curls", "colours": [C, C, C]}
+```
+- What is put on the face is drawn on its sheet (`facemap.Face`), so the same op fits a chibi, a loaf and a flat face. `smile` =
+  a plain curve of thread in place of the nose, the snout and the whiskers; `eye_bumps` = a frog's: the eyes on two half balls
+  on top of the head (closed ones too) and a wide smile; `gills` = three plump leaves on each side of the head.
+- `tentacles`: the head is the whole octopus, on a ring of eight arms that curl up at the tips; one in a cup hangs them over the
+  rim. `ghost`: a bell with a scalloped hem and two little arms; one in a cup or a costume only gets the plain smile, and what
+  the toy held it holds again. `spout`: two jets that part on top of the head and curl down to its sides.
+- A unicorn has a slender golden horn, pink hooves, a plain smile instead of a horse's snout and a mane and a tail of crocheted
+  curls (see `ringlet` under "face"): a forelock that ends over the eye and a crest down the nape, laid to the toy's left.
+- Colours by word (`colourways.SKINS`): "mint dragon", "розовый единорог", "blue axolotl". Such an animal comes in any colour of
+  yarn, not in the coats of a breed; its belly, its fins and its gills stay as they are.

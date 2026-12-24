@@ -995,6 +995,12 @@ DOTS = 7                # from this many spots a coat is dotted all over (a Dalm
 FRONT = np.array([0.6, 0.05, 0.8])      # the first patch goes where the toy is seen from
 
 
+def _coat_spot(item):
+    """Is this one of the spots of a coat? (The dots over the eyes are marks of their own.)"""
+    name = str(item.get("id", ""))
+    return name.startswith("spot") and not name.startswith(custom.BROW_DOT)
+
+
 def _strewn(spec, pieces, size, n, colour, rng, brow=1.0, worked=False):
     """Up to n places for spots `size` mm wide, evenly strewn over the pieces: none in the face, under a piece sewn on, on
     the side the toy sits on or where the coat has their colour already; `brow` = how much more room over the eyes than
@@ -1010,7 +1016,7 @@ def _strewn(spec, pieces, size, n, colour, rng, brow=1.0, worked=False):
         except ValueError:
             pass
     marks = [f for f in spec.get("face", []) if f.get("type") in ("felt", "satin") and isinstance(f.get("at"), dict)
-             and isinstance(f["at"].get("round"), (int, float)) and not str(f.get("id", "")).startswith("spot")]
+             and isinstance(f["at"].get("round"), (int, float)) and not _coat_spot(f)]
     for pid in pieces:
         pc = _Piece(spec, pid)
         inst = next(i for i in toy.inst.values() if i.p.id == pid)
@@ -1156,9 +1162,8 @@ def spots(spec, op):
     elif size is None:
         size = (0.4 + 0.3 * share) * wide if how in ("auto", "yarn") else min(1.9 * d, 0.42 * wide)
     face = spec.setdefault("face", [])
-    face[:] = [f for f in face if not (str(f.get("id", "")).startswith("spot") and f.get("type") in ("satin", "felt")
-                                       and f.get("colour") == colour)]
-    first = sum(str(f.get("id", "")).startswith("spot") for f in face)
+    face[:] = [f for f in face if not (_coat_spot(f) and f.get("type") in ("satin", "felt") and f.get("colour") == colour)]
+    first = sum(_coat_spot(f) for f in face)
     drop_patches(spec, colour)
     for p in spec["parts"]:
         if any(z.get("id") == "spots" for z in p.get("colours", [])):

@@ -853,6 +853,9 @@ def _toes(p, spec, new_parts, new_entries, face):
     if "rounds" not in p:
         raise ValueError(f"part {p.get('id')}: toes need a piece worked in rounds")
     pid = p["id"]
+    # (another set of toes takes the place of the one it has; in place: the caller goes on with these lists)
+    spec["parts"][:] = [q for q in spec["parts"] if q.get("id") != f"{pid}_toe"]
+    spec["assembly"][:] = [e for e in spec["assembly"] if e.get("part") != f"{pid}_toe"]
     n = max(1, min(5, int(tz.get("count", 3))))
     col = tz.get("colour", "black")
     c = counts(p["rounds"])
@@ -872,6 +875,7 @@ def _toes(p, spec, new_parts, new_entries, face):
         new_parts.append(toe)
     for e in [e for e in spec.get("assembly", []) if e.get("part") == pid]:
         nm = e.get("name", pid)
+        face[:] = [f for f in face if not str(f.get("id", "")).startswith(f"{nm}_toe")]
         for i in range(n):
             az = round(a0 + (i - (n - 1) / 2.0) * step, 2)
             if kind == "stitch":
@@ -1798,9 +1802,11 @@ def _skirt_without_a_waist(p, spec):
 
 
 def _behind_what_is_held(spec, entry):
-    """Put a skirt on before what is sewn on over it (its `under`): a heart the toy holds before its tummy is, too."""
+    """Put a skirt on before what is sewn on over it (its `under`): a heart the toy holds before its tummy is, too, and so is a
+    turtle's shell."""
     under = list(entry.get("under") or ())
-    under += [i for i in _held(spec, entry["on"]) if i not in under]
+    shells = [q["id"] for _, q in _sewn_on_piece(spec, entry["on"]) if "shell" in str(q["id"]).lower()]
+    under += [i for i in _held(spec, entry["on"]) + shells if i not in under]
     if under:
         entry["under"] = under
         _put_on_before(spec["assembly"], entry)
@@ -2781,8 +2787,8 @@ RIB_TALL = 2                # ... each as tall as so many rounds of single croch
 GARMENT_HEM = 2.0           # its hem is so high (mm) over the table or more: the toy does not sit on it
 GARMENT_FOOT = 4.0          # a foot that sticks out this much (mm) more than it is high comes out through it; it ends over others
 GARMENT_EARS = 1            # on a lying toy in one piece it ends so many rounds farther behind the ears than a band
-GARMENT_OVER = ("haunch", "thigh", "hind")  # what is sewn on over a garment (a sitting pet's hind legs): its cloth goes
-                            # under them, and its hem no lower than the middle of a hind foot
+GARMENT_OVER = ("haunch", "thigh", "hind", "shell")     # what is sewn on over a garment (a sitting pet's hind legs, a turtle's
+                            # shell): its cloth goes under them, and its hem no lower than the middle of a hind foot
 FLAT_WINGS = ("wing", "flipper")            # ... and wings sewn on flat
 WORN_OVER = ("skirt", "dress", "pinafore", "vest", "backpack", "collar", "scarf", "bandana")     # what goes on over a sweater
 OVER_EASE = 6               # ... has so many stitches more round it

@@ -761,6 +761,12 @@ class Instance:
         d, i = tree.query(X, workers=_workers(len(X)))
         return np.einsum("ij,ij->i", X - P[i], N[i]), P[i], N[i]
 
+    def in_reach(self, X, far):
+        """The indices of the points that can lie within `far` mm of this piece: those in the box round it, so much wider.
+        (The nearest stitch of the others need not be looked for: a sweater has 15,000 points, a dragon thirty spikes.)"""
+        lo, hi = self.box()
+        return np.flatnonzero(np.all((X > lo - far) & (X < hi + far), axis=1))
+
     def past_rim(self, X):
         """True for the points nearest to this piece's open end where the sign of `signed_distance` says nothing: they
         lie beyond the rim, or the last round is folded against the piece it is sewn to and its normals are turned in.
@@ -1070,7 +1076,7 @@ class Toy:
                  "white_mm", "white_at", "glints",
                  "colour", "shape", "highlight", "offset_mm", "lift_mm", "role",
                  "colours", "count", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "link_mm",
-                 "brushed",
+                 "brushed", "ringlet", "fall",
                  "points", "thickness_mm", "width_mm", "height_mm", "width_st", "height_rounds", "strands",
                  "strength", "rotate", "notes", "layer", "group", "name_en", "name_ru",
                  "holes", "material", "thread"},
@@ -3941,28 +3947,33 @@ class Toy:
         for _ in range(LAY_PASSES if ring or band else 5):
             moved = False
             for o in others:
-                sd, Q, NQ = o.signed_distance(P)
-                near = np.linalg.norm(P - Q, axis=1) < np.abs(sd) * 1.6 + 2.0
-                hit = near & (sd < need) & (sd > -o.p.max_radius())
-                if o.name in drawn:
-                    hit &= ~drawn[o.name][o.kd()[0].query(P, workers=_workers(len(P)))[1]]
+                R = float(o.p.max_radius())
+                near = o.in_reach(P, 1.6 * max(float(need.max()), R) + 2.0)
+                X, lies = P[near], need[near]
+                sd, Q, NQ = o.signed_distance(X)
+                off = np.linalg.norm(X - Q, axis=1)
+                hit = (off < np.abs(sd) * 1.6 + 2.0) & (sd < lies) & (sd > -R)
+                if o.name in drawn and np.any(hit):
+                    hit[hit] = ~drawn[o.name][o.kd()[0].query(X[hit], workers=_workers(int(hit.sum())))[1]]
                 if o.name != e.get("on"):
                     # (right at its surface the reading is good there too: a neckband lies over a shoulder's seam)
-                    hit &= (np.linalg.norm(P - Q, axis=1) < 3.0) | ~o.past_rim(P)
+                    far = hit & (off >= 3.0)
+                    hit[far] = ~o.past_rim(X[far])
                 if np.any(hit):
-                    step = (need - sd)[hit][:, None] * NQ[hit]
+                    at, gap = near[hit], (lies - sd)[hit]
+                    step = gap[:, None] * NQ[hit]
                     if band_par is not None and o is not band_par and not is_soft(o.p):
-                        Np = band_par.signed_distance(P[hit])[2]
+                        Np = band_par.signed_distance(P[at])[2]
                         tan = NQ[hit] - np.einsum("ij,ij->i", NQ[hit], Np)[:, None] * Np
                         ln = np.linalg.norm(tan, axis=1, keepdims=True)
                         # (where the two normals agree - on the body's pole behind the head - away from the
                         # other piece's middle)
-                        away = P[hit] - o.to_world(o.p.anchor(0.5 * o.p.M, **o.lp)[None])[0]
+                        away = P[at] - o.to_world(o.p.anchor(0.5 * o.p.M, **o.lp)[None])[0]
                         away = away - np.einsum("ij,ij->i", away, Np)[:, None] * Np
                         away = away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)
                         tan = np.where(ln > 0.35, tan / np.maximum(ln, 1e-6), away)
-                        step = np.minimum((need - sd)[hit] / np.maximum(ln[:, 0], 0.35), BAND_SLIDE_STEP)[:, None] * tan
-                    P[hit] += step
+                        step = np.minimum(gap / np.maximum(ln[:, 0], 0.35), BAND_SLIDE_STEP)[:, None] * tan
+                    P[at] += step
                     moved = True
             if not moved:
                 break
@@ -4036,7 +4047,11 @@ class Toy:
     def _up_against(cloth, pieces, gap):
         """Which samples of a garment lie within `gap` mm of these pieces."""
         X = cloth.kd()[1]
-        return np.any([np.linalg.norm(X - o.signed_distance(X)[1], axis=1) < gap for o in pieces] or [np.zeros(len(X), bool)], axis=0)
+        found = np.zeros(len(X), bool)
+        for o in pieces:
+            near = o.in_reach(X, gap)
+            found[near] |= np.linalg.norm(X[near] - o.signed_distance(X[near])[1], axis=1) < gap
+        return found
 
     def _worn_order(self):
         """The entries of what goes round the toy from the innermost out: in the order it is put on, but a frill that hangs
@@ -5641,6 +5656,16 @@ class Toy:
                 col[idx] = np.clip(col[idx] * (1.0 - dark[:, None] * warm_tint[None, :]), 0.0, 1.0)
                 m["C"] = col
 
+    @staticmethod
+    def _crisp_edges(p, last):
+        """The rounds after which the fabric turns at once: the rim of a flat base, of a hoof's sole, of a cup."""
+        if getattr(p, "motif", None) is not None or last < 2:
+            return ()
+        e = np.arange(1, last)
+        a, b = (np.stack([p.r_t(e + s) - p.r_t(e + s - 0.04), p.z_t(e + s) - p.z_t(e + s - 0.04)], 1) for s in (-0.04, 0.08))
+        long = np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
+        return set(e[(a * b).sum(1) < 0.94 * long].tolist())                 # (20 degrees)
+
     def _mesh_piece(self, inst, ku, kv, relief, kind="cotton"):
         p = inst.p
         chenille = kind == "plush"
@@ -5665,6 +5690,7 @@ class Toy:
         pops = np.array(pops) if pops else None
         ribbed_loops = getattr(p, "motif", None) is None and sum(1 for r_ in p.rounds if r_.loop in ("blo", "flo")) >= 3
         patch = inst.app is not None and not chenille and not p.closed and getattr(inst, "drape_thick", 0.0) <= 0
+        crisp = self._crisp_edges(p, bands[-1]) if inst.app is None else ()
         for b in bands:
             n = p.counts[min(b, p.N) - 1]
             nu = n * ku + 1
@@ -5735,7 +5761,16 @@ class Toy:
                 # Cap at thin applique edges. Keep the seam and facial landmarks
                 # referenced to the original underlying fabric.
                 amp = amp * (1.27 if inst.app is not None else 1.88)
-            roff = Nn * (amp * (H - 0.45))[..., None]
+            Nr = Nn
+            for e, edge in ((b - 1, Vv), (b, 1.0 - Vv)):
+                if e in crisp:
+                    # (the relief of both rounds stands out along the line halfway between them, or their edges part and
+                    # one looks into the toy: a slit along the rim of a hoof)
+                    n0, n1 = (inst.base_normal(np.full(nu, e + s), TH[:, 0]) for s in (-0.08, 0.08))
+                    mid = _norm(n0 + n1)
+                    mid = mid / np.maximum(np.einsum("ij,ij->i", mid, n0), 0.6)[:, None]
+                    Nr = Nr + (mid[:, None] - Nr) * (1.0 - _smooth01(edge / 0.35))[..., None]
+            roff = Nr * (amp * (H - 0.45))[..., None]
             if fold is not None and b <= fold:
                 # (the wall lies flat under its cuff, or its posts come out through the hollows of the cuff's)
                 roff = roff * (1.0 - 0.8 * _smooth01((T - (2 * fold - p.M)) / 0.5))[..., None]
@@ -6668,7 +6703,9 @@ class Toy:
         points: the line on the piece as [round, az] points; count: strands along it; length_mm: hanging length;
         droop 0..1: 0 = strands stick out along the surface normal, 1 = they fall straight down; curl (deg):
         curl along their length (curly hair, cow fringe); spread: random variation; colours: list cycled along the
-        line (a rainbow mane)."""
+        line (a rainbow mane). ringlet: crocheted curls instead of strands, so many mm across (see _ringlets)."""
+        if f.get("ringlet"):
+            return self._ringlets(inst, host, f)
         pts = f["points"]
         n = int(f.get("count", 12))
         L = float(f.get("length_mm", 20))
@@ -6723,6 +6760,52 @@ class Toy:
         for path, side, col in zip(paths, sides, colours):
             out.append(dict(yarn_strand(path, np.tile(side, (m, 1)), th / 2), name=f"fringe@{inst.name}"))
             out[-1]["C"] = np.tile(col, (len(out[-1]["V"]), 1))
+        return out
+
+    def _ringlets(self, inst, host, f):
+        """Crocheted curls sewn on by one end along a line: a chain worked back with two stitches in every loop, which rolls
+        up into a corkscrew by itself. Each lies on the toy, as the line of its middle runs down it under its own weight, and
+        hangs free from where the toy ends. count, length_mm, colours, spread and seed as for strands; ringlet: how thick a
+        curl is (mm across); fall: the way they are laid from the line - left or right (the toy's own), front, back."""
+        n, L, R = int(f.get("count", 6)), float(f.get("length_mm", 30)), 0.5 * float(f["ringlet"])
+        cols = f.get("colours") or [f.get("colour", "black")]
+        rng = np.random.default_rng(int(f.get("seed", 7)))
+        P, N = self._thread_path(inst, host, f["points"], lift=0.0)
+        seg = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+        at = np.linspace(0.0, seg[-1], n) if n > 1 else np.array([0.5 * seg[-1]])
+        P, N = (np.stack([np.interp(at, seg, q[:, k]) for k in range(3)], 1) for q in (P, N))
+        N = _norm(N)
+        way = {"left": WORLD_X, "right": -WORLD_X, "front": WORLD_Z, "back": -WORLD_Z}.get(f.get("fall"), np.zeros(3))
+        long = L * np.clip(1.0 + rng.normal(0.0, 0.4 * float(f.get("spread", 0.15)), n), 0.7, 1.3)
+        m = max(10, int(np.ceil(L / 1.5)))
+        step = (long / (m - 1))[:, None]
+        v = way + 1e-3 * WORLD_Z - WORLD_Y
+        v = _norm(v - np.einsum("ij,j->i", N, v)[:, None] * N)
+        line = [P + 0.5 * R * N]
+        for j in range(1, m):
+            pull = way * max(0.0, 1.0 - 2.5 * j / m) - WORLD_Y
+            q = self._rest_on_toy(inst, f, line[-1] + step * _norm(0.75 * v + 0.25 * pull), 1.5 * R)
+            v = _norm(q - line[-1])
+            line.append(line[-1] + step * v)
+        line = np.stack(line, 1)
+        line[:, 1:-1] = 0.25 * line[:, :-2] + 0.5 * line[:, 1:-1] + 0.25 * line[:, 2:]
+        T = _norm(np.gradient(line, axis=1))
+        U = [_norm(N - np.einsum("ij,ij->i", N, T[:, 0])[:, None] * T[:, 0])]
+        for j in range(1, m):                                       # (carried along the line without a twist)
+            U.append(_norm(U[-1] - np.einsum("ij,ij->i", U[-1], T[:, j])[:, None] * T[:, j]))
+        U = np.stack(U, 1)
+        rad = 0.46 * R
+        out = []
+        for i in range(n):
+            turns = max(1.5, long[i] / (2.05 * rad))
+            s = np.linspace(0.0, 1.0, int(14 * turns))
+            C, u, t = (np.stack([np.interp(s, np.linspace(0, 1, m), q[i, :, k]) for k in range(3)], 1) for q in (line, U, T))
+            a = 2 * np.pi * (turns * s + rng.random())
+            d = _norm(np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(t, u))
+            wide = (R - rad) * np.minimum(1.0, 0.45 + 0.55 * s * long[i] / (0.9 * R)) * (1.0 - 0.25 * s ** 4)
+            curl = chain_mesh(C + wide[:, None] * d, d, rad, 0.8 * self.yarn["stitch_mm"], sides=9)
+            col = self.colours.get(cols[i % len(cols)], hex_rgb("#888888"))
+            out.append(dict(curl, name=f"fringe@{inst.name}", C=np.tile(col, (len(curl["V"]), 1)), mat=MAT["yarn"]))
         return out
 
     def _worn_over(self, inst):

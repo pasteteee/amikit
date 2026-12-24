@@ -49,7 +49,7 @@ PALETTE = {
     "hedgehog": dict(main="#8a6246", light="#f3dfc2", inner="#f3dfc2", nose="#3a2a24", dark="#4a3226",
                      spike="#e9d3ae"),
     "axolotl": dict(main="#fbd3da", light="#fff1f0", inner="#fbd3da", nose="#e87f9a", dark="#5a3040",
-                    gill="#ee8ba6"),
+                    gill="#e87c9f"),
     "highland": dict(main="#c47a3f", light="#f2d3b3", inner="#f2d3b3", nose="#8a5038", dark="#a86230",
                      horn="#f2e2b8", hair="#d58f52"),
     "strawberrycow": dict(main="#f7a9bc", light="#fff6ee", inner="#fff6ee", nose="#c2456a", dark="#fff6ee",
@@ -172,6 +172,18 @@ def pig_ear(M, size=1.0):
     piece = {"rounds": ["mr 6", *(str(n) for n in range(9, w - 1, 3)), str(w), "even 1"], "end": "open", "stuff": "light",
              **({"flatten": 0.45} if M < 48 else {"spoon": 0.45, "cup": 0.6})}
     return piece, {"dir": [0.7, 0.8, 0.1], "front": [0.3, 0.0, 1]}
+
+
+# An axolotl's gills, three on each side, fanned out from the crown to the cheek: how far down the head each is sewn, and its way.
+GILLS = ((0.205, (0.62, 0.85, -0.12)), (0.385, (0.95, 0.38, -0.15)), (0.565, (1, -0.18, -0.15)))
+
+
+def gill(M, size=1.0):
+    """The rounds of an axolotl's gill on a head of M stitches: a plump leaf with a round tip and a narrower foot."""
+    wide = max(6, 2 * round(0.1 * M * size))
+    long = max(6, round(0.15 * M * size) + 1)
+    tip, near, foot = (max(5, 2 * round(0.5 * share * wide)) for share in (0.75, 0.8, 0.6))
+    return [f"mr {min(6, tip)}", str(tip), str(wide), f"even {long - 5}", str(near), str(foot)]
 
 
 def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=True):
@@ -328,9 +340,9 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
     elif k == "dino":
         # cute dorsal crest spikes along the crown and back of head
         st.colour("spike", sp.colours.get("spike", "#f2b24a"))
-        sp_steps = ["mr 4", "6", "8"] if M < 42 else ["mr 4", "6", "8", "10"]
+        sp_steps = ["mr 4", "6", "8", "10"] if M < 42 else ["mr 4", "6", "8", "10", "12"]
         st.part("spike", rounds=sp_steps, colour="spike", end="open", stuff="firm", squash=0.6)
-        for i, (rf, az) in enumerate([(0.06, 0), (0.14, 180), (0.30, 180)]):
+        for i, (rf, az) in enumerate([(0.07, 0), (0.17, 180), (0.36, 180)]):
             st.place("spike", on=host.id, name=f"spike{i}", at={"round": host.r(max(1.2, rf * N)), "az": az}, sink=1.2)
     elif k == "hedgehog":
         # small round ears at the edge of the face; the brown stitches round it and down the back are worked with a
@@ -346,12 +358,10 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                 p["fluff"] = {"amount": 1.0, "length_mm": round(0.04 * M * st.yarn["stitch_mm"], 1), "only": [c],
                               "lift": 0.95, "droop": 0.0, "density": 0.3, "spiky": 1.0, "tips": "spike"}
     elif k == "axolotl":
-        # three feathery gills on each side of the head, fanned up, out and down
         st.colour("gill", sp.colours["gill"])
-        st.part("gill", rounds=["mr 4", "6", "even 1", "8"] if M < 42 else ["mr 5", "8", "even 3", "10"],
-                colour="gill", end="open", stuff="light", flatten=0.35)
-        for i, (rf, d) in enumerate([(0.26, [0.75, 0.75, -0.1]), (0.42, [1, 0.25, -0.1]), (0.57, [1, -0.2, -0.1])]):
-            st.place("gill", on=host.id, name=f"gill{i}", at={"round": host.r(rf * N), "az": 92 * spread}, dir=d,
+        st.part("gill", rounds=gill(M), colour="gill", end="open", stuff="light", flatten=0.35)
+        for i, (down, d) in enumerate(GILLS):
+            st.place("gill", on=host.id, name=f"gill{i}", at={"round": host.r(down * N), "az": 92 * spread}, dir=list(d),
                      mirror=True)
     else:
         raise ValueError(f"ear kind {k}")
@@ -572,7 +582,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
                         height_mm=round(high * nose_mm, 1), shape=shape, colour="nose", id="nose")
         # the mouth hangs from the tip of the nose, nearly twice as wide: half its width and how far it hangs, in noses
         frog = sp.ear == "frog"
-        half, dip = (0.9, 0.42) if sp.mouth == "w" else (1.3, 0.55) if frog else (0.85, 0.32) if shape else (1.1, 0.42)
+        half, dip = ((0.9, 0.42) if sp.mouth == "w" else (1.3, 0.55) if frog else (0.85, 0.32) if shape
+                     else (1.55, 0.55) if sp.ear == "axolotl" else (1.1, 0.42))
         m_r = host.down(n_r, 0.36 * mouth_k if frog else 0.47 * high * nose_mm / gauge if shape else 0.6 * mouth_k)
         w = half * nose_mm * mouth_k * deg_per_mm
         dip *= nose_mm * mouth_k / gauge

@@ -1666,7 +1666,7 @@ def pattern_model(toy):
                   "count", "length_mm", "colours", "curl", "droop", "offset_mm", "lift_mm", "highlight", "role",
                   "aspect", "sink", "sculpt_mm", "iris", "pupil", "strands", "strength", "spread", "seed", "doubled", "link_mm",
                   "white_mm", "white_at", "glints",
-                  "edge", "brushed", "thread"):
+                  "edge", "brushed", "ringlet", "fall", "thread"):
             if k in f:
                 it[k] = f[k]
         if f["type"] in ("felt", "satin") and "at" in f:
@@ -1701,9 +1701,13 @@ def pattern_model(toy):
         if f["type"] == "fringe":
             cols = f.get("colours") or [f.get("colour", "black")]
             n_ = int(f.get("count", 12)); L_ = float(f.get("length_mm", 20))
+            one = (2 * L_ + 20) / 1000.0
+            if f.get("ringlet"):                      # (a curl: its chain, two stitches in each loop of it, a tail)
+                it["chains"] = max(6, int(round(L_ / (0.42 * w_st))))
+                one = per_st_m * it["chains"] * 2.6 + 0.2
             for i in range(n_):
                 c = cols[i % len(cols)]
-                extra_m[c] = extra_m.get(c, 0) + k_ * (2 * L_ + 20) / 1000.0
+                extra_m[c] = extra_m.get(c, 0) + k_ * one
         face_steps.append(it)
 
     # materials ----------------------------------------------------------------------------------------------
@@ -4234,6 +4238,30 @@ def _curl_ref(it, lang):
             " Give the strands a soft wave (see the last item of this section).")
 
 
+LAID = {"left": ("уложите их влево (от игрушки)", "lay them to the toy's left"),
+        "right": ("уложите их вправо (от игрушки)", "lay them to the toy's right"),
+        "front": ("уложите их вперёд", "lay them forward"), "back": ("уложите их назад", "lay them back")}
+
+
+def _ringlet_text(it, where, cols, lang):
+    """Crocheted curls (toy._ringlets): how one is worked, how many in which colours, where they go."""
+    ru = lang == "ru"
+    n, ch = int(it.get("count", 6)), it["chains"]
+    long, wide = _num(it.get("length_mm", 30), lang), _num(it["ringlet"], lang)
+    named = ", ".join(colour_word(c, lang) for c in cols)
+    line = (" → " if ru else " -> ").join(pos_text(p, lang) for p in it.get("points", []))
+    laid = LAID.get(it.get("fall"))
+    if ru:
+        return (f"- **Локоны** {where}: свяжите {n} (цвет{'а по очереди' if len(cols) > 1 else ''}: {named}). Один локон: "
+                f"{ch + 1} цеп. п., затем по 2 сбн во вторую петлю от крючка и в каждую до конца. Полоска сама скручивается "
+                f"спиралью, помогите ей пальцами: локон ≈ {long} мм в длину и {wide} мм в толщину. Пришейте их одним концом вдоль "
+                f"линии: {line}, равномерно" + (f", и {laid[0]}." if laid else "."))
+    return (f"- **Curls** {where}: make {n} ({'in turn in ' if len(cols) > 1 else 'in '}{named}). One curl: ch {ch + 1}, then 2 sc "
+            f"in the second ch from the hook and in each ch to the end. The strip rolls up into a spiral by itself, help it with "
+            f"your fingers: a curl about {long} mm long and {wide} mm across. Sew them on by one end along a line: {line}, evenly spaced"
+            + (f", and {laid[1]}." if laid else "."))
+
+
 def _curl_text(it, lang, cow):
     ru = lang == "ru"
     curl = float(it.get("curl", 0) or 0)
@@ -4404,6 +4432,9 @@ def _face(model, lang):
             cn = ", ".join(colour_word(c, lang) for c in cols)
             n_ = it.get("count", 12); L_ = it.get("length_mm", 20)
             pts = it.get("points", [])
+            if it.get("ringlet"):
+                L.append(_ringlet_text(it, f"({host}){pair}", cols, lang))
+                continue
             rr = [p.get("round", (p.get("between") or [0])[0]) for p in pts]
             region = it.get("region", "mixed")
             if region == "front" and rr and max(rr) - min(rr) <= 3:

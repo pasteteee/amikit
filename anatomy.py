@@ -10,9 +10,11 @@ Ops (customisation ops, registered into custom.OPS / edit.CUSTOM_OPS on import):
         default from the animal) embroiders the split at the front. `feathers` = Clydesdale / Shire hair over the
         hoof (brushed strands round the fetlock).
     {"op": "mane", "colour": C, "length": 1.0, "curl": 0, "forelock": true, "neck": true}
+        of yarn strands; with "kind": "curls" of crocheted corkscrew curls, laid to the toy's left from the crown down the
+        nape and, as its `forelock`, from the crown to the eye ("colours": [C, ...] = in turn in these: a unicorn's).
     {"op": "horns", "kind": "goat" | "cow" | "longhorn" | "ram" | "nubs", "colour": C, "size": 1.0}
     {"op": "tail_fringe", "colour": C, "length": 1.0, "curl": 15}
-        a yarn-strand tail (horse, Lionhead pom) in place of a crocheted tail.
+        a yarn-strand tail (horse, Lionhead pom) in place of a crocheted tail; with "kind": "curls" a bunch of the mane's curls.
 
 The op names and arguments of hooves / mane / horns / tail_fringe are the ones farm.py introduced (farm breed
 presets use them); farm.py imports them from here.
@@ -196,12 +198,13 @@ def _neck(spec):
 def op_mane(spec, op):
     """A mane. kind `horse` (default): a forelock and a crest of strands from the crown down the back of the neck,
     falling to the sides; `upright` (Fjord, zebra, Przewalski, a hogged mane): a short stiff brush standing up
-    along the crest, no forelock; `lion`: long thick fur all over the head but the open face."""
-    kind = op.get("kind", "upright" if op.get("upright") else "horse")
-    if kind not in ("horse", "upright", "lion"):
-        raise ValueError(f"mane kind: horse, upright, lion (got {kind!r})")
+    along the crest, no forelock; `lion`: long thick fur all over the head but the open face; `curls`: crocheted curls
+    laid to one side (a unicorn's), in turn in the `colours`."""
+    kind = op.get("kind", "upright" if op.get("upright") else "curls" if _has_curls(spec, "mane") else "horse")
+    if kind not in ("horse", "upright", "lion", "curls"):
+        raise ValueError(f"mane kind: horse, upright, lion, curls (got {kind!r})")
     host = face_host(spec)
-    c = colour_name(spec, op.get("colour", "brown"))
+    c = colour_name(spec, op.get("colour", (op.get("colours") or ["brown"])[0]))
     N = n_rounds(spec, host)
     k = _size_k(spec, host) * float(op.get("length", 1.0))
     thick = 3.6 * min(1.3, max(0.7, k))
@@ -220,6 +223,9 @@ def op_mane(spec, op):
         if any(z.get("id") == "mane" for z in p.get("colours", [])):
             p["colours"] = [z for z in p["colours"] if z.get("id") not in ("mane", "mane_face")]
             p.pop("fluff", None)
+    if kind == "curls":
+        _curly_mane(spec, host, _curl_colours(spec, op), float(op.get("length", 1.0)), op.get("forelock", True) is not False)
+        return
     upright = kind == "upright"
     # the crest: from the forehead over the crown to the nape along the midline
     pts = []
@@ -272,6 +278,51 @@ def op_mane(spec, op):
                 spread=0.3, thick=thick, seed=5, fid="mane_neck", brushed=0.35 if upright else None)
 
 
+def _has_curls(spec, fid) -> bool:
+    """Is this hair of the toy made of crocheted curls? (So it stays when only its colour is changed.)"""
+    return any(f.get("id") == fid and f.get("ringlet") for f in spec.get("face", []))
+
+
+def _curl_colours(spec, op):
+    return [colour_name(spec, q) for q in op.get("colours") or [op.get("colour", "brown")]]
+
+
+def _curls(spec, on, points, *, count, length_mm, across, colours, fall, fid, seed):
+    """A row of crocheted curls sewn on by one end (toy._ringlets)."""
+    spec["face"] = [f for f in spec.get("face", []) if f.get("id") != fid]
+    line = [[round(float(r), 2), round(float(a), 1)] for r, a in points]
+    spec["face"].append({"type": "fringe", "on": on, "points": line, "count": int(count),
+                         "length_mm": round(length_mm), "ringlet": round(2 * across) / 2, "colours": colours, "fall": fall,
+                         "spread": 0.12, "seed": seed, "id": fid})
+
+
+def _curly_mane(spec, host, colours, length, forelock=True):
+    """Crocheted curls: a `forelock` from beside the crown, which ends over the eye, and a crest from the crown down the nape, all
+    laid to the toy's left."""
+    from . import coats
+    from .birds import _inst
+    from .creatures import _beside
+    y = spec.get("yarn", {})
+    D = _max(spec, host) * float(y.get("stitch_mm", 4.0)) / np.pi
+    across = min(2.8 * float(y.get("stitch_mm", 4.0)), 0.165 * D)
+
+    def line(*ways):
+        seats = (_beside(spec, host, np.array(d) / np.linalg.norm(d)) for d in ways)
+        return [(q["round"], q["az"]) for q in seats]
+
+    how = dict(across=across, colours=colours, fall="left")
+    brow, room = line((0.22, 0.95, 0.5), (0.75, 0.75, 0.3)), 0.45 * D * length
+    eye = next(iter(coats.eye_items(spec)), None)
+    if eye:
+        at, inst = coats._at(eye), _inst(spec, host)
+        gap = np.linalg.norm(inst.point(*brow[0])[0] - inst.point(at[0], abs(at[1]))[0])
+        room = max(0.2 * D, min(room, float(gap) - 0.5 * custom._eye_d(spec) - 0.4 * across))
+    if forelock and "_snack" not in spec:                  # (it hung over the butter on a slice of toast)
+        _curls(spec, host, brow, count=3, length_mm=room, fid="forelock", seed=3, **how)
+    _curls(spec, host, line((0.4, 1.0, -0.12), (0.4, 0.8, -0.6), (0.3, 0.4, -0.9), (0.2, 0.0, -1.0)),
+           count=int(np.clip(round(0.95 * D / across), 4, 8)), length_mm=0.8 * D * length, fid="mane", seed=4, **how)
+
+
 def _pile(spec, pid, length, only=None, rounds=None, **how):
     """Hair on a piece: brushed out of it, or a strand of fur yarn held along with the yarn of the stitches `only` (in
     these colours) or `rounds`."""
@@ -321,25 +372,36 @@ def _lion_mane(spec, host, c, length):
 
 
 def op_tail_fringe(spec, op):
-    """A yarn-strand tail (horse, Lionhead pom) in place of a crocheted tail."""
-    rs = roles(spec)
-    body = body_of(spec) or face_host(spec)
-    c = colour_name(spec, op.get("colour", "brown"))
+    """A tail of yarn strands (horse, Lionhead pom) or, kind `curls`, of crocheted curls in place of a crocheted tail."""
+    kind = op.get("kind", "curls" if _has_curls(spec, "tail_strands") else "strands")
+    if kind not in ("strands", "curls"):
+        raise ValueError(f"tail_fringe kind: strands, curls (got {kind!r})")
+    rs, body = roles(spec), body_of(spec) or face_host(spec)
     at = None
     for t in rs.get("tail", []):
         es = _entries(spec, t)
         if es and es[0].get("on") and isinstance(es[0].get("at", {}).get("round"), (int, float)):
             at = (float(es[0]["at"]["round"]), float(es[0]["at"].get("az", 180)), _names(spec).get(es[0]["on"], es[0]["on"]))
         _remove_part(spec, t)
+    worn = next((f for f in spec.get("face", []) if f.get("id") == "tail_strands"), None)
+    if at is None and worn:                                # (another tail of strands stays where this one is)
+        at = (*np.mean(worn["points"], axis=0).tolist(), worn["on"])
     if at is None:
         r, a = _place(spec, body, "rump")
         at = (r, a, body)
     r, a, on = at
     k = _size_k(spec, face_host(spec)) * float(op.get("length", 1.0))
-    _fringe(spec, on, [(r - 0.6, a), (r + 0.6, a)], count=int(10 * k + 4), length_mm=46 * k, colour=c,
-            droop=0.9, curl=float(op.get("curl", 15)), spread=0.12, thick=3.2 * min(1.3, max(0.7, k)), seed=7,
-            fid="tail_strands")
-
+    if kind == "curls":                                    # (crocheted, like the mane's)
+        y = spec.get("yarn", {})
+        D = _max(spec, on) * float(y.get("stitch_mm", 4.0)) / np.pi
+        across = min(2.8 * float(y.get("stitch_mm", 4.0)), 0.18 * D)
+        turn = np.degrees(across / D)                      # (half a curl to either side of the middle)
+        _curls(spec, on, [(r, a - 2 * turn), (r, a + 2 * turn)], count=3, length_mm=0.55 * D * float(op.get("length", 1.0)),
+               across=across, colours=_curl_colours(spec, op), fall="back", fid="tail_strands", seed=7)
+        return
+    _fringe(spec, on, [(r - 0.6, a), (r + 0.6, a)], count=int(10 * k + 4), length_mm=46 * k,
+            colour=colour_name(spec, op.get("colour", "brown")), droop=0.9, curl=float(op.get("curl", 15)), spread=0.12,
+            thick=3.2 * min(1.3, max(0.7, k)), seed=7, fid="tail_strands")
 
 
 HORN_KINDS = ("goat", "cow", "longhorn", "ram", "nubs", "spiral", "buffalo", "unicorn", "antlers", "reindeer",
@@ -388,6 +450,7 @@ def _horns_mammal(spec, op):
         if pid in {p["id"] for p in spec["parts"]}:
             _remove_part(spec, pid)
     r_h = rt + down * 0.35 * abs(rf - rt)
+    k_mm, k = k, k * 3.6 / _mm(spec)                        # (in stitches and rounds: a thick yarn's are bigger, not more)
     if kind in ("antlers", "reindeer", "moose"):
         _antlers(spec, host, kind, c, k, rt, rl, down)
         return
@@ -397,7 +460,7 @@ def _horns_mammal(spec, op):
         knob = max(w + 2, int(round(w * 1.5)))
         ball = [6] + list(range(12, knob, 6)) + [knob, knob]
         tipc = colour_name(spec, op.get("tip", "chocolate"))
-        part = {"id": "ossicone", "rounds": _steps(ball + [w] * max(2, L - len(ball))), "colour": c,
+        part = {"id": "ossicone", "rounds": _steps(ball + [w] * max(3, L - len(ball))), "colour": c,
                 "colours": [{"rounds": [1, len(ball)], "colour": tipc, "id": "knob"}], "end": "open", "stuff": "firm"}
         _ru_name(part, "оссиконы", "ossicone")
         _add_part(spec, part, {"part": "ossicone", "on": host, "at": {"round": round(r_h, 1), "az": 26},
@@ -410,6 +473,9 @@ def _horns_mammal(spec, op):
                           "unicorn": 10}[kind] * kl)))
     mx = max(6, int(round({"goat": 9, "cow": 11, "longhorn": 11, "ram": 16, "nubs": 9, "spiral": 9, "buffalo": 16,
                            "unicorn": 11}[kind] * k)))
+    if kind == "unicorn":                                 # (slender in thick yarn too)
+        L = max(6, L)
+        mx = min(mx, L + 2)
     if kind == "nubs":
         steps = ["mr 4"]
         n = 4
@@ -447,13 +513,13 @@ def _horns_mammal(spec, op):
     elif kind == "ram":
         # thick ribbed horns that grow back from the crown and coil down and forward round the ear
         part["bend"] = {"deg": 380, "at": N - 1.5, "over": N - 2.5, "toward": [0, -1, 0.35], "coil": 2.0,
-                        "pitch_mm": round(5.5 * k, 1)}
+                        "pitch_mm": round(5.5 * k_mm, 1)}
         entry = {"part": "horn", "on": host, "at": {"round": round(rt + down * 0.55 * abs(rl - rt), 1), "az": 72},
                  "dir": [0.85, 0.55, -0.35], "mirror": True}
     elif kind == "spiral":
         # long corkscrew horns standing up and out (Jacob, Racka, markhor)
         part["bend"] = {"deg": 330, "at": N - 2.5, "over": N - 3, "toward": [1, 0, 0], "coil": 1.05,
-                        "pitch_mm": round(26 * k, 1)}
+                        "pitch_mm": round(26 * k_mm, 1)}
         entry = {"part": "horn", "on": host, "at": {"round": round(rt + down * 0.4 * abs(rl - rt), 1), "az": 50},
                  "dir": [0.6, 1, -0.2], "mirror": True}
     else:  # unicorn: one horn on the forehead
@@ -891,8 +957,9 @@ def op_stance(spec, op):
 #   corkscrew  pug / pig: a short tube rolled into a tight spiral on the rump
 #   docked     boxer / Dobermann / corgi: a short stub standing up
 #   spitz      Shiba / Akita / Pomeranian / Samoyed: a thick tail curled over the back, brushed
+#   thick      dinosaur / dragon / crocodile: a stuffed cone, as wide as the rump has room for, out beside it, its tip up
 # Any kind takes `fluffy` (true or 0..1): brushed strands along the tail (a plume); `tip` = the tip's colour.
-TAIL_KINDS = ("bushy", "tuft", "whip", "corkscrew", "docked", "spitz", "squirrel")
+TAIL_KINDS = ("bushy", "tuft", "whip", "corkscrew", "docked", "spitz", "squirrel", "thick")
 
 
 ONE_PIECE_TAIL = 0.7       # a toy in one piece is mostly head: its tail is made for a body this much narrower
@@ -935,7 +1002,10 @@ def _upright_seat(spec, entry):
         return None
     c = counts(bp["rounds"])
     az = float(entry.get("at", {}).get("az", 0) or 0)
-    return body, c.index(max(c)) + 1, len(c), -1 if ((az + 180) % 360) - 180 < 0 else 1
+    base = c.index(max(c)) + 1
+    if (root.get("axis") or [0, 1, 0])[1] < 0 and c[-1] >= 0.6 * max(c):     # (a puppet stands on its last round, not on its head)
+        base = len(c) - 1
+    return body, base, len(c), -1 if ((az + 180) % 360) - 180 < 0 else 1
 
 
 def _seat_above_floor(spec, body, r, last, az, high):
@@ -944,7 +1014,8 @@ def _seat_above_floor(spec, body, r, last, az, high):
     inst = next(i for i in custom._toy(spec).inst.values() if i.p.id == body)
     foot = float(inst.samples()[0][:, 1].min())
     up = 1 if inst.point(r + 1, az)[0][1] > inst.point(r, az)[0][1] else -1        # (a body worked from the crown down)
-    way = range(int(r), (int(last) if up > 0 else 2) + up, up)
+    r = int(r)
+    way = range(r, (max(r, int(last)) if up > 0 else min(r, 2)) + up, up)
     return next((q for q in way if inst.point(q, az)[0][1] - foot >= high), way[-1])
 
 
@@ -1104,6 +1175,21 @@ def op_tail_shape(spec, op):
                 # sitting: it lies on the floor and comes round the side, its tuft in sight from the front
                 d = [0.6, -0.12, -1]
                 p["bend"] = {"deg": 95, "at": round(0.69 * n, 1), "over": round(0.5 * n, 1), "toward": [0.6, 0.4, 1]}
+            fluffy = 0
+        elif kind == "thick":
+            wb, n = max(10, _even(0.46 * B, 10)), max(7, int(round(1.05 * D * k / rmm)))
+            p.update({"rounds": _steps([6] + [int(round(7 + (wb - 7) * (i / (n - 1.0)) ** 1.3)) for i in range(1, n)]),
+                      "stuff": "medium"})
+            p["bend"] = {"deg": 60, "at": round(0.4 * n, 1), "over": round(0.6 * n, 1), "toward": [0, 1, 0]}
+            seat = _upright_seat(spec, entry)
+            if seat:                                         # (sitting: out at the side, where the front shows it)
+                body, base, rows, sign = seat
+                sign = 1 if abs(entry["at"].get("az", 180)) > 175 else sign
+                entry["at"] = {"round": _seat_above_floor(spec, body, base, rows - 2, sign * 140, 0.5 * wb * smm / 3.14159),
+                               "az": sign * 140}
+                d = [sign * 1.5, -0.1, -0.8]
+            else:
+                d = [0.55, 0.05, -1] if custom.lying(spec) else [0, -0.15, -1]
             fluffy = 0
         elif kind == "whip":
             wb = _even(0.22 * B, 8)
@@ -1472,11 +1558,12 @@ Body-part ops (amikit/anatomy.py):
         Use it first, before colours and markings; hooves, mane, tail and coat spots are carried over.
   {"op": "hooves", "colour": C, "cloven": true, "feathers": C}   hard hoof with a sole rim; cloven = split
         (cattle, sheep, goats, pigs, deer); feathers = long hair over the hoof (Clydesdale, Shire).
-  {"op": "mane", "kind": horse|upright|lion, "colour": C, "forelock": false}   upright = short standing mane
-        (Fjord, zebra, Przewalski); lion = long thick fur all round the open face.
+  {"op": "mane", "kind": horse|upright|lion|curls, "colour": C, "forelock": false}   upright = short standing mane
+        (Fjord, zebra, Przewalski); lion = long thick fur all round the open face; curls = crocheted curls laid to one
+        side, "colours": [C, C, C] = in turn in these (a unicorn's; {"op": "tail_fringe", "kind": "curls", ..} = its tail).
   {"op": "horns", "kind": goat|cow|longhorn|ram|nubs|spiral|buffalo|unicorn|antlers|reindeer|moose|ossicones,
         "colour": C, "size": f}   ram = coiled by the ears; spiral = long twisted (Jacob, Racka, markhor).
-  {"op": "tail", "kind": bushy|squirrel|tuft|whip|corkscrew|docked|spitz, "tip": C, "tuft": C, "fluffy": true, "add": true}
+  {"op": "tail", "kind": bushy|squirrel|tuft|whip|corkscrew|docked|spitz|thick, "tip": C, "tuft": C, "fluffy": true, "add": true}
         bushy = fox / Maine Coon brush; squirrel = a tall brush standing up behind the back; tuft = cow / lion tassel;
         whip = greyhound; corkscrew = pug / pig; docked = short stub; spitz = thick curl over the back (Shiba,
         Pomeranian). fluffy and tip work on any kind; add = sew one on a style made without a tail.

@@ -21,6 +21,9 @@ Marking kinds (`{"op": "marking", "kind": K, "colour": C, ...}`), all on top of 
     koala      a flat face with the tall spoon of a nose and a small smile
     sloth      a pale face, a dark stripe running down and out from each eye (`dark`), a wide nose and a wide smile
     panda      a dark crocheted patch round each eye, the eye rimmed in white
+    penguin    a heart of a face: an arch over each eye, the crown coming down to a point between them (a barn owl's and a
+               robin's as well)
+    ear_patches  an emperor penguin's golden patches, from behind the eyes down to the throat
     tear_lines a cheetah's dark lines from the eyes to the corners of the mouth
     rings      a ringed tail with a tip of the same colour (raccoon, red panda, cheetah)
 
@@ -37,7 +40,7 @@ from .custom import _entries, _part, colour_name, roles
 from .rounds import counts
 
 MARKINGS = ("tiger", "giraffe", "fawn", "monkey", "raccoon", "red_panda", "otter", "wolf", "puff", "koala", "panda",
-            "sloth", "tear_lines", "rings")
+            "sloth", "penguin", "ear_patches", "tear_lines", "rings")
 EAR_KINDS = ("fan", "cup", "koala", "small")
 KOALA_EYE_AZ = 25.0
 
@@ -255,6 +258,34 @@ def _monkey(spec, op):
     _belly(spec, light)
 
 
+def _plain_eyes(spec):
+    """Take the white rings off that dark eyes got on a dark coat, before the face under them is worked in another colour."""
+    for f in coats.eye_items(spec):
+        if f.get("white_mm") and f["white_mm"] == coats._auto_rim(f, custom._eye_d(spec)):
+            r, az = coats._at(f)
+            if coats.lightness(spec, coats._zone_colour_at(spec, coats._host_id(spec, f["on"]), r, az)) < coats.DARK_L:
+                f.pop("white_mm")
+
+
+def _penguin(spec, op):
+    _plain_eyes(spec)
+    face = facemap.Face(spec)
+    low = min(max(1.75, face.mouth / face.u + 0.75), max(1.4, 0.95 * face.chin() / face.u))
+    face.paint("face", colour_name(spec, op["colour"]), [(0, -0.28), (0.4, -0.92), (1.0, -1.2), (1.6, -0.94), (1.95, -0.2), (1.92, 0.55),
+                                                         (1.6, 0.72 * low), (0.85, low), (0, 1.04 * low)])
+    face.done()
+    coats.eye_contrast(spec)
+
+
+def _ear_patches(spec, op):
+    face = facemap.Face(spec)
+    low = min(2.0, max(1.3, 1.05 * face.chin() / face.u))
+    face.paint("ear_patch", colour_name(spec, op["colour"]), [(1.72, -0.35), (2.2, -0.45), (2.5, 0.1), (2.3, 0.85), (1.75, 0.95 * low),
+                                                              (1.0, 1.1 * low), (1.25, 0.8 * low), (1.62, 0.45)])
+    face.done()
+    coats.eye_contrast(spec)
+
+
 def _raccoon(spec, op):
     dark, light = colour_name(spec, op["colour"]), colour_name(spec, op.get("light", "white"))
     _drop(spec, "brow")
@@ -447,7 +478,8 @@ def _tear_lines(spec, op):
 
 _DRAW = {"tiger": _tiger, "giraffe": _giraffe, "fawn": _fawn, "monkey": _monkey, "raccoon": _raccoon,
          "red_panda": _red_panda, "otter": _otter, "wolf": _wolf, "puff": _puff, "koala": _koala,
-         "panda": _panda, "sloth": _sloth, "tear_lines": _tear_lines, "rings": _tail_rings}
+         "panda": _panda, "sloth": _sloth, "penguin": _penguin, "ear_patches": _ear_patches, "tear_lines": _tear_lines,
+         "rings": _tail_rings}
 
 
 def marking(spec, kind, op):
@@ -555,6 +587,9 @@ Wild-animal ops (amikit/wild.py):
         K = tiger | giraffe | fawn | monkey | raccoon | red_panda | otter | wolf | puff | koala | panda | sloth: the
             whole face and back of that animal over the coat's own colour, on any style. `light` = the pale areas of a
             tiger or a raccoon, `dark` = the stripes at a red panda's or a sloth's eyes; C is the colour of the others' mark.
+        K = penguin: the heart-shaped face with a peak of the crown between the eyes, in the colour C (white on a penguin and a
+            barn owl, cream on a sparrow, orange on a robin, red on a bullfinch). The front below it is a `chest` and a `belly`.
+        K = ear_patches: an emperor penguin's golden patches, from behind the eyes down to the throat.
         K = tear_lines (a cheetah's, from the eyes to the mouth) | rings (a ringed tail: raccoon, red panda, cheetah)
   {"op": "ears",    "kind": fan|cup|koala|small, "size": f, "colour": C, "inner": C}   round ears at the sides of the
         head: fan = an elephant's big discs, cup = a monkey's, koala = a koala's (pale inside), small = a hedgehog's.

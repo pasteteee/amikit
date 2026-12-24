@@ -34,7 +34,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from . import colourways, edit, styles
+from . import colourways, creatures, edit, styles
 from .colourways import norm as _norm
 
 HERE = Path(__file__).resolve().parent
@@ -62,7 +62,7 @@ SPECIES_WORDS = {
     "bat": ("bat", "летучая мышь"),
     "monster": ("monster", "монстр", "монстрик"),
     "blob": ("blob", "slime", "слайм"),
-    "bird": ("bird", "owl", "parrot", "птица", "птичка", "сова", "попугай"),
+    "bird": ("bird", "птица", "птичка"),
     "whale": ("whale", "кит", "китёнок"),
     "koala": ("koala", "коала"),
     "capybara": ("capybara", "капибара"),
@@ -77,7 +77,7 @@ SPECIES_WORDS = {
 # a model without a class in a style starts from the closest anatomy, in this order (then cat / bear / bunny / dog)
 NEAREST = {
     "dog": ("bear", "cat"),          # (a bear has the snout and the black nose already)
-    "dragon": ("dino", "frog"), "dinosaur": ("dino",), "axolotl": ("frog", "mouse"), "hamster": ("mouse", "bear"),
+    "dragon": ("dino", "bear"), "dinosaur": ("dino", "bear"), "axolotl": ("frog", "mouse"), "hamster": ("mouse", "bear"),
     "guinea": ("mouse", "bear"), "rat": ("mouse",), "chinchilla": ("mouse", "bunny"), "ferret": ("mouse", "cat"),
     "lion": ("cat",), "tiger": ("cat",), "leopard": ("cat",), "lynx": ("cat",), "wolf": ("dog", "fox"),
     "raccoon": ("fox", "cat"), "red panda": ("fox", "cat"), "otter": ("mouse", "bear"), "sloth": ("koala", "bear"),
@@ -86,9 +86,11 @@ NEAREST = {
     "capybara": ("bear", "pig"), "cow": ("pig", "bear"), "pig": ("bear",), "fox": ("cat", "dog"),
     "penguin": ("duck", "chick"), "duck": ("chick", "penguin"), "chick": ("duck",), "bird": ("chick", "duck"),
     "owl": ("chick", "bird"), "parrot": ("chick", "bird"), "elephant": ("bear",), "whale": ("blob",),
-    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("bunny",), "horse": ("dog",), "pony": ("dog",), "goat": ("dog", "bear"), "giraffe": ("dog",),
-    "turtle": ("frog",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
-    "mouse": ("bear",), "dino": ("frog",), "highland": ("cow",), "strawberrycow": ("cow",),
+    "octopus": ("blob",), "frog": ("bunny",), "unicorn": ("dog",), "horse": ("dog",), "pony": ("dog",),
+    "goat": ("dog", "bear"), "giraffe": ("dog",),
+    "turtle": ("bear",), "seal": ("blob", "penguin"), "shark": ("blob",), "fish": ("blob",),
+    "clownfish": ("blob",),
+    "mouse": ("bear",), "dino": ("bear",), "highland": ("cow",), "strawberrycow": ("cow",),
 }
 # words for the NEAREST keys that are not species words already
 EXTRA_WORDS = {
@@ -104,7 +106,8 @@ EXTRA_WORDS = {
     "unicorn": ("unicorn", "единорог"),
     "horse": ("horse", "pony", "foal", "лошадка", "лошадь", "пони", "конь", "жеребёнок"),
     "giraffe": ("giraffe", "жираф"), "turtle": ("turtle", "черепаха"), "seal": ("seal", "тюлень"),
-    "shark": ("shark", "акула"), "fish": ("fish", "рыбка"), "owl": ("owl", "сова", "совёнок"),
+    "shark": ("shark", "акула"), "clownfish": ("clownfish", "clown fish", "рыба-клоун", "рыбка-клоун"),
+    "fish": ("fish", "goldfish", "рыбка", "рыба"), "owl": ("owl", "сова", "совёнок"),
     "parrot": ("parrot", "попугай"),
 }
 FALLBACK_ORDER = ("cat", "bear", "bunny", "dog")
@@ -268,9 +271,10 @@ def breed_ops(breed: str, site: bool = True, coat: dict | str | None = None) -> 
 
 
 def _coat_said(texts, breed: str | None, animal: str | None) -> tuple[str, ...]:
-    """The coat words beside the name of the breed or the animal: "a chocolate lab", "чёрная собака"."""
-    names = (*(_breed_names(breed) if breed else ()), *SPECIES_WORDS.get(animal or "", ()))
-    return next((w for w in (colourways.said(t, names) for t in texts if t) if w), ())
+    """The coat words beside the name of the breed or the animal: "a chocolate lab", "чёрная собака", "a pink octopus"."""
+    names = (*(_breed_names(breed) if breed else ()), *SPECIES_WORDS.get(animal or "", ()), *EXTRA_WORDS.get(animal or "", ()))
+    skin = not breed and animal in creatures.BARE
+    return next((w for w in (colourways.said(t, names, skin) for t in texts if t) if w), ())
 
 
 def _spots_last(ops: list[dict]) -> list[dict]:
@@ -347,7 +351,28 @@ def _apply_to_each(spec: dict, ops: list[dict]) -> tuple[dict, list[dict], list[
     for prefix, (baby, stand) in zip(young, babies):
         baby, _, _ = apply_safely(baby, [o for o in ops if o.get("op") not in GROWN_UP])
         _put_back(parent, baby, prefix, stand)
+    if [e.get("axis") for e in parent["assembly"] if "on" not in e] != [e.get("axis") for e in spec["assembly"] if "on" not in e]:
+        _on_one_table(parent, young)
     return parent, applied, skipped
+
+
+def _on_one_table(spec: dict, young: list[str]) -> None:
+    """Set every baby down beside its parent. Toys worked from the table up are level as they are; one that became a single
+    piece worked from its crown (a whale, an octopus) hangs from there."""
+    from . import custom
+    try:
+        toy = custom._toy(spec)
+    except Exception:       # noqa: BLE001 - a toy that cannot be put together says so when it is built
+        return
+    low = {}
+    for inst in toy.inst.values():
+        whose = next((prefix for prefix in young if inst.p.id.startswith(prefix)), "")
+        low[whose] = min(low.get(whose, float("inf")), float(inst.box()[0][1]))
+    for e in spec["assembly"]:
+        whose = next((prefix for prefix in young if e["part"].startswith(prefix)), "")
+        if "on" not in e and whose:
+            x, y, z = e.get("pos", (0.0, 0.0, 0.0))
+            e["pos"] = [x, round(y + low[""] - low[whose], 1), z]
 
 
 def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
@@ -448,6 +473,10 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
     if sp is None:
         raise ValueError(f"{model!r} names no animal the {sid} style can make")
     opts = dict(options or {})
+    asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
+    dressed = sid == "costume" and sub and asked in costumes()
+    if dressed:
+        sp, opts = "cat", {"costume": asked, **opts}         # (a whale, a dragon: the animal is the suit, on a ginger kitten)
     try:
         spec = _build_class(sid, sp, opts)
     except Exception:  # noqa: BLE001 - a sub-style option the class does not take: the plain class
@@ -460,7 +489,6 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
         # asked to stand: legs under the body carry it (dangly legs, lying and one-piece toys stay as made)
         from . import posture
         spec, _ = posture.stand(spec)
-    asked = _base_species(model) or (breeds()[breed]["species"] if breed else None)
     if breed and FARM.get(breeds()[breed]["species"], breeds()[breed]["species"]) not in (
             sp, asked, FARM.get(asked or "", asked)):
         breed = None    # a cat breed asked on a dog: ignored
@@ -478,14 +506,18 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
     farm_kind = _farm_animal(asked)
     twin = colourways.lent(farm_kind, said) if said and not breed else None
     preset = twin or (breed if breed and NATIVE.get(breed) != sp else None)
-    plain = PLAIN.get("guinea" if farm_kind == "guinea_pig" else farm_kind or asked) if sub and not breed else None
+    plain = PLAIN.get(asked, PLAIN.get("guinea" if farm_kind == "guinea_pig" else farm_kind)) if sub and not breed else None
     if twin:                                                                # (a black horse in the coat of a Friesian one)
         worn = {"name": colourways.english(said), "name_ru": colourways.russian(said)}
     elif said and not breed:                                                # (a black dog of no breed, a white elephant)
-        worn = colourways.mix({"species": asked, "ops": plain or PLAIN.get(asked, [])}, said)
+        repaint = colourways.skin if asked in creatures.BARE else colourways.mix
+        worn = repaint({"species": asked, "ops": plain or PLAIN.get(asked, [])}, said)
         plain = colourways.dress(plain or [], worn)
         if worn and asked == "cat":
             plain.append({"op": "eyes", "colour": colourways.cat_eyes(plain)})
+    if dressed:
+        plain = None
+        _dye_costume(spec, asked, worn)
     want = _for_this_toy(spec, sid, breed_ops(preset, site=False, coat=worn)) if preset else copy.deepcopy(plain or [])
     if twin and farm_kind in ("sheep", "horse"):                            # (a ram's horns are the breed's own)
         want = [o for o in want if o["op"] != "horns"]
@@ -494,7 +526,7 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
             o.get("op") == "eyes" and o.get("colour") for o in want):
         want.append({"op": "eyes", "colour": DOG_EYES})     # (the realistic dog's own eyes are a husky's: icy blue)
     from . import custom, farm  # noqa: F401  (farm registers its ops: animal, mane, horns, wool, coat, emotion, accessory ...)
-    if asked and sub:
+    if asked and sub and not dressed:
         spec["subject"] = asked     # (the ops shape its ears and tail as this animal's: a pug made from a cat folds
                                     #  its ears the way a dog does)
     if farm_kind and sp not in (farm_kind, NATIVE.get(breed or "")):
@@ -503,11 +535,16 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
         if not any(o.get("op") == "animal" for o in want):
             want = [{"op": "animal", "kind": farm_kind}] + want
     spec, applied, skipped = _apply_to_each(spec, want)
+    # (a toy without a tail has none to take off, nor one to put a tassel on: no news, if only the recipe wanted it)
+    skipped = [s for s in skipped if s["op"] in (ops or []) or not (
+        (s["op"] or {}).get("kind") == "none" or plain and any(said in str(s["error"]) for said in NO_PLACE_FOR_IT))]
     if breed and preset:
         _name_animal(spec, sp, *_called(worn, breeds()[preset]["name"], breeds()[preset]["name_ru"]))
-    elif asked and (worn or sub):
+    elif asked and (worn or sub) and not dressed:
         _name_animal(spec, sp, *_called(worn, *_animal_names(asked)))
     if preset or plain:
+        if asked in creatures.PLAIN:
+            _suit_skin(spec, asked, own_eyes=any(o.get("op") == "eyes" for o in want))
         _suit_accent(spec)
         _suit_pads(spec)
         if sp == "dog" and not any(o.get("inner") or o.get("target") == "inner_ears" or o.get("kind") == "inner_ears" for o in want):
@@ -517,12 +554,35 @@ def make(model: str, style: str, *, breed: str | None = None, coat: str | None =
             _suit_nose(spec)
     _suit_bow(spec)
     custom.settle_curls(spec)
-    worn = worn["name"] if worn and (preset or plain) else None
+    worn = worn["name"] if worn and (preset or plain or dressed) else None
     spec.setdefault("starter", {}).update({"style": sid, "species": sp, "breed": breed, "substitute": sub,
                                            **({"coat": worn} if worn else {})})
     return {"spec": spec, "species": sp, "style": sid, "breed": breed, "coat": worn, "substitute": sub, "applied": applied,
             "skipped": skipped, "ms": round((time.perf_counter() - t0) * 1000)}
 
+
+def costumes() -> tuple[str, ...]:
+    """The animals there is a costume of (style 11)."""
+    from .stylekit.s11_costume import COSTUMES
+    return tuple(COSTUMES)
+
+
+def _dye_costume(spec: dict, animal: str, coat: dict | None) -> None:
+    """The colour an animal was asked in, on the costume of it: "Cat in a pink octopus costume"."""
+    main = coat and colourways.main_yarn(coat["ops"])
+    if not main:
+        return
+    from . import custom
+    from .stylekit.s11_costume import kitten
+    suit = custom.PALETTE.get(main, (main,))[0]
+    spec["colours"].update(kitten(suit), costume=suit)
+    spec["title"] = re.sub(rf"\ban? {animal} costume", f"{'an' if coat['name'][0] in 'aeiou' else 'a'} {coat['name']} {animal} costume",
+                           spec["title"])
+    spec["title_ru"] = f"{spec['title_ru']} (окрас: {coat['name_ru']})"
+
+
+# what an op answers where a style leaves the place for it out: a cat on a blanket has no body, a flat face neither belly nor tail
+NO_PLACE_FOR_IT = ("this toy has no ", "a flat face has no ", "no piece for ", "that is no part of the animal")
 
 # what a style calls its animal, with the coat it wears there: "Realistic husky dog", "Tabby cat asleep"
 COAT_OF_TITLE = r"(?:(?:husky|tabby|tuxedo|calico|ginger|grey|white|black|brown|cream|tan|beige|caramel|honey|pink)\s+)?"
@@ -567,6 +627,25 @@ def _for_this_toy(spec, style, ops):
     if spec.get("subject") in LOP_SUBJECTS and "floppy" in {ear_kind(spec, pid) for pid in roles(spec).get("ear", [])}:
         ops = [{k: v for k, v in o.items() if k != "kind"} if o.get("op") == "ears" and o.get("kind") == "long" else o for o in ops]
     return ops
+
+
+def _suit_skin(spec, animal, own_eyes=False):
+    """The soles of a style and the green eyes of its cat on a creature: soles in the colour of its belly, plain dark eyes
+    (`own_eyes`: its card names their colour, an owl's yellow), and no brows where it has no fur."""
+    from .coats import _blend, eye_items, lightness
+    from .custom import _is_pad, is_worn, role_of
+    belly = next((z["colour"] for p in spec["parts"] for z in p.get("colours", []) if str(z.get("id", "")).startswith("belly")), None)
+    for limb in spec["parts"]:
+        if is_worn(limb) or role_of(limb["id"]) not in ("front_leg", "hind_leg"):
+            continue
+        for zone in filter(_is_pad, limb.get("colours", [])):
+            coat = limb.get("colour", "main")
+            zone["colour"] = belly if belly and lightness(spec, belly) > lightness(spec, coat) else _blend(spec, coat, "#fff8ee", 0.5)
+    for eye in [] if own_eyes else eye_items(spec):
+        for key in ("iris", "pupil"):
+            eye.pop(key, None)
+    if animal in creatures.SMOOTH:
+        creatures._smooth(spec)
 
 
 def _suit_accent(spec):
@@ -662,6 +741,7 @@ def _suit_bow(spec):
 # what a plain animal looks like where its style has no class for it and a bear, a cat or a dog stands in (its breeds have
 # cards of their own): the ops that turn the stand-in into it
 PLAIN = {
+    **creatures.PLAIN,
     "cow": [{"op": "animal", "kind": "cow", "horn": "cream"}, {"op": "colour", "target": "all", "colour": "#f8f3ea"},
             {"op": "colour", "target": "muzzle", "colour": "#f2b9ae"},
             {"op": "marking", "kind": "half_face", "colour": "#4a3b36", "side": "L"},

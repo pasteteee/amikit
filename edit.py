@@ -36,7 +36,7 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "ears", "kind": "pointed"|"upright"|"round"|"floppy"|"long"|"folded"|"pendant"|"side"|"fan"|"cup"|"none",
                    "size": 1.1, "inner": "pink"}                                        upright = a French bulldog's
     {"op": "tail", "kind": "curled"|"straight"|"up"|"stub"|"long"|"bushy"|"tuft", "length": 1.2, "add": true}
-    {"op": "animal", "kind": "horse"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}         another animal    (farm.py)
+    {"op": "animal", "kind": "horse"|"unicorn"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}   another animal (farm.py)
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors
     {"op": "eyes", "size": 1.2, "colour": "amber"}   {"op": "nose", "colour": "pink"}
     {"op": "hold", "kind": "heart"|"ball"|"strawberry"|"carrot"|"mushroom"|"acorn"|"fish"|"coffee"|"sign"|"knife"}     held.py
@@ -57,6 +57,7 @@ CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nos
               "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs",   # birds.py
               "fish",                                                            # fish.py
               "shell", "spines", "frill", "horns", "snout",                      # reptiles.py
+              "smile", "eye_bumps", "gills", "tentacles", "ghost", "spout", "dragon_wings",      # creatures.py
               "hold")                                                            # held.py
 
 

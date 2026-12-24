@@ -97,6 +97,21 @@ class Faces(unittest.TestCase):
                 P = face.inst.point(f["at"]["round"], abs(f["at"]["az"]))[0]
                 self.assertGreater(min(np.linalg.norm(P - e) for e in eyes), 0.7 * face.face.u)
 
+    def test_a_bullfinch_has_a_red_face_and_no_rings_round_its_eyes(self):
+        """(the head is black first: the white rings its eyes got there stayed on the red face)"""
+        for style in ("chibi", "classic"):
+            with self.subTest(style=style):
+                spec = _make("bullfinch", style)
+                self.assertFalse([f for f in spec["face"] if f.get("id") == "eye" and f.get("white_mm")])
+
+    def test_an_emperor_penguin_has_gold_beside_its_dark_face(self):
+        for style in ("chibi", "classic", "mini"):
+            with self.subTest(style=style):
+                face = Painted(_make("emperor_penguin", style))
+                for side in (1.0, -1.0):
+                    self.assertGreater(face.shade(side * 2.1, 0.2), 0.45)
+                    self.assertLess(face.shade(side * 0.5, -0.9), 0.2)
+
     def test_a_mandarin_drake_has_a_white_face_under_a_dark_crown(self):
         for style in ("chibi", "mochi", "loaf", "weighted"):
             with self.subTest(style=style):
@@ -199,6 +214,7 @@ class Faces(unittest.TestCase):
         self.assertFalse(custom.roles(spec).get("tail"))
         self.assertFalse([z for p in spec["parts"] for z in p.get("colours", []) if z.get("id") == "belly"])
         self.assertFalse(custom.flat_face(_make("raccoon", "loaf")))
+        self.assertFalse(custom.flat_face(starter.make("duck", "family")["spec"]))           # (she lies, but has a head)
 
 
 class Ears(unittest.TestCase):

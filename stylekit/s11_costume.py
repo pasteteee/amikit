@@ -3,15 +3,20 @@
 What the references (style-references/11-costume) share: a chibi wearer (head 1.3-1.5x the body's width) whose
 face shows in a round opening of a WORN hood about 1.2-1.3x the head's count, standing off the head; the hood
 carries the costume animal's cue (shark fin + white teeth round the opening, frog eye bumps, bear ears, dino
-spikes, bunny ears); the body and limbs are the costume's onesie colour, often with a light belly and a matching
-tail; the wearer's own ears are hidden; big glinting eyes and blush on the wearer's face.
+spikes, bunny ears, a dragon's horns and wings, a whale's spout, an octopus' arms, an axolotl's gills, a fish's
+scalloped fin); the body and limbs are the costume's onesie colour, often with a light belly and a matching tail;
+the wearer's own ears are hidden; big glinting eyes and blush on the wearer's face.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import replace
 
+from ..colourways import apart
+from ..creatures import hood_arms, op_dragon_wings, op_gills, op_spout, whale_tail
+from ..fish import dorsal_fin, tail_fin
 from ..pattern_text import TITLE_RU
+from ..reptiles import op_shell
 from ..rounds import counts
 from .base import Style, register
 from ._kit1115 import Look, Spec, animal, m6, n_rounds
@@ -22,11 +27,26 @@ COSTUMES = {
     "bear": {"main": "#9c6b48", "light": "#e9d3b0"},
     "dino": {"main": "#82c3a8", "light": "#f3e39a", "spike": "#f0b545"},
     "bunny": {"main": "#f3c6d3", "light": "#fbeef2"},
+    "dragon": {"main": "#6fb99a", "light": "#f3e3b0", "spike": "#ef8f6b"},
+    "whale": {"main": "#7fb2dc", "light": "#f7f4ee"},
+    "octopus": {"main": "#8f9fe0", "light": "#f3c3d8"},
+    "axolotl": {"main": "#f7bfcb", "light": "#fff1f0"},
+    "turtle": {"main": "#9ccb7c", "light": "#f0ebc4"},
+    "fish": {"main": "#f0923f", "light": "#fbe6c4", "edge": "#fbe3c0"},
+    "clownfish": {"main": "#f0853a", "light": "#faf7f2", "edge": "#3a3230"},
 }
-OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", "dino": "динозавра", "bunny": "зайки"}
+OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", "dino": "динозавра", "bunny": "зайки", "dragon": "дракона",
+         "whale": "кита", "octopus": "осьминога", "axolotl": "аксолотля", "turtle": "черепахи", "fish": "рыбки",
+         "clownfish": "рыбы-клоуна"}
 WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
           "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#e8d2b4"},
           "pig": {"light": "#f7bfc7"}}
+CREAM_KITTEN = {"main": "#f6ecdc", "light": "#fffaf0"}         # ... which would be lost in an orange or a sandy hood
+
+
+def kitten(suit: str) -> dict:
+    """The coat of a kitten in a costume of this colour."""
+    return CREAM_KITTEN if apart(suit, WEARER["cat"]["main"]) < 32 else WEARER["cat"]
 
 
 @register
@@ -50,12 +70,12 @@ class Costume(Style):
         if cos not in COSTUMES:
             raise KeyError(f"costume {cos!r}; have: {', '.join(COSTUMES)}")
         C = COSTUMES[cos]
-        sp = Spec(self.skeleton(f"costume_{sp_}_{cos}", f"{sp_.title()} in a {cos} costume", sp_, {}))
+        sp = Spec(self.skeleton(f"costume_{sp_}_{cos}", f"{sp_.title()} in {'an' if cos[0] in 'ao' else 'a'} {cos} costume", sp_, {}))
         sp.s["title_ru"] = f"{TITLE_RU[sp_]} в костюме {OF_RU[cos]}"
         L = self.look(sp_)
         if opts.get("look"):
             L = replace(L, **opts["look"])
-        info = animal(sp, sp_, L, pal=WEARER.get(sp_) or None)
+        info = animal(sp, sp_, L, pal=kitten(C["main"]) if sp_ == "cat" else WEARER.get(sp_) or None)
         cm = sp.colour("costume", C["main"])
         cl = sp.colour("costume_light", C["light"])
         # the onesie: body and limbs in the costume colour, a light belly; the wearer's own ears hidden by the hood
@@ -198,7 +218,7 @@ class Costume(Style):
             sp.part(id="costume_tail", rounds=["mr 6", "12", "even 2", "6"], colour=cm, end="closed", stuff="firm")
             sp.place(part="costume_tail", on="body", at={"round": tail_r, "az": 180}, attach="end",
                      dir=[0, 0.2, -1], sink=3)
-        elif cos == "dino":
+        elif cos in ("dino", "dragon"):
             spike = sp.colour("spike", C["spike"])
             sp.part(id="spike", rounds=["mr 4", "6", "8", "10", "12"], colour=spike, end="open", stuff="firm",
                     squash=0.6)
@@ -211,6 +231,28 @@ class Costume(Style):
             sp.part(id="dino_tail", rounds=["mr 6", "9", "12", "15", "even 2", "18", "even 1"], colour=cm,
                     end="open", stuff="firm")
             sp.place(part="dino_tail", on="body", at={"round": tail_r, "az": 180}, dir=[0, 0.15, -1])
+            if cos == "dragon":
+                op_dragon_wings(sp.s, {"colour": spike, "size": 1.1})
+                sp.part(id="hood_horn", rounds=["mr 4", "6", "8", "9", "10"], colour=sp.colour("horn", "#f3c65a"), end="open",
+                        stuff="firm", bend={"deg": 40, "at": 3, "over": 3, "toward": [0, 1, 0]})
+                sp.place(part="hood_horn", on=host, at={"round": round(N * 0.62, 1) if worn else top + 2.6, "az": 40}, dir=[0.7, 1, 0],
+                         mirror=True)
+        elif cos == "whale":
+            op_spout(sp.s, {"size": 0.85})
+            whale_tail(sp.s, "body", cm)
+        elif cos == "octopus":
+            hood_arms(sp.s, host, cm, cl)
+        elif cos == "axolotl":
+            op_gills(sp.s, {"colour": "#e87c9f"})
+            sp.part(id="costume_tail", rounds=["mr 6", "9", "12", "15", "even 3", "16"], colour=cm, end="open", stuff="light", flatten=0.5)
+            sp.place(part="costume_tail", on="body", at={"round": tail_r, "az": 150}, dir=[0.9, 0.25, -0.8], front=[0.5, 0, 0.8])
+        elif cos == "turtle":
+            op_shell(sp.s, {"colour": "#8a6242", "scute": "#a97c54", "rim": "#d9b98a"})
+        elif cos in ("fish", "clownfish"):
+            M = max(max(counts(p["rounds"])) for p in sp.s["parts"] if p["id"] == host)
+            wide = M * sp.s["yarn"]["stitch_mm"] / math.pi
+            dorsal_fin(sp.s, host, "sail", cm, C["edge"], 1.0, wide, M)
+            tail_fin(sp.s, "body", "heart", cm, C["edge"], 1.0, 0.8 * wide)
         elif cos == "bunny":
             sp.part(id="hood_ear", preset="ear", kind="long", max=18, length=9, inner=cl, colour=cm, stuff="light")
             ear_at = {"round": round(N * 0.60, 1), "az": 34} if worn else {"round": top + 2, "az": 34}

@@ -124,6 +124,13 @@ class Face:
         az = np.unwrap((self._az[i] + 180.0) % 360.0 - 180.0, period=360.0)
         return [[round(float(r), 2), round(float(a), 1)] for r, a in zip(self._round[i], az)]
 
+    def put_blush(self, beside, below):
+        """The toy's blush to both cheeks: `beside` the middle of the face and `below` the eyes, in half distances between them."""
+        r, az = self.places([(beside * self.u, below * self.u)])[0]
+        for f in self.spec["face"]:
+            if f.get("type") == "blush" and coats._host_id(self.spec, f.get("on")) == self.host:
+                f["at"] = {"round": r, "az": az if f.get("mirror") or f["at"].get("az", 0.0) > 0 else -az}
+
     def outline(self, points):
         """A closed outline through the points of the sheet, its corners rounded, as the polygon of a colour zone. One
         that goes round the piece's first round holds that round too."""

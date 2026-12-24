@@ -463,7 +463,7 @@ def parse_round(body, prev, colours=(), cur_colour=None):
     s = re.sub(r"\s*\(\s*(?:watch|you can use)\s+[^)]*\)", "", s, flags=re.I)
     # leading "with pink:" (our format) / "with white yarn," / "in white:"
     m = re.match(r"^(?:with|in|using)\s+(?:colou?r\s+)?([a-z][\w ]*?)(?:\s+yarn)?\s*[:,]\s*", s, re.I)
-    if m and not re.match(r"(?:the |a )?(mr|mc|magic|blo|flo|back|front|both)", m.group(1), re.I):
+    if m and not re.match(r"(?:the |a )?(mr|mc|magic|blo|flo|back|front|both)\b", m.group(1), re.I):
         res["colour"] = m.group(1).strip().lower().replace(" ", "_")
         s = s[m.end():]
     # leading "Change to CHOC, ..." / "Switch to Color 2. ..." when stitch text follows
@@ -2018,6 +2018,19 @@ def parse_our_face(lines):
             if mw:
                 it["width_mm"] = float(mw.group(1))
             it["points"] = _pt_list(re.split(r"Sew it (?:flat )?along", rest)[-1])
+        elif "rolls up into a spiral" in rest:
+            it["type"] = "fringe"
+            mn = re.search(r"make (\d+) \(in (?:turn in )?([^)]*)\)", rest)
+            it["count"] = int(mn.group(1)) if mn else 6
+            it["colours"] = [c.strip().replace(" ", "_") for c in mn.group(2).split(",")] if mn else ["black"]
+            ms = re.search(r"a curl about ([\d.]+) mm long and ([\d.]+) mm across", rest)
+            it["length_mm"], it["ringlet"] = (float(ms.group(1)), float(ms.group(2))) if ms else (30.0, 9.0)
+            along = rest.split("by one end along a line: ", 1)[-1].split(", evenly spaced")[0]
+            it["points"] = [parse_pos(x) for x in re.split(r"\s*->\s*", along)]
+            for way, said in (("left", "to the toy's left"), ("right", "to the toy's right"), ("front", "lay them forward"),
+                              ("back", "lay them back")):
+                if said in rest:
+                    it["fall"] = way
         elif "pieces of yarn" in rest:
             it["type"] = "fringe"
             mn = re.search(r"cut (\d+) pieces of yarn \(([^)]*)\)", rest)
@@ -2459,6 +2472,7 @@ def _our_face(spec, doc, by_name, log):
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed",
+                  "ringlet", "fall",
                   "holes", "material", "thread", "id"):
             if k in it and it[k] is not None:
                 f[k] = it[k]

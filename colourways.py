@@ -53,6 +53,26 @@ HUES = {
     "liver": ("liver", "brown", "", "печёночный"),
     "seal": ("#4a3328", "brown", "сил", ""),
 }
+# the colours of an animal without a coat, as bright as yarn is: a pink octopus, a blue dragon (on a cat blue is a grey)
+SKINS = {
+    "pink": ("#f0a3bd", "rose", "розовый"),
+    "red": ("#d8564a", "scarlet crimson", "красный алый"),
+    "coral": ("#ef8a75", "", "коралловый"),
+    "peach": ("#f4bd97", "", "персиковый"),
+    "orange": ("#f0923f", "", "оранжевый рыжий"),
+    "yellow": ("#f5cf5f", "", "жёлтый"),
+    "lemon": ("#f9e38c", "", "лимонный"),
+    "lime": ("#a4cf78", "", "салатовый"),
+    "green": ("#86c47a", "", "зелёный"),
+    "mint": ("#a9dcc3", "", "мятный"),
+    "turquoise": ("#58b9b2", "teal aqua", "бирюзовый"),
+    "blue": ("#6a9edb", "", "синий"),
+    "sky": ("#a5d2f0", "", "голубой"),
+    "purple": ("#9a7fd1", "violet", "фиолетовый"),
+    "lilac": ("#c3aee6", "lavender", "сиреневый лиловый лавандовый"),
+    "sand": ("sand", "sandy beige", "песочный бежевый"),
+    **{k: HUES[k][:1] + HUES[k][2:] for k in ("black", "white", "cream", "grey", "brown", "golden")},
+}
 # what is drawn on a coat: (other words for it, the Russian ones)
 PATTERNS = {
     "tricolour": ("tricolor tricoloured tricolored tri триколор", "трёхцветный"),
@@ -87,28 +107,29 @@ def norm(text: str) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ the words
-@lru_cache(maxsize=1)
-def _lexicon() -> tuple[dict[str, str], dict[str, str]]:
+@lru_cache(maxsize=2)
+def _lexicon(skin: bool = False) -> tuple[dict[str, str], dict[str, str]]:
     exact, stems = {}, {}
-    for word, (other, russian) in {**{k: v[2:] for k, v in HUES.items()}, **PATTERNS}.items():
+    named = {k: v[1:] for k, v in SKINS.items()} if skin else {**{k: v[2:] for k, v in HUES.items()}, **PATTERNS}
+    for word, (other, russian) in named.items():
         exact.update({w: word for w in (word, *other.split())})
         for adjective in russian.split():
             stems.setdefault(norm(adjective).strip()[:-2], word)
     return exact, stems
 
 
-def _word(token: str) -> str | None:
-    exact, stems = _lexicon()
+def _word(token: str, skin: bool = False) -> str | None:
+    exact, stems = _lexicon(skin)
     return exact.get(token) or next((w for stem, w in stems.items() if token.startswith(stem)
                                      and ENDING.fullmatch(token, len(stem))), None)
 
 
-def words(text: str) -> tuple[str, ...]:
-    """The coat words in a text, each once: "чёрно-белый" -> ("black", "white")."""
-    return tuple(dict.fromkeys(w for w in map(_word, norm(text).split()) if w))
+def words(text: str, skin: bool = False) -> tuple[str, ...]:
+    """The coat words in a text, each once: "чёрно-белый" -> ("black", "white"). `skin`: of an animal without a coat (SKINS)."""
+    return tuple(dict.fromkeys(w for w in (_word(token, skin) for token in norm(text).split()) if w))
 
 
-def said(text: str, names=()) -> tuple[str, ...]:
+def said(text: str, names=(), skin: bool = False) -> tuple[str, ...]:
     """The coat words a text gives an animal called by one of the names: those that stand beside its name, before "with",
     "in" and the like. The name itself says nothing of the coat: a golden retriever, a grey wolf."""
     t = norm(text)
@@ -121,7 +142,7 @@ def said(text: str, names=()) -> tuple[str, ...]:
         if token in APART:
             break
         near.append(token)
-    return words(" ".join(near))
+    return words(" ".join(near), skin)
 
 
 def _family(word: str) -> str:
@@ -395,6 +416,14 @@ def lent(animal: str | None, coat_words) -> str | None:
 
 # the colours that mean the same on every other animal
 ANY_ANIMAL = ("black", "charcoal", "white", "cream", "grey", "silver", "brown", "chocolate", "caramel")
+
+
+def skin(card: dict, colour) -> dict | None:
+    """An animal without a coat in another colour, its belly and the rest as on its card (creatures.PLAIN)."""
+    hue = next(iter(words(colour, True) if isinstance(colour, str) else colour), None)
+    if hue is None:
+        return None
+    return {"name": hue, "name_ru": SKINS[hue][2].split()[0], "ops": swap([o for o in card["ops"] if paints(o)], SKINS[hue][0])}
 
 
 def mix(card: dict, coat_words) -> dict | None:

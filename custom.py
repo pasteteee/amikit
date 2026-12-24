@@ -72,7 +72,8 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         the thing has no room under its face.
 
 Birds: beak, bird (wings / tail / feet), crest, comb, wattle, tufts and eye_discs live in birds.py (its module doc);
-fish in fish.py; shell, spines, frill, horns and snout in reptiles.py.
+fish in fish.py; shell, spines, frill, horns and snout in reptiles.py; smile, eye_bumps (a frog), gills (an axolotl),
+tentacles (an octopus), ghost, spout (a whale) and dragon_wings in creatures.py.
 
 Sides: L / R are the TOY's (and the dog's own) left / right - the toy's left eye is on the viewer's RIGHT in a
 front photo. Colours: a name already in the spec, a common name (brown, cream, ...) or "#rrggbb"; new hex colours get
@@ -99,6 +100,10 @@ PALETTE = {   # name: (hex, Russian name) - the yarn shades a maker can buy, use
     "navy": ("#26355a", "тёмно-синий"), "green": ("#4f8a4b", "зелёный"), "yellow": ("#f1cf47", "жёлтый"),
     "orange": ("#e9822f", "оранжевый"), "purple": ("#7a4f9a", "фиолетовый"), "amber": ("#b8742a", "янтарный"),
     "hazel": ("#8a6a3a", "орехово-карий"), "eye_blue": ("#6fa7d8", "голубой"),
+    "light_pink": ("#f6c3cf", "светло-розовый"), "bubblegum": ("#e87c9f", "ярко-розовый"), "peach": ("#f4bd97", "персиковый"),
+    "coral": ("#ee8570", "коралловый"), "lemon": ("#f9e38c", "лимонный"), "lime": ("#a4cf78", "салатовый"),
+    "mint": ("#a9dcc3", "мятный"), "turquoise": ("#58b9b2", "бирюзовый"), "sky": ("#86b8dd", "голубой"),
+    "lavender": ("#c3b1e8", "лавандовый"),
 }
 OWN_SHADE = {"black": "#151313", "white": "#f6f3ec"}        # these two may be named without a place among a toy's colours
 
@@ -123,6 +128,7 @@ def _lab(h):
 def colour_name(spec, c):
     """The spec's colour name for C (a name or "#hex"): reuses a spec colour of (nearly) the same shade, else adds
     one named after the nearest yarn shade, with its Russian name for the pattern."""
+    from .pattern_text import colour_ru
     cols = spec.setdefault("colours", {})
     if not isinstance(c, str):
         raise ValueError(f"colour {c!r}: give a name or #rrggbb")
@@ -140,7 +146,9 @@ def colour_name(spec, c):
     plain = [(k, v) for k in OWN_SHADE if k not in cols and _names(spec, k) for v in (OWN_SHADE[k], PALETTE[k][0])]
     for k, v in (*cols.items(), *plain):
         if isinstance(v, str) and v.startswith("#") and np.linalg.norm(_lab(v) - lab) < 6.0:
-            return k
+            # (a shade that only waits in the list and is no colour's name, "flower1", says nothing in a pattern)
+            if k in PALETTE or colour_ru(k) or _names(spec, k):
+                return k
     off = {k: float(np.linalg.norm(_lab(v[0]) - lab)) for k, v in PALETTE.items()}
     best = min(off, key=off.get)
     # (the name taken by another shade: the next one that fits, charcoal beside black, before "black2")
@@ -226,7 +234,7 @@ def _parts(spec, target):
         return [target]
     rs = roles(spec)
     want = TARGETS.get(target, [target])
-    got = [pid for r in want for pid in rs.get(r, [])]
+    got = [pid for r in want for pid in rs.get(r, [])] or (rs.get("wing", []) if want == ["front_leg"] else [])      # (a bird's)
     if not got:
         raise ValueError(f"no piece for {target!r} (pieces: {', '.join(sorted(ids))})")
     return got
@@ -1474,8 +1482,8 @@ def op_colour(spec, op):
         # inner ears, eyes and nose keep theirs; the lid drawn over an eyeball is skin)
         for p in spec["parts"]:
             r = role_of(p["id"])
-            if r is None and p["id"].endswith("lid") and p.get("colour") == old:
-                p["colour"] = c
+            if r is None and (p["id"].endswith(("lid", "bump")) or p["id"] in ("loop", "tuft")) and p.get("colour") == old:
+                p["colour"] = c                      # (and a frog's eye bumps, a chick's tuft, the loop of a keychain)
                 continue
             if r is None or r == "inner_ear" or is_worn(p) or "rounds" not in p and "preset" not in p:
                 continue
@@ -1561,8 +1569,9 @@ def _body_axis(spec):
 
 
 def flat_face(spec):
-    """Is the toy nothing but a face: a cushion worked from the middle of it (the flatface style)?"""
-    return _body_axis(spec)[2] < -0.7
+    """Is the toy nothing but a face: a cushion worked from the middle of it (the flatface style)? (A mother duck lies the same
+    way, but has a head.)"""
+    return _body_axis(spec)[2] < -0.7 and not roles(spec).get("head")
 
 
 def lying(spec):
@@ -2647,6 +2656,8 @@ from .fish import OPS as _FISH_OPS  # noqa: E402 - fish (fins, round fish body, 
 OPS.update(_FISH_OPS)
 from .reptiles import OPS as _REPTILE_OPS  # noqa: E402 - shell, spines, frill, horns, snout
 OPS.update(_REPTILE_OPS)
+from .creatures import OPS as _CREATURE_OPS  # noqa: E402 - smile, eye bumps, gills, tentacles, ghost, spout, dragon wings
+OPS.update(_CREATURE_OPS)
 from .held import op_hold  # noqa: E402 - what the toy holds in its paws
 OPS["hold"] = op_hold
 

@@ -9,10 +9,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 from amikit import custom, edit, fish, reptiles, starter
 from amikit.pattern_text import write_patterns
 from amikit.reverse import to_spec
 from amikit.roundtrip import compare
+from amikit.test_custom import stitches
 from amikit.toy import Toy
 
 SITE_STYLES = ("mini", "longleg", "chibi", "mochi", "food")
@@ -74,9 +77,11 @@ class TestFish(unittest.TestCase):
             with self.subTest(style=st):
                 spec, _ = _make("cat", st, [{"op": "fish"}])
                 roles = custom.roles(spec)
-                for r in ("ear", "front_leg", "hind_leg", "tail", "muzzle"):
+                for r in ("ear", "front_leg", "hind_leg", "muzzle"):
                     self.assertNotIn(r, roles)
                 self.assertEqual(set(roles.get("fin", [])), {"caudal", "dorsal", "pectoral"})
+                self.assertEqual(roles["tail"], ["tail"])           # the end of the fish's own body, with its fin
+                self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "caudal")["on"], "tail")
                 self.assertFalse([f for f in spec["face"] if f.get("id") == "nose"])
 
     def test_separate_head_becomes_the_fish(self):
@@ -102,6 +107,57 @@ class TestFish(unittest.TestCase):
                 else:
                     self.assertTrue(_part(s, "caudal"))
 
+    def test_the_tail_fin_is_seen_from_the_front(self):
+        """The end of the body swings to the toy's left; the longer lobe of a shark's tail is the upper one, a whale's lie side
+        by side."""
+        for animal, tail in (("cat", "fan"), ("cat", "heart"), ("cat", "crescent"), ("cat", "fluke")):
+            for st in ("chibi", "mini", "loaf"):
+                with self.subTest(tail=tail, style=st):
+                    spec, _ = _make(animal, st, [{"op": "fish", "tail": tail}])
+                    toy = Toy(spec)
+                    meshes = toy.build(ku=2, kv=2)
+                    fin = [m["V"] for m in meshes if m["name"].startswith("caudal")]
+                    body = next(m["V"] for m in meshes if m["name"] == spec["parts"][0]["id"])
+                    self.assertLess(np.mean([V[:, 2].mean() for V in fin]), body[:, 2].min())
+                    self.assertGreater(np.mean([V[:, 0].mean() for V in fin]), 5.0)
+                    if st != "loaf":                                # (one that lies is long: its tail is seen over its back)
+                        self.assertGreater(max(V[:, 0].max() for V in fin), body[:, 0].max() - 2.0)
+                    if tail == "crescent":
+                        self.assertGreater(np.ptp(fin[0], axis=0).max(), np.ptp(fin[1], axis=0).max())
+                        self.assertGreater(fin[0][:, 1].max(), fin[1][:, 1].max())
+                    if tail == "fluke":
+                        self.assertLess(abs(fin[0][:, 1].mean() - fin[1][:, 1].mean()), 0.5 * np.ptp(fin[0], axis=0).max())
+
+    def test_the_belly_is_the_underside(self):
+        for st in ("chibi", "loaf", "mochi"):
+            with self.subTest(style=st):
+                spec, _ = _make("cat", st, [{"op": "fish", "tail": "fluke", "belly": "#7fd0d8", "mouth": "smile"}])
+                host = spec["parts"][0]
+                pale = next(z for z in host["colours"] if z["id"] == "belly")["colour"]
+                toy = Toy(spec)
+                belly, coat = (stitches(toy, host["id"], c) for c in (pale, host.get("colour", "main")))
+                self.assertLess(belly[:, 1].max(), np.percentile(coat[:, 1], 75))
+                self.assertLess(belly[:, 1].min(), coat[:, 1].min() + 4.0)
+
+    def test_a_clownfish_has_two_bands_across_it(self):
+        for st in ("chibi", "loaf"):
+            with self.subTest(style=st):
+                spec, _ = _make("clownfish", st, [])
+                host = spec["parts"][0]
+                bands = [z for z in host["colours"] if z["id"] == "band"]
+                self.assertEqual(len(bands), 2 if st == "loaf" else 4)          # (seen from above each is one ring in another)
+                toy = Toy(spec)
+                pale, coat = (stitches(toy, host["id"], c) for c in (bands[0]["colour"], host.get("colour", "main")))
+                lo, hi = coat[:, 2].min(), coat[:, 2].max()
+                self.assertLess(pale[:, 2].max(), hi - 0.1 * (hi - lo))
+                between = [z for z in np.sort(pale[:, 2]) if abs(z - 0.5 * (lo + hi)) < 0.05 * (hi - lo)]
+                self.assertFalse(between)                                    # (the coat shows between the two)
+                self.assertGreater(np.ptp(pale[:, 2]), 0.3 * (hi - lo))
+
+    def test_a_fish_keeps_a_bow(self):
+        spec, _ = _make("cat", "classic", [{"op": "fish"}])
+        self.assertIn("bow", " ".join(p["id"] for p in spec["parts"]))
+
     def test_frog_eyes_move_off_the_bumps(self):
         spec, _ = _make("frog", "mini", [{"op": "fish"}])
         self.assertIsNone(_part(spec, "bump"))
@@ -111,14 +167,23 @@ class TestFish(unittest.TestCase):
 
 
 class TestReptiles(unittest.TestCase):
-    def test_shell_is_worn_with_scutes_and_rim(self):
-        for st in ("chibi", "mochi"):
+    def test_a_shell_is_worn_with_scutes_and_rim(self):
+        """A cushion on the back of a toy that sits, its edge in sight all round behind it; a ball and a lying toy look out of
+        one."""
+        for st in ("chibi", "mochi", "loaf"):
             with self.subTest(style=st):
                 spec, _ = _make("frog", st, [{"op": "shell", "scute": "black", "rim": "yellow"}])
                 p = _part(spec, "shell")
                 self.assertTrue(p)
                 e = next(a for a in spec["assembly"] if a["part"] == "shell")
-                self.assertTrue(e["wear"])
+                self.assertEqual(bool(e.get("wear")), st != "chibi")
+                toy = Toy(copy.deepcopy(spec))
+                shell, body = (np.array(toy.inst[pid].box()) for pid in ("shell", e["on"]))          # (its corners)
+                if st == "chibi":
+                    self.assertGreater(shell[1, 0], body[1, 0] + 2.0)
+                    self.assertLess(shell[:, 2].mean(), body[:, 2].mean())
+                else:
+                    self.assertGreater(shell[1, 1], body[1, 1])
                 cols = [z["colour"] for z in p["colours"]]
                 self.assertEqual(cols.count("black"), 7)            # the centre plate and a ring of six
                 self.assertEqual(cols[-1], "yellow")
