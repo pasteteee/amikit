@@ -3399,10 +3399,11 @@ def _finish_notes(part, lang):
         f" to about {int(round(thick))} mm thick" if thick else "")
     if part.get("sculpt"):
         sc_raw = json.dumps(part["sculpt"], ensure_ascii=False, separators=(",", ":"))
-        kinds_ru = {"cheek": "пухлые щёки", "snout": "мягкий объём мордочки", "instep": "подъём стопы",
-                    "belly": "округлый животик", "indent": "утяжка"}
-        kinds_en = {"cheek": "full cheeks", "snout": "soft muzzle volume", "instep": "foot instep",
-                    "belly": "rounded belly", "indent": "needle-sculpted indent"}
+        kinds_ru = {"cheek": "пухлые щёки", "cheeks": "пухлые щёки", "jowl": "мягкие брыли", "snout": "мягкий объём мордочки",
+                    "muzzle": "мягкий объём мордочки", "instep": "подъём стопы", "belly": "округлый животик", "indent": "утяжка"}
+        kinds_en = {"cheek": "full cheeks", "cheeks": "full cheeks", "jowl": "soft jowls", "snout": "soft muzzle volume",
+                    "muzzle": "soft muzzle volume", "instep": "foot instep", "belly": "rounded belly",
+                    "indent": "needle-sculpted indent"}
         labels = []
         for s in part["sculpt"]:
             k = str(s.get("kind") or ("indent" if float(s.get("mm", 0)) < 0 else "cheek"))
@@ -4526,7 +4527,8 @@ def _face(model, lang):
                 htxt = (f"высотой ≈ {_num(it['height_mm'], lang)} мм" if ru else f"{_num(it['height_mm'], lang)} mm tall")
             else:
                 h = it.get("height_rounds", 2)
-                htxt = (f"высотой {h} {_plural_ru(h, 'ряд', 'ряда', 'рядов')}" if ru else f"{h} rounds tall")
+                htxt = (f"высотой {h} {_plural_ru(h, 'ряд', 'ряда', 'рядов')}" if ru else
+                        f"{h} round{'' if h == 1 else 's'} tall")
             rot = float(it.get("rotate", 0) or 0)
             rtxt = ""
             if abs(rot) >= 1:

@@ -109,11 +109,11 @@ class Clothes(Style):
             A.append({"part": "sweater", "on": "body", "at": {"round": NB - 1.5}, "around": True})
             arm["colours"] = [{"rounds": [5, NA], "colour": "garment"}, {"rounds": [5, 5], "colour": "trim"}]
 
-        # a flower between the left ear and the brow (bunnies by default), its middle sewn over it
+        # a flower at the foot of the left ear, clear of the brow (bunnies by default), its middle sewn over it
         if flower if flower is not None else sp == "bunny":
             P.append({"id": "flower", "name_en": "flower", "name_ru": "цветочек", "colour": "flower",
                       "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "stitches": 5}})
-            A.append({"part": "flower", "on": "head", "at": {"round": round(0.36 * NH, 1), "az": 33}, "applique": True, "pad": 2.5,
+            A.append({"part": "flower", "on": "head", "at": {"round": round(0.29 * NH, 1), "az": 36}, "applique": True, "pad": 2.5,
                       "lift": 0.6})
             F.append({"type": "satin", "on": "flower", "at": {"round": "start", "az": 0}, "width_mm": 5.5,
                       "height_mm": 5.5, "shape": "oval", "colour": "flowerc", "thickness_mm": 1.8, "lift_mm": 1.0,

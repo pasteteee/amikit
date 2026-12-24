@@ -494,10 +494,9 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         eye_kw = dict(type="safety_eye", on=host.id, at={"round": e_r, "az": eye_az}, size_mm=eye_mm, mirror=True,
                       highlight=highlight, sink=0.52, sculpt_mm=round(min(3.0, max(1.4, eye_mm * 0.22)), 2), id="eye")
         if sp.id == "blackcat":
-            # white felt backing ring behind black eyes so they pop cleanly on dark charcoal yarn
-            st.colour("eye_white", "#fbfaf6")
-            st.add_face(type="felt", on=host.id, at={"round": e_r, "az": eye_az},
-                        size_mm=[eye_mm * 1.28, eye_mm * 1.28], colour="eye_white", mirror=True, id="eye_backing")
+            # a white felt circle under each black bead: the eye's own, so it moves, grows and closes with it
+            from ..coats import _auto_rim
+            eye_kw["white_mm"] = _auto_rim(eye_kw, eye_mm)
         elif "panda" in sp.marks:
             # bright white sclera rim so black eyes read clearly against the dark panda eye patch
             st.colour("eye_white", "#fbfaf6")

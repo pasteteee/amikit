@@ -399,6 +399,7 @@ def prune(spec):
     from .presets import expand
     from .toy import Toy
     toy = Toy(expand(spec))
+    zones = {z["id"]: z for p in spec["parts"] for z in p.get("colours", []) if z.get("id") in ids}
     used = {}
     for name, inst in toy.inst.items():
         p = inst.p
@@ -419,10 +420,25 @@ def prune(spec):
             p["colours"] = [z for z in p["colours"] if z.get("id") not in ids or p["id"] in used.get(z["id"], ())]
             if not p["colours"]:
                 del p["colours"]
-    missing = ids - set(used) - optional
+    missing = sorted(zid for zid in ids - set(used) - optional if not _between_stitches(spec, zones.get(zid)))
     if missing:
-        raise ValueError(f"the spot(s) {sorted(missing)} land on no piece: move them onto the toy")
+        raise ValueError(f"the spot(s) {missing} land on no piece: move them onto the toy")
     return spec
+
+
+def _between_stitches(spec, zone):
+    """A patch on the toy that is too small to hold a stitch is embroidered where it is. False: it is not on the toy, or not small."""
+    size = (zone or {}).get("patch", {}).get("size_mm")
+    if size is None:
+        return False
+    w, h = (size, size) if np.isscalar(size) else size
+    if max(w, h) > SMALL_SPOT:
+        return False
+    try:
+        _sewn_spot(spec, zone["patch"], {"colour": zone["colour"]}, w, h, "satin")
+    except ValueError:
+        return False
+    return True
 
 
 def _eyeball(spec, side):
@@ -437,6 +453,9 @@ def _eyeball(spec, side):
             if e.get("mirror") or (float(e["at"].get("az", 0.0)) >= 0) == (side == "L"):
                 return e
     return None
+
+
+SMALL_SPOT = 14             # mm: up to this a spot is embroidered rather than worked in (`method` auto)
 
 
 def _spot(spec, op, name=None):
@@ -516,7 +535,7 @@ def _spot(spec, op, name=None):
     if op.get("size") == "dot":
         method = "satin"            # a mole / freckle is a few embroidered stitches
     if method == "auto":
-        method = "satin" if max(w, h) <= 14 else "yarn"
+        method = "satin" if max(w, h) <= SMALL_SPOT else "yarn"
     seat = ball["on"] if near and ball else None
     if method in ("satin", "felt"):
         return _sewn_spot(spec, pz, op, w, h, method, seat)

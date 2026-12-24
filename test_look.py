@@ -327,6 +327,21 @@ class Blush(unittest.TestCase):
         # every strength between none and full is there: no step
         self.assertLess(np.diff(a[a > 0]).max(), 0.12)
 
+    def test_a_dark_marking_takes_little_of_it(self):
+        """(it was a red bruise on a raccoon's mask); a coat that is dark all over is rubbed as any other"""
+        def cheeks(colour, *zones):
+            spec = copy.deepcopy(TOY)
+            next(p for p in spec["parts"] if p["id"] == "head").update(colour=colour, colours=list(zones))
+            m = {p["name"]: p for p in Toy(spec).build(ku=4, kv=3)}["head"]
+            return [m["TINT"][side * m["V"][:, 0] > 1, 3].max() for side in (1, -1)]
+
+        light, plain = cheeks("cream")
+        self.assertAlmostEqual(light, plain, delta=0.03)
+        masked, bare = cheeks("cream", {"rounds": [1, 99], "az": [0, 180], "colour": "black"})
+        self.assertAlmostEqual(bare, plain, delta=0.03)
+        self.assertLess(masked, 0.4 * plain)
+        self.assertGreater(min(cheeks("black")), 0.9 * plain)
+
 
 class Strands(unittest.TestCase):
     def _outward(self, m, P):
@@ -353,6 +368,34 @@ class Strands(unittest.TestCase):
         self.assertLess(max(height[0], height[-1]), -0.6)
         self.assertAlmostEqual(height[len(height) // 2], 0.0, delta=0.05)
         self._outward(m, P)
+
+    def test_a_line_goes_over_the_patch_it_is_drawn_on(self):
+        """(a panda's closed eyes lay under its eye patches)"""
+        spec = copy.deepcopy(TOY)
+        spec["parts"].append({"id": "patch", "rounds": ["mr 6", "inc 6 to 18"], "colour": "black", "end": "open", "stuff": "none"})
+        spec["assembly"].append({"part": "patch", "on": "head", "at": {"round": 12, "az": 28}, "applique": True, "mirror": True})
+        lid = {"type": "stitch", "on": "head", "colour": "cream", "thickness_mm": 1.8, "mirror": True,
+               "points": [[11.7, 17], [12.3, 28], [11.7, 39]]}
+        spec["face"] = [lid, {**lid, "points": [[14, 4], [14.2, 12], [14, 20]]}]
+        parts = Toy(spec).build(ku=4, kv=3)
+        out = np.array([0.0, 0.0, 1.0])
+        patch = next(p for p in parts if p["name"] == "patch_L")
+        over, beside = (p for p in parts if p["name"] == "thread@head" and p["V"][:, 0].mean() > 0)
+        middle = over["V"][abs(over["V"][:, 0] - over["V"][:, 0].mean()) < 3]
+        near = patch["V"][np.linalg.norm(patch["V"][:, None] - middle[None], axis=2).min(axis=1) < 2.0]
+        self.assertGreater((middle @ out).max(), (near @ out).max() + 0.4)
+        # (one that only runs in under the edge of a patch stays on the piece it is drawn on)
+        alone = Toy({**spec, "face": [spec["face"][1]], "assembly": spec["assembly"][:-1]}).build(ku=4, kv=3)
+        alone = next(p for p in alone if p["name"] == "thread@head" and p["V"][:, 0].mean() > 0)
+        self.assertLess(np.linalg.norm(alone["V"] - beside["V"], axis=1).max(), 0.6)
+        # (a flower is sewn on last, over a brow it covers)
+        brow = {**lid, "points": [[12.7, 20], [13.3, 28], [12.7, 36]]}
+        spec["parts"][-1] = {"id": "patch", "motif": {"kind": "lobed", "lobes": 5, "tall": "tr", "stitches": 5}, "colour": "red"}
+        spec["assembly"][-1]["at"] = {"round": 11, "az": 28}
+        covered, plain = (next(p for p in Toy({**spec, "face": [brow], "assembly": a}).build(ku=4, kv=3)
+                               if p["name"] == "thread@head" and p["V"][:, 0].mean() > 0)
+                          for a in (spec["assembly"], spec["assembly"][:-1]))
+        self.assertLess((covered["V"] @ out).max(), (plain["V"] @ out).max())
 
     def test_a_loose_strand_is_marked_by_its_radius(self):
         P, N = _arc()

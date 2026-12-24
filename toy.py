@@ -304,6 +304,7 @@ BLUSH_FALL, BLUSH_POW = 1.35, 2.3     # it thins out as exp(-FALL u^POW), u = th
 BLUSH_BODY = 0.50              # how much of it covers the yarn; the rest dyes the yarn's own colour
 BLUSH_COOL, BLUSH_MORE = 0.90, 0.30     # the same on a green or blue yarn (pink dye alone turns those brown), and how
 #                                much more of the powder it takes there until the cheek reads pink
+BLUSH_ON_MASK = 0.25           # how much of it shows on a dark marking of a lighter piece: on a raccoon's mask it was a red bruise
 MUZZLE_SMILE_AZ = 85.0   # deg round a forward muzzle's axis (0 = top): thread above this rings the nose
 # the coat a yarn has of itself, as the part key `fluff` says it: a teddy yarn's curls, a fur yarn's long pile
 # long hair in locks (toy._locks): how far apart they grow (a share of the hair's length, at least, at most, in strands of
@@ -355,6 +356,8 @@ CLOTH_SLOPE = 0.5               # sewn on over a garment's edge, it comes down f
 UNDER_CLOTH = 3.0               # a strap covered by a scarf lies this far (mm) under its stitches
 COMES_OUT = 0.05                # a foot comes out through a skirt if this share of it lies over the cloth
 FRILL_WIDER = 1.25              # cloth that hangs from a ring and ends this much wider than it is a frill or a skirt
+LINE_ON_PATCH = 0.6             # an embroidered line with this share of it on a patch is worked over that patch
+ORNAMENTS = ("crescent", "heart", "leaf", "lobed", "star")      # ... unless it is one of these: a flower is sewn on last
 PATCH_OVER_FROM = 0.03          # a patch lies on another one if this share of either does (two sewn edge to edge do not)
 HANG_OVER_COS = 0.75            # a piece of the head pointing down at least this steeply hangs over a collar
 BAND_ROUND = 0.85               # a piece is round to it when it is this much as thick one way as the other
@@ -6106,7 +6109,7 @@ class Toy:
         elif kind == "safety_nose":
             parts.append(self._nose(inst, host, f))
         elif kind in ("stitch", "embroidery", "line"):
-            parts.append(self._thread(inst, host, f))
+            parts.append(self._thread(inst, host, f, parts))
         elif kind == "strap":
             parts.append(self._strap(inst, host, f))
         elif kind == "satin":
@@ -6344,8 +6347,9 @@ class Toy:
         return {"name": f"nose@{inst.name}", "V": V, "F": S["F"], "C": np.tile(col, (len(V), 1)),
                 "UV": np.zeros((len(V), 2)), "H": np.ones(len(V)), "mat": MAT["plastic"]}
 
-    def _thread_path(self, inst, host, pts, lift, per_mm=1.5):
-        """Smooth curve across the surface through (round, az) points; cubic spline for >=3 pts (no sharp V kinks)."""
+    def _thread_path(self, inst, host, pts, lift, sewn=()):
+        """Smooth curve across the surface through (round, az) points; cubic spline for >=3 pts (no sharp V kinks).
+        `sewn`: the meshes of what is sewn on flat there, which the line goes over."""
         tt = np.array([inst.t_of_round(r) for r, a in pts], float)
         aa = np.array([a for r, a in pts], float)
         # unwrap azimuth along shortest path between consecutive points
@@ -6375,6 +6379,8 @@ class Toy:
         nb = host["V"][idx]
         proj = np.einsum("ijk,ik->ij", nb - P[:, None, :], N)
         h = np.clip(np.percentile(proj, 80, axis=1), -0.25 * inst.p.w, 0.85 * inst.p.w)
+        for m in sewn:
+            h = _over_patch(m["V"], P, N, h, inst.p.w)
         if len(h) >= 7:
             ker = np.array([0.08, 0.14, 0.18, 0.20, 0.18, 0.14, 0.08])
             h = np.convolve(np.pad(h, 3, mode="edge"), ker, mode="valid")
@@ -6385,7 +6391,7 @@ class Toy:
         lifts = float(lift) * (1.25 * tuck - 0.45) - 0.45 * (1.0 - tuck) * np.maximum(h, 0.0)
         return P + N * (h + lifts)[:, None], N
 
-    def _thread(self, inst, host, f):
+    def _thread(self, inst, host, f, parts=()):
         if inst.name == "muzzle" and abs(float(inst.R[:, 2] @ WORLD_Z)) > 0.7:
             azs = [abs(float(pt[1])) for pt in f.get("points", []) if len(pt) >= 2]
             # a smile's corners may rise to the muzzle's sides (az ~90: a W right under a top-front nose, as the
@@ -6399,7 +6405,9 @@ class Toy:
         # (lying on the stitches' crowns, only its two ends pulled in: half sunk between plump strands, a small
         # smile broke up into dashes)
         over = 0.6 * OVER_LOOPS.get(self.yarn_of(inst.p), 0.0) * inst.p.w
-        P, N = self._thread_path(inst, host, f["points"], lift=th * 0.45 + over + float(f.get("lift_mm", 0.0)))
+        flat = [m for m in parts if (o := self.inst.get(m["name"])) is not None and o.app is not None and o.app[0] is inst
+                and getattr(o.p, "kind", None) not in ORNAMENTS]
+        P, N = self._thread_path(inst, host, f["points"], lift=th * 0.45 + over + float(f.get("lift_mm", 0.0)), sewn=flat)
         tube = floss_mesh(P, N, th / 2)
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
         return {"name": f"thread@{inst.name}", "V": tube["V"], "F": tube["F"], "C": np.tile(col, (len(tube["V"]), 1)),
@@ -6814,6 +6822,9 @@ class Toy:
         # `size_mm` (measured on photos of blushed toys: no core, no edge), and half see-through - it dyes the yarn
         # rosy, a dark or an orange yarn too, instead of lying on it as a pale patch
         w = strength * np.exp(-BLUSH_FALL * np.clip(u, 0.0, 4.0) ** BLUSH_POW)
+        light = host["C"][:, :3] @ [0.30, 0.59, 0.11]
+        mask = _smooth01((np.median(light) - light - 0.10) / 0.15) * _smooth01((0.38 - light) / 0.15)
+        w = w * (1.0 - (1.0 - BLUSH_ON_MASK) * mask)
         w = np.where(w < 0.004, 0.0, w)
         host["C"] = rubbed(host["C"], col, w[:, None])
         # (kept apart from the yarn's own colour too: the renderer colours stitch by stitch, render.stitch_yarn)
@@ -7081,6 +7092,20 @@ def _points_over(tree, P, X, N, k):
     v = P[tree.query(X, k=[*range(1, k + 1)], workers=_workers(len(X)))[1]] - X[:, None]
     up = np.einsum("ikj,ij->ik", v, N)
     return up, np.linalg.norm(v - up[..., None] * N[:, None], axis=2)
+
+
+def _over_patch(V, P, N, h, w):
+    """The heights `h` of an embroidered line over the points P of a piece (normals N), where a patch with the vertices V is
+    sewn on that piece: most of the line on the patch, it is worked through both and lies on top (a closed eye drawn on a
+    panda's head was under its eye patch). A line that only runs in under the patch stays as it is."""
+    tree = cKDTree(V)
+    on = _points_over(tree, V, P + h[:, None] * N, N, 1)[1][:, 0] < 0.5 * w
+    if on.mean() < LINE_ON_PATCH:
+        return h
+    for _ in range(2):          # (from under the patch the nearest stitches are its lowest: once more from their height)
+        up = np.percentile(_points_over(tree, V, P + h[:, None] * N, N, 12)[0], 80, axis=1)
+        h = np.where(on, np.maximum(h, h + up), h)
+    return h
 
 
 def _eased(up, X, w):

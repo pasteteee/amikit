@@ -507,6 +507,16 @@ class Faces(unittest.TestCase):
         """(on two white discs, which were all that could be seen of them)"""
         self.assertFalse([f for f in made("blackcat", "lovey")["face"] if f.get("type") == "felt"])
 
+    def test_the_white_of_a_black_cats_eye_belongs_to_the_eye(self):
+        """(a felt circle of its own stayed behind when the eye was moved, made larger or closed)"""
+        for style in ("chibi", "mini", "mochi", "longleg", "jointed", "fluffy"):
+            face = made("blackcat", style)["face"]
+            eyes = [f for f in face if f.get("type") == "safety_eye"]
+            with self.subTest(style=style):
+                self.assertTrue(eyes)
+                self.assertFalse([f for f in face if f.get("type") == "felt"])
+                self.assertTrue(all(f.get("white_mm", 0) > f["size_mm"] + 1.5 for f in eyes))
+
     def test_strawberry_seeds_stay_off_the_eyes(self):
         for style in ("chibi", "mini", "mochi"):
             toy = _toy("strawberrycow", style)

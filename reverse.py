@@ -1922,7 +1922,7 @@ def parse_our_face(lines):
                 it["width_mm"] = float(mw.group(1))
             if mh:
                 it["height_mm"] = float(mh.group(1))
-            mw = re.search(r"(\d+(?:\.\d+)?) st wide", rest); mh = re.search(r"(\d+(?:\.\d+)?) rounds tall", rest)
+            mw = re.search(r"(\d+(?:\.\d+)?) st wide", rest); mh = re.search(r"(\d+(?:\.\d+)?) rounds? tall", rest)
             if mw and "width_mm" not in it:
                 it["width_st"] = float(mw.group(1))
             if mh and "height_mm" not in it:

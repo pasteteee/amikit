@@ -508,6 +508,23 @@ class RussianNamesTests(unittest.TestCase):
         for word in used:
             self.assertIn(f"| {word} | {word[-4]} {word[:-4]} worked together |", en)
 
+    def test_every_sculpted_zone_has_a_name(self):
+        from .piece import SOFT_SCULPT
+        spec = json.loads(json.dumps(TEST_SPEC))
+        kinds = [*SOFT_SCULPT, "instep", "indent"]
+        spec["parts"][1]["sculpt"] = [{"kind": k, "at": {"round": 7, "az": 60 * i}, "radii": [2, 20],
+                                       "mm": -1.0 if k == "indent" else 1.0} for i, k in enumerate(kinds)]
+        _, ru, en = _write(spec)
+        self.assertIn("Shaping (full cheeks, soft muzzle volume, rounded belly, soft jowls, foot instep, "
+                      "needle-sculpted indent): ", en)
+        self.assertIn("утяжкой (пухлые щёки, мягкий объём мордочки, округлый животик, мягкие брыли, подъём стопы, утяжка): ", ru)
+
+    def test_satin_of_one_round(self):
+        spec = json.loads(json.dumps(TEST_SPEC))
+        spec["face"][2]["height_rounds"] = 1
+        self.assertIn(" 3 st wide and 1 round tall, ", _write(spec)[2])
+        self.assertIn(" 3 st wide and 2 rounds tall, ", _write(TEST_SPEC)[2])
+
     def test_a_shade_is_called_by_its_colour(self):
         saved = dict(COLOUR_HEX)
         try:
