@@ -136,14 +136,15 @@ def colour_name(spec, c):
             return key
         raise ValueError(f"unknown colour {c!r}: use a spec colour ({', '.join(cols)}), a common name or #rrggbb")
     lab = _lab(c)
-    plain = {k: v for k, v in OWN_SHADE.items() if k not in cols and _names(spec, k)}
-    for k, v in {**cols, **plain}.items():
+    # (black yarn is drawn a shade darker than the black of the palette: a toy that wears one needs no second black)
+    plain = [(k, v) for k in OWN_SHADE if k not in cols and _names(spec, k) for v in (OWN_SHADE[k], PALETTE[k][0])]
+    for k, v in (*cols.items(), *plain):
         if isinstance(v, str) and v.startswith("#") and np.linalg.norm(_lab(v) - lab) < 6.0:
             return k
     off = {k: float(np.linalg.norm(_lab(v[0]) - lab)) for k, v in PALETTE.items()}
     best = min(off, key=off.get)
     # (the name taken by another shade: the next one that fits, charcoal beside black, before "black2")
-    taken = {*cols, *plain}
+    taken = {*cols, *(k for k, _ in plain)}
     free = [k for k in sorted(off, key=off.get) if k not in taken and off[k] < off[best] + 8.0]
     name, j = (free or [best])[0], 2
     while name in taken:
