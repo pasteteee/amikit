@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .birds import (_beak_round, _colour, _cone, _counts, _drop, _entries, _even, _host_info, _num, _part, _ru,
+from .birds import (_beak_round, _colour, _cone, _counts, _drop, _entries, _even, _host_info, _inst, _num, _part, _ru,
                     _top_round, _walk, body_id, face_host, side_point)
 from .fish import _names, _perp
 
@@ -138,7 +138,7 @@ def op_spines(spec, op):
     host = face_host(spec)
     old_col = next((p.get("colour") for p in spec["parts"] if p["id"].startswith(("spike", "plate"))), None)
     for p in list(spec["parts"]):
-        if p["id"] in ("spike", "spike_m", "spike_s", "plate", "plate_s", "sail", "ridge"):
+        if p["id"] in ("spike", "spike_m", "spike_s", "plate", "plate_s", "plate_t", "sail", "ridge"):
             _drop(spec, p["id"])
     if kind == "none":
         return spec
@@ -186,7 +186,8 @@ def op_spines(spec, op):
             spec["assembly"].append({"part": pid, "on": on, "name": f"plate{i}", "at": dict(at, az=az),
                                      "dir": [(-0.25 if i % 2 else 0.25), 1, -0.35], "front": [1, 0, 0],
                                      "seam": "flat"})
-        _tail_run(spec, tails, "plate_s", 2)
+        for t in tails:
+            _tail_plates(spec, t, small, s_mm)
         return spec
     # spikes / ridge: small cones in one row (spikes) or low bumps in two (ridge)
     if kind == "spikes":
@@ -217,15 +218,41 @@ def op_spines(spec, op):
 
 
 def _tail_run(spec, tails, pid, count):
-    """`count` more along the top of the tail, smaller ones (a RUN entry only works for presets)."""
+    """`count` more along the top of the tail (a RUN entry only works for presets)."""
     for t in tails:
         if len(_counts(_part(spec, t))) < 5:
             continue
         for i, u in enumerate(np.linspace(0.85, 0.35, count)):
             at = side_point(spec, t, float(u), out=(0, 1, 0))
-            spec["assembly"].append({"part": pid, "on": t, "name": f"{pid}_t{i}", "at": at, "sink": 1.0,
-                                     **({"dir": [0, 1, -0.2], "front": [1, 0, 0], "seam": "flat"}
-                                        if pid.startswith("plate") else {})})
+            spec["assembly"].append({"part": pid, "on": t, "name": f"{pid}_t{i}", "at": at, "sink": 1.0})
+
+
+def _tail_plates(spec, tail, kite, s_mm):
+    """Two kites along the top of the tail, edge to edge with it and never wider than a third of its length: one as wide as
+    the stub of a tail was wrapped round its tip and held the toy off the table."""
+    n = len(_counts(_part(spec, tail)))
+    if n < 5:
+        return
+    inst = _inst(spec, tail)
+    ring = np.linspace(-180, 180, 36, endpoint=False)
+
+    def round_at(r):
+        return np.array([inst.point(r, az)[0] for az in ring])
+    line = np.array([round_at(r).mean(axis=0) for r in np.linspace(1.0, n, 24)])
+    long_mm = float(np.linalg.norm(np.diff(line, axis=0), axis=1).sum())
+    B = _even(min(max(_counts(kite)), 0.6 * long_mm / s_mm), 2)
+    if B < 6:
+        return
+    p = dict(kite, id="plate_t", rounds=_cone(4, B) + [str(max(4, B - 2))])
+    spec["parts"].append(_ru(p, "пластина хвоста", "tail plate"))
+    for i, u in enumerate((0.34, 0.72)):
+        r = round(1.0 + u * (n - 1.0), 1)
+        along = round_at(min(n, r + 1.0)).mean(axis=0) - round_at(max(1.0, r - 1.0)).mean(axis=0)
+        az = float(ring[int(np.argmax(round_at(r) @ np.array([0.0, 1.0, -0.3])))])
+        out = inst.point(r, az)[1]
+        spec["assembly"].append({"part": "plate_t", "on": tail, "name": f"plate_t{i}", "at": {"round": r, "az": round(az, 1)},
+                                 "sink": 1.0, "dir": [round(float(x), 3) for x in out], "front": _perp(np.cross(along, out), out),
+                                 "seam": "flat"})
 
 
 # ------------------------------------------------------------------------------------------------- head

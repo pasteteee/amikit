@@ -77,14 +77,14 @@ collection.
 
 ## 2. Heads
 
-- **Round head:** `mr 6, inc 6 to M-12, inc 6 to M every 2, even ~M/10, dec 6 to M-12 every 2, dec 6 to 6`.
-  - Approved bunny/panda: `mr 6, inc 6 to 42, inc 6 to 54 every 2, even 5, dec 6 to 42 every 2, dec 6 to 6`
-    (24 rounds).
-  - Teddy: `inc 6 to 48, inc 6 to 60 every 2, even 7, dec 6 to 48 every 2, dec 6 to 6`.
-  - `inc 6 to 54` + `even 9` gave a box or a bun.
+- **Round head, a ball:** `mr 6, inc 6 to M-12, inc 6 to M every 2, even E, dec 6 to M-12 every 2, dec 6 to 6` with
+  E = M/5 - 3 (`library.ball_steps(M)`): 7 straight rounds at M = 48, 8 at 54, 9 at 60, 10 at 66. Height is about 0.9 of
+  the width.
+  - Fewer straight rounds make a bun: `even 5` at 54 was a flat one, and the AI previews have none.
+  - Without the two `every 2` (`inc 6 to 54` + `even 9`) the shoulders are square: a box.
   - Note: `every 2` adds no trailing even round.
-- **Cute concepts:** heads wider than tall (w/h 1.1-1.25), head 0.46-0.51 of the total height, the face in the
-  lower half. An egg-shaped head (slow increases off a small start) loses the cuteness.
+- **Cute concepts:** a head as tall as wide or a little wider (w/h 1.0-1.15), 0.46-0.55 of the total height, the eyes at
+  its middle or just under it. An egg-shaped head (slow increases off a small start) loses the cuteness.
 - **Tall dome with full low cheeks** (when the concept's head is taller): slow last increases + 7-8 even rounds,
   e.g. `mr 6, inc 6 to 42, 48, even 1, 54, even 1, 60, even 8, 54, even 1, 48, dec 6 to 6`. Decreasing the bottom
   every 2nd round down to 54 gives fuller low cheeks.
@@ -381,13 +381,16 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   read as "a yellow circle" and was removed. A prop under the toy makes it hover.
 - **Upright prop** (pumpkin, egg, cheese): a closed piece `attach: "start"` (or by its end pole),
   `dir [0,1,0..0.65]`, `sink_dir [0,0,1]`, sink ~0.5 x its radius, at body round ~3-6. Arms angled in to its sides.
-- **Heart held at the chest:**
+- **Heart held at the belly:** a puffy one, one piece worked from its point up, a dip pulled into its top (`cleft`), a
+  paw on each side of it:
   ```json
-  {"id": "heart", "colour": "red", "motif": {"kind": "heart", "rounds": 3}}
-  {"part": "heart", "on": "body", "at": {"round": 12, "az": 0}, "applique": true, "lift": 2, "pad": 11}
-  {"part": "arm", "on": "body", "at": {"round": 14.5, "az": 54}, "dir": [-0.3, -0.5, 1], "mirror": true,
-   "seam": "flat", "avoid": true, "avoid_toward": [0, 0, 1], "contact": 0.6}
+  {"id": "heart", "colour": "red", "stuff": "firm", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1", "12", "6"],
+   "flatten": 0.5, "cleft": 4.5}
+  {"part": "heart", "on": "body", "at": {"round": 6, "az": 0}, "attach": "start", "dir": [0, 1, 0.12],
+   "sink": 5, "sink_dir": [0, 0, 1]}
+  {"part": "arm", "on": "body", "at": {"round": 12, "az": 76}, "dir": [-0.14, -0.35, 1], "mirror": true, "seam": "flat"}
   ```
+  A flat one is the motif: `"motif": {"kind": "heart", "rounds": 1}`, sewn on (`"applique": true`).
 - **Bean prop:** a firm ball at round 10, az 0, `attach: "end"`, sink 5, + a curled cord.
 - **Bone held across:** two mirrored halves (one closed piece cannot be sewn by its middle).
 - **Containers:** ~18 st wider than the head, the body raised so the chest shows, props at az ±70. Basket: sc
@@ -484,7 +487,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 
 - No gravity sag of stuffed parts; `drape` only on unstuffed open pieces. Curled-up poses (a head on a tail) can't
   be posed.
-- No joining two pieces into one (a puffy heart shows a crease). One `bend` per piece (no S-neck).
+- No joining two pieces into one: a puffy heart is one piece with a `cleft` (section 12, held heart). One `bend` per piece
+  (no S-neck).
 - A brim curls up only as a cowboy hat's (`"brim": "western"`).
 - An unstuffed closed piece still renders ~3 cm thick. A root `bend` does not visibly curve a capsule.
 - **`opening` / ring-zone pattern bugs:**

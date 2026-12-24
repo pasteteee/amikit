@@ -112,7 +112,10 @@ def scale_steps(steps, factor):
     straight rounds and decreases), written again as designer-style steps."""
     import numpy as np
     from .rounds import expand
-    from .library import synthesize, counts_to_steps
+    from .library import resize_ball, synthesize, counts_to_steps
+    ball = resize_ball(steps, factor, factor)
+    if ball:
+        return ball
     rounds = expand(steps)
     c = [r.n for r in rounds]
     if rounds[0].start == "ch":

@@ -409,7 +409,8 @@ def blaze(spec, op):
     else:
         y = spec.get("yarn", {})
         sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
-        low = face.nose if muzzle else face.nose - 0.6 * face.d              # (never over an embroidered nose)
+        # (just under the edge of a sewn muzzle: further in, its end came up over a flat one; never over an embroidered nose)
+        low = min(face.nose, face.rim + 1.8 * sw) if muzzle else face.nose - 0.6 * face.d
         tall = min(("sc", "hdc", "dc", "tr"), key=lambda t: abs(2.0 * HT[t] * rh - (0.5 + 0.7 * a) * u))
         chain = max(4, int(round((low - top - HT[tall] * rh) / sw + 0.5)))
         r, az = face.places([(0.0, low - 0.5 * ((chain - 0.5) * sw + HT[tall] * rh))])[0]
@@ -572,7 +573,9 @@ def _wrinkles(spec, op):
         raise ValueError("wrinkles count is 1..5")
     spec["face"] = [f for f in spec.get("face", []) if not str(f.get("id", "")).startswith("wrinkle")]
     skin = _zone_colour_at(spec, host, er - down * 3.0, 0.0)
-    c = custom.colour_name(spec, op["colour"]) if op.get("colour") else _blend(spec, skin, "#3a2a24", 0.32)
+    # (on a dark coat a shade lighter: a darker line does not show there)
+    shade = ("#3a2a24", 0.32) if lightness(spec, skin) > DARK_L else ("#d9c6b4", 0.42)
+    c = custom.colour_name(spec, op["colour"]) if op.get("colour") else _blend(spec, skin, *shade)
     N = len(counts(custom._part(spec, host)["rounds"]))
     w = max(12.0, abs(eaz) * 0.85)
     for i in range(n):

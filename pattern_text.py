@@ -25,7 +25,7 @@ from . import cloth, yarns
 from .coats import closed_eye
 from .piece import LEAN, SPOON_CURL_DEG
 from .rounds import compress, check
-from .toy import METAL, TASSEL_STRANDS, WOOD, default_seat
+from .toy import BAND_ROUNDS, METAL, TASSEL_STRANDS, WOOD, default_seat
 
 # ---------------------------------------------------------------------------------------------------------------
 # small helpers
@@ -1297,6 +1297,7 @@ def pattern_model(toy):
             **({"fluff": pdef.d["fluff"]} if (getattr(pdef, "d", None) or {}).get("fluff") else {}),
             **({"fibre": toy.yarn_of(pdef)} if toy.yarn_of(pdef) != yarns.toy_yarn(yarn) else {}),
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
+            **({"cleft": pdef.cleft} if getattr(pdef, "cleft", 0.0) > 0 else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
             "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
@@ -1479,7 +1480,7 @@ def pattern_model(toy):
             st["fall"] = bool(e.get("fall"))
             if e.get("under"):
                 # pieces sewn on over the garment (a muzzle over a ball toy's bandana band)
-                st["under"] = [str(x) for x in e["under"]]
+                st["under"], st["band"] = [str(x) for x in e["under"]], pdef.N <= BAND_ROUNDS
             st["ring_end"] = r_ == "end"
             st["slant"] = None if e.get("hoop") or st["ring_end"] else _slant(parent, inst, loc)
             st["start_at"] = _dominant(-inst.R[:, 2])
@@ -3351,6 +3352,9 @@ def _fluff_note(fl, lang):
             f"or wool brushes out, cotton does not.<!-- fluff {raw} -->")
 
 
+GATHERED = 12          # so many stitches of the last round of an oval piece are still pulled together, more are sewn wall to wall
+
+
 def _finish_notes(part, lang):
     ru = lang == "ru"
     out = []
@@ -3386,19 +3390,32 @@ def _finish_notes(part, lang):
         out.append(f"Сплющите деталь{th_ru} (в сечении — овал).<!-- press the piece flat by {pct} % -->" if ru else
                    f"Press the piece flat{th_en} (oval cross-section).<!-- press the piece flat by {pct} % -->")
     if part["closed"]:
-        if ru:
-            out.append(("Добейте набивку, если нужно. " if part["stuff"] != "none" else "")
-                       + "Закрепите нить, оставив хвостик ~15 см; иглой пропустите его "
-                       f"через передние полупетли всех {n_last} петель последнего ряда, стяните отверстие и спрячьте "
-                       "нить внутри детали.")
+        more = ("Добейте набивку, если нужно. " if ru else "Top up the stuffing if needed. ") if part["stuff"] != "none" else ""
+        if part["start"] == "ch" and n_last > GATHERED:
+            # (the top of a slice of toast is as long as its chain: with all its stitches pulled together it would be a point)
+            a, b = n_last // 2, n_last - n_last // 2
+            out.append(f"{more}Закрепите нить, оставив хвостик ~30 см. Закройте отверстие ровным швом вдоль длинной стороны "
+                       f"овала: сложите переднюю и заднюю стенки и сшейте их петля к петле ({a} п. к {b} п.). Спрячьте нить "
+                       "внутри детали." if ru else
+                       f"{more}Fasten off leaving a 30 cm tail. Close the opening with a straight seam along the long side of "
+                       f"the oval: lay the front and the back wall together and join them stitch to stitch ({a} st against "
+                       f"{b} st). Hide the end inside.")
         else:
-            out.append(("Top up the stuffing if needed. " if part["stuff"] != "none" else "")
-                       + "Fasten off leaving a 15 cm tail; with the needle weave it "
-                       f"through the front loops of all {n_last} stitches of the last round, pull tight and hide the "
-                       "end inside.")
+            out.append(f"{more}Закрепите нить, оставив хвостик ~15 см; иглой пропустите его через передние полупетли всех "
+                       f"{n_last} петель последнего ряда, стяните отверстие и спрячьте нить внутри детали." if ru else
+                       f"{more}Fasten off leaving a 15 cm tail; with the needle weave it through the front loops of all "
+                       f"{n_last} stitches of the last round, pull tight and hide the end inside.")
         if part.get("dish", 0) > 0 or part.get("spoon", 0) > 0:
             # a closed cup pressed into a dish (a round ear with its back closed): how to press it
             out.append(_press_text(part, lang))
+        if part.get("cleft"):
+            mm, raw = max(1, int(round(part["cleft"]))), f"<!-- cleft {_num(part['cleft'], 'en', 2)} -->"
+            out.append("Сделайте ложбинку между двумя половинками сердечка: куском той же пряжи войдите иглой в середину "
+                       "закрытого верха, выйдите сзади пониже, рядом снова войдите и вернитесь наверх. Подтяните, пока середина "
+                       f"не опустится примерно на {mm} мм, завяжите узелок и спрячьте концы.{raw}" if ru else
+                       "Shape the two lobes of the heart: with a piece of the same yarn go in at the middle of the closed top, "
+                       "come out lower down on the back, go in again next to it and come back up. Pull until the middle sits "
+                       f"about {mm} mm lower, make a knot and hide the ends.{raw}")
     elif part.get("edge"):
         out.append(f"Закрепите нить. Сложите лицевой и однотонный кружки изнанками друг к другу и обвяжите по краю, "
                    f"провязывая обе стенки сразу: {n_last} сбн. Не набивайте. Оставьте длинный конец (~30 см) для "
@@ -3818,7 +3835,8 @@ def _assembly(model, lang):
                      + (f" Наденьте {'её' if _g(part) == 'f' else 'его'} до того, как пришить "
                         + " и ".join(pn(u, 'acc') for u in st["under"]) + ": "
                         + ("её" if len(st["under"]) == 1 and _g(st["under"][0]) == "f" else
-                           "его" if len(st["under"]) == 1 else "их") + " пришивают поверх ободка."
+                           "его" if len(st["under"]) == 1 else "их") + " пришивают поверх "
+                        + ("ободка." if st.get("band", True) else f"{pn(part, 'gen')}.")
                         if st.get("under") else ""))
             else:
                 s = (f"{n}. **{title} → {par_nom}**{cnt_en}. Put the {pn(part)} around the {pn(parent)}: the chain ring "
@@ -3831,7 +3849,8 @@ def _assembly(model, lang):
                      + (f" The fabric hangs from the ring and lies along the {pn(parent)} below it." if st.get("fall")
                         else "")
                      + (" Put it on before you sew on the " + " and the ".join(pn(u) for u in st["under"])
-                        + ": sew " + ("it" if len(st["under"]) == 1 else "them") + " on over the band."
+                        + ": sew " + ("it" if len(st["under"]) == 1 else "them") + " on over the "
+                        + ("band." if st.get("band", True) else f"{pn(part)}.")
                         if st.get("under") else ""))
             f = st["fine"]
             bits = []
@@ -4509,15 +4528,19 @@ def _face(model, lang):
                           "rounded_triangle": "скруглённый треугольник вершиной вниз", "soft_oval": "мягкий овал",
                           "wedge": "клин остриём вниз"}.get(shp, "овал")
                 where = (f"центр — {pos_text(it['at'], lang)}" + (f", затем сместите {otxt}" if otxt else ""))
+                laid = ("горизонтальными стежками" if not is_nose else "вертикальными стежками вплотную от верхнего края вниз"
+                        + (", к вершине теснее, затем один длинный стежок вдоль верхнего края" if shp == "rounded_triangle" else ""))
                 over = (" поверх уже вышитого глазка" if role == "glint" else
                         " до того, как вставите глазок (он ляжет поверх)," if it.get("under_eye") else
                         " поверх уже вышитого пятна" if role == "rim" else
                         " в несколько слоёв, чтобы гладь выступала" if it.get("lift_mm") else
                         " поверх 2–3 настилочных стежков (носик — пухлая подушечка со скруглёнными углами)" if is_nose else "")
                 L.append(f"- **{ttl_ru}** ({host}){pair}: {col}{over} — {shp_ru} {wtxt} и {htxt}, "
-                         f"горизонтальными стежками{rtxt}; {where}.")
+                         f"{laid}{rtxt}; {where}.")
             else:
                 where = f"centred {pos_text(it['at'], lang)}" + (f", then moved {otxt}" if otxt else "")
+                laid = ("horizontal stitches" if not is_nose else "upright stitches side by side from the top edge down"
+                        + (", closer together at the point, then one long stitch across the top" if shp == "rounded_triangle" else ""))
                 over = (" over the embroidered eye" if role == "glint" else
                         " before the eye goes in (it sits on top)" if it.get("under_eye") else
                         " over the embroidered patch" if role == "rim" else
@@ -4526,7 +4549,7 @@ def _face(model, lang):
                 shp_en = {"rounded_triangle": "a rounded triangle (point down)", "soft_oval": "a soft oval", "oval": "an oval",
                           "wedge": "a wedge (point down)"}.get(shp, f"a {shp}")
                 L.append(f"- **{ttl_en}** ({host}){pair}: in {col} thread{over}, {shp_en} {wtxt} and {htxt}, "
-                         f"horizontal stitches{rtxt}; {where}.")
+                         f"{laid}{rtxt}; {where}.")
         elif t == "blush":
             s = it.get("size_mm", 8)
             oval = isinstance(s, (list, tuple)) and float(s[0]) != float(s[1])

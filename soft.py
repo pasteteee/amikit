@@ -31,12 +31,12 @@ LUMPS = ((1.10, 0.0150, 5), (0.50, 0.0038, 9))
 LUMP_MIN_MM = 18.0              # no wave shorter than this: lumps of filling, not dents between two stitches
 LEVEL_SHARE = 0.22              # nothing is lifted off the floor or pushed into it below this share of the height
 
-# weight: the belly swells by this share low down and narrows under the neck (a ball toy without a head has no neck,
-# and swells half as much: it stays a ball, not a bun)
+# weight: the belly swells by this share low down and narrows under the neck
 BELLY, NECK = 0.045, 0.030
 SINK = 0.14                     # a round base sinks by this share of its radius (a flat one hardly at all)
 SINK_MOST = 0.058               # ... never by more than this share of its height: a lying body is no pancake
 BASE_SWELL = 0.05               # ... and swells as much just above the floor
+BALL = 0.45                     # a toy that is one ball, without a head on it, does this much of all that: it is no bun
 FLOOR_MM = 1.5                  # a piece this close to the floor stands on it
 CLOTH = 0.45                    # an unstuffed piece lower than this share of its radius is flat (a basket is not)
 
@@ -82,7 +82,7 @@ def settle(toy, parts):
     if body is not None:
         space.append(_belly(body, neck=head is not None))
     pose = _pose(body, head, height, rng) if body is not None and head is not None else None
-    weight = _weight(parts, height)
+    weight = _weight(parts, height, BALL if body is not None and head is None else 1.0)
 
     def move(P, name):
         for owner, bend in limbs:
@@ -172,7 +172,7 @@ def _stuffing(width, height, rng):
 def _belly(body, neck):
     lo, hi = body["V"].min(0), body["V"].max(0)
     c = (lo + hi) / 2
-    belly, narrow = (BELLY, NECK) if neck else (0.5 * BELLY, 0.0)
+    belly, narrow = (BELLY, NECK) if neck else (BALL * BELLY, 0.0)
 
     def f(P):
         t = (P[:, 1] - lo[1]) / max(hi[1] - lo[1], 1.0)
@@ -216,7 +216,7 @@ def _pose(body, head, height, rng):
     return f
 
 
-def _weight(parts, height):
+def _weight(parts, height, share=1.0):
     feet = []
     for m in parts:
         if not _piece(m) or float(m["V"][:, 1].min()) > FLOOR_MM or getattr(m.get("inst"), "app", None) is not None:
@@ -231,7 +231,7 @@ def _weight(parts, height):
         # (a saucer or a blanket has nothing to give way: it keeps its thickness)
         cloth = not _stuffed(m) and float(np.ptp(y)) < CLOTH * radius
         deep = min(SINK * radius * float(np.clip(1.25 - flat, 0.0, 1.0)), SINK_MOST * float(np.ptp(y)))
-        feet.append((c, radius, 0.0 if cloth else deep))
+        feet.append((c, radius, 0.0 if cloth else share * deep))
 
     every = sum(r * r * d for _, r, d in feet) / max(sum(r * r for _, r, _ in feet), 1e-6)
 
@@ -245,7 +245,7 @@ def _weight(parts, height):
             w = 1.0 / (r * r + 0.1) ** 2
             sink += w * depth
             total += w
-            swell += q * (BASE_SWELL * np.exp(-((P[:, 1] / radius - 0.45) / 0.45) ** 2)
+            swell += q * (share * BASE_SWELL * np.exp(-((P[:, 1] / radius - 0.45) / 0.45) ** 2)
                           * (1.0 - _smooth01((r - 1.0) / 0.7)))[:, None]
         sink /= total
         # (each foot settles by its own weight; higher up the toy comes down as one, or a hat over the paws is bent)

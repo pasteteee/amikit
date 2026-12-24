@@ -25,8 +25,8 @@ Marking kinds (`{"op": "marking", "kind": K, "colour": C, ...}`), all on top of 
     rings      a ringed tail with a tip of the same colour (raccoon, red panda, cheetah)
 
 Other ops: `{"op": "ears", "kind": "fan"}` (an elephant's), `cup` (a monkey's: round, at the sides of the head), `koala`
-(big round ones, long hair hanging from the `inner` colour), `small` (a hedgehog's); `{"op": "ear_tufts", "colour": C}`
-(lynx, squirrel); `{"op": "ruff", "colour": C}` (a lynx's cheeks).
+(big round ones, the middle in the `inner` colour), `small` (a hedgehog's); `{"op": "ear_tufts", "colour": C}` (lynx,
+squirrel); `{"op": "ruff", "colour": C}` (a lynx's cheeks).
 """
 from __future__ import annotations
 
@@ -324,9 +324,16 @@ def _bare_face(spec):
     flat = roles(spec).get("muzzle", [])
     if flat:
         _without(spec, flat)
+        face = facemap.Face(spec) if custom.lying(spec) else None        # (its rounds run round the face: no angle is "beside")
         for f in coats.eye_items(spec):
-            if "at" in f:
-                f["at"]["az"] = float(np.copysign(min(abs(f["at"].get("az", 0)), KOALA_EYE_AZ), f["at"].get("az", 0)))
+            if "at" not in f:
+                continue
+            az = f["at"].get("az", 0)
+            if face is None:
+                f["at"]["az"] = float(np.copysign(min(abs(az), KOALA_EYE_AZ), az))
+            else:
+                r, near = face.places([(min(face.u, np.radians(KOALA_EYE_AZ) * 0.5 * custom._size_of(spec, face.host)[0]), 0.0)])[0]
+                f["at"].update(round=r, az=float(np.copysign(near, az)))
     _drop(spec, "brow", "nose", "mouth", "smile", "line", "muzzle")
 
 
@@ -335,9 +342,10 @@ def _koala(spec, op):
     _bare_face(spec)
     face = facemap.Face(spec)
     r = 0.5 * face.d / face.u                                 # the size of the nose goes by the eyes
-    y = 0.75 * r
-    face.sew("nose", nose, 0, y, 1.45 * r, 2.1 * r, mirror=False)
-    face.line("mouth", nose, [(0, y + 1.45 * r), (0.3 * r, y + 1.62 * r), (0.62 * r, y + 1.5 * r)], 0.17 * r)
+    y, tall = 0.95 * r, 2.9 * r
+    low = y + 0.5 * tall
+    face.sew("nose", nose, 0, y, 2.05 * r, tall, mirror=False)
+    face.line("mouth", nose, [(0, low + 0.4 * r), (0.45 * r, low + 0.6 * r), (0.95 * r, low + 0.42 * r)], 0.17 * r)
 
 
 def _sloth(spec, op):
@@ -450,7 +458,7 @@ def marking(spec, kind, op):
 # ---------------------------------------------------------------------------------------------- ears, tufts, cheeks
 EAR_SEAT = {     # kind: (size, a share of the head's widest round; seat, as a share of the head's rounds; how far over the
     #              eyes, as a share of the rounds, on a toy in one piece; az; dir; face)
-    "fan": (0.62, 0.44, 0.14, 74, [1.0, 0.16, -0.12], [0.34, 0.02, 1.0]),
+    "fan": (0.7, 0.44, 0.14, 74, [1.0, 0.16, -0.12], [0.34, 0.02, 1.0]),
     "cup": (0.32, 0.54, 0.08, 84, [1.0, 0.1, -0.05], [0.3, 0.05, 1.0]),
     "koala": (0.42, 0.34, 0.14, 80, [0.95, 0.32, 0.04], [0.22, 0.12, 1.0]),
     "small": (0.24, 0.27, 0.22, 64, [0.6, 1.0, 0.0], [0.1, 0.25, 1.0]),
@@ -458,12 +466,13 @@ EAR_SEAT = {     # kind: (size, a share of the head's widest round; seat, as a s
 
 
 FLAT_EAR_AZ = {"fan": 76, "cup": 80, "koala": 50, "small": 42}       # a face alone: from its top round the rim
+LYING_EAR_AZ = {"fan": 72, "cup": 78, "koala": 72, "small": 42}      # a toy that lies: from its back down round the face
 
 
 def op_side_round_ears(spec, op):
     """Round ears on both sides of the head: `fan` = an elephant's big discs, turned to the front; `cup` = a monkey's
-    little cupped ones at the height of the eyes; `koala` = a koala's, with long hair inside; `small` = a hedgehog's,
-    high on the head."""
+    little cupped ones at the height of the eyes; `koala` = a koala's big ones, pale inside; `small` = a hedgehog's, high on
+    the head."""
     ears = roles(spec).get("ear")
     if not ears:
         raise ValueError("this toy has no ears")
@@ -477,15 +486,18 @@ def op_side_round_ears(spec, op):
     er, down = pc.face[0], pc.face[2]
     if custom.flat_face(spec):                                     # (on the rim of the disc)
         r, az = pc.c.index(max(pc.c)) + 1.0, FLAT_EAR_AZ[op["kind"]]
+    elif one_piece and custom.lying(spec):                         # (where the front dome begins, round the face)
+        r, az = pc.N - pc.c[::-1].index(max(pc.c)) + 1.0, LYING_EAR_AZ[op["kind"]]
     elif one_piece:                                                # (beside the eyes, a little above them)
         r = er - down * over * pc.N
     else:
         r = seat * pc.N if down > 0 else (1.0 - seat) * pc.N
     for pid in ears:
+        lining = custom.lining_off(spec, pid)
         p = _part(spec, pid)
         colour = p.get("colour", "main")
         keep = {k: p[k] for k in ("id", "name_en", "name_ru", "layer", "group") if k in p}
-        inner = next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None)
+        inner = next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None) or lining
         p.clear()
         p.update(keep, colour=colour, end="open", stuff="none", dish=0.3 if op["kind"] == "fan" else 0.5,
                  rounds=["mr 5", "9", "8"] if M == 9 else
@@ -504,10 +516,6 @@ def op_side_round_ears(spec, op):
             _part(spec, pid)["colour"] = colour_name(spec, op["colour"])
     if op.get("inner"):
         custom.op_marking(spec, {"kind": "inner_ears", "colour": op["inner"]})
-        if op["kind"] == "koala":
-            for pid in ears:
-                anatomy._pile(spec, pid, 0.135 * M * pc.sw, only=[colour_name(spec, op["inner"])], comb="down", lift=0.55, droop=0.8,
-                      density=1.6)
 
 
 def op_ear_tufts(spec, op):
@@ -549,7 +557,7 @@ Wild-animal ops (amikit/wild.py):
             tiger or a raccoon, `dark` = the stripes at a red panda's or a sloth's eyes; C is the colour of the others' mark.
         K = tear_lines (a cheetah's, from the eyes to the mouth) | rings (a ringed tail: raccoon, red panda, cheetah)
   {"op": "ears",    "kind": fan|cup|koala|small, "size": f, "colour": C, "inner": C}   round ears at the sides of the
-        head: fan = an elephant's big discs, cup = a monkey's, koala = long hair in the inner colour, small = a hedgehog's.
+        head: fan = an elephant's big discs, cup = a monkey's, koala = a koala's (pale inside), small = a hedgehog's.
   {"op": "ear_tufts", "colour": C, "length": f}   a brush on the tip of each ear (lynx, squirrel).
   {"op": "ruff", "colour": C, "length": f}        long fur on the cheeks (lynx).
 """

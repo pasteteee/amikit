@@ -12,6 +12,7 @@ What makes the style (from the 10 references in style-references/16-spooky):
 """
 from __future__ import annotations
 
+from ..stylegen.styles0105 import head_steps
 from . import _late_common as C
 from .base import Style, register
 
@@ -22,6 +23,9 @@ PALETTES = {
     "black": {"main": "#2e2b31"},
     "pink": {"main": "#f6c6d3"},
 }
+
+
+HEAD = head_steps(48)                         # the ball these bodies are at the top: where the ears go
 
 
 def _ghost_body(spec, M=48, tall=13, colour="main"):
@@ -77,17 +81,15 @@ class Spooky(Style):
             else:
                 C.entry(spec, "arm", on="body", at={"round": er + 3.0, "az": 80}, dir=[0.9, 0.05, 0.35],
                         mirror=True, seam="flat")
-            if sp == "cat":
-                C.add_ears(spec, "cat", "body", M, 5.5, az=58, scale=1.15, lean=(0.65, 1.0, 0.05))
-            if sp == "bunny":
-                C.add_ears(spec, "bunny", "body", M, 4.5, az=44, scale=0.9, lean=(0.35, 1.0, -0.05))
+            if sp in ("cat", "bunny"):
+                C.shared_ears(spec, sp, HEAD, crown=True, size=1.2 if sp == "cat" else 1.0)
         elif sp == "bat":
             rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 11", "dec 6 to 42 every 2", "dec 6 to 6"]
             n_bat = C.nrounds(rounds)
             C.part(spec, "body", rounds, colour="main", stuff="firm", name_en="body", name_ru="тельце")
             C.entry(spec, "body", axis=[0, -1, 0])
-            C.add_ears(spec, "cat", "body", 48, 4.5, az=56, scale=0.88, lean=(0.55, 1.0, 0.0))
             colours["inner"] = "#c9b6e8"
+            C.shared_ears(spec, "cat", HEAD, crown=True)
             spec["colours"]["wing"] = "#4a4452"
             spec["parts"].append({"id": "wing", "motif": {"kind": "half_circle", "rows": 3,
                                   "edging": {"kind": "point", "every": 4, "length": 3, "where": "curve"}},
@@ -111,7 +113,10 @@ class Spooky(Style):
             n_mon = C.nrounds(rounds)
             C.part(spec, "body", rounds, colour="main", stuff="firm", name_en="body", name_ru="тельце", squash=0)
             C.entry(spec, "body", axis=[0, -1, 0])
-            C.add_ears(spec, "monster", "body", 60, 4.0, az=44)
+            colours["horn"] = "#f6e3a8"
+            C.part(spec, "horn", ["mr 4", "6", "8", "even 2"], colour="horn", end="open", stuff="light", name_en="horn",
+                   name_ru="рожка")
+            C.entry(spec, "horn", on="body", at={"round": 4.0, "az": 26.4}, mirror=True, dir=[0.5, 1, 0.1])
             # one big cyclops eye, a fang on the smile, blush
             C.face(spec, type="safety_eye", on="body", at={"round": 14.5, "az": 0}, size_mm=16, highlight=True,
                    id="eye")

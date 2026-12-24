@@ -535,6 +535,57 @@ def _layers_spec():
     }
 
 
+class PuffyHeartTests(unittest.TestCase):
+    """A stuffed heart worked in one piece from its point: `cleft` is the stitch that pulls the middle of its top down."""
+    HEART = {"id": "heart", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1", "12", "6"], "colour": "red", "stuff": "firm",
+             "flatten": 0.5, "cleft": 4.5}
+
+    def _toy(self, **keys):
+        return {"name": "heart", "yarn": YARN, "colours": {"red": "#d8434e"}, "parts": [{**copy.deepcopy(self.HEART), **keys}],
+                "assembly": [{"part": "heart"}], "face": []}
+
+    def test_the_top_dips_between_two_lobes(self):
+        def top(spec, share):
+            """How high the heart is at this share of its half width."""
+            P = Toy(spec).inst["heart"].samples()[0]
+            wide = np.abs(P[:, 0]).max()
+            return P[np.abs(np.abs(P[:, 0]) - share * wide) < 0.08 * wide, 1].max()
+        heart, plain = self._toy(), self._toy(cleft=0.0)
+        self.assertGreater(top(heart, 0.45) - top(heart, 0.0), 2.0)
+        self.assertLess(top(plain, 0.45), top(plain, 0.0))
+        self.assertAlmostEqual(top(heart, 0.8), top(plain, 0.8), delta=0.6)             # (its sides stay where they are)
+
+    def test_words_and_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(Toy(self._toy()), Path(d))
+            en, ru = ((Path(d) / f"PATTERN_{lang}.md").read_text(encoding="utf8") for lang in ("EN", "RU"))
+        self.assertIn("Shape the two lobes of the heart", en)
+        self.assertIn("Сделайте ложбинку между двумя половинками сердечка", ru)
+        back = to_spec(en, name="heart")[0]
+        self.assertEqual(next(p for p in back["parts"] if p["id"] == "heart")["cleft"], 4.5)
+        self.assertLess(compare(self._toy(), back)[0]["max_mm"], 0.5)
+
+    def test_it_grows_with_the_yarn(self):
+        from .stylekit._s0610_common import set_yarn
+        spec = self._toy()
+        set_yarn(spec, "Bulky")
+        self.assertGreater(next(p for p in spec["parts"] if p["id"] == "heart")["cleft"], 6.0)
+
+    def test_a_long_top_is_closed_with_a_straight_seam(self):
+        """All the stitches of an oval's last round pulled together would make a point of a slice of toast."""
+        toast = {"id": "toast", "rounds": ["ch 9", "even 5"], "colour": "red", "stuff": "light", "end": "closed"}
+        spec = {"name": "toast", "yarn": YARN, "colours": {"red": "#d8a05e"}, "parts": [toast], "assembly": [{"part": "toast"}],
+                "face": []}
+        n = expand(toast["rounds"])[-1].n
+        with tempfile.TemporaryDirectory() as d:
+            write_patterns(Toy(spec), Path(d))
+            en, ru = ((Path(d) / f"PATTERN_{lang}.md").read_text(encoding="utf8") for lang in ("EN", "RU"))
+        self.assertIn(f"({n // 2} st against {n - n // 2} st)", en)
+        self.assertIn("ровным швом вдоль длинной стороны овала", ru)
+        self.assertNotIn("weave it through the front loops", en)
+        self.assertEqual(to_spec(en, name="toast")[0]["parts"][0].get("end", "closed"), "closed")
+
+
 class ViewerLayerTests(unittest.TestCase):
     """pattern.json tells the site's viewer what is the character, what is clothing, what is an accessory."""
 

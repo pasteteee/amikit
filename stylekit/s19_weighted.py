@@ -10,9 +10,10 @@ What makes the style (style-references/19-weighted):
 """
 from __future__ import annotations
 
+from ..stylegen import species as S
 from . import _late_common as C
+from ._kit1115 import Spec
 from .base import Style, register
-from ..custom import add_muzzle
 
 PALETTES = {
     "yellow": {"main": "#f6d23c", "accent": "#fff4c2"},
@@ -75,7 +76,7 @@ class Weighted(Style):
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
             # Front equator (~0.48-0.52 from top): rounds 1..(M//6) are the flat bottom disc at Y=0
-            er = 9.0 if sp != "whale" else 9.3
+            er = {"whale": 9.3, "bear": 9.9}.get(sp, 9.0)
             if sp == "cat":
                 _sleepy_eyes(spec, "body", er + 0.2, 26, w=12, depth=0.45, thickness=2.0)
                 C.face(spec, type="satin", on="body", at={"round": er - 0.6, "az": 0}, width_mm=6.5, height_mm=4.5,
@@ -88,23 +89,24 @@ class Weighted(Style):
                 C.entry(spec, "ear", on="body", at={"round": n - 2.0, "az": 50}, dir=[0.55, 1.0, 0.1], mirror=True,
                         sink=4)
             else:
-                _satin_eyes(spec, "body", er, 25 if sp != "whale" else 32, size=9.5)
+                _satin_eyes(spec, "body", er, {"whale": 32, "bear": 28}.get(sp, 25), size=9.5)
             if sp == "ball":
                 C.smile(spec, "body", er - 0.8, w=6.5, depth=-0.45, thickness=1.7)
             if sp == "ball":
                 C.blush(spec, "body", er - 0.6, 42, 11)
             if sp == "bear":
-                # small closed half-balls: in bulky chenille any dish reads as big mouse ears
-                C.part(spec, "ear", ["mr 6", "even 1", "6"], stuff="light", name_en="ear", name_ru="ушко")
-                C.entry(spec, "ear", on="body", at={"round": n - 2.0, "az": 52}, mirror=True, sink=5,
-                        dir=[0.6, 1, 0.1])
-                C.face(spec, type="satin", on="body", at={"round": er - 0.8, "az": 0}, width_mm=9, height_mm=6.5,
-                       shape="oval", colour="mouth", thickness_mm=1.6, id="nose")
-                C.blush(spec, "body", er - 0.9, 46, 10)
-                snout = add_muzzle(spec, "body", "accent")
-                for f in spec["face"]:
-                    if f.get("on") == snout and f.get("type") == "stitch":
-                        f.update(thickness_mm=1.7, colour="mouth")
+                # (small flat half-moons: in bulky chenille any dish reads as big mouse ears)
+                C.part(spec, "ear", ["ch 3", "8", "even 1"], end="open", stuff="light", flatten=0.3, name_en="ear",
+                       name_ru="ушко")
+                C.entry(spec, "ear", on="body", at={"round": n - 2.4, "az": 52}, mirror=True, sink=2,
+                        dir=[0.75, 1, 0.1])
+                C.part(spec, "muzzle", ["mr 6", "9", "even 1"], colour="accent", end="open", stuff="light", name_en="muzzle",
+                       name_ru="мордочка")
+                C.entry(spec, "muzzle", on="body", at={"round": er - 2.0, "az": 0}, dir=[0, 0, 1], sink=1)
+                st = Spec(spec, thread="mouth")
+                st.colour("nose", "#3a2a24")
+                S.nose_and_smile(st, (1.15, 1.35, 1.85, 1.7), 0.72, 15.0, 15.0)
+                C.blush(spec, "body", er - 1.2, 46, 10)
             if sp == "chick":
                 spec["colours"]["beak"] = "#f39a3c"
                 C.part(spec, "beak", ["mr 4", "6"], colour="beak", end="open", stuff="light", name_en="beak",

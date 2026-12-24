@@ -36,8 +36,8 @@ class Sprawl(Style):
         N = body_rounds_count(body["rounds"])
         main = body.get("colour", "main")
         for pid, name_ru, at, d in (
-                ("front_leg", "передняя лапка", {"round": N - 9.5, "az": 118}, [0.45, -0.3, 1]),
-                ("hind_leg", "задняя лапка", {"round": 6.5, "az": 118}, [0.55, -0.3, -1])):
+                ("front_leg", "передняя лапка", {"round": N - 9.5, "az": 126}, [0.45, -0.45, 1]),      # (down to the table)
+                ("hind_leg", "задняя лапка", {"round": 7.5, "az": 138}, [0.55, -0.45, -1])):
             spec["parts"].append({"id": pid, "name_ru": name_ru, "name_en": pid.replace("_", " "),
                                   "rounds": list(LEG[sp]), "colour": main, "end": "open", "stuff": "light",
                                   "colours": [{"rounds": [1, 2], "colour": pads}]})

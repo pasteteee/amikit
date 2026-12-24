@@ -135,6 +135,16 @@ def _ears(spec):
     return [pid for pid in roles(spec).get("ear", []) if re.search(r"(^|_)ears?(_|$)", pid)]
 
 
+def _bare_ear(spec, pid):
+    """Ear `pid`, ready for the rounds of another shape: a lining sewn on it was made to fit the old one, its yarn becomes the
+    inside of the new ear."""
+    lining = custom.lining_off(spec, pid)
+    p = _part(spec, pid)
+    if lining:
+        p["colours"] = [{"inner": True, "colour": lining}] + p.get("colours", [])
+    return p
+
+
 def _crown_at_start(spec, host) -> bool:
     r_top, _ = _place(spec, host, "top")
     return r_top < 0.5 * n_rounds(spec, host)
@@ -187,7 +197,7 @@ def op_side_ears(spec, op):
     steps.append(f"even {max(1, int(round((5 if op.get('long') else 2) * size * M / 60)))}")
     steps += [str(w - 2), str(max(6, w - 4))]
     for pid in _ears(spec):
-        _part(spec, pid)["rounds"] = list(steps)
+        _bare_ear(spec, pid)["rounds"] = list(steps)
     re_, beside = _place(spec, host, "left")
     rt, _ = _place(spec, host, "top")
     # (straight out of a head that stands; up on the rim of a flat face and on the shoulders of a loaf)
@@ -224,10 +234,23 @@ def _line_ears(spec, colour):
 
 
 def pig_ears(spec, inside):
-    """A pig's ears in place of the toy's own: pointed ones that fold forward over their seam, `inside` = their lining."""
-    if roles(spec).get("ear"):
-        custom.op_ears(spec, {"kind": "folded"})
-        _line_ears(spec, inside)
+    """A pig's ears in place of the toy's own: the broad soft triangles every pig has here, `inside` = their lining, if the
+    old ones had one."""
+    from .stylegen.species import pig_ear
+    if not roles(spec).get("ear"):
+        return
+    custom.op_ears(spec, {"kind": "pointed"})
+    piece, seam = pig_ear(_max(spec, face_host(spec)))
+    for pid in _ears(spec):
+        p = _bare_ear(spec, pid)
+        for key in ("preset", "kind", "max", "dish", "spoon", "cup", "flatten", "hang", "bend"):
+            p.pop(key, None)
+        p.update(copy.deepcopy(piece))
+        for e in _entries(spec, pid):
+            for key in ("seam", "seam_line", "attach", "face", "sink", "seat", "roll", "cup"):
+                e.pop(key, None)
+            e.update(copy.deepcopy(seam))
+    _line_ears(spec, inside)
 
 
 def cow_ears(spec, inside, size=1.0):
@@ -360,6 +383,7 @@ def _little_round_ears(spec, share):
         p = _part(spec, pid)
         if "rounds" not in p or max(counts(p["rounds"])) < 1.2 * want:
             continue
+        p = _bare_ear(spec, pid)
         p["rounds"] = ear_rounds("round", want) if want > 9.0 else ["mr 8", "even 1"]
         c = counts(p["rounds"])
         for e in _entries(spec, pid):              # (a ring alone stands on its edge: half of it goes into the seam)
@@ -557,13 +581,17 @@ def _long_snout(spec, kind):
     n_m = len(counts(_part(spec, muz)["rounds"]))
     dark = colour_name(spec, "charcoal") if kind == "horse" else colour_name(spec, "chocolate")
     k = _size_k(spec, host)
-    a = n_m - 0.9
+    a, end = n_m - 0.9, max(1.4, 0.44 * n_m)
     if kind in ("sheep", "guinea"):
         spec["face"].append({"type": "satin", "on": muz, "at": {"round": 1.6, "az": 0}, "width_mm": round(6.5 * k + 1, 1),
                              "height_mm": round(4.2 * k + 1, 1), "shape": "triangle",
                              "colour": colour_name(spec, "nose_pink"), "id": "nose"})
-        spec["face"].append({"type": "stitch", "on": muz, "points": [[1.0, 180], [a - 0.5, 180]], "colour": dark,
+        # (and a smile in two little hooks on a short line, all of it on the front of the muzzle: under its edge it was sulky)
+        spec["face"].append({"type": "stitch", "on": muz, "points": [[0.05, 180], [round(end, 2), 180]], "colour": dark,
                              "thickness_mm": 1.0, "id": "line"})
+        spec["face"].append({"type": "stitch", "on": muz, "colour": dark, "thickness_mm": 1.0, "id": "smile", "mirror": True,
+                             "points": [[round(end, 2), 180], [round(end + 0.85, 2), 156], [round(end + 0.6, 2), 124]]})
+        return muz, colour
     else:
         nr = max(1.0, n_m * (0.45 if kind == "horse" else 0.35))
         spec["face"].append({"type": "satin", "on": muz, "at": {"round": round(nr, 1), "az": {"horse": 55, "cow": 62}.get(kind, 40)},
@@ -594,7 +622,7 @@ def op_animal(spec, op):
             rt, _ = _place(spec, host, "top")
             rl, _ = _place(spec, host, "left")
             for pid in _ears(spec):
-                p = _part(spec, pid)
+                p = _bare_ear(spec, pid)
                 p["rounds"] = steps
                 for key in ("spoon", "dish", "cup", "bend"):
                     p.pop(key, None)
@@ -684,7 +712,7 @@ def op_animal(spec, op):
             rt, _ = _place(spec, host, "top")
             rl, beside = _place(spec, host, "left")
             for pid in _ears(spec):
-                p = _part(spec, pid)
+                p = _bare_ear(spec, pid)
                 for key in ("preset", "kind", "max", "dish", "spoon", "hang", "bend", "colours"):
                     p.pop(key, None)
                 p["rounds"] = ["mr 6", str(w), "even 1", str(w - 2)]
@@ -897,7 +925,7 @@ def op_lop_ears(spec, op):
     if not rs.get("ear"):
         raise ValueError("this toy has no ears")
     for pid in _ears(spec):
-        p = _part(spec, pid)
+        p = _bare_ear(spec, pid)
         inner = op.get("inner") or next((z.get("colour") for z in p.get("colours", []) if z.get("inner")), None)
         keep = {k: p[k] for k in ("id", "colour", "name_ru", "name_en") if k in p}
         p.clear(); p.update(keep)
@@ -913,25 +941,28 @@ def op_lop_ears(spec, op):
             for key in ("dir", "front", "seam", "seam_line", "attach", "face", "sink", "seat", "roll", "bend_toward"):
                 e.pop(key, None)
             custom.beside_the_eyes(spec, e)
-    if not rs.get("head"):
-        _off_the_floor(spec, _ears(spec))
+    _off_the_floor(spec, _ears(spec))
+
+
+LOP_LEAST, LOP_MOST = 9, 0.6   # the shortest lop ear (rounds) and the longest (a share of the toy's height)
 
 
 def _off_the_floor(spec, ears):
-    """Lop ears of a toy in one piece end above the floor it sits on: made to reach a chin they stood a mochi bunny on
-    its ears. How far they hang is read from the placed toy."""
+    """Lop ears end above the floor the toy sits on: made to reach a chin they stood a mochi bunny on its ears, and a tiny one's
+    were longer than the bunny. How far they hang is read from the placed toy."""
     from .presets import ear_rounds
     for _ in range(3):
         toy = custom._toy(spec)
-        host = next(i for i in toy.inst.values() if i.p.id == face_host(spec))
         hung = [i for i in toy.inst.values() if i.p.id in ears]
-        y = host.samples()[0][:, 1]
-        short = y.min() + 0.14 * np.ptp(y) - min(float(i.samples()[0][:, 1].min()) for i in hung)
+        y = np.concatenate([i.samples()[0][:, 1] for i in toy.inst.values() if i.p.id not in ears])
+        rh, high = float(spec.get("yarn", {}).get("round_mm", 3.6)), float(np.ptp(y))
+        short = max(y.min() + 0.14 * high - min(float(i.samples()[0][:, 1].min()) for i in hung),
+                    max(len(i.p.counts) for i in hung) * rh - LOP_MOST * high)
         if short <= 0:
             return
         for pid in ears:
             c = next(i.p.counts for i in hung if i.p.id == pid)
-            L = max(9, len(c) - int(np.ceil(short / float(spec.get("yarn", {}).get("round_mm", 3.6)))))
+            L = max(LOP_LEAST, len(c) - int(np.ceil(short / rh)))
             _part(spec, pid)["rounds"] = ear_rounds("lop", min(max(c), 2 * L), L)
 
 

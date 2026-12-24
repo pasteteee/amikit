@@ -212,16 +212,22 @@ def breeds() -> dict[str, dict]:
 
 
 def find_breed(text: str, species: str | None = None) -> str | None:
-    """The breed (or coat) preset a text names, the longest alias wins ("british shorthair" over "british")."""
+    """The breed (or coat) preset a text names, the longest alias wins ("british shorthair" over "british"). Of breeds that
+    share the name the one it is the whole name of ("mini lop"), or the plain breed and not one of its varieties: a
+    dachshund is the smooth one, not the long-haired miniature."""
     t = _norm(text)
-    best = None
+    named: list[tuple[str, str]] = []
     for bid, b in breeds().items():
         if species and b["species"] != species:
             continue
-        for a in (bid.replace("_", " "), *b.get("aliases", ())):
-            if _has(t, a) and (best is None or len(a) > best[0]):
-                best = (len(a), bid)
-    return best[1] if best else None
+        named += [(a, bid) for a in (bid.replace("_", " "), *b.get("aliases", ())) if _has(t, a)]
+    if not named:
+        return None
+    longest = max(len(a) for a, _ in named)
+    ids = list(dict.fromkeys(bid for a, bid in named if len(a) == longest))
+    own = [bid for a, bid in named if len(a) == longest and bid.replace("_", " ") == a.lower()]
+    plain = [bid for bid in ids if all(bid in other for other in ids)] + [bid for bid in ids if bid.endswith("_smooth")]
+    return (own + plain + ids)[0]
 
 
 # a breed's `site_ops` are the site engine's extra constructions (engine/service V1: muzzle, fur, coat_pattern,
@@ -490,21 +496,21 @@ PLAIN = {
                 {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"}, {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
                 {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"},
                 {"op": "marking", "kind": "inner_ears", "colour": "pink"}],
-    "dog": [{"op": "colour", "target": "all", "colour": "#c99a6a"}, {"op": "colour", "target": "muzzle", "colour": "#f6e8d6"},
-            {"op": "marking", "kind": "belly", "colour": "#f6e8d6"}, {"op": "ears", "kind": "floppy", "colour": "#7d5031"},
+    "dog": [{"op": "colour", "target": "all", "colour": "#d9b489"}, {"op": "colour", "target": "muzzle", "colour": "#fbf3e8"},
+            {"op": "marking", "kind": "belly", "colour": "#fbf3e8"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
             {"op": "tail", "kind": "up"}],
-    "bear": [{"op": "colour", "target": "all", "colour": "#9c6238"}, {"op": "ears", "kind": "round", "inner": "#e8c9a0"},
-             {"op": "colour", "target": "muzzle", "colour": "#e8c9a0"}, {"op": "nose", "colour": "#3a2a24"},
+    "bear": [{"op": "colour", "target": "all", "colour": "#b07a50"}, {"op": "ears", "kind": "round", "inner": "#f1dfc6"},
+             {"op": "colour", "target": "muzzle", "colour": "#f1dfc6"}, {"op": "nose", "colour": "#3a2a24"},
              {"op": "tail", "kind": "stub"}],
-    "bunny": [{"op": "colour", "target": "all", "colour": "#f1e8dc"}, {"op": "ears", "kind": "long", "inner": "#f2b9b5"},
+    "bunny": [{"op": "colour", "target": "all", "colour": "#f4ebe0"}, {"op": "ears", "kind": "long", "inner": "#f9b9c1"},
               {"op": "tail", "kind": "stub"}],
-    "mouse": [{"op": "colour", "target": "all", "colour": "#b3aeab"}, {"op": "ears", "kind": "round", "size": 1.25, "inner": "#f2b9b5"},
-              {"op": "colour", "target": "muzzle", "colour": "#f1ebe2"}, {"op": "nose", "colour": "#e8919a"},
+    "mouse": [{"op": "colour", "target": "all", "colour": "#bdb7be"}, {"op": "ears", "kind": "round", "size": 1.25, "inner": "#f4a6b4"},
+              {"op": "colour", "target": "muzzle", "colour": "#f7f4f6"}, {"op": "nose", "colour": "#ee8698"},
               {"op": "tail", "kind": "long", "colour": "#e9b1ad"}],
 }
 DOG_EYES = "#7a4a22"         # the brown of a dog's eyes, for a breed card that names no eye colour
 NATIVE = {"capybara": "capybara", "sloth": "sloth", "hedgehog": "hedgehog", "red_fox": "fox", "koala": "koala",
-          "giant_panda": "panda"}   # preset -> the class that draws this animal itself
+          "giant_panda": "panda", "elephant": "elephant"}   # preset -> the class that draws this animal itself
 FARM = {"horse": "horse", "pony": "horse", "sheep": "sheep", "lamb": "sheep", "goat": "goat", "cow": "cow", "pig": "pig",
         "guinea": "guinea_pig", "guinea_pig": "guinea_pig", "hamster": "hamster"}
 

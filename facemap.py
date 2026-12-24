@@ -16,8 +16,8 @@ from . import coats, custom
 class Face:
     """`u` = half the distance between the eyes, `d` = an eye's size, `lid` = how far down an eye reaches (a closed one is a
     stitched line that hangs), `nose` and `mouth` = how far under the eyes the middle of the nose (or of a sewn muzzle) and the
-    lowest of the face are, `snout` = half the width of a sewn muzzle (0 without one), `side` = how far out beside the eyes the
-    face goes before it turns away; all mm along the surface."""
+    lowest of the face are, `snout` = half the width of a sewn muzzle (0 without one) and `rim` = how far under the eyes its
+    upper edge is, `side` = how far out beside the eyes the face goes before it turns away; all mm along the surface."""
 
     def __init__(self, spec):
         self.spec = spec
@@ -43,7 +43,7 @@ class Face:
         self._up = np.cross(self._out, self._left)
         down = np.arange(0.0, 2.2 * inst.p.max_radius(), 0.5)
         self._line = down, self._walk(np.zeros_like(down), down)
-        nose, mouth, self.snout = [], [], 0.0
+        nose, mouth, self.snout, self.rim = [], [], 0.0, float("inf")
         closed = [q for f in coats.eye_items(spec) for q in f.get("points", [])]
         self.lid = max([self._depth(inst.point(float(r), float(a))[0]) for r, a, *_ in closed] or [0.5 * self.d])
         for f in spec.get("face", []):
@@ -58,7 +58,9 @@ class Face:
             if custom.role_of(o.p.id) == "muzzle" and o.name != inst.name:
                 rim = o.base(np.full(24, float(o.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
                 nose = nose or [self._depth(rim.mean(axis=0))]
-                mouth.append(max(self._depth(p) for p in rim))
+                deep = [self._depth(p) for p in rim]
+                mouth.append(max(deep))
+                self.rim = min([self.rim, *deep])
                 self.snout = max(self.snout, 0.5 * float(np.ptp(rim @ self._left)))
         self.nose = float(np.mean(nose)) if nose else 0.45 * self.u
         self.mouth = max([*mouth, self.nose + 0.25 * self.d])

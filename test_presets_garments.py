@@ -272,10 +272,10 @@ class EarMuzzleTests(_RoundTrip, unittest.TestCase):
         self.assertGreater(tip[0], 0)                               # on the toy's left side, by the cheek
 
     def test_folded_ears_stand_up_and_are_a_pair(self):
-        """Both ears of a pig or a pug stand off the head and fold over the same way, each the other's mirror image, also
+        """Both ears of a pug or a boxer stand off the head and fold over the same way, each the other's mirror image, also
         on a head that leans to one side."""
         from . import starter
-        for species, style in (("pig", "chibi"), ("pig", "loaf"), ("pug", "classic")):
+        for species, style in (("boxer", "chibi"), ("pug", "loaf"), ("pug", "classic")):
             with self.subTest(toy=f"{species} {style}"):
                 toy = Toy(starter.make(species, style)["spec"])
                 left, right = (toy.inst[f"ear_{side}"] for side in "LR")

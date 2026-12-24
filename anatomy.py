@@ -894,11 +894,15 @@ def op_stance(spec, op):
 TAIL_KINDS = ("bushy", "tuft", "whip", "corkscrew", "docked", "spitz", "squirrel")
 
 
+ONE_PIECE_TAIL = 0.7       # a toy in one piece is mostly head: its tail is made for a body this much narrower
+
+
 def _tail_scale(spec):
-    """(body stitches, mm per stitch, mm per round) of the piece the tail is sewn on."""
+    """(body stitches, mm per stitch, mm per round) a tail is made for: those of the piece it is sewn on."""
     yarn = spec.get("yarn", {})
     host = body_of(spec) or face_host(spec)
-    return _max(spec, host), float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
+    B = _max(spec, host) * (1.0 if roles(spec).get("head") else ONE_PIECE_TAIL)
+    return B, float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
 
 
 def _standing(spec) -> bool:
@@ -943,6 +947,29 @@ def _seat_above_floor(spec, body, r, last, az, high):
     return next((q for q in way if inst.point(q, az)[0][1] - foot >= high), way[-1])
 
 
+def _sits_in(spec):
+    """The cup, the pot or the basket the animal's body stands in (the piece this toy is built on): its part id. None for a toy
+    that sits on the table."""
+    entry = next(iter(_entries(spec, body_of(spec))), {}) if body_of(spec) else {}
+    tub = _names(spec).get(entry.get("on"), entry.get("on"))
+    if not tub or entry.get("at", {}).get("round") != "start" or "rounds" not in _part(spec, tub):
+        return None
+    return tub
+
+
+def _over_the_rim(spec, pid, tub):
+    """The tail `pid` of an animal that sits in `tub`: the body is inside, so the tail is sewn on the outside right under the
+    rim, behind the animal and away from the handle, and stands up beside its head with the tip turned out."""
+    handles = [e.get("at", {}).get("az", 0) for e in spec["assembly"]
+               if e.get("on") == tub and "handle" in e["part"] and isinstance(e.get("at", {}).get("az", 0), (int, float))]
+    side = 1 if any(((az + 180) % 360) - 180 < 0 for az in handles) else -1
+    p, entry, n = _part(spec, pid), _entries(spec, pid)[0], n_rounds(spec, pid)
+    for key in ("bend_toward", "seam", "seam_line", "pinch", "front", "avoid", "roll"):
+        entry.pop(key, None)
+    entry.update(on=tub, at={"round": n_rounds(spec, tub) - 2.0, "az": side * 145}, dir=[side * 0.5, 1, -0.3])
+    p["bend"] = {"deg": 60, "at": round(0.4 * n, 1), "over": round(0.6 * n, 1), "toward": [side, 0, -0.3]}
+
+
 def _tail_piece_for_hair(spec):
     """A horse-hair tail is only strands on the rump: give a standing toy a real tail piece in their place (a
     donkey's or zebra's tassel tail). Returns the new piece id, or None when there is nothing to replace."""
@@ -968,10 +995,12 @@ def _add_tail_piece(spec):
         raise ValueError("this toy has no body to sew a tail on")
     if custom.flat_face(spec):
         raise ValueError("a flat face has no tail")
-    c = counts(_part(spec, body)["rounds"])
+    n = len(counts(_part(spec, body)["rounds"]))
+    root = next((e for e in _entries(spec, body) if "on" not in e), {})
+    hangs = (root.get("axis") or [0, 1, 0])[1] < -0.7                    # (a puppet, a ghost: worked from the crown down)
     _add_part(spec, {"id": "tail", "rounds": ["mr 6", "even 6"], "colour": _part(spec, body).get("colour", "main"),
                      "end": "open", "name_ru": "хвост", "name_en": "tail"},
-              {"part": "tail", "on": body, "at": {"round": round(0.3 * len(c) + 1, 1), "az": 180},
+              {"part": "tail", "on": body, "at": {"round": round(0.7 * n if hangs else 0.3 * n + 1, 1), "az": 180},
                "dir": [0, 0.35, -1]})
     return "tail"
 
@@ -1092,6 +1121,15 @@ def op_tail_shape(spec, op):
             else:
                 d = [0.35, -0.3, -1]
                 p["bend"] = {"deg": 80, "at": round(0.55 * n, 1), "over": round(0.5 * n, 1), "toward": [1, 0, 0.4]}
+                seat = _upright_seat(spec, entry)
+                if seat and not roles(spec).get("head"):
+                    # (a toy in one piece is round underneath: it comes out higher up, so that it lies on the floor and does
+                    #  not stand the toy on its end)
+                    body, _, rows, _ = seat
+                    r = entry["at"].get("round")
+                    fall = 0.5 * wb * smm / 3.14159 + 0.27 * 0.45 * n * rmm
+                    entry["at"] = {"round": _seat_above_floor(spec, body, r if isinstance(r, (int, float)) else 2, rows - 2,
+                                                              132, fall), "az": 132}
             fluffy = op.get("fluffy", 0)
         elif kind == "squirrel":
             # a plume that comes out beside the haunch, turns up clear of the head and stands as high as the toy
@@ -1115,6 +1153,16 @@ def op_tail_shape(spec, op):
             p["bend"] = {"deg": 95, "at": round(n - max(0.75 * out / rmm, 0.5 * over + 0.5), 1), "over": round(over, 1),
                          "toward": [0, 1, 0]}
             d = [sign * 1.0, 0.08, -0.62]
+            if not roles(spec).get("head"):
+                # (no head to go round: it stands up along the back, in sight beside the face, and its tip curls away)
+                tall = (1.15 if seat else 0.95) * k * D / ONE_PIECE_TAIL
+                c = c[:c.index(wm)] + [wm] * max(3, int(round(tall / rmm)) - c.index(wm) - len(down)) + down
+                p["rounds"], n = _steps(c), len(c)
+                p["bend"] = {"deg": 95, "at": round(0.3 * n, 1), "over": round(0.55 * n, 1)}
+                after["bend_toward"] = [sign * (0.8 if seat else 0.35), -0.1, -0.7]
+                d = [sign * (0.62 if seat else 0.3), 1, -0.38]
+                if entry is not None and not seat:
+                    entry["at"] = {"round": 4.0, "az": 0}
             fluffy = op.get("fluffy", 0.9)
         elif kind == "corkscrew":
             w = _even(0.22 * B, 8)
@@ -1153,6 +1201,12 @@ def op_tail_shape(spec, op):
                 width_r = wm * smm / rmm
                 d = [sign * 0.66, -0.15 if n < 1.9 * width_r else 0, -1]
                 after["bend_toward"] = [sign * 0.48, 1, 0.04]
+            elif custom.lying(spec) and entry is not None and wrap is None:
+                # lying: it stands on the rump and rolls over to one side (from the side of the rump it grew into the back)
+                p["bend"] = {"deg": 235, "at": round(n * 0.47, 1), "over": round(n * 0.78, 1)}
+                entry["at"] = {"round": round(0.2 * len(counts(_part(spec, body_of(spec) or face_host(spec))["rounds"]))), "az": 0}
+                d = [0.5, 0.6, -0.7]
+                after["bend_toward"] = [-1, 0.1, -0.2]
         else:
             raise ValueError(f"tail kind: {', '.join(TAIL_KINDS)} (got {kind!r})")
         if op.get("tip") and kind != "tuft":
@@ -1170,6 +1224,8 @@ def op_tail_shape(spec, op):
                 entry.pop(key, None)
             entry["dir"] = d
             entry.update(after)
+        if entry is not None and _sits_in(spec):
+            _over_the_rim(spec, pid, _sits_in(spec))
         if fluffy:
             _tail_fur(spec, pid, 0.8 if fluffy is True else float(fluffy),
                       tips=colour_name(spec, op["fur"]) if op.get("fur") else None)
@@ -1216,6 +1272,8 @@ def _tail_dispatch(spec, op):
             _long_tail(spec, pid, float(op.get("length", 1.0)), op["kind"] == "plume")      # (a stub does not stretch to one)
             if op.get("colour"):
                 _part(spec, pid)["colour"] = colour_name(spec, op["colour"])
+            if _sits_in(spec):
+                _over_the_rim(spec, pid, _sits_in(spec))
             base = {}
     if set(base) - {"op"}:
         _BASE_TAIL(spec, base)

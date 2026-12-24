@@ -6,6 +6,7 @@ yarns are wanted - leftovers of a few grams each.
 """
 from __future__ import annotations
 
+from . import _late_common as C
 from .base import Style, register
 from .s27_friends import _cos, _face, _n, _sin
 
@@ -94,19 +95,8 @@ class PlaySet(Style):
         self._p("head", "голова мишки", head, "main",
                 {"on": prev, "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 7, "sink_dir": "axis"},
                 en="bear head")
-        self._p("ear", "ушко", ["mr 6", "12", "15", "even 1", "12"], "main",
-                {"on": "head", "at": {"round": 5.5, "az": 80}, "dir": [0.8, 1, 0], "mirror": True}, stuff="light",
-                flatten=0.5, colours=[{"inner": True, "colour": "light", "from": 1, "width": 0.55}])
-        self._p("muzzle", "мордочка", ["mr 6", "12", "18", "even 1"], "light",
-                {"on": "head", "at": {"round": 12.2, "az": 0}, "dir": [0, 0, 1]}, stuff="light")
-        self.F += [{"type": "safety_eye", "on": "head", "at": {"round": 10.2, "az": 34}, "size_mm": 9, "mirror": True,
-                    "highlight": True, "sink": 0.5, "id": "eye"},
-                   {"type": "satin", "on": "muzzle", "at": {"round": 1.0, "az": 0}, "width_mm": 5.5, "height_mm": 4,
-                    "shape": "oval", "colour": "dark", "strands": 9, "id": "nose"},
-                   {"type": "stitch", "on": "muzzle", "colour": "dark", "thickness_mm": 1.1, "id": "mouth",
-                    "points": [[1.7, 125], [1.9, 155], [1.3, 180], [1.9, 205], [1.7, 235]]},
-                   {"type": "blush", "on": "head", "at": {"round": 12.3, "az": 52}, "size_mm": 8, "colour": "blush",
-                    "mirror": True, "strength": 0.6, "id": "cheek"}]
+        C.shared_ears(spec, "bear", head, on="head", crown=True)
+        C.shared_face(spec, "bear", head, (0.5, 26, 9), on="head", crown=True)
         # a loose ring needs an inner wall (a true doughnut), which a piece worked in rounds does not have yet
         spec["notes"] += ". The rings are sewn one on another: a pyramid to hold and squeeze, not to take apart"
 

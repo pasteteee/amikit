@@ -94,7 +94,8 @@ class StyleKit1115(unittest.TestCase):
                 parts = toy.build(ku=3, kv=3)
                 self.assertEqual([f for f in toy.flags if "soft piece laid" not in f], [])       # (a note: long ears on the shoulders)
                 by = {p["name"]: p for p in parts if "face_item" not in p}
-                self.assertLessEqual(float(by["body"]["V"][:, 1].min()), 1.5)
+                stands = min([float(p["V"][:, 1].min()) for name, p in by.items() if name.startswith("foot")] or [99.0])
+                self.assertLessEqual(float(by["body"]["V"][:, 1].min()), 4.0 if stands < 0.5 else 1.5)      # (a duck on its feet)
                 for bkey in ("baby_body", "baby1_body"):
                     if bkey in by:
                         self.assertLessEqual(float(by[bkey]["V"][:, 1].min()), 1.5)
@@ -103,9 +104,8 @@ class StyleKit1115(unittest.TestCase):
                     for fi in spec["face"]:
                         if fi.get("on") == "muzzle" and fi.get("type") == "stitch" and len(fi["points"]) >= 3:
                             ys = [float(mz.point(r, az)[0][1]) for r, az in fi["points"]]
-                            mid = len(ys) // 2
-                            self.assertGreater(ys[0], ys[mid], "muzzle mouth must smile upward")
-                            self.assertGreater(ys[-1], ys[mid], "muzzle mouth must smile upward")
+                            corners = ys[-1:] if fi.get("mirror") else [ys[0], ys[-1]]      # (a pair: from the middle out)
+                            self.assertGreater(min(corners), min(ys[1:-1]), "muzzle mouth must smile upward")
 
 
 if __name__ == "__main__":

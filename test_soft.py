@@ -127,7 +127,7 @@ class Settle(unittest.TestCase):
                    "assembly": [{"part": "body", "axis": [0, 1, 0]}]})
         parts = toy.build(ku=4, kv=3)
         a, b = (float(np.ptp(_named(P)["body"]["V"][:, 1])) for P in (parts, soft.settle(toy, parts)))
-        self.assertTrue(0.88 * a < b < a, (a, b))
+        self.assertTrue(0.88 * a < b < 1.02 * a, (a, b))                # (one ball without a head hardly sinks at all)
 
     def test_the_two_sides_are_not_mirror_images(self):
         self.assertLess(_lopsided(self.A["arm_L"], self.A["arm_R"]), 0.3)

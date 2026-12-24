@@ -138,6 +138,9 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   zones are mirrored (az flipped).
 - `flatten` 0..1: the piece pressed flat along its front reference (unstuffed ears, flat arms, a tail).
   Width grows as it flattens (a flattened 12-st tube is ~6 st wide).
+- `cleft` mm (closed pieces, with `flatten`): a stitch pulls the middle of the closed top down by so much, the rounds
+  under it go along less and less: the two lobes of a puffy heart worked in one piece from its point
+  (`mr 4, 6, 9, 12, 15, 18, even 1, 12, 6`, `flatten` 0.5, `cleft` 4.5). The pattern says how to pull it in.
 - `spoon` 0..1 (open, unstuffed pieces; replaces `flatten`): the cup or cone is pressed side to side only partly — the
   front wall pushed into the back wall: two sc layers (~3 yarn thicknesses apart) with rounded folds at the sides, a
   hollow front (the sag grows with the amount) and a rounded back; the opening stays a curve and is sewn following
@@ -218,6 +221,11 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   skirt flares to at most 1.2 x its waist (`hem` is the most it flares to) and, on a body standing on legs, ends
   above the knees: its hem stays at least 25% of the toy's height (and 55% of the legs below the body) off the
   floor, so the legs show below the ruffle; a skirt whose hem hangs lower than 18% of the toy's height is flagged.
+  **A skirt on a toy without a waist** is fitted by the preset (no `at.round`, no `rounds` of its own): on a toy worked in
+  one piece it hangs from a ring right under the face, as long as there is room over the table (a pinafore is only its
+  skirt there: no bodice, no straps); on a short body it is short; on an animal on four legs it goes round its middle.
+  Its feet and its tail come out through it, and what the toy holds is sewn on over it. A toy that lies on its belly
+  ("needs a waist") or has no room under its face ("has no room") is refused.
   `{"preset": "bandana", "colour": "red"}` (optional `rows`, `ease`, `neck` 0.5, `bib_width`, `bib_depth` (the triangle's rows: a bib shallower or deeper than half its width), `tie`, `bib_on`) with ONE assembly entry on
   the neck — upright toy `{"part": "bandana", "on": "body", "at": {"round": "end"}}`, quadruped loaf (head on the
   withers) `{"part": "bandana", "on": "head", "at": {"round": "end"}}` — a whole bandana as one garment: this part
@@ -343,26 +351,41 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   `dir` is the body's axis) whose rounds are the body's own counts + `ease` (4), so it lies on the body; it ends
   while the body is still >= 0.62 of its widest (an opening at the neck, never a cap closed over the chest) and,
   on a loaf, short of the head's seam. Its hem sits at 0.30 of the body's rounds (a loaf 0.24; `cover`: [from, to]
-  shares to choose). `collar`: part `<id>_neck` - a ring + 1 (rib) or 3 (turtle) ribbed rounds round the neck
-  (an upright toy's body end; a loaf's head base, as a bandana's band); `sleeves`: part `<id>_sleeve` sewn round
-  the top of every arm (upright: on the upper half of the body) / front leg (a loaf: pointing down, front half) of
-  at least 8 rounds - a chain ring, 3-5 rounds and a ribbed cuff, mirrored with its limb (a stubby leg goes out
-  through a leg hole); `stripes` become `stripes` colour zones on the tube and the sleeves.
-  Every garment piece is `around: true` and re-laid after all limbs (`_wrap_around_solids`), `layer` clothing;
-  `{"preset": "hoodie", "colour": c, "hood": true, "open_front": true, "sleeves": true, "buttons": 3,
-  "button_colour": c, "trim_colour": c}` — the same tube (hem at 0.28) with sleeves; `open_front`: part key
-  `opening` {"from": 1, "stitches": ~14 % of the round} - after the hem round the body is worked in turned rows
-  that leave the centre front unworked, the two fronts stand apart (on a loaf the entry gets `roll` 180: it opens
-  under the belly); `buttons`: N buttons down the left front, 1.6 st from the opening; `hood`: part
-  `<id>_hood`, a cup (`mr 6`, +6 to 0.55 of the head's widest round, a few straight rounds) pressed flat, sewn by
-  its rim along the back of the neckline (az 180; a loaf: on the back behind the head) and lying down the back
-  (`bend` drape) - a lowered hood, clear of the head; `trim_colour` on the hem, the top round, the cuffs and the
-  hood's rim;
+  shares to choose), higher where the body lies on the table or a sitting pet's hind foot is in the way.
+  **A toy worked in one piece** keeps its face free: an upright one (mochi, mini, a slice of toast) wears a tube
+  that starts under the face, runs up round the nape on a slant and is worked down to the table (`fall`), a lying
+  one (a loaf) a tube that ends behind the ears with its last rounds ribbed, without a neckband. Where fewer than 4
+  rounds fit under the face (a whale) the preset is refused, as is any garment where no body shows: a toy whose front
+  is all face (`flatface`), a toy in a cup. Flat wings are sewn on over the garment.
+  `collar`: part `<id>_neck` - a ring + 2 (rib) or 3 (turtle) ribbed rounds round the neck (an upright toy's body
+  end; a loaf's head base, as a bandana's band); `sleeves`: part `<id>_sleeve` round every arm / front leg of at
+  least 7 rounds: a chain ring at the shoulder, the limb's own rounds + 3 stitches along it (`fall`: a bent arm has
+  a bent sleeve) and a ribbed cuff at the wrist, mirrored with its limb; the paw stays bare. A stubbier arm, or one
+  that hugs something, has its sleeve worked into it: its rounds from the wrist up are in the sweater's yarn. `stripes`
+  become `stripes` colour zones on the tube and the sleeves.
+  Every garment piece is `around: true` and re-laid after all limbs (`_wrap_around_solids`), `layer` clothing; what
+  the toy holds, a sitting pet's hind legs and the hood are sewn on over it (`under`);
+  `{"preset": "hoodie", "colour": c, "hood": true, "strings": true, "string_colour": c, "pocket": true,
+  "open_front": false, "sleeves": true, "buttons": 0, "button_colour": c, "trim_colour": c}` — the same tube (hem at
+  0.28) with sleeves; `hood`: part `<id>_hood`, a pouch (`mr 6`, +6 to 0.65 of the body's widest round, 3 straight
+  rounds) pressed flat, sewn by its rim along the back of the neckline (az 180; a loaf with a head of its own: on
+  the back behind the head) and hanging down the back (`bend` drape), with its edge all round the neck (part
+  `<id>_neck`, a ring and two rounds); none on a lying toy in one piece. `strings`: two cords with a knot at the
+  front (not where a muzzle hangs over them); `pocket`: a patch worked in rows, sewn across the belly where the
+  garment has 16 rounds or more and no front legs are in the way; `open_front`: part key `opening` {"from": 1,
+  "stitches": ~14 % of the round} - after the hem round the garment is worked in turned rows that leave the centre
+  front unworked, the two fronts stand apart (on a loaf the entry gets `roll` 180: it opens under the belly);
+  `buttons`: N buttons down the left front, 1.6 st from the opening; `trim_colour` on the hem, the top round, the
+  cuffs and the hood's rim;
   `{"preset": "vest", "colour": c, "trim_colour": c, "straps": true, "charm": {"kind": "heart", "colour": c,
   "accent": c}}` — a shorter tube (hem at 0.46 of the body, a loaf 0.32; it ends at the armpits) with no sleeves,
   the hem and top rounds in `trim_colour`; `straps`: two strap face items over the shoulders to the back (a loaf:
   forward round the chest under the head, a harness); `charm`: a heart / tag sewn as a badge on the vest's front
   (an applique that follows its fabric), a bell hung from the body just above the vest's front edge.
+  **Clothes in layers**: name them in any order. A sweater or a hoodie goes on first; a skirt, a pinafore, a vest, a
+  backpack, a collar, a scarf and a bandana go on over it, a little wider (`ease`), each laid on the cloth under it, straps
+  and buttons too. Arms and sleeves hang over everything whose edge covers their seam, turned out a little (20 deg at the
+  most) where two garments lie under them.
   `presets.CAPS` lists what this engine builds (garments, charm kinds, ear kinds, muzzle kinds, stripes / spots)
   for the service's `engine_caps()`;
   `{"preset": "dragon_wing", "colour": "purple"}` with `{"part": "wing", "on": "body", "mirror": true}` — a real
@@ -425,7 +448,7 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   one in `stripe`, `around`), `<id>_tail` its hanging end (a chain ring of `width` stitches worked `tail` rounds
   with stripes, flattened, not stuffed, sewn under the band at the front side and hanging down the chest) and a
   yarn fringe knotted into its free edge (`edge: true` on that fringe: it hangs off the edge); on a toy in one piece see
-  the neckwear above;
+  the neckwear above. On a toy that hugs something the end hangs down the back, and a bandana lies behind the arms;
   `{"preset": "foot", "colour": "orange"}` (optional `max`, `length` 3) — a plump paddle foot (penguin, duck,
   chick): mr 6, increases to 0.28 of the body's widest round, `length` straight rounds, one round of decreases,
   lightly stuffed, pressed half flat (an unstuffed cup pressed flat is a thin sliver and is flagged);
@@ -507,7 +530,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
 - `avoid: true`: a limb swings outward about its seam until its free half stops passing through other pieces
   (`contact` = allowed press-in as a fraction of its radius, default 0.3). The flag says how far it turned.
   `avoid_toward` (world vector) swings it that way instead of outward (front legs in front of a round belly:
-  `[0, 0, 1]`); `max_turn` (deg, default 90) limits the swing.
+  `[0, 0, 1]`); `max_turn` (deg, default 90) limits the swing. `avoid: false` keeps an arm exactly where `dir` puts
+  it, also over two garments, where arms are turned out on their own.
 - `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
   way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
   (a baby ray, a fish) riding on another. `across: true` is the bow: sewn by its knot, loops following the parent.

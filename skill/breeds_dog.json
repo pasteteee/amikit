@@ -2508,11 +2508,6 @@
     {
      "op": "muzzle",
      "length": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "wrinkles",
-     "count": 3
     }
    ],
    "gaps": [
@@ -4600,6 +4595,11 @@
     },
     {
      "op": "colour",
+     "target": "ears",
+     "colour": "brown"
+    },
+    {
+     "op": "colour",
      "target": "muzzle",
      "colour": "black"
     },
@@ -4924,24 +4924,19 @@
     },
     {
      "op": "marking",
-     "kind": "half_face",
-     "colour": "rust"
-    },
-    {
-     "op": "marking",
      "kind": "mask",
-     "colour": "charcoal",
-     "amount": 0.4
-    },
-    {
-     "op": "colour",
-     "target": "ears",
-     "colour": "rust"
+     "colour": "rust",
+     "amount": 0.5
     },
     {
      "op": "marking",
      "kind": "blaze",
      "colour": "white"
+    },
+    {
+     "op": "colour",
+     "target": "ears",
+     "colour": "chocolate"
     },
     {
      "op": "ears",
@@ -4968,11 +4963,6 @@
     {
      "op": "muzzle",
      "length": "short"
-    },
-    {
-     "op": "marking",
-     "kind": "wrinkles",
-     "count": 3
     }
    ],
    "gaps": [
@@ -6828,12 +6818,6 @@
      "op": "marking",
      "kind": "tail_tip",
      "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "blaze",
-     "colour": "white",
-     "amount": 0.4
     },
     {
      "op": "ears",
@@ -22617,13 +22601,8 @@
     },
     {
      "op": "marking",
-     "kind": "half_face",
-     "colour": "rust"
-    },
-    {
-     "op": "marking",
      "kind": "mask",
-     "colour": "black",
+     "colour": "rust",
      "amount": 0.5
     },
     {
@@ -22634,7 +22613,7 @@
     {
      "op": "colour",
      "target": "ears",
-     "colour": "rust"
+     "colour": "charcoal"
     },
     {
      "op": "ears",

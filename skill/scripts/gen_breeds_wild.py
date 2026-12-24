@@ -72,7 +72,7 @@ OPS = {
  "giant_panda": [{"op":"colour","target":"all","colour":"#fbfaf7"},{"op":"colour","target":"legs","colour":"#2f2c34"},{"op":"ears","kind":"round"},{"op":"marking","kind":"panda","colour":"#2f2c34"}],
  "red_panda": [{"op":"colour","target":"all","colour":"#b9562b"},{"op":"marking","kind":"red_panda","colour":W,"dark":"#7a2f16"},{"op":"colour","target":"legs","colour":"chocolate"},{"op":"marking","kind":"belly","colour":"chocolate"},
                {"op":"ears","kind":"pointed","size":0.95,"inner":W},{"op":"tail","kind":"bushy","add":True,"fluffy":0.8},{"op":"marking","kind":"rings","colour":"#e2a06a"}],
- "koala": [{"op":"colour","target":"all","colour":"#9da5b0"},{"op":"marking","kind":"koala","colour":"#2e3036"},{"op":"ears","kind":"koala","inner":W},{"op":"marking","kind":"belly","colour":"#f5f3ef"}],
+ "koala": [{"op":"colour","target":"all","colour":"#aaa8ab"},{"op":"marking","kind":"koala","colour":"#2e3036"},{"op":"ears","kind":"koala","inner":W},{"op":"marking","kind":"belly","colour":"#f5f3ef"}],
  # foxes, wolves
  "red_fox": [{"op":"colour","target":"all","colour":"#e2722e"},{"op":"marking","kind":"chest","colour":W},{"op":"marking","kind":"fox_face","colour":W},{"op":"marking","kind":"socks","colour":"charcoal"},{"op":"tail","kind":"bushy","add":True,"fluffy":0},{"op":"marking","kind":"tail_tip","colour":W},{"op":"ears","kind":"pointed","size":1.15,"inner":W},{"op":"marking","kind":"ear_tips","colour":"charcoal"}],
  "arctic_fox": [{"op":"colour","target":"all","colour":W},{"op":"ears","kind":"pointed","size":0.8,"inner":"#f0d9d2"},{"op":"nose","colour":B},{"op":"tail","kind":"bushy","add":True,"fluffy":0.9},{"op":"coat","kind":"brushed","amount":0.55}],

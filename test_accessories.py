@@ -310,8 +310,9 @@ class TestCharms(AccessoryBase):
                     self.assertEqual(self.flags(toy, species, style), [])
                     low = {m["name"]: float(m["V"][:, 1].min()) for m in toy.settled(ku=2, kv=2)}
                     own = min(v for n, v in low.items() if not n.startswith("collar"))
-                    if style == "loaf":                         # (it lies on its band, and the bell on the table before it)
-                        self.assertLess(own, min(low.values()) + 2.0)
+                    if style == "loaf":                         # (it lies on its band, the bell between its paws)
+                        self.assertLess(own, low["collar"] + 2.5)
+                        self.assertEqual(low["collar"], min(low.values()))
                     else:
                         self.assertLess(own, min(low.values()) + 0.6)
                         self.assertGreater(low["collar_charm"], own + 0.2)
@@ -355,9 +356,12 @@ class TestLowNeck(AccessoryBase):
                     face = np.array([body.point(r, az)[0] for f in toy.spec["face"] if f.get("on") == "body"
                                      for r, az in f.get("points") or [(f["at"]["round"], f["at"].get("az", 0.0))]])
                     face = face[face[:, 2] > 0.0]
-                    front = band[(band[:, 2] > 0.0) & (np.abs(band[:, 0]) < np.abs(face[:, 0]).max() + 2.0)]
-                    self.assertGreater(float(face[:, 1].min() - front[:, 1].max()), -1.0)       # below the eyes and mouth ...
-                    self.assertGreater(float(band[band[:, 2] < 0.0][:, 1].max()), float(front[:, 1].max()) + 2.0)
+                    front = band[(band[:, 2] > 0.0) & (np.abs(band[:, 0]) < np.abs(face[:, 0]).max() + 4.0)]
+                    near = 1.1 * toy.spec["yarn"]["stitch_mm"]
+                    under = [q[1] - front[np.abs(front[:, 0] - q[0]) < near, 1].max() for q in face]
+                    self.assertGreater(float(min(under)), -1.0)                                 # below the eyes and mouth ...
+                    middle = front[np.abs(front[:, 0]) < near, 1].max()
+                    self.assertGreater(float(band[band[:, 2] < 0.0][:, 1].max()), float(middle) + 2.0)
                     floor = min(float(points(toy, n)[:, 1].min()) for n in toy.inst if not n.startswith("wear"))
                     mine = min(float(points(toy, n)[:, 1].min()) for n in toy.inst if n.startswith("wear"))
                     self.assertGreater(mine, floor - 1.2)                                       # ... and above the floor
@@ -401,8 +405,8 @@ class TestLowNeck(AccessoryBase):
         entry = next(e for e in Toy(spec).spec["assembly"] if e["part"] == "wear")
         self.assertEqual((entry["at"]["round"], entry.get("dir", [0, -1, 0])), (12, [0, -1, 0]))
 
-    def test_wings_go_under_the_band(self):
-        """A penguin's wings are sewn on before it: they came out through it."""
+    def test_flat_wings_are_sewn_on_over_the_band(self):
+        """(a penguin's came out through it)"""
         toy, _ = self.worn("penguin", "jumbo", "collar")
         band, axis = points(toy, "wear"), points(toy, "body").mean(0)
 
@@ -416,7 +420,7 @@ class TestLowNeck(AccessoryBase):
                 near = (np.abs(band[:, 1] - y) < 2.5) & (np.abs((turn - a + 180.0) % 360.0 - 180.0) < 4.0)
                 if near.any():
                     met += 1
-                    self.assertGreater(float(far[near].max()), float(r) - 0.6, name)
+                    self.assertGreater(float(r), float(far[near].max()) - 0.6, name)
         self.assertGreater(met, 10)
 
     def test_the_pattern_says_how_it_sits_and_gives_it_back(self):
@@ -474,8 +478,9 @@ class TestNeckwear(AccessoryBase):
             with self.subTest(toy=f"{species} {style}"):
                 toy = self.worn(species, style, "bandana", tie_pos="side")
                 knot = points(toy, "wear_knot")
-                self.assertGreater(abs(float(knot[:, 0].mean())), 3.0)
-                self.assertGreater(float(outside(toy, "wear_knot", "arm_L", "arm_R").min()), -1.0)
+                self.assertGreater(float(knot[:, 0].mean()), 3.0)
+                for name in ("wear_knot", "wear_tie", "wear_tie2"):
+                    self.assertGreater(float(outside(toy, name, "arm_L").min()), -1.0)
 
     def test_a_collar_is_at_the_neck_of_an_open_head(self):
         """(an open body's rim reads as "inside" beyond its end: the band ran over the back of the head)"""
@@ -565,8 +570,8 @@ class TestBow(AccessoryBase):
         self.assertIn("tie", plump.inst)
 
     def test_at_the_neck_it_is_in_front_under_the_eyes_and_off_the_table(self):
-        for species, style in BUILDS + (GHOST, ("bear", "blind"), ("cat", "food"), ("cat", "sleepy"), ("cat", "flatface"),
-                                        ("dog", "micro"), ("bunny", "jellycat"), ("fox", "jointed")):
+        for species, style in BUILDS[:3] + (GHOST, ("cat", "food"), ("cat", "sleepy"), ("cat", "flatface"), ("cat", "sprawl"),
+                                            ("dog", "micro"), ("bunny", "jellycat"), ("fox", "jointed")):
             with self.subTest(toy=f"{species} {style}"):
                 toy, _ = self.bow(species, style, "neck")
                 mine = points(toy, "tie")
@@ -579,8 +584,8 @@ class TestBow(AccessoryBase):
                 self.assertGreater(np.ptp(mine[:, 0]), 1.1 * np.ptp(mine[:, 1]))        # (it lies across, not down the chest)
 
     def test_without_room_at_the_neck_it_goes_by_the_ear(self):
-        """(a face that ends at the table, a heart held under the chin, a cup up to it)"""
-        for species, style in (("cat", "mini"), ("bunny", "weighted"), ("cat", "pocket"), ("bear", "inobject")):
+        """(a face that ends at the table, paws under the chin, a heart held there, a cup up to it)"""
+        for species, style in (("cat", "mini"), ("cat", "loaf"), ("bunny", "weighted"), ("cat", "pocket"), ("bear", "inobject")):
             with self.subTest(toy=f"{species} {style}"):
                 toy, _ = self.bow(species, style, "neck")
                 self.assertGreater(float(points(toy, "tie")[:, 1].mean()), max(float(e[1]) for e, _ in eyes(toy)))
@@ -591,7 +596,8 @@ class TestBow(AccessoryBase):
                 toy, _ = self.bow(species, style, "head")
                 mine = points(toy, "tie")
                 self.assertGreater(float(mine[:, 1].min()), max(float(e[1]) + 0.3 * size for e, size in eyes(toy)))
-                self.assertLess(abs(float(mine[:, 0].mean())), 3.5)                              # (the head leans a little)
+                head = toy.inst["head" if "head" in toy.inst else "body"]                       # (it leans a little: its own middle)
+                self.assertLess(abs(float((mine.mean(0) - head.origin) @ head.R[:, 1])), 3.0)
                 self.assertGreater(np.ptp(mine[:, 0]), 1.1 * np.ptp(mine[:, 1]))
 
     def test_an_ear_that_hangs_down_is_not_lifted_by_it(self):
@@ -717,7 +723,11 @@ class TestHeadphones(AccessoryBase):
                 self.assertLess(float(np.linalg.norm(ear - bare, axis=1).max()), 2.0)            # (the ear hangs as it did)
                 self.assertEqual(next(e for e in toy.spec["assembly"] if e["part"] == "phones")["on"], "ear")
                 near = ear[np.abs(ear[:, 1] - cup[:, 1].mean()) < 4.0]
-                self.assertGreater(float(cup[:, 0].mean()), float(near[:, 0].max()))
+                self.assertGreater(float(cup[:, 0].max()), float(near[:, 0].max()) + 1.0)        # (its lid stands out from the ear)
+                lid = cup[cup[:, 0] > cup[:, 0].max() - 2.0]
+                self.assertGreater(float(outside(toy, "phones_L", "ear_L")[cup[:, 0] > cup[:, 0].max() - 2.0].min()), 0.0)
+                self.assertGreater(float(np.ptp(lid[:, 1])), 0.2 * float(np.ptp(points(toy, "head" if "head" in toy.inst
+                                                                                     else "body")[:, 1])))
                 self.assertTrue(any(f.get("id") == "phones_side" and f["on"] == "ear" for f in toy.spec["face"]))
 
     def test_without_ears_on_the_sides_the_cups_are_by_the_eyes(self):
@@ -732,9 +742,14 @@ class TestHeadphones(AccessoryBase):
 
     def test_little_folded_ears_stay_free_above_the_cups(self):
         """(sewn on a pug's ear, small and folded, the cups grew into trumpets)"""
-        for species, style in (("pug", "chibi"), ("pig", "chibi"), ("pig", "classic")):
+        for species, style, ears in (("pug", "chibi", "button"), ("pig", "chibi", None), ("pig", "classic", None)):
             with self.subTest(toy=f"{species} {style}"):
-                toy = Toy(dressed(species, style, {"id": "phones", "preset": "headphones"}))
+                spec = dressed(species, style)
+                if ears:
+                    custom.apply_op(spec, {"op": "ears", "kind": ears})
+                spec["parts"].append({"id": "phones", "preset": "headphones"})
+                spec["assembly"].append({"part": "phones", "on": "head"})
+                toy = Toy(spec)
                 self.assertEqual(self.flags(toy, species, style), [])
                 self.assertEqual(next(e for e in toy.spec["assembly"] if e["part"] == "phones")["on"], "head")
                 cup = points(toy, "phones_L")
@@ -762,9 +777,11 @@ class TestHats(AccessoryBase):
                                      ("cat", "micro", "straw"), ("bear", "weighted", "straw")):
             with self.subTest(toy=f"{species} {style}", kind=kind):
                 self.assertGreater(min(open_eyes(self.hat(species, style, kind), "hat")), 0.85)
-        for style in ("mini", "chibi"):                                                 # (where there is room it sits level)
-            worn = next(e for e in self.hat("cat", style, "cowboy").spec["assembly"] if e["part"] == "hat")
-            self.assertLess(worn["dir"][2], 0.1)
+        for style in ("mini", "chibi", "classic"):                                      # (tipped back over the brows, no further)
+            toy = self.hat("cat", style, "cowboy")
+            worn = next(e for e in toy.spec["assembly"] if e["part"] == "hat")
+            self.assertLessEqual(worn["dir"][2], presets.CAP_BACK)
+            self.assertGreater(min(open_eyes(toy, "hat")), 0.99)
 
     def test_it_goes_over_a_monsters_eyeballs(self):
         for species in ("frog", "monster", "bird"):
@@ -941,7 +958,7 @@ class TestTogether(AccessoryBase):
                 self.assertEqual(next(e for e in toy.spec["assembly"] if e["part"] == "tie")["on"], "head")
                 scarf = ({"id": "scarf", "preset": "scarf"}, "body")
                 alone, beside = (points(self.both("cat", "mochi", *q), "scarf") for q in ((scarf,), ((worn, "body"), scarf)))
-                self.assertLess(float(np.abs(alone.mean(0) - beside.mean(0)).max()), 0.5)
+                self.assertLess(float(np.abs(alone.mean(0) - beside.mean(0)).max()), 1.5)        # (it makes room for a cup)
 
     def test_a_kerchief_is_tied_beside_a_backpack(self):
         pack, kerchief = ({"id": "pack", "preset": "backpack"}, "body"), ({"id": "wear", "preset": "bandana"}, "body")

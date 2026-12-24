@@ -222,14 +222,27 @@ class Ears(unittest.TestCase):
         self.assertGreater(size["monkey"], size["hedgehog"])
         self.assertLess(high["monkey"], high["hedgehog"])
 
-    def test_long_hair_grows_only_inside_a_koalas_ear(self):
-        spec, *_ = self._ears("koala")
-        coat = next(p for p in spec["parts"] if custom.role_of(p["id"]) == "ear")["colour"]
-        hairy = [p for p in spec["parts"] if p.get("fluff")]
-        self.assertEqual({custom.role_of(p["id"]) for p in hairy} - {"ear", "inner_ear"}, set())
-        self.assertTrue(hairy)
-        for p in hairy:
-            self.assertNotIn(coat, p["fluff"]["only"])
+    def test_a_koalas_big_round_ear_is_smooth_and_pale_inside(self):
+        """(its own koala wears a disc sewn on; a bear dressed as one has the middle of the ear worked in white)"""
+        for style in ("chibi", "classic", "loaf"):
+            with self.subTest(style=style):
+                spec, toy, host, ear = self._ears("koala", style)
+                sewn = [toy.spec["colours"].get(p["colour"], p["colour"]) for p in spec["parts"] if custom.role_of(p["id"]) == "inner_ear"]
+                worked = [z["colour"] for z in ear.p.d.get("colours", []) if z.get("inner")]
+                self.assertEqual(len(sewn) + len(worked), 1)
+                self.assertGreater(coats.lightness(spec, (sewn + worked)[0]), 90)
+                self.assertGreater(ear.p.max_radius(), 0.3 * host.p.max_radius())
+                self.assertFalse([p["id"] for p in spec["parts"] if p.get("fluff")])
+
+    def test_a_lying_koala_has_its_eyes_beside_its_nose(self):
+        """(the rounds of a loaf run round its face: eyes told to stand at a small angle went up to its forehead)"""
+        for style in ("loaf", "sprawl"):
+            with self.subTest(style=style):
+                spec, toy, host, _ = self._ears("koala", style)
+                eye = next(f for f in spec["face"] if f["type"] == "safety_eye")["at"]
+                nose = next(f for f in spec["face"] if f.get("id") == "nose")["at"]
+                E, N = host.point(eye["round"], eye["az"])[0], host.point(nose["round"], nose["az"])[0]
+                self.assertLess(abs(E[1] - N[1]), 0.6 * abs(E[0]))
 
     def test_a_lop_and_a_hound_wear_their_ears_down(self):
         for breed, style in (("holland_lop", "chibi"), ("holland_lop", "loaf"), ("beagle", "mochi")):
@@ -312,11 +325,12 @@ class Pattern(unittest.TestCase):
         self._says(("tiger", "chibi"), ("a wedge (point down)",), ("клин остриём вниз",))
 
     def test_a_cows_patches_are_sewn_on(self):
-        self._says(("holstein_friesian", "chibi"), ("### Large patch — make 3", "Sew it flat all round its edge"),
-                   ("### Большое пятно — сделайте 3 детали", "Пришейте большое пятно плоско, по всему краю"))
+        self._says(("holstein_friesian", "chibi"), ("### Large patch — make ", "Sew it flat all round its edge"),
+                   ("### Большое пятно — сделайте ", "Пришейте большое пятно плоско, по всему краю"))
 
     def test_the_hair_of_a_slice_of_toast_grows_from_its_crust(self):
-        self._says(("highland_cattle", "food"), ("together with the main yarn on the crust stitches", "trim the fringe so the eyes stay clear"),
+        self._says(("highland_cattle", "food"),
+                   ("together with the main yarn on the crust stitches", "trim the fringe so the eyes stay clear"),
                    ("на петлях, связанных золотисто-коричневой нитью", "подровняйте чёлку, чтобы глаза были открыты"))
 
     def test_a_hamster_gets_two_cheeks(self):

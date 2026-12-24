@@ -403,6 +403,14 @@ def _remove_arms(spec):
     return seat, colour
 
 
+TUB_WING_AZ = 44               # how far round a cup from its front the wings of a bird in it hang over the rim
+
+
+def _sits_in(spec):
+    from .anatomy import _sits_in as tub
+    return tub(spec)
+
+
 def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
     from . import custom
     kind = WING_ALIASES.get(kind, kind)
@@ -419,6 +427,8 @@ def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
     # the arms' colour when a preset gave them their own (a macaw's blue wings), else the body's
     own = old_col if old_col and old_col != bp.get("colour") else None
     col = _colour(spec, colour, own or bp.get("colour", "main"))
+    if _sits_in(spec):
+        Mb = 0.8 * max(_counts(_part(spec, face_host(spec))))
     W = _even(Mb * (0.32 if one_piece or belly else 0.48) * _num(size), 8)
     if kind == "spread":
         rows = max(3, int(round(W / 3.4)))
@@ -445,13 +455,20 @@ def wings(spec, kind="folded", colour=None, tip=None, bar=None, size=1.0):
     if zones:
         p["colours"] = zones
     spec["parts"].append(_ru(p, "крылышко", "wing"))
+    tub = _sits_in(spec)
+    if tub:                                        # (the body is inside a cup: they hang out over its rim, where paws would lie)
+        n = [np.sin(np.radians(TUB_WING_AZ)), 0.0, np.cos(np.radians(TUB_WING_AZ))]
+        spec["assembly"].append({"part": "wing", "on": tub, "at": {"round": len(_counts(_part(spec, tub))) - 1.0, "az": TUB_WING_AZ},
+                                 "dir": [round(0.35 * n[0], 2), -1, round(0.35 * n[2], 2)], "front": [round(x, 2) for x in n],
+                                 "mirror": True, "seam": "flat"})
+        return spec
     # the shoulder: just under the head of a toy with a neck (where the paw arm sat lower, in front), half way up
     # a one-piece toy
     dirs = {"folded": [0.3, -1, -0.55], "long": [0.22, -0.8, -1], "flipper": [0.22, -1, 0.0],
             "stub": [0.9, -0.75, 0.05]}
     if belly:                                      # folded along the flank, toward the tail
         at = _flank_point(spec, body)
-        dirs = {"folded": [0.5, -0.3, -1], "long": [0.5, -0.2, -1], "flipper": [0.5, -0.5, -1], "stub": [0.8, -0.3, -0.8]}
+        dirs = {"folded": [0.5, -0.12, -1], "long": [0.5, -0.1, -1], "flipper": [0.5, -0.5, -1], "stub": [0.8, -0.3, -0.8]}
     else:
         at = side_point(spec, body, 0.56 if one_piece else 0.8)
         at["az"] = max(78.0, min(96.0, abs(float(at.get("az", 86)))))
@@ -480,7 +497,8 @@ def tail(spec, kind="feathers", colour=None, tip=None, size=1.0):
     for t in roles(spec).get("tail", []):
         old_col = old_col or _part(spec, t).get("colour")
         _drop(spec, t)
-    if kind == "none":
+    tub = _sits_in(spec)
+    if kind == "none" or tub and kind != "fan":    # (in a cup only a tail that stands up is seen)
         return spec
     body = body_id(spec)
     bp = _part(spec, body)
@@ -498,6 +516,8 @@ def tail(spec, kind="feathers", colour=None, tip=None, size=1.0):
             p["colours"] = [{"rounds": [rows, rows + 1], "colour": _colour(spec, tip, col)}]
         # stands up from the rump, its face to the side: the rooster's / hen's profile
         e.update(attach="edge", dir=[0, 1, -0.7], face=[1, 0, 0])
+        if tub:
+            e.update(on=tub, at={"round": len(_counts(_part(spec, tub))) - 1.0, "az": 180})
     else:
         if kind == "feathers":
             w = _even(Mb * 0.3 * k, 8)
@@ -528,6 +548,7 @@ def tail(spec, kind="feathers", colour=None, tip=None, size=1.0):
 
 # ------------------------------------------------------------------------------------------------- feet
 FEET_KINDS = ("webbed", "toes")
+FEET_APART, FEET_AZ = 0.015, 60        # half the gap between the two (a share of the body's girth); how far round it they go
 
 
 def feet(spec, kind="toes", colour=None, size=1.0):
@@ -567,10 +588,15 @@ def feet(spec, kind="toes", colour=None, size=1.0):
     p = {"id": "foot", "colour": col, "motif": motif}
     spec["parts"].append(_ru(p, "лапка", "foot"))
     at = side_point(spec, body, 0.06, out=(0.45, 0, 1))
-    if not lying(spec):
-        at["az"] = max(20.0, min(36.0, abs(float(at["az"]))))
-    spec["assembly"].append({"part": "foot", "on": body, "at": at, "attach": "edge", "dir": [0.15, -0.25, 1],
+    spec["assembly"].append({"part": "foot", "on": body, "at": at, "attach": "edge", "dir": [0.25, -0.25, 1],
                              "face": [0, 1, 0.25], "mirror": True})
+    if not lying(spec):
+        # (a step apart: sewn closer than they are wide the two were one foot in the middle)
+        for az in range(int(max(20.0, min(36.0, abs(float(at["az"]))))), FEET_AZ + 1, 4):
+            at["az"] = float(az)
+            left = _inst(spec, "foot")
+            if left.to_world(left.p.outline_local(mirror_y=left.mirror))[:, 0].min() > FEET_APART * Mb * float(spec["yarn"]["stitch_mm"]):
+                break
     return spec
 
 
@@ -596,6 +622,11 @@ def op_bird(spec, op):
 CREST_KINDS = ("cockatiel", "cockatoo", "tuft", "punk")
 
 
+def _bare_crown(spec):
+    """Takes off the few threads of down on a chick's head: a comb or a crest stands there."""
+    spec["face"] = [f for f in spec.get("face", []) if not (f.get("type") == "fringe" and f.get("id") == "tuft")]
+
+
 def op_crest(spec, op):
     kind = op.get("kind", "cockatiel")
     if kind not in CREST_KINDS:
@@ -606,6 +637,7 @@ def op_crest(spec, op):
     for pid in ("crest", "crest_s"):
         if _part(spec, pid):
             _drop(spec, pid)
+    _bare_crown(spec)
     g = float(spec["yarn"]["round_mm"])
     r = _walk(spec, host, _top_round(spec, host), 0.04 * M * g)     # a little in front of the very top
     if kind == "punk":
@@ -664,6 +696,7 @@ def op_comb(spec, op):
     col = _colour(spec, op.get("colour"), "#d8342c")
     if _part(spec, "comb"):
         _drop(spec, "comb")
+    _bare_crown(spec)
     p = {"id": "comb", "colour": col, "motif": {"kind": "lobed", "lobes": lobes, "tall": "tr" if M * k >= 54 else "dc",
                                                 "stitches": 5 if M * k >= 42 else 4}}
     spec["parts"].append(_ru(p, "гребешок", "comb"))
@@ -686,12 +719,18 @@ def op_wattle(spec, op):
     B = _even(0.15 * M * k, 8)
     p = {"id": "wattle", "rounds": ["mr 5", str(B), "even 1", str(B - 2), "6"], "colour": col, "stuff": "firm"}
     spec["parts"].append(_ru(p, "бородка", "wattle"))
+    p = spec["parts"][-1]
     g = float(spec["yarn"]["round_mm"])
     st = float(spec["yarn"]["stitch_mm"])
     beak_w = max(_counts(_part(spec, bk[0]["part"]))) * st / np.pi
     r = _walk(spec, host, float(bk[0]["at"]["round"]), 0.5 * beak_w + 0.5 * g)
     spec["assembly"].append({"part": "wattle", "on": host, "at": {"round": r, "az": 5}, "attach": "end",
                              "dir": [0.1, -0.75, 1], "sink": 2, "mirror": True})
+    # (a beak near the table, thick yarn: smaller drops, so that the toy does not stand on them)
+    for rounds in (["mr 5", str(B), str(B - 2), "6"], ["mr 5", "8", "6"], ["mr 4", "6", "5"], ["mr 5", "5"]):
+        if _inst(spec, "wattle").samples()[0][:, 1].min() > _inst(spec, body_id(spec)).samples()[0][:, 1].min():
+            break
+        p["rounds"] = rounds
     return spec
 
 

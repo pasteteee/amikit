@@ -6,14 +6,23 @@ a smile, cheeks. An hour of work and one small ball of yarn: the best first proj
 """
 from __future__ import annotations
 
+import copy
+
 from ..custom import apply_op
-from ..farm import pig_ears
 from ..rounds import counts
 from ..stylegen import species as S
+from ..stylegen.base import Host
+from ..stylegen.styles0105 import head_steps
+from ._kit1115 import Spec
 from .base import Style, register
 
 FRONT = ["mr 6", "inc 6 to 42", "even 3", "blo 42", "dec 6 to 6"]      # the back starts at the blo round: flat
 EDGE = 8.0                                                            # the round the ears are sewn to
+# where each kind of ear is sewn on the rim, and which way it stands
+RIM = {"pointed": {"at": {"round": EDGE, "az": 38}, "dir": [0.5, 1, 0]}, "long": {"at": {"round": EDGE, "az": 22}, "dir": [0.18, 1, 0]},
+       "pig": {"at": {"round": EDGE, "az": 40}, "dir": [0.6, 1, 0]}, "koala": {"at": {"round": EDGE, "az": 58}, "dir": [0.9, 0.55, 0]},
+       "frog": {"dir": [0.35, 0.6, 0.75]}, "round": {"at": {"round": EDGE, "az": 46}, "dir": [0.7, 0.8, 0]}}
+EAR = {"cat": 1.1, "fox": 1.1, "mouse": 1.0, "koala": 0.8}               # their size, where it is not a head's
 KINDS = ("magnet", "brooch", "charm", "hanger", "bookmark", "pillow")
 BACK = {"magnet": ("Glue or sew a 20 mm magnet into the middle of the flat back.", "магнит 20 мм на плоскую спинку"),
         "brooch": ("Sew a 30 mm pin back across the upper third of the flat back.", "булавка-основа 30 мм на спинку"),
@@ -24,12 +33,17 @@ BACK = {"magnet": ("Glue or sew a 20 mm magnet into the middle of the flat back.
                      "плоское тельце лежит между страницами"),
         "pillow": ("Worked with chunky plush yarn it is a cushion about 30 cm across; stuff it softly.",
                    "из толстой плюшевой пряжи выходит подушка около 30 см")}
-BIG = 13 / 7                                                          # the cushion has 13 rounds to the rim, not 7
+DISC = (42, 78)                                                       # stitches round the rim: a small face, a cushion
+BIG = DISC[1] / DISC[0]                                               # (13 rounds to the rim, not 7)
+OWN_SIZE = ("ear", "inner_ear")
 
 
 def _bigger(rounds: list[str], k: float) -> list[str]:
     """The same small piece worked `k` times larger: more rounds and more stitches, never more than doubled."""
     old = counts(rounds)
+    if rounds[0].startswith("ch"):                                    # (the leaf in a rabbit's ear: round a longer chain)
+        chain = round(int(rounds[0].split()[1]) * k)
+        return [f"ch {chain}"] + [str(2 * chain + 2 + 6 * i) for i in range(round((len(rounds) - 1) * k))]
     out = [6]
     for i in range(1, round(len(old) * k)):
         x = min(i / k, len(old) - 1)
@@ -39,16 +53,16 @@ def _bigger(rounds: list[str], k: float) -> list[str]:
 
 
 def _cushion(spec: dict) -> None:
-    """Grow the face to a cushion: every round, piece, eye and stitch in proportion."""
+    """Grow the face to a cushion: every round, piece, eye and stitch in proportion. Its ears are already those of a disc that
+    big (`_ears`): only their places move."""
     def r(v):
         return round(v * BIG if v <= 7 else v + 7 * (BIG - 1), 2)
 
     for p in spec["parts"]:
-        if p.get("preset") == "ear":
-            p["max"] = round(p["max"] * BIG)
-        else:
-            p["rounds"] = ["mr 6", "inc 6 to 78", "even 4", "blo 78", "dec 6 to 6"] if p["id"] == "body" else \
-                _bigger(p["rounds"], BIG)
+        if p["id"] in OWN_SIZE:
+            continue
+        p["rounds"] = ["mr 6", f"inc 6 to {DISC[1]}", "even 4", f"blo {DISC[1]}", "dec 6 to 6"] if p["id"] == "body" else \
+            _bigger(p["rounds"], BIG)
         for z in p.get("colours", []):
             if "ellipse" in z:
                 z["ellipse"] = {"center": [r(z["ellipse"]["center"][0]), z["ellipse"]["center"][1]],
@@ -60,6 +74,8 @@ def _cushion(spec: dict) -> None:
             if "from" in z:
                 z["from"] = round(z["from"] * BIG)
     for e in spec["assembly"]:
+        if e["part"] == "inner_ear":
+            continue
         if isinstance(e.get("at", {}).get("round"), (int, float)):
             e["at"]["round"] = r(e["at"]["round"]) if e["on"] == "body" else round(e["at"]["round"] * BIG, 2)
     for f in spec["face"]:
@@ -94,7 +110,7 @@ class FlatFace(Style):
                 "stuff": "light", "colours": zones}
         P.append(body)
         A.append({"part": "body", "axis": [0, 0, -1]})                # round 1 looks forward
-        self._ears(sp, P, A, spec)
+        self._ears(sp, spec, DISC[back == "pillow"])
         # the face: rounds count from the middle of the disc, az 0 is up, 180 down
         if sp.id == "fox":
             zones.append({"shape": [[0.6, 180], [3.4, 62], [5.6, 58], [8.6, 74], [10.4, 96], [10.4, 180], [10.4, 264],
@@ -156,40 +172,17 @@ class FlatFace(Style):
                           "cord": {"length_mm": 180, "thickness_mm": 3.0, "ring": True}})
             A.append({"part": "key_ring", "on": "loop", "at": {"round": "start"}, "dir": [0, 1, 0],
                       "toward": [1, 0, 0]})
-        if sp.id == "pig":
-            pig_ears(spec, "inner")
         if sp.id in ("koala", "panda"):
             apply_op(spec, {"op": "marking", "kind": sp.id, "colour": "dark"})
         return spec
 
     @staticmethod
-    def _ears(sp, P, A, spec):
-        ear = {"id": "ear", "name_en": "ear", "name_ru": "ушко", "colour": "main", "end": "open", "stuff": "light"}
-        at, d, more = {"round": EDGE, "az": 38}, [0.5, 1, 0], {}
-        inner = [{"inner": True, "colour": "inner", "from": 2, "width": 0.5}]
-        if sp.ear == "pointed":
-            ear.update(preset="ear", kind="pointed", max=15, inner="inner", spoon=0.38, cup=0.55)
-            if sp.id == "fox":
-                ear["colours"] = [{"rounds": [1, 2], "colour": "dark"}]
-        elif sp.ear == "long":
-            ear.update(rounds=["mr 6", "10", "12", "even 6", "10", "even 1"], flatten=0.55, colours=inner)
-            at, d = {"round": EDGE, "az": 22}, [0.18, 1, 0]
-        elif sp.ear == "frog":
-            ear.update(id="bump", name_en="eye bump", name_ru="бугорок для глаза", rounds=["mr 6", "12", "even 2", "10"],
-                       stuff="firm")
-            at, d = {"round": EDGE - 0.5, "az": 36}, [0.35, 0.6, 0.75]
-        elif sp.ear == "pig":                                         # (farm.pig_ears folds them)
-            ear.update(preset="ear", kind="pointed", max=12, inner="inner")
-        elif sp.id == "capybara":
-            ear.update(rounds=["mr 6", "9", "even 1", "6"], flatten=0.55)
-            at, d = {"round": EDGE, "az": 45}, [0.65, 0.9, 0]
-        else:                                                         # open discs, their inside to the front
-            big = sp.id in ("koala", "mouse")
-            ear.update(rounds=["mr 6", "12", "18", "even 1", "15"] if big else ["mr 6", "12", "15", "12"], stuff="none",
-                       dish=0.5, colour="dark" if sp.id == "panda" else "main")
-            if sp.id != "panda":
-                ear["colours"] = [{"inner": True, "colour": "inner"}]
-            at, d = {"round": EDGE, "az": 60 if big else 46}, [0.9, 0.55, 0] if big else [0.7, 0.8, 0]
-            more = {"face": [0.15, 0.1, 1], "attach": "edge", "sink": 4.0}
-        P.append(ear)
-        A.append({"part": ear["id"], "on": "body", "at": at, "dir": d, "mirror": True, **more})
+    def _ears(sp, spec, disc):
+        """The ears it has in every style, on the rim of a disc of so many stitches (a frog's bumps grow with its eyes)."""
+        st = Spec(spec)
+        S.add_ears(st, sp, Host("body", head_steps(DISC[0] if sp.ear == "frog" else disc), True), size=EAR.get(sp.id, 1.0))
+        for e in spec["assembly"]:
+            if e["part"] in ("ear", "bump"):
+                e.update(copy.deepcopy(RIM.get(sp.ear, RIM["round"])))
+                if sp.ear == "frog":
+                    e["at"] = {"round": EDGE - 0.5, "az": 36}

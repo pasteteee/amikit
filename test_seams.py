@@ -6,6 +6,7 @@ from __future__ import annotations
 import unittest
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .toy import Toy, DEFAULT_YARN
 
@@ -49,6 +50,19 @@ class SeamTests(unittest.TestCase):
         self.assertGreater(d.max(), 0.8 * lo, "the seam did not press the parent in")
         self.assertLessEqual(d.max(), hi + 1e-6)
         self.assertGreater((d < 1e-9).mean(), 0.5, "the pinch moved the whole piece")
+
+    def test_the_rounds_beside_a_seam_stay_joined(self):
+        """Every round is a strip of its own that laps over the next one. Pressed in along the slopes of their loops instead
+        of along the fabric, two rounds went different ways, and a thin dark slit opened beside the seam."""
+        flat, head = self._build(SEAM_PINCH=(0.0, 0.0))["head"], self._build()["head"]
+        moved, row, apart = head["V"] - flat["V"], np.asarray(flat["ROW"]), []
+        for r in np.unique(row)[:-1]:
+            a, b = np.flatnonzero(row == r), np.flatnonzero(row == r + 1)
+            d, j = cKDTree(flat["V"][b]).query(flat["V"][a], distance_upper_bound=0.6)
+            lap = np.isfinite(d)
+            apart.extend(np.linalg.norm(moved[a[lap]] - moved[b[j[lap]]], axis=1))
+        self.assertGreater(len(apart), 100)
+        self.assertLess(max(apart), 0.25)
 
     def test_seams_stay_soft_and_wing_ribs_cast_no_dirt(self):
         """Seams stay natural and soft (never >30% black rings) and wing ribs never darken the wing membrane."""

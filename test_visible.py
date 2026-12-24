@@ -22,7 +22,7 @@ class TestFeatures(unittest.TestCase):
 
     def test_a_muzzle_is_one_whichever_way_the_head_is_worked(self):
         """(a lying toy's and a flat face's were not looked at: 0 degrees is the back there, or the forehead)"""
-        for species, style in (("bear", "chibi"), ("dog", "loaf"), ("bear", "sprawl"), ("pig", "flatface"), ("bear", "sleepy")):
+        for species, style in (("bear", "chibi"), ("bear", "loaf"), ("bear", "sprawl"), ("pig", "flatface"), ("bear", "sleepy")):
             with self.subTest(toy=f"{species} {style}"):
                 self.assertEqual(self.pieces(species, style), ["muzzle"])
         self.assertIn("mouth", self.features("bear", "flatface"))                       # (it is stitched on the muzzle)
@@ -40,7 +40,9 @@ class TestFeatures(unittest.TestCase):
         asleep = self.features("cat", "sleepy")
         self.assertEqual([asleep[f"eye {side} (head)"][0] for side in "LR"], ["eye", "eye"])
         self.assertEqual(asleep["mouth"][0], "mouth")
-        self.assertNotIn("mouth", self.features("strawberrycow", "mini"))
+        cow = Toy(dressed("strawberrycow", "mini"))
+        parts = cow.build(ku=1, kv=1)
+        self.assertEqual([parts[i]["face_item"]["id"] for i in visible.features(cow, parts)["mouth"][1]], ["mouth"])
 
 
 if __name__ == "__main__":

@@ -11,16 +11,13 @@ Use `series()` to build the whole set with one call.
 """
 from __future__ import annotations
 
-from ..custom import apply_op
-from ..farm import pig_ears
 from . import _late_common as C
 from .base import Style, register
 
 # Shared chunky mini-bean base (fingering): 42 st wide, flat blo base, ~5.5-6 cm tall, W/H ~0.82
 BASE = ["mr 6", "inc 6 to 36", "blo 36", "42", "even 11", "dec 6 to 36 every 2", "dec 6 to 6"]
-EYE_ROUND_FROM_TOP = 10.5
-EYE_AZ = 22
-EYE_MM = 5.5
+EYE_DOWN, EYE_AZ, EYE_MM = 0.42, 25, 6.0
+EAR = {"bunny": 0.85, "frog": 0.85}                       # their size, a little smaller than on a head
 
 SERIES = ("bear", "pig", "frog", "fox", "bunny", "panda", "cat", "mouse")
 
@@ -47,13 +44,8 @@ class Blind(Style):
         spec = self.skeleton(f"blind_{sp}", f"Tiny {sp} {num}/{len(SERIES)}", sp, colours)
         spec["title_ru"] = f"Малыш-{C.species_ru(sp)} {num}/{len(SERIES)}"
         colours = spec["colours"]
-        n = C.nrounds(BASE)
-        er = n - EYE_ROUND_FROM_TOP
         zones = []
-        if sp == "fox":
-            zones = [{"ellipse": {"center": [er - 1.5, 0], "radii": [2.2, 42]}, "colour": "accent"},
-                     {"ellipse": {"center": [10.0, 0], "radii": [3.2, 32]}, "colour": "accent"}]
-        elif sp in ("bear", "frog", "cat"):
+        if sp in ("bear", "frog", "cat", "fox"):
             zones.append({"ellipse": {"center": [10.0, 0], "radii": [3.2, 34]}, "colour": "accent"})
         C.part(spec, "body", BASE, stuff="firm", name_en="head and body", name_ru="голова-тельце",
                colours=zones)
@@ -67,61 +59,10 @@ class Blind(Style):
         C.part(spec, "foot", ["mr 6", "8", "even 1"], colour=armc, end="open", stuff="light", name_en="foot",
                name_ru="ножка")
         C.entry(spec, "foot", on="body", at={"round": 7.6, "az": 38}, dir=[0.22, -0.02, 1.0], mirror=True, sink=1.0)
-        # Per-character ears / eye bumps, widened cleanly for zero midline overlap
-        head_max = 42
-        if sp == "bunny":
-            C.add_ears(spec, sp, "body", head_max, n - 2.0, az=48, scale=0.82, lean=(0.35, 1, -0.05))
-        elif sp == "frog":
-            # add_ears multiplies az by 0.55 for eyebumps -> 68 * 0.55 = 37.4 deg
-            C.add_ears(spec, sp, "body", head_max, n - 1.8, az=68, scale=0.82)
-        elif sp == "mouse":
-            C.add_ears(spec, sp, "body", head_max, n - 2.4, az=60, scale=0.82)
-        elif sp == "pig":
-            C.add_ears(spec, sp, "body", head_max, n - 2.4, az=58, scale=0.82, lean=(0.65, 1, 0.2))
-        elif sp in ("bear", "panda"):
-            C.add_ears(spec, sp, "body", head_max, n - 2.4, az=60, scale=0.82)
-        else:
-            C.add_ears(spec, sp, "body", head_max, n - 2.4, az=58, scale=0.85, lean=(0.6, 1, 0.05))
-        # Eyes
-        if sp == "frog":
-            C.face(spec, type="safety_eye", on="eyebump", at={"round": 1.6, "az": 0}, size_mm=4.5, mirror=True,
-                   highlight=True, id="eye")
-        else:
-            C.eyes(spec, "body", er, EYE_AZ, EYE_MM)
-        # Snout / nose + cute tiny smile on ALL species (note: bottom-up body -> smile curves down = smaller round!)
-        if sp == "pig":
-            spec["parts"].append({"id": "snout", "rounds": ["mr 5", "10", "blo 10"], "colour": "accent",
-                                  "end": "open", "stuff": "light", "name_en": "snout", "name_ru": "пятачок"})
-            C.entry(spec, "snout", on="body", at={"round": er - 1.0, "az": 0}, dir=[0, 0, 1])
-            C.face(spec, type="satin", on="snout", at={"round": 1.5, "az": 85}, width_mm=1.3, height_mm=2.0,
-                   shape="oval", colour="mouth", thickness_mm=0.8, mirror=True, id="nostril")
-            C.smile(spec, "body", er - 2.7, w=5.0, depth=-0.45, thickness=0.8)
-        elif sp == "bear":
-            spec["parts"].append({"id": "muzzle", "rounds": ["ch 3", "10", "even 1"],
-                                  "colour": "accent", "end": "open", "stuff": "light",
-                                  "name_en": "muzzle", "name_ru": "мордочка"})
-            C.entry(spec, "muzzle", on="body", at={"round": er - 1.1, "az": 0}, dir=[0, -0.05, 1])
-            C.face(spec, type="satin", on="muzzle", at={"round": 0.9, "az": 0}, width_mm=3.2, height_mm=2.2,
-                   shape="oval", colour="mouth", thickness_mm=0.9, id="nose")
-            C.face(spec, type="stitch", on="muzzle", points=[[1.1, 180], [2.1, 180]], colour="mouth",
-                   thickness_mm=0.8, id="mouth")
-        elif sp in ("cat", "bunny", "fox", "mouse", "panda"):
-            col = "mouth" if sp in ("fox", "panda") else ("inner" if "inner" in colours else "mouth")
-            C.face(spec, type="satin", on="body", at={"round": er - 0.8, "az": 0}, width_mm=3.0, height_mm=2.1,
-                   shape="triangle" if sp in ("cat", "bunny") else "oval", colour=col, thickness_mm=0.9,
-                   id="nose")
-            C.smile(spec, "body", er - 1.7, w=5.5, depth=-0.5, thickness=0.85)
-        elif sp == "frog":
-            C.face(spec, type="stitch", on="body", points=[[er + 1.0, -10], [er + 0.5, -5], [er + 0.3, 0],
-                                                           [er + 0.5, 5], [er + 1.0, 10]],
-                   colour="mouth", thickness_mm=0.9, id="smile")
-        # Blush placed cleanly on the cheeks for all species (frog slightly higher near its smile)
-        blush_r = (er + 0.2) if sp == "frog" else (er - 1.1)
-        C.blush(spec, "body", blush_r, 35, 5.5)
-        if sp == "pig":
-            pig_ears(spec, "inner")
-        if sp == "panda":
-            apply_op(spec, {"op": "marking", "kind": "panda", "colour": "accent"})
+        # what makes each of them its animal: the ears and the face it has in every style, small and low on the bean
+        own = {"marks": ["fox_face", "ear_tips"]} if sp == "fox" else {}
+        C.shared_ears(spec, sp, BASE, own=own, size=EAR.get(sp, 0.9))
+        C.shared_face(spec, sp, BASE, (0.36 if sp == "frog" else EYE_DOWN, EYE_AZ, EYE_MM), own=own, blush_mm=6.0, muzzle=0.8)
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)
 
