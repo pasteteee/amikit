@@ -300,7 +300,12 @@ void main(){
     yarn_var = 1.0 + 0.13 * (fiber - 0.46);
     N = bump_normal(N, (0.055 * cloud + 0.020 * hairs) * seen);
   }
-  if(dot(N,V) < 0.0 && !ground) N = -N;
+  if(!ground){
+    // (the wrong side of a piece is turned round to us. A strand's far side is not: it is seen edge on, or it is a thin line
+    // of light in the shade and a dark one in the light)
+    if(dot(v_amp > 0.0 && v_mat < 0.5 ? v_nb : v_nrm, V) < 0.0) N = -N;
+    N = normalize(N - min(dot(N, V), 0.0) * V);
+  }
   vec3 alb = to_lin(ycol);
   // (light goes through pale fibres: a pale yarn's strands are softly lit all round, a dark one's only where it falls)
   float pale = smoothstep(0.30, 0.85, dot(alb, vec3(0.30, 0.59, 0.11)));
