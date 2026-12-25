@@ -14,14 +14,14 @@ from .piece import RIB_CODE
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
-# (re-measured 2026-12-25 on llvmpipe, the server's backend, for the plump arches of single crochet and their light;
+# (re-measured 2026-12-25 on llvmpipe, the server's backend, for the light that a bright table throws up at the toy;
 # exposure 0.56. White yarn's lit front is 0.957, so it keeps its stitch shading. Another backend: cal_out_for.)
-CAL_OUT = np.array([0.0, 0.082, 0.169, 0.294, 0.420, 0.545, 0.675, 0.816, 0.925, 0.957])
+CAL_OUT = np.array([0.0, 0.082, 0.169, 0.298, 0.424, 0.549, 0.682, 0.820, 0.925, 0.957])
 # the share of a colour's saturation the albedo keeps, and how much richer a yarn renders than its albedo (its holes are
 # in its own colour, and yarn lights yarn, the more the paler it is): the exponent 1 + (CAL_RICH + CAL_K * m^CAL_N) * q on a
 # channel's ratio q to the strongest channel m. Fitted on calibrate.CHECK
-CAL_SAT = 0.989
-CAL_RICH, CAL_K, CAL_N = 0.267, 0.321, 5.7
+CAL_SAT = 1.0
+CAL_RICH, CAL_K, CAL_N = 0.267, 0.40, 10.0
 # how far a bright yarn stays under its card's colour (from CAL_LIT_AT on): room for its crowns to catch the light
 CAL_LIT, CAL_LIT_AT = 0.04, (0.75, 0.94)
 # black yarn is black: the palettes' black (#2f2c34) is a violet grey, a card of it under a lamp. A neutral yarn's
@@ -60,6 +60,13 @@ def cal_out_for(gl_renderer: str) -> np.ndarray:
 def _step(a, b, x):
     t = np.clip((x - a) / (b - a), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
+
+
+def _spiral(n):
+    """n points spread evenly over a disc of radius 1: their two coordinates."""
+    k = np.arange(n) + 0.5
+    r, t = np.sqrt(k / n), np.pi * (3 - 5 ** 0.5) * k
+    return np.stack([r * np.cos(t), r * np.sin(t)])
 
 
 def yarn_seen(C, lit=True):
@@ -106,11 +113,11 @@ _VS = """
 #version 330
 uniform mat4 mvp;
 uniform mat4 light_mvp;
-in vec3 in_pos; in vec3 in_nrm; in vec3 in_col; in float in_ao; in float in_h; in float in_mat;
+in vec3 in_pos; in vec3 in_nrm; in vec3 in_col; in vec3 in_ao; in float in_h; in float in_mat;
 in vec3 in_nb; in vec2 in_uv; in float in_amp; in vec2 in_asp;
 in vec4 in_cnt; in float in_down; in float in_row; in vec4 in_tint; in vec3 in_shade; in float in_yarn;
 flat out vec4 v_cnt; flat out float v_down; flat out float v_row; out vec4 v_tint; out vec3 v_shade; flat out float v_yarn;
-out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out float v_ao; out float v_h; out float v_mat; out vec4 v_ls;
+out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec3 v_ao; out float v_h; out float v_mat; out vec4 v_ls;
 out vec3 v_nb; out vec2 v_uv; out float v_amp; out vec2 v_asp;
 void main(){
   v_pos=in_pos; v_nrm=in_nrm; v_col=in_col; v_ao=in_ao; v_h=in_h; v_mat=in_mat;
@@ -142,20 +149,33 @@ vec3 soft_tone(vec3 c){
 }
 """
 
+# what the table does to the toy over it: near it the light has been thrown to and fro between the two and is warm, and where
+# they meet little of it gets in. hidden: Renderer._under_vertices
+TABLE_GLSL = """
+vec3 at_table(float hidden){
+  float blue = 1.0 - FLOOR_WARM * hidden * hidden;
+  return vec3(1.0, pow(blue, 0.4), blue) * pow(vec3(max(1.0 - FLOOR_DARK * pow(hidden, FLOOR_LOW), 0.04)), FLOOR_NEARER);
+}
+"""
+
 _FS = """
 #version 330
 uniform vec3 cam; uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_dir;
 uniform sampler2D shadow_map; uniform float shadow_texel; uniform float exposure; uniform vec3 bg_col; uniform float floor_fade;
-uniform sampler2D floor_light; uniform float floor_ext;      // the light on the floor (Renderer._floor_light)
+// the shade on the floor: the shadow of the window's light, what lies right under the toy, and how much of each colour it
+// takes (Renderer._floor_maps, _shade)
+uniform sampler2D floor_cast; uniform sampler2D floor_below; uniform vec2 floor_ext;
+uniform mat2x3 floor_shade;
 uniform float transparent; uniform vec2 floor_c; uniform float shadow_r; uniform float frame_px; uniform float px_drawn;
 uniform vec4 look_a[6]; uniform vec4 look_b[6];      // per yarn (yarns.LOOK): veil, relief, ply, sheen; heather, deep
-in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in float v_ao; in float v_h; in float v_mat; in vec4 v_ls;
+in vec3 v_pos; in vec3 v_nrm; in vec3 v_col; in vec3 v_ao; in float v_h; in float v_mat; in vec4 v_ls;
 in vec3 v_nb; in vec2 v_uv; in float v_amp; in vec2 v_asp;
 flat in vec4 v_cnt; flat in float v_down; flat in float v_row; in vec4 v_tint; in vec3 v_shade; flat in float v_yarn;
 uniform sampler2D chart;                   // the colour of every stitch: a row per round, a texel per stitch
 out vec4 frag;
 STITCH_GLSL
 TONE_GLSL
+TABLE_GLSL
 float shadow(){
   vec3 p = v_ls.xyz / v_ls.w * 0.5 + 0.5;
   if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0||p.z>1.0) return 1.0;
@@ -318,7 +338,7 @@ void main(){
   if(loose) shd = mix(0.30, 1.0, shd);
   if(curl) yarn_var = 1.42;
   float sh = mix(0.64, 1.0, shd);     // bright studio tent softbox: airy, soft translucent shadows, never harsh black
-  float ao = loose ? mix(v_ao, 1.0, curl ? 0.60 : 0.20) : v_ao;
+  float ao = loose ? mix(v_ao.x, 1.0, curl ? 0.60 : 0.20) : v_ao.x;
   vec3 col;
   // studio tent: warm daylight key softbox, generous bright fill, soft rim, and an airy warm-bounce room so
   // rounded faces, bellies, and pastel yarns stay luminous and sculptural with zero muddy charcoal folds.
@@ -333,6 +353,9 @@ void main(){
   vec3 mb_a = 2.0404 * alb - 0.3324, mb_b = -4.7951 * alb + 0.6417, mb_c = 2.7552 * alb + 0.6903;
   vec3 aoc = max(vec3(ao), ((ao * mb_a + mb_b) * ao + mb_c) * ao);
   vec3 ao_amb = pow(aoc, vec3(0.92));
+  // the light of the room and, on what looks down on it, of the bright table
+  float down = max(-mix(v_mat < 0.5 && v_amp > 0.0 ? normalize(v_nb).y : N.y, N.y, FLOOR_RELIEF), 0.0);
+  vec3 around = amb*ao_amb + FLOOR_LIGHT * down * v_ao.y;
   vec3 ao_key = mix(vec3(1.0), aoc, 0.16);
   vec3 ao_fill = mix(vec3(1.0), aoc, 0.26);
   // and a cast shadow on yarn is filled by the lit yarn round it, in that yarn's colour
@@ -359,7 +382,7 @@ void main(){
       col = room * 1.45 * mix(alb * 1.10, vec3(1.0), fr) * mix(0.45, 1.0, ao)
           + keyc * (1.7 * smoothstep(0.90, 0.985, dot(R, key_dir)) + 0.35 * pow(nh, 24.0)) * mix(alb, vec3(1.0), 0.35) * sh;
     } else {
-      col = body * 1.16 * (keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb);
+      col = body * 1.16 * (keyc*dk*shc*ao_key + fillc*df*ao_fill + around);
       float gloss = v_mat < 5.5 ? 0.0 : 1.0;
       col += vec3(1.0,0.99,0.97) * keyc * mix(0.075 * pow(nh, 18.0), 0.40 * pow(nh, 90.0) + 0.05 * pow(nh, 12.0), gloss) * sh;
       col += room * (mix(0.012, 0.030, gloss) + mix(0.12, 0.30, gloss) * fr) * mix(1.0, ao, 0.6);
@@ -411,7 +434,7 @@ void main(){
     else yalb *= 1.0 + 0.076 * (fiber - 0.5);
     // (the fibres of a wool took the dye unevenly; between the hairs of a long pile it is darker)
     if(v_mat < 0.5) yalb *= (1.0 + yb.x * (vnoise(v_uv * vec2(5.3, 9.1)) + vnoise(v_uv * vec2(17.0, 6.7)) - 1.0)) * yb.y;
-    vec3 light = keyc*dk*shc*ao_key + fillc*df*ao_fill + amb*ao_amb;
+    vec3 light = keyc*dk*shc*ao_key + fillc*df*ao_fill + around;
     col = yalb * light * cavc * ao_chroma;
     // soft plush fuzz halo: loose cotton fibres catch the studio tent light at grazing angles (warm lifted yarn
     // tint, zero plastic glare)
@@ -439,7 +462,7 @@ void main(){
       // (on a pale yarn the grooves are light already: the same veil would close them)
       float veil = 1.0 - pow(1.0 - min(ya.x * (1.0 - 0.60 * pale) * (0.45 + 1.3 * hair), 0.97), 1.0 / max(dot(Nb,V), 0.30));
       float bk = max((dot(Nb,key_dir)+0.5)/1.5, 0.0), bf = max((dot(Nb,fill_dir)+0.68)/1.68, 0.0);
-      vec3 soft = keyc*bk*shc*ao_key + fillc*bf*ao_fill + amb*ao_amb;
+      vec3 soft = keyc*bk*shc*ao_key + fillc*bf*ao_fill + around;
       // (and what light comes out of them has gone through a few: a richer shade of the yarn's own colour)
       vec3 through = pow(alb / mx, vec3(VEIL_RICH * (1.0 - pale)));
       col = mix(col, (yalb * through * (1.0 - 0.10 * pale) + vec3(0.003)) * soft, veil);
@@ -559,7 +582,7 @@ void main(){
     vec3 talb = alb * (0.95 + 0.10 * fiber) + vec3(0.010, 0.008, 0.007) * fiber;   // (black floss is never a hole)
     // (x1.28: the curve is calibrated on yarn, and floss under the same light came out 10-14 % darker than its
     // colour - a pink satin nose read 12 L under the concept's)
-    col = talb*(keyc*dk*sh*ao_key*0.72 + fillc*0.52 + amb*ao_amb) * groove * 1.28;
+    col = talb*(keyc*dk*sh*ao_key*0.72 + fillc*0.52 + around) * groove * 1.28;
     vec3 H = normalize(key_dir+V);
     col += (talb*0.6 + vec3(0.045,0.04,0.035))*keyc*0.14*pow(max(dot(N,H),0.0),22.0)*sh*hpx;
     col += (talb + vec3(0.025))*pow(1.0-max(dot(N,V),0.0), 3.0)*0.10*ao;
@@ -574,34 +597,35 @@ void main(){
     col += vec3(0.98,0.97,0.95) * (sky * 0.6 + rimc * 0.5) * THREAD_RIM * rim_t * ao;
   }
   if(ground){
-    // floor: receives shadow and AO only, fades into the backdrop
+    // the floor is the backdrop's colour less the shade on it, and fades into the backdrop
     float d = length(v_pos.xz);
-    // a soft studio floor: the key's cast shadow is soft, and the contact shadow (AO) grounds the toy
-    // (only the occlusion proper counts: the faint AO far out on the floor would lay a grey slab under the toy)
-    vec2 fl_uv = (v_pos.xz - floor_c) / floor_ext * 0.5 + 0.5;
-    vec2 fl2 = texture(floor_light, clamp(fl_uv, 0.0, 1.0)).rg;
-    float lit = (1.0 - FLOOR_CAST * fl2.r) * mix(0.34, 1.0, smoothstep(0.12, 0.92, ao)) * (1.0 - FLOOR_TOUCH * fl2.g);
-    float fade = smoothstep(floor_fade*0.5, floor_fade, d);
+    vec2 at = v_pos.xz - floor_c;
+    float thrown = texture(floor_cast, clamp(at / floor_ext.x * 0.5 + 0.5, 0.0, 1.0)).r;
+    float below = texture(floor_below, clamp(at / floor_ext.y * 0.5 + 0.5, 0.0, 1.0)).r;
+    vec2 lit = 1.0 - vec2(FLOOR_CAST * thrown, below);
     if(transparent > 1.5){ frag = vec4(0.0); return; }      // (a bare scene: the toy alone)
     if(transparent > 0.5){
-      // transparent preview: the floor is only its contact shadow, a warm dark veil over whatever is behind
-      // the faint AO far out on the floor would read as a grey veil: keep only the shadow proper
-      // and it falls off radially to nothing well inside the floor and the frame, so a tile never shows its edge
-      float fall = 1.0 - smoothstep(shadow_r*0.45, shadow_r, length(v_pos.xz - floor_c));
+      // transparent preview: a veil over whatever is behind, as dark as the shade. It falls off radially to nothing well
+      // inside the floor and the frame, so a tile never shows its edge
+      float fall = 1.0 - smoothstep(shadow_r*0.45, shadow_r, length(at));
       // and to nothing at the frame's border too (a tall toy's frame cuts the floor in front of it)
       vec2 fc = min(gl_FragCoord.xy, vec2(frame_px) - gl_FragCoord.xy);
       fall *= smoothstep(0.0, frame_px*0.08, min(fc.x, fc.y));
-      float a = clamp(((1.0 - lit) - 0.09) * fall * 1.15, 0.0, 0.85);
-      frag = vec4(0.17, 0.11, 0.09, a);
+      lit = mix(vec2(1.0), lit, fall);
+      // (what lies behind has a colour of its own, on which a warm shade would be a brown smear: it keeps FLOOR_VEIL of its
+      // warmth. The veil gives back what its alpha takes too much from the other channels, on a page of middling brightness)
+      vec3 left = pow(vec3(lit.x), floor_shade[0]) * pow(vec3(lit.y), floor_shade[1]);
+      left = mix(vec3(dot(left, vec3(1.0 / 3.0))), left, FLOOR_VEIL);
+      float most = min(left.r, min(left.g, left.b));
+      frag = vec4(0.65 * (left - most) / max(1.0 - most, 1e-4), 1.0 - most);
       return;
     }
-    vec3 fl = to_lin(bg_col) * lit;
-    col = mix(fl, to_lin(bg_col), fade);
-    frag = vec4(pow(clamp(col,0.0,1.0), vec3(1.0/2.2)), 1.0);
+    lit = mix(lit, vec2(1.0), smoothstep(floor_fade*0.5, floor_fade, d));
+    frag = vec4(bg_col * pow(vec3(lit.x), floor_shade[0]) * pow(vec3(lit.y), floor_shade[1]), 1.0);
     return;
   }
   // exposure calibrated so a lit front surface shows the yarn's photo colour (see calibrate.py)
-  col = soft_tone(col * exposure) * grain;
+  col = soft_tone(col * exposure) * grain * at_table(v_ao.z);
   frag = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0/2.2)), 1.0);
 }
 """
@@ -984,10 +1008,24 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec3 down, vec2 cell, float pli
   return vec4(h.x, tone, fib, mix(STITCH_EDGE, 1.0, smoothstep(0.0, 0.60, sec)));
 }
 """
-# the floor under a big soft window: CAST the depth of the toy's cast shadow where it starts, TOUCH the dark line where
-# the toy touches the floor; SPREAD the window's half-size over its distance (how fast a shadow softens away from what
-# casts it), GAP (mm) how close to the floor the toy must be to shade it like a touch
-FLOOR = {"CAST": 0.26, "TOUCH": 0.58, "SPREAD": 0.24, "GAP": 2.2}
+# the table under a big soft window, matched to the concepts: photos of one-ball animals. sRGB shares of the bare table's red,
+# green and blue: .34 .23 .13 right where the toy touches it, .66 .56 .44 a millimetre in front of that in the picture,
+# .87 .80 .72 beside the toy.
+# WINDOW: where its light comes from (right, up, towards the camera): lower and more from the side than the key, whose
+# shadow lies hidden behind the toy; WIDE: half its width (radians): a shadow is sharp only where the toy meets the table.
+# CAST: how much of the light it is, and LESS: the powers of what is left of it in each colour, for the shade is warm.
+# BELOW: how dark it is where the toy hides the whole sky; with less of it hidden the shade falls as its TIGHT power, so it
+# is a thin line under a paw and a wide soft one under a ball; NEARER: its powers. The toy's own colour GLOWs in the shade.
+# VEIL: how much of its warmth the shade keeps in a transparent picture, that lies on a page of any colour
+# LIGHT: what the bright table throws up at the toy, RELIEF: how much of it falls on the strands one by one. Near the table
+# (at_table) the toy is lit WARMer, and it is DARK where they meet, by the LOW power of the sky it hides there
+FLOOR = {"WINDOW": (-0.62, 0.55, 0.56), "WIDE": 0.42, "CAST": 0.36, "LESS": (0.46, 0.68, 1.0),
+         "BELOW": 0.97, "TIGHT": 10.0, "NEARER": (0.62, 0.80, 1.0), "GLOW": 0.25, "VEIL": 0.35,
+         "LIGHT": (1.20, 1.14, 1.04), "RELIEF": 0.3, "WARM": 0.30, "DARK": 1.2, "LOW": 3.6}
+# where the floor lies (mm), and the half-widths of the squares round the toy that hold its cast shadow and the shade right
+# below it, in radii of the toy
+FLOOR_Y = -0.05
+REACH = (2.0, 1.15)
 # pale yarn, whose strands are lit all round: its own CAV, BOUNCE and WRAP, how much more RICH the shade in its holes is, how
 # much SOFTer its relief looks, and the share of the GRAIN and of the INK it shows
 PALE = {"CAV": 0.28, "BOUNCE": 0.35, "RICH": 1.8, "SOFT": 0.27, "WRAP": 0.36, "GRAIN": 0.22, "INK": 0.31}
@@ -1025,7 +1063,7 @@ STITCH_GLSL = _put(STITCH_GLSL, "STITCH_", STITCH)
 for _name, _table in (("RIM_", RIM), ("RING_", RING), ("POST_", POST), ("RIBS_", RIBS), ("RIB_", {"CODE": RIB_CODE})):
     STITCH_GLSL = _put(STITCH_GLSL, _name, _table)
 for _name, _table in (
-        ("FLOOR_", {k: FLOOR[k] for k in ("CAST", "TOUCH")}), ("STITCH_", STITCH), ("PALE_", PALE), ("BLACK_", BLACK),
+        ("STITCH_", STITCH), ("PALE_", PALE), ("BLACK_", BLACK),
         ("CLOTH_", CLOTH), ("WARM_", WARM), ("THREAD_", THREAD), ("GLASS_", GLASS), ("", {"VEIL_RICH": VEIL_RICH}),
         ("", {"YARN_TURN": YARN_TURN, "RUB_BODY": BLUSH_BODY, "RUB_COOL": BLUSH_COOL, "RUB_MORE": BLUSH_MORE}),
         ("EYE_", {"GLINT_U": EYE_GLINT[0], "GLINT_V": EYE_GLINT[1], "GLINT_A": np.sqrt(EYE_GLINT_OVAL[0]),
@@ -1036,7 +1074,8 @@ from .chenille import PILE_GLSL
 from . import fuzz, yarns
 _FS = _FS.replace("PLUSH", str(yarns.KINDS.index("plush")))
 _FS = _FS.replace("STITCH_GLSL", STITCH_GLSL + PILE_GLSL).replace("TONE_GLSL", TONE_GLSL)
-_FUZZ_VS = fuzz.VS.replace("TONE_GLSL", TONE_GLSL)
+_FS = _put(_FS.replace("TABLE_GLSL", TABLE_GLSL), "FLOOR_", FLOOR)
+_FUZZ_VS = _put(fuzz.VS.replace("TONE_GLSL", TONE_GLSL + TABLE_GLSL), "FLOOR_", FLOOR)
 
 def stitch_cells(V, UV, F, on):
     """Per vertex: (a stitch's width along its round over its height, its height in mm - round to round) on the
@@ -1143,19 +1182,6 @@ def perspective(fov_deg, aspect, near, far):
     return M
 
 
-def _box_blur(a, w, passes=3):
-    """Near-gaussian blur of a 2-D array (`passes` box filters of odd width `w`, edges clamped). Smooths the
-    floor's per-vertex AO: a few dozen hard per-direction occlusions otherwise draw radial streaks into the contact
-    shadow. On the floor's grid (dense under the toy) it softens more the further out, like a real penumbra."""
-    h = w // 2
-    for _ in range(passes):
-        for ax in (0, 1):
-            pad = [(0, 0), (0, 0)]; pad[ax] = (h + 1, h)
-            c = np.cumsum(np.pad(a, pad, mode="edge"), axis=ax)
-            a = (np.take(c, range(w, c.shape[ax]), axis=ax) - np.take(c, range(0, c.shape[ax] - w), axis=ax)) / w
-    return a
-
-
 def ortho(half, near, far):
     M = np.eye(4)
     M[0, 0] = M[1, 1] = 1 / half
@@ -1253,19 +1279,12 @@ class Renderer:
         self.center = (lo + hi) / 2
         self.radius = float(np.linalg.norm(hi - lo) / 2)
         n_obj = len(V)
-        self._floor_ng = 0
+        self.floor = bool(floor)
         if floor:
-            ext = self.radius * 6
-            # dense under the toy, where the contact shadow (per-vertex AO) lives, sparse out to the horizon
-            ng = 241
-            t = np.linspace(-1, 1, ng)
-            g = ext * np.sign(t) * t ** 2
-            GX, GZ = np.meshgrid(g + self.center[0], g + self.center[2], indexing="ij")
-            gv = np.stack([GX, np.zeros_like(GX) - 0.05, GZ], -1).reshape(-1, 3)
-            ii = np.arange(ng * ng).reshape(ng, ng)
-            self._floor_ng = ng
-            gf = np.concatenate([np.stack([ii[:-1, :-1], ii[:-1, 1:], ii[1:, 1:]], -1).reshape(-1, 3),
-                                 np.stack([ii[:-1, :-1], ii[1:, 1:], ii[1:, :-1]], -1).reshape(-1, 3)])
+            # (its shade is drawn per pixel: two triangles are enough)
+            corner = self.radius * 6 * np.array([[-1, 0, -1], [-1, 0, 1], [1, 0, 1], [1, 0, -1]])
+            gv = corner + [self.center[0], FLOOR_Y, self.center[2]]
+            gf = np.array([[0, 1, 2], [0, 2, 3]])
             NB.append(np.tile([0, 1.0, 0], (len(gv), 1))); UV.append(np.zeros((len(gv), 2))); AMP.append(np.zeros(len(gv)))
             CNT.append(np.tile([-1.0, 0.0, 0.0, 0.0], (len(gv), 1))); ROW.append(np.full(len(gv), -1.0))
             DOWN.append(np.zeros(len(gv)))
@@ -1276,7 +1295,7 @@ class Renderer:
             C.append(np.tile([0.9, 0.9, 0.9], (len(gv), 1))); H.append(np.ones(len(gv))); M.append(np.full(len(gv), 4.0))
             F.append(gf + off)
         self.V = V.astype("f4"); self.N = N.astype("f4")
-        self._touch = None                        # the floor's touch shadow, made with the first view
+        self._over = None                         # (the toy's points, that throw its shadow: made with the first view)
         self.NB = np.concatenate(NB).astype("f4"); self.UV = np.concatenate(UV).astype("f4")
         self.AMP = np.concatenate(AMP).astype("f4")
         # (measured on the fabric itself: up and down over its own relief a stitch is a quarter longer)
@@ -1296,6 +1315,7 @@ class Renderer:
         # studio's ambient and sheen; applied to everything but the floor
         Mcat = np.concatenate(M)
         obj = Mcat != 4                              # (4: the floor)
+        self.shade = self._shade(C[:n_obj], Mcat[:n_obj])
         keep = [C[a:b, 0].copy() for a, b in self._eye_spans_new]
         kind = np.concatenate(YARN)
         knit = (Mcat < 0.5) & (self.AMP > 0) & (kind != yarns.KINDS.index("plush"))
@@ -1315,9 +1335,14 @@ class Renderer:
         self.n_obj = n_obj
         self.F_obj = np.concatenate(F[:len(parts)]).astype("i4")
         self.AO = self._bake_ao(ao_dirs).astype("f4")
-        if self._floor_ng:
-            ng = self._floor_ng
-            self.AO[n_obj:] = _box_blur(self.AO[n_obj:].reshape(ng, ng), 9).ravel()
+        # (a bare scene is measured: no floor, and nothing of it on the toy)
+        self.on_table = self.floor and not self.bare
+        # how much of the table's light gets to each vertex, and how much of the sky the toy hides from the table under it
+        self.TABLE = np.zeros((len(self.V), 2), "f4")
+        self._under = self._sky_hidden() if self.on_table else None
+        if self.on_table:
+            self.TABLE[:, 0] = self._bake_table(min(-(-ao_dirs // 4), 16))
+            self.TABLE[:n_obj, 1] = self._under_vertices(self.V[:n_obj], self.N[:n_obj])
         self._upload()
         # the loose fibres of the yarns, and the pile of a brushed coat
         curls = (self.YARN == yarns.KINDS.index("teddy"))
@@ -1326,9 +1351,10 @@ class Renderer:
         row = float(np.median(plain[plain > 0])) if (plain > 0).any() else 3.6
         glass = self.V[(self.M == 1) | (self.M > 4)]
         kinds = self.YARN[F_[:, 0]].astype(int) if len(F_) and not self.bare else np.zeros(0, int)
+        light = np.column_stack([self.AO, self.TABLE])
         self.hairs = fuzz.joined([
-            fuzz.fibres(self.V, self.NB, self.C, self.AO, F_[kinds == k], row, yarns.KINDS[k], clear=glass)
-            for k in np.unique(kinds)] + [self._pile(p) for p in coats])
+            fuzz.fibres(self.V, self.NB, self.C, light, F_[kinds == k], row, yarns.KINDS[k], clear=glass)
+            for k in np.unique(kinds)] + [self._pile(p, light) for p in coats])
         self._upload_hairs()
         if coats:
             self.AO, self.ASP = self._with_coats(given, self.AO, True), self._with_coats(given, self.ASP, False)
@@ -1343,7 +1369,7 @@ class Renderer:
         """The drawn vertex next to the root of each of the strands P."""
         return cKDTree(self.V[:self.n_obj]).query(P[:, 0])[1]
 
-    def _pile(self, p):
+    def _pile(self, p, light):
         """The hairs of a brushed coat from the strands of its mesh, each as open to the light as the fabric it grows
         from."""
         P, sides = self._strands(p)
@@ -1355,7 +1381,7 @@ class Renderer:
             C = C.mean(axis=1)
         if self.use_calibration:
             C = calibrated(yarn_seen(C.reshape(-1, 3), lit=False), self.cal_out, smooth=True).reshape(C.shape)
-        return fuzz.combed(P, N, C, self.AO[self._roots(P)], spiky=float(p.get("SPIKY", 0.0)), locks=float(p.get("LOCKS", 0.0)),
+        return fuzz.combed(P, N, C, light[self._roots(P)], spiky=float(p.get("SPIKY", 0.0)), locks=float(p.get("LOCKS", 0.0)),
                            apart=float(p.get("APART", 0.0)))
 
     def _with_coats(self, parts, drawn, light):
@@ -1411,12 +1437,12 @@ class Renderer:
     def _upload(self):
         ctx = self.ctx
         self.release()
-        data = np.hstack([self.V, self.N, self.C, self.AO[:, None], self.H[:, None], self.M[:, None],
+        data = np.hstack([self.V, self.N, self.C, self.AO[:, None], self.TABLE, self.H[:, None], self.M[:, None],
                           self.NB, self.UV, self.AMP[:, None], self.ASP[:, None], self.TALL[:, None],
                           self.CNT, self.DOWN[:, None], self.ROW[:, None], self.TINT, self.SHADE, self.YARN[:, None]]).astype("f4")
         self.vbo = ctx.buffer(data.tobytes())
         self.ibo = ctx.buffer(self.F.tobytes())
-        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f 3f 3f 1f 1f 1f 3f 2f 1f 2f 4f 1f 1f 4f 3f 1f",
+        self.vao = ctx.vertex_array(self.prog, [(self.vbo, "3f 3f 3f 3f 1f 1f 3f 2f 1f 2f 4f 1f 1f 4f 3f 1f",
                                                  "in_pos", "in_nrm", "in_col", "in_ao", "in_h", "in_mat",
                                                  "in_nb", "in_uv", "in_amp", "in_asp",
                                                  "in_cnt", "in_down", "in_row", "in_tint", "in_shade", "in_yarn")], self.ibo)
@@ -1435,7 +1461,7 @@ class Renderer:
         self.vbo_h = self.ctx.buffer(np.hstack([h[k] for k in ("P", "T", "N", "C", "AO", "ALONG", "LOOK")]).astype("f4")
                                      .tobytes())
         self.ibo_h = self.ctx.buffer(h["F"].tobytes())
-        self.vao_h = self.ctx.vertex_array(self.hprog, [(self.vbo_h, "3f 3f 3f 3f 1f 2f 2f", "in_pos", "in_tan",
+        self.vao_h = self.ctx.vertex_array(self.hprog, [(self.vbo_h, "3f 3f 3f 3f 3f 2f 2f", "in_pos", "in_tan",
                                                          "in_nrm", "in_col", "in_ao", "in_along", "in_look")], self.ibo_h)
 
     def _draw_hairs(self, fbo, uniforms):
@@ -1488,7 +1514,7 @@ class Renderer:
         depth = np.frombuffer(self._depth_target(res)[0].read(alignment=1), dtype="f4").reshape(res, res)
         return mvp, depth
 
-    def _ao_feedback(self, dirs, res):
+    def _ao_feedback(self, dirs, res, floor=True):
         """Accumulate per-vertex visibility on GL 3.3. Read back just the final sums."""
         ctx = self.ctx
         with ExitStack() as resources:
@@ -1519,7 +1545,7 @@ class Renderer:
                 mvps = [np.eye(4)] * AO_BATCH
                 for i, d in enumerate(dirs[k:k + AO_BATCH]):
                     # Classify on the CPU before rounding directions to float32.
-                    above = d[1] >= -0.02
+                    above = not floor or d[1] >= -0.02
                     batch[i] = (*d, float(above))
                     if above:
                         mvps[i] = self._draw_depth(d, res, slot=i)
@@ -1536,21 +1562,34 @@ class Renderer:
             return sums.T
 
     def _bake_ao(self, n_dirs, res=1024):
+        """How open to the light of the room round it each drawn vertex is, 0..1. The floor keeps out what comes from
+        below the horizon."""
+        k = np.arange(n_dirs) + 0.5                     # Fibonacci sphere directions
+        num, den = self._seen(1 - 2 * k / n_dirs, k, res, True)
+        ao = np.where(den > 0, num / np.maximum(den, 1e-9), 1.0)
+        return np.clip(ao, 0, 1) ** 0.8
+
+    def _bake_table(self, n_dirs, res=1024):
+        """How much of the table under it each drawn vertex sees past the toy's other parts, 0..1: the light that comes
+        up from the table."""
+        k = np.arange(n_dirs) + 0.5
+        num, den = self._seen(-0.15 - 0.85 * k / n_dirs, k, res, False)
+        return np.clip(num / np.maximum(den, 1e-9), 0, 1)
+
+    def _seen(self, up, turn, res, floor):
+        """Per drawn vertex the light that gets to it past the toy from directions of these heights (-1..1), each a golden
+        angle further round than the one before, and what it would be without the toy. floor: none comes from below."""
         # temporary upload for depth renders
         self.release()
         self.vbo_d = self.ctx.buffer(self.V.tobytes())
         self.ibo_d = self.ctx.buffer(self.F_obj.tobytes())
         self.vao_d = self.ctx.vertex_array(self.dprog, [(self.vbo_d, "3f", "in_pos")], self.ibo_d)
         self.ctx.enable(moderngl.DEPTH_TEST)
-        # Fibonacci sphere directions
-        k = np.arange(n_dirs) + 0.5
-        phi = np.arccos(1 - 2 * k / n_dirs); th = np.pi * (1 + 5 ** 0.5) * k
+        phi = np.arccos(up); th = np.pi * (1 + 5 ** 0.5) * turn
         dirs = np.stack([np.sin(phi) * np.cos(th), np.cos(phi), np.sin(phi) * np.sin(th)], -1)
-        if n_dirs:
+        if len(dirs):
             try:
-                num, den = self._ao_feedback(dirs, res)
-                ao = np.where(den > 0, num / np.maximum(den, 1e-9), 1.0)
-                return np.clip(ao, 0, 1) ** 0.8
+                return self._ao_feedback(dirs, res, floor)
             except moderngl.Error:
                 # Preserve the original readback path if the driver rejects feedback.
                 self.ctx.disable(moderngl.RASTERIZER_DISCARD)
@@ -1560,7 +1599,7 @@ class Renderer:
         num = np.zeros(len(P)); den = np.zeros(len(P))
         for d in dirs:
             w = np.clip(Nn @ d, 0, None)
-            if d[1] < -0.02:
+            if floor and d[1] < -0.02:
                 den += w           # the floor blocks everything below the horizon
                 continue
             mvp, depth = self._depth_view(d, res)
@@ -1577,51 +1616,100 @@ class Renderer:
             out = (np.abs(ndc[:, 0]) > 1) | (np.abs(ndc[:, 1]) > 1)
             vis = ((z - 0.0008 <= depth[y, x]) | out).astype(float)
             num[sel] += w * vis; den[sel] += w
-        ao = np.where(den > 0, num / np.maximum(den, 1e-9), 1.0)
-        return np.clip(ao, 0, 1) ** 0.8
+        return num, den
 
-    def _floor_light(self, lmvp, stex, res, span, n=320):
-        """The toy's shadow on the floor, (cast, touch) per texel of a square of half-width self.radius * 3.4 round the
-        toy: the shadow of a soft window. It is sharp only where the toy meets the floor and melts away with the gap
-        between the floor and what casts it (a hard cut-out shadow is a point lamp's, and the toy hovers over it);
-        `touch` is the narrow dark line right under the toy, where no light gets in at all."""
-        from scipy.ndimage import gaussian_filter, zoom
-        ext = self.radius * 3.4
-        mm = 2 * ext / n
+    def _shade(self, C, mat):
+        """How much of each of the table's colours its shade takes, as powers of what is left of the light: it is warm, and
+        the colour the toy has near the table glows in it. C, mat: the drawn vertices' colours (as given) and materials."""
+        y = self.V[:len(C), 1]
+        cloth = (mat != 1) & (mat < 4)                            # (an eye's vertices hold other things than a colour)
+        up = (y - y.min()) / max(float(np.ptp(y)), 1e-6)
+        glow = (np.exp(-up / 0.1) * cloth) @ np.clip(C, 0.0, 1.0) ** 2.2
+        less = np.array([FLOOR["LESS"], FLOOR["NEARER"]]) * (1.0 - FLOOR["GLOW"] * (glow / max(glow.max(), 1e-6)) ** (1 / 2.2))
+        return less / less.max(axis=1, keepdims=True)
+
+    def _points(self, apart):
+        """Points all over the toy, some `apart` mm from each other: x, the height over the floor, z."""
+        V = self.V[:self.n_obj].astype(float)
+        a, b, c = (V[self.F_obj[:, i]] for i in range(3))
+        # (a wide triangle, a board's or a felt's, has points between its corners too)
+        size = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+        wide = np.repeat(np.arange(len(size)), (2.0 * size / apart ** 2).astype(int))
+        s, t = np.random.default_rng(3).uniform(size=(2, len(wide), 1))
+        s = np.sqrt(s)
+        P = np.concatenate([V, a[wide] * (1 - s) + b[wide] * s * (1 - t) + c[wide] * s * t])
+        cell = np.floor((P - P.min(axis=0)) / apart).astype(np.int64) @ np.array([1, 1 << 20, 1 << 40])
+        P = P[np.unique(cell, return_index=True)[1]]
+        P[:, 1] = np.maximum(P[:, 1] - FLOOR_Y, 0.0)
+        return P.astype("f4")
+
+    def _hidden(self, points, ways, half, n):
+        """The share of these ways to the light (dx, dy, dz) that the toy hides from each of n x n spots of the floor, in a
+        square of half-width `half` round it. Down each of them the toy's points slide until they lie on the floor."""
+        from scipy.ndimage import gaussian_filter
+        spot = 2 * half / n
+        x, y, z = points.T
+        x, z = (x - self.center[0]) / spot + 0.5 * n - 0.5, (z - self.center[2]) / spot + 0.5 * n - 0.5
+        wide = n + 3                                 # (what falls beside the square lies in a margin round it)
+        hidden = np.zeros(wide * wide, "f4")
+        for dx, dy, dz in ways.astype("f4"):
+            slide = y / (max(dy, 0.12) * spot)
+            u, v = (np.clip(a, -1, n).astype(int) + 1 for a in (x - dx * slide, z - dz * slide))
+            at = v * wide + u
+            there = np.zeros(wide * wide, bool)
+            for k in (0, 1, wide, wide + 1):         # (a point is as wide as the gaps between them)
+                there[at + k] = True
+            hidden += there
+        return gaussian_filter(hidden.reshape(wide, wide)[1:n + 1, 1:n + 1] / len(ways), 1.5)
+
+    def _sky_hidden(self, n=256, rays=96):
+        """The share of the sky's light that the toy hides from the floor under and round it, over a square of half-width
+        self.radius * REACH[1]: 1 where they touch."""
+        half = self.radius * REACH[1]
+        a, b = _spiral(rays)
+        sky = np.stack([a, np.sqrt(1.0 - a * a - b * b), b], 1)       # (light from right above counts most)
+        return self._hidden(self._points(2.2 * half / n), sky, half, n)
+
+    def _under_vertices(self, V, N):
+        """_sky_hidden of the floor that these points look down on: right below them, and the wider a patch of it the higher
+        up they are. What looks up sees none of it."""
+        from scipy.ndimage import gaussian_filter, map_coordinates
+        n = len(self._under)
+        spot = 2 * self.radius * REACH[1] / n
+        wide = 1.5 * 2.0 ** np.arange(5)
+        maps = np.stack([self._under] + [gaussian_filter(self._under, w, truncate=3.0) for w in wide])
+        up = np.maximum((V[:, 1] - FLOOR_Y) / spot, 0.1)
+        x, z = ((V[:, k] - self.center[k]) / spot + 0.5 * n - 0.5 for k in (0, 2))
+        hidden = map_coordinates(maps, [np.clip(np.log2(up / wide[0]) + 1.0, 0.0, len(wide)), z, x], order=1)
+        # (from higher up than the widest patch it is an ever smaller part of the floor in sight)
+        return hidden * np.minimum(1.0, wide[-1] / up) ** 2 * (1.0 - _step(-0.5, 0.7, N[:, 1]))
+
+    def _cast(self, window, n=320, rays=40):
+        """The toy's shadow in the light of a wide window (`window`: the way to its middle), over a square of half-width
+        self.radius * REACH[0] round the toy: the share of the window that the toy hides from each spot of the floor."""
+        half = self.radius * REACH[0]
+        if self._over is None:
+            self._over = self._points(2.2 * half / n)
+        side = np.cross([0.0, 1.0, 0.0], window)
+        side /= np.linalg.norm(side)
+        a, b = FLOOR["WIDE"] * _spiral(rays)
+        ways = window + a[:, None] * side + b[:, None] * np.cross(window, side)
+        # (it is gone before the square ends)
         t = (np.arange(n) + 0.5) / n * 2 - 1
-        X, Z = np.meshgrid(self.center[0] + ext * t, self.center[2] + ext * t)
-        P = np.stack([X, np.full_like(X, -0.05), Z, np.ones_like(X)], -1)
+        return self._hidden(self._over, ways, half, n) * (1.0 - _step(0.66, 1.0, np.hypot(t, t[:, None])))
 
-        def gap(mvp, depth, k):
-            """How far above the floor the toy's surface is along this view (mm), inf where nothing is."""
-            r = depth.shape[0]
-            q = P @ np.asarray(mvp).T
-            x = (q[..., 0] * 0.5 + 0.5) * r; y = (q[..., 1] * 0.5 + 0.5) * r
-            ok = (x >= 0) & (x < r) & (y >= 0) & (y < r)
-            d = depth[np.clip(y.astype(int), 0, r - 1), np.clip(x.astype(int), 0, r - 1)]
-            g = ((q[..., 2] * 0.5 + 0.5) - d) * k
-            return np.where(ok & (d < 1.0), g, np.inf)
-        depth = np.frombuffer(stex.read(alignment=1), dtype="f4").reshape(res, res)
-        g = gap(lmvp, depth, span)
-        m = (np.isfinite(g) & (g > 0.4)).astype("f4")
-        sig = [0.6, 2.0, 5.0, 10.0, 18.0]                                 # mm: the shadow at these softnesses
-        far = np.where(m > 0, np.where(np.isfinite(g), g, 0.0), 0.0).astype("f4")
-        wide = gaussian_filter(m, 7.0 / mm)
-        dist = gaussian_filter(far, 7.0 / mm) / np.maximum(wide, 1e-4)
-        s = np.clip(dist * FLOOR["SPREAD"], sig[0], sig[-1])
-        stack = np.stack([gaussian_filter(m, k / mm) for k in sig])
-        pos = np.interp(s, sig, np.arange(len(sig)))
-        i0 = np.clip(pos.astype(int), 0, len(sig) - 2); a = pos - i0
-        cast = np.take_along_axis(stack, i0[None], 0)[0] * (1 - a) + np.take_along_axis(stack, i0[None] + 1, 0)[0] * a
-        if getattr(self, "_touch", None) is None or self._touch.shape[0] != n:
-            mvp, below = self._depth_view(np.array([0.0, -1.0, 0.0]), 1024)
-            gb = -gap(mvp, below.copy(), self.radius * 1.15 * 4.0)             # (seen from under the floor)
-            near = np.where(np.isfinite(gb), np.exp(-np.clip(gb, 0.0, 99.0) / FLOOR["GAP"]), 0.0).astype("f4")
-            self._touch = np.maximum(gaussian_filter(near, 1.0 / mm), 0.72 * gaussian_filter(near, 3.2 / mm))
-        out = np.stack([cast, np.clip(self._touch, 0.0, 1.0)], -1).astype("f4")
-        tex = self.ctx.texture((n, n), 2, out.tobytes(), dtype="f4")
-        tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        return tex
+    def _floor_maps(self, window):
+        """The two textures of the floor's shade (floor_cast, floor_below), empty ones where no floor is seen."""
+        out = []
+        if window is None:
+            maps = [np.zeros((1, 1))] * 2
+        else:
+            maps = [self._cast(window), FLOOR["BELOW"] * self._under ** FLOOR["TIGHT"]]
+        for m in maps:
+            tex = self.ctx.texture(m.shape[::-1], 1, m.astype("f4").tobytes(), dtype="f4")
+            tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+            out.append(tex)
+        return out
 
     # render -----------------------------------------------------------------------------------------------
     def render(self, az_deg=0.0, elev_deg=8.0, fov=26.0, bg="#f3ece2", fit=1.0, target=None, radius=None,
@@ -1661,7 +1749,7 @@ class Renderer:
         stex.compare_func = ""
         sfbo.use(); sfbo.clear(depth=1.0)
         self.dprog["mvp"].write(_gl(lmvp)); self.vao_d.render(moderngl.TRIANGLES)
-        ftex = self._floor_light(lmvp, stex, res, R * 5.5)
+        maps = self._floor_maps(cam_dir(*FLOOR["WINDOW"]) if self.on_table else None)
         # main pass
         col_rb = ctx.renderbuffer((S, S)); dep_rb = ctx.depth_renderbuffer((S, S))
         fbo = ctx.framebuffer(color_attachments=[col_rb], depth_attachment=dep_rb)
@@ -1674,7 +1762,10 @@ class Renderer:
         p["key_dir"].value = tuple(key); p["fill_dir"].value = tuple(fill); p["rim_dir"].value = tuple(rim)
         p["shadow_map"].value = 0; p["shadow_texel"].value = 1.0 / res
         self.chart_tex.use(1); p["chart"].value = 1
-        ftex.use(2); p["floor_light"].value = 2; p["floor_ext"].value = float(self.radius * 3.4)
+        for i, name in enumerate(("floor_cast", "floor_below")):
+            maps[i].use(2 + i); p[name].value = 2 + i
+        p["floor_ext"].value = tuple(float(self.radius * k) for k in REACH)
+        p["floor_shade"].write(self.shade.astype("f4").tobytes())
         p["bg_col"].value = tuple(bgc); p["exposure"].value = float(self.exposure); p["floor_fade"].value = float(self.radius * 3.2)
         p["transparent"].value = (2.0 if self.bare else 1.0) if transparent else 0.0
         p["floor_c"].value = (float(self.center[0]), float(self.center[2])); p["shadow_r"].value = float(self.radius * 1.5)
@@ -1695,7 +1786,7 @@ class Renderer:
             im = Image.fromarray(img)
             if self.ss > 1:
                 im = im.resize((self.size, self.size), Image.LANCZOS)
-        for o in (fbo, col_rb, dep_rb, sfbo, stex, ftex):
+        for o in (fbo, col_rb, dep_rb, sfbo, stex, *maps):
             o.release()
         return im
 

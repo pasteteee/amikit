@@ -41,9 +41,11 @@ GREY, GREY_FROM = 0.16, 0.25    # one fibre of a black yarn lets light through: 
 
 def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
     """Hairs on the triangles F of a mesh: a dict of vertex arrays (two per point of a hair) and triangle indices.
-    clear: points nothing may grow over (the glass of the eyes). None when there is nowhere to grow any."""
+    AO: per vertex how open to the light it is, first of what the shader wants to know of its light. clear: points nothing
+    may grow over (the glass of the eyes). None when there is nowhere to grow any."""
     look = FUZZ[kind]
     a, b, c = (V[F[:, i]].astype(float) for i in range(3))
+    AO = np.asarray(AO, float).reshape(len(V), -1)
     area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
     total = float(area.sum())
     if total <= 0 or not look["DENSITY"]:
@@ -60,7 +62,7 @@ def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
     size = np.linalg.norm(nrm, axis=1)
     # (a fold's edge may have no normal of its own; and what no light reaches lies under a sewn-on patch: its hairs
     # would come out through it, dark scratches on a pale muzzle)
-    ok = (size > 1e-3) & (at(AO.astype(float)) > UNDER)
+    ok = (size > 1e-3) & (at(AO)[:, 0] > UNDER)
     root, nrm, tri, w = root[ok], nrm[ok] / size[ok, None], tri[ok], w[ok]
     n = len(root)
     side = np.cross(nrm, rng.normal(size=(n, 3)))
@@ -90,7 +92,7 @@ def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
         return None
     C = at(C.astype(float))
     C = C + GREY * np.clip(1.0 - C.max(axis=1, keepdims=True) / GREY_FROM, 0.0, 1.0)
-    return ribbons(P, T, nrm, C, at(AO.astype(float)), look)
+    return ribbons(P, T, nrm, C, at(AO), look)
 
 
 def ribbons(P, T, N, C, AO, look):
@@ -163,14 +165,14 @@ def combed(P, N, C, AO, each=3, seed=11, spiky=0.0, apart=0.0, locks=0.0):
     look = dict(FUZZ["fur"], WIDTH=FUZZ["fur"]["WIDTH"] * (1.0 + 0.6 * spiky))
     return ribbons(Q, np.gradient(Q, axis=1), nrm,
                    np.clip(np.repeat(C, each, axis=0) * (tone if C.ndim == 2 else tone[:, None]), 0, 1),
-                   np.repeat(AO, each), look)
+                   np.repeat(AO, each, axis=0), look)
 
 
 VS = """
 #version 330
 uniform mat4 mvp; uniform mat4 light_mvp; uniform vec3 cam; uniform float exposure; uniform float px;
 uniform vec3 key_dir; uniform vec3 fill_dir; uniform vec3 rim_dir; uniform sampler2D shadow_map;
-in vec3 in_pos; in vec3 in_tan; in vec3 in_nrm; in vec3 in_col; in float in_ao; in vec2 in_along; in vec2 in_look;
+in vec3 in_pos; in vec3 in_tan; in vec3 in_nrm; in vec3 in_col; in vec3 in_ao; in vec2 in_along; in vec2 in_look;
 out vec4 v_col;
 TONE_GLSL
 void main(){
@@ -188,13 +190,14 @@ void main(){
   float df = max((dot(N, fill_dir) + 0.7) / 1.7, 0.0);
   float edge = pow(1.0 - abs(dot(N, V)), 2.0);
   vec3 alb = to_lin(in_col);
-  vec3 light = vec3(1.95, 1.91, 1.84) * dk + vec3(0.74, 0.745, 0.76) * df * mix(1.0, in_ao, 0.3)
-             + vec3(0.70, 0.69, 0.67) * in_ao + vec3(0.5) * edge * max(dot(-V, rim_dir) * 0.5 + 0.5, 0.0);
+  vec3 light = vec3(1.95, 1.91, 1.84) * dk + vec3(0.74, 0.745, 0.76) * df * mix(1.0, in_ao.x, 0.3)
+             + vec3(0.70, 0.69, 0.67) * in_ao.x + vec3(0.5) * edge * max(dot(-V, rim_dir) * 0.5 + 0.5, 0.0)
+             + FLOOR_LIGHT * max(-N.y, 0.0) * in_ao.y;
   // (and pale hair is lit through by the hair behind it: white fur has no dark side)
   light += vec3(0.62) * alb * alb * (1.0 - 0.7 * dk);
   vec3 col = (alb * 1.06 + vec3(0.012)) * light;
-  v_col = vec4(pow(clamp(soft_tone(col * exposure), 0.0, 1.0), vec3(1.0 / 2.2)),
-               in_look.y * min(w, 1.0) * (1.0 - 0.7 * in_along.x * in_along.x) * mix(0.5, 1.0, in_ao));
+  v_col = vec4(pow(clamp(soft_tone(col * exposure) * at_table(in_ao.z), 0.0, 1.0), vec3(1.0 / 2.2)),
+               in_look.y * min(w, 1.0) * (1.0 - 0.7 * in_along.x * in_along.x) * mix(0.5, 1.0, in_ao.x));
 }
 """
 

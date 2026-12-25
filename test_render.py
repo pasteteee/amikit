@@ -19,6 +19,23 @@ def _tube(colour="#d9b48c"):
             "assembly": [{"part": "body"}]}
 
 
+def _white_ball():
+    return {"name": "ball", "colours": {"white": "#fbfaf7"},
+            "parts": [{"id": "ball", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 6"], "colour": "white",
+                       "stuff": "firm"}], "assembly": [{"part": "ball"}]}
+
+
+def _smooth_ball(radius):
+    """The mesh of a plain ball that lies on the floor."""
+    down, round_ = np.linspace(0.0, np.pi, 61), np.linspace(0.0, 2 * np.pi, 121)
+    N = np.stack([np.outer(np.sin(down), np.cos(round_)), np.outer(np.cos(down), np.ones(121)),
+                  np.outer(np.sin(down), np.sin(round_))], -1).reshape(-1, 3)
+    i = np.arange(61 * 121).reshape(61, 121)
+    a, b, c, d = i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]
+    F = np.concatenate([np.stack(t, -1).reshape(-1, 3) for t in ((a, b, c), (a, c, d))])
+    return {"V": radius * (N + [0.0, 1.0, 0.0]), "N": N, "C": np.full((len(N), 3), 0.8), "H": np.ones(len(N)), "mat": 2, "F": F}
+
+
 def _yarn_piece(spec):
     return [p for p in Toy(spec).build() if p.get("AMP") is not None and p.get("NB") is not None][0]
 
@@ -210,11 +227,12 @@ class TestRender(unittest.TestCase):
         self.r.set_scene(Toy(_tube()).build(ku=4, kv=3), ao_dirs=0)
         for count in (17, 50):
             with self.subTest(count=count):
-                actual = self.r._bake_ao(count, res=256)
-                with patch.object(self.r, "_ao_feedback", side_effect=moderngl.Error("unavailable")):
-                    reference = self.r._bake_ao(count, res=256)
-                self.assertTrue(np.isfinite(actual).all())
-                self.assertLess(float(np.mean(np.abs(actual - reference))), 5e-5)
+                for bake in (self.r._bake_ao, self.r._bake_table):
+                    actual = bake(count, res=256)
+                    with patch.object(self.r, "_ao_feedback", side_effect=moderngl.Error("unavailable")):
+                        reference = bake(count, res=256)
+                    self.assertTrue(np.isfinite(actual).all())
+                    self.assertLess(float(np.mean(np.abs(actual - reference))), 5e-5)
 
     def test_a_bare_scene_is_the_toys_outline(self):
         """ao_dirs=0 is for measuring: the transparent picture holds the toy alone, no loose fibres round it and no
@@ -284,13 +302,10 @@ class TestRender(unittest.TestCase):
         self.assertLess(steep, 0.3 * front, (front, steep))
 
     def test_no_bright_wires_under_a_white_belly(self):
-        """Where the fabric turns to the floor, the edges of its strands that face the lamp by themselves lie in its shade."""
-        spec = {"name": "ball", "colours": {"white": "#fbfaf7"},
-                "parts": [{"id": "ball", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 6"], "colour": "white",
-                           "stuff": "firm"}], "assembly": [{"part": "ball"}]}
-        self.r.set_scene(Toy(spec).build(), ao_dirs=24)
+        """Where the fabric turns down, the edges of its strands that face the lamp by themselves lie in its shade."""
+        self.r.set_scene(Toy(_white_ball()).build(), floor=False, ao_dirs=24)
         lum = np.asarray(self.r.render(0, 2, fit=1.0).convert("RGB")).astype(float) @ [0.3, 0.59, 0.11]
-        front, under = lum[150:200, 150:250], lum[284:297, 150:250]                     # (the last rounds over the floor)
+        front, under = lum[150:200, 150:250], lum[284:297, 180:220]                     # (the last rounds of the ball)
         self.assertLess(np.percentile(under, 95), 0.82 * np.median(front))
 
     def test_black_floss_on_dark_yarn(self):
@@ -326,6 +341,60 @@ class TestRender(unittest.TestCase):
         nose = np.median(im[im.max(axis=-1) < 110], axis=0)
         self.assertLess(nose.max(), 60.0, nose)
         self.assertLess(np.ptp(nose), 7.0, nose)
+
+
+class TestTable(unittest.TestCase):
+    """The table a toy stands on: its shade, and the light it throws up at the toy."""
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from .render import Renderer
+            cls.r = Renderer(400, 1)
+        except Exception as ex:  # noqa: BLE001 - no OpenGL on this machine
+            raise unittest.SkipTest(f"no OpenGL: {ex}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.release()
+
+    def _picture(self, parts, **kw):
+        self.r.set_scene(parts, ao_dirs=24, **kw)
+        return np.asarray(self.r.render(0, 8, fit=1.0).convert("RGB")).astype(float)
+
+    def test_how_much_of_the_sky_a_ball_hides(self):
+        """From a spot of the table `q` radii away from where the ball touches it: (1 + q^2)^-1.5 of the light."""
+        from .render import REACH
+        self.r.set_scene([_smooth_ball(20.0)], ao_dirs=8)
+        hidden = self.r._under
+        x = ((np.arange(len(hidden)) + 0.5) / len(hidden) * 2 - 1) * self.r.radius * REACH[1] / 20.0
+        q = np.hypot(x, x[:, None])
+        np.testing.assert_allclose(hidden[q < 1.5], ((1 + q ** 2) ** -1.5)[q < 1.5], atol=0.06)
+
+    def test_the_shade_grows_with_the_toy(self):
+        """A toy three times as big looks the same in its picture: a small foot has a thin line of shade, a big one a wide."""
+        small, big = (self._picture([_smooth_ball(r)]) for r in (20.0, 60.0))
+        self.assertLess(float((np.abs(small - big).max(axis=-1) > 8).mean()), 1e-3)
+
+    def test_the_shade_is_warm_and_falls_to_the_right(self):
+        im = self._picture([_smooth_ball(20.0)])
+        table = im[395, 5]
+        rows = im[:, 198:203].mean(axis=1)
+        line = rows[np.argmin(rows.sum(axis=1))]                       # (where they touch)
+        self.assertLess(line[0], 0.45 * table[0])
+        self.assertGreater(line[0] / table[0], 1.3 * line[2] / table[2])
+        y = int(np.argmin(rows.sum(axis=1)))
+        left, right = im[y - 14:y - 6, 40:60].mean(axis=(0, 1)), im[y - 14:y - 6, 340:360].mean(axis=(0, 1))
+        self.assertLess(right.sum(), 0.93 * left.sum())
+        np.testing.assert_allclose(im[395], np.tile(table, (400, 1)), atol=4.0)     # (none of it in front of the picture)
+
+    def test_a_white_bottom_is_not_grey(self):
+        """The bright table lights a white ball from below, warm the nearer to it."""
+        parts = Toy(_white_ball()).build()
+        on, off = (self._picture(parts, floor=f) for f in (True, False))
+        front, low, air = (np.median(a, axis=(0, 1)) for a in (on[150:200, 150:250], on[276:294, 180:220], off[276:294, 180:220]))
+        self.assertGreater(low[0], 0.80 * front[0])
+        self.assertGreater(low[0], air[0] + 25)
+        self.assertGreater(low[0] / front[0], low[2] / front[2] + 0.04)
 
 
 if __name__ == "__main__":

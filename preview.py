@@ -1,5 +1,5 @@
 """Transparent previews of a toy for the site: the studio render with a clear backdrop and only the soft contact
-shadow left of the floor (Renderer.render(transparent=True)), cropped to the toy + shadow on a square canvas.
+shadow left of the floor (Renderer.render(transparent=True)), cropped to the toy in the middle of a square canvas.
 
     python -m amikit.preview <spec.json> <out_dir> [--views 34,front] [--size 900] [--pad 0.06]
 
@@ -11,29 +11,35 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
-from .render import VIEWS, Renderer
+from .render import VIEWS, Renderer, _step
 from .toy import Toy
 
+SHADE_MOST = 160        # the alpha of a toy's shade on the table stays under this, but for the line where it touches it
+SHADE_ROOM = 0.09       # the room it has on each side of the toy, a share of the toy's size
+SHADE_ENDS = 0.22, 0.05         # how far from the canvas's sides, and from its top and bottom, it starts to run out
 
-def crop_alpha(im: Image.Image, pad: float = 0.06, threshold: int = 3) -> Image.Image:
-    """Square crop around everything visible (alpha > threshold), `pad` of the side added around it. Near-zero
-    alpha (<= threshold, invisible on any tile) is cleared first, so the canvas never cuts a faint veil into a
-    straight edge."""
+
+def crop_alpha(im: Image.Image, pad: float = 0.06) -> Image.Image:
+    """The toy in the middle of a square canvas and as large in it whatever its shape: `pad` of its size, and SHADE_ROOM
+    more for its shade, on each side of it. The shade runs out softly before the canvas ends, so a tile of any colour never
+    shows the picture's edge."""
     im = im.convert("RGBA")
-    a = im.getchannel("A").point(lambda v: v if v > threshold else 0)
-    box = a.getbbox()
+    box = im.getchannel("A").point(lambda v: 255 * (v > SHADE_MOST)).getbbox()
     if not box:
         return im
-    im.putalpha(a)
     x0, y0, x1, y1 = box
-    side = max(x1 - x0, y1 - y0)
-    side = int(side * (1 + 2 * pad))
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    canvas.alpha_composite(im, (int(side / 2 - cx), int(side / 2 - cy)))
-    return canvas
+    side = round(max(x1 - x0, y1 - y0) * (1 + 2 * (pad + SHADE_ROOM)))
+    x, y = round((x0 + x1 - side) / 2), round((y0 + y1 - side) / 2)
+    im = im.crop((x, y, x + side, y + side))
+    t = (np.arange(side) + 0.5) / side
+    across, along = (_step(0.0, ends, np.minimum(t, 1.0 - t)) for ends in SHADE_ENDS)
+    # (what is as solid as the toy stays as it is)
+    a = np.asarray(im.getchannel("A"))
+    im.putalpha(Image.fromarray(np.where(a > SHADE_MOST, a, a * np.minimum(across, along[:, None])).astype(np.uint8)))
+    return im
 
 
 def write_previews(r: Renderer, out_dir, views=("34", "front"), pad: float = 0.06) -> dict[str, Path]:

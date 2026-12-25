@@ -81,14 +81,15 @@ their `spec.json` too.
              flat base under the weight, a leaning head. For pictures and GLBs only
  render.py   moderngl: AO baked from 48-128 directions, softbox shadow, yarn sheen, glass eyes, 4 views; every stitch
              drawn per pixel as two twisted strands that interlock with the rounds above and below (`STITCH`), in its
-             own colour (`CHART`); transparent=True renders RGBA (floor = soft contact shadow only)
+             own colour (`CHART`); a bright table under the toy (`FLOOR`); transparent=True renders RGBA (of the table
+             only its shade)
  fuzz.py     the loose fibres of the yarn: thin hairs over the finished picture, none across an eye
  export.py   GLB (vertex colours with AO and stitch grooves; `_YARN` = where the stitches of a cord and the plies of
              embroidery lie, for the site's viewer)
  pattern_text.py   PATTERN_RU.md / PATTERN_EN.md / pattern.json from the same data, arithmetic checked; states every
                    placement exactly (angles in degrees, depths in mm, flattening in %, stitch offsets to 0.1 st)
  build.py    CLI: spec → renders + sheet against a reference + flags + pattern + cute.txt + visibility
- preview.py  CLI: spec → transparent site previews preview_<view>.png, cropped square
+ preview.py  CLI: spec → transparent site previews preview_<view>.png, the toy in the middle of a square
  visible.py  can the face be seen? share of each eye / nose / mouth / muzzle visible from the front
  cute.py     cuteness by numbers: baby-schema features measured on the built toy, score, ranked edit ops with the
              engine's predicted effect, head close-ups; measure_image() for concept pictures
@@ -146,6 +147,11 @@ Design choices (and why):
   slant of 65 degrees only 12 %, because the strands hide the holes there. Keep near that when tuning `STITCH`, `PALE` and
   `BLACK`, then run `python -m amikit.calibrate`: the median of a yarn is the colour of its card (white stays a touch under
   it, black yarn is blacker than its card: `render.yarn_seen`).
+- **The table is part of the light.** An AI preview stands on a bright table by a window. The table's shade is warm: a dark
+  thin line where a paw touches it, a wider one under a ball, worked out from how much of the sky the toy hides from each
+  spot (`Renderer._sky_hidden`), and the window's soft shadow to the right of the toy (`_cast`). The table lights the toy
+  from below in return, so a white belly is not grey underneath, and the last rounds over the table are warm. The numbers
+  are in `FLOOR`, next to the brightness they were matched to.
 - **One edit interface.** `edit.apply(spec, ops)` is used by the editor, by LLMs and by the customisation ops.
   Every edit is validated by rebuilding.
 - **Construction stays honest.** Shapes come only from rounds, stuffing, flatten, spoon, dish, squash, bend,
