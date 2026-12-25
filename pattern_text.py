@@ -5248,7 +5248,11 @@ def render_markdown(model, lang):
     # assembly
     L.append("## Сборка" if ru else "## Assembly")
     L.append("")
-    if ru:
+    pieces = [st for st in model["assembly"] if st.get("kind") != "root"]
+    if pieces and all(st.get("join") for st in pieces):              # (all crocheted in: nothing to sew on)
+        L.append("«В k п. от центральной линии» — считайте k петель по указанному ряду." if ru else
+                 "“k st from the centre line” means count k stitches along that round.")
+    elif ru:
         L.append("Перед пришиванием отметьте маркером центр нужного ряда спереди (центральную линию: середина "
                  "мордочки/животика). «В k п. от центральной линии» — считайте k петель по указанному ряду. "
                  "Сначала приколите все детали булавками и сравните с картинкой, потом шейте. Пришивайте концом, "
