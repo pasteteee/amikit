@@ -28,6 +28,9 @@ LIGHT_THREAD = "#d8d2c8"    # stitched features on a dark coat: a pale grey-crea
 DARK_THREAD = "#1f1613"     # and on any other coat, where their own colour is too near to it
 LINE_L = 28.0           # a line of thread closer to the coat's lightness than this is lost on it
 LID_SAG = 0.31          # how far the middle of a closed lid hangs, of its width
+# a black bead on a black patch: the colour of its iris, a warm brown rim, and the pupil's share of it. Without one the eye
+# is lost there, and a white one stares as if startled
+EYE_ON_BLACK = ("#6b4530", 0.86)
 PATCH_LID = ((1.7, 85), (1.2, 125), (1.0, 180), (1.2, 235), (1.7, 275))        # a closed lid on a panda's eye patch
 
 

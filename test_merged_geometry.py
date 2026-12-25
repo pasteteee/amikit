@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .toy import Toy, _norm
+from .toy import BOW_TURNS, Toy, _norm
 from . import presets
 from .rounds import counts
 
@@ -329,7 +329,7 @@ class TestBlockB(unittest.TestCase):
             self.assertGreater(float(_n(e["face"]) @ n), 0.6, "its face lies on the head, turned a little forward")
             self.assertEqual(t.inst["bow"].p.flatten, presets.BOW_FLATTEN)
             wrap = [m for m in parts if m["name"] == "wrap@bow"]
-            self.assertEqual(len(wrap), 3, "the yarn wrapped round the knot (three turns)")
+            self.assertEqual(len(wrap), BOW_TURNS, "the yarn wrapped round the knot")
             P, _, _ = t.inst["bow"].samples(per_round=3, per_stitch=1.0)
             self.assertLessEqual(float(head.signed_distance(P)[0].max()), 17.5)
 

@@ -11,6 +11,7 @@ import numpy as np
 from scipy.spatial import ConvexHull, cKDTree
 
 from . import coats, custom
+from .toy import BARE
 
 
 class Face:
@@ -30,7 +31,7 @@ class Face:
         rows, turns = np.linspace(0.05, inst.p.M - 0.05, 4 * int(inst.p.M) + 1), 4 * max(inst.p.counts)
         T, TH = np.meshgrid(rows, np.arange(turns) * 2 * np.pi / turns, indexing="ij")
         G = inst.base(T, TH).reshape(-1, 3)
-        self._toy, self._fabric = toy, {"V": G, "_kd": cKDTree(G)}
+        self._toy, self._fabric = toy, {"V": G, "_kd": cKDTree(G), "tops": BARE}
         self._round, self._az = T.reshape(-1) + 0.5, np.asarray(inst.az_of_theta(TH)).reshape(-1)
         left, right = (inst.point(er, s * eaz)[0] for s in (1.0, -1.0))
         half = 0.5 * float(np.linalg.norm(left - right))

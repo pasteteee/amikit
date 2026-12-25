@@ -274,7 +274,7 @@ class PostTests(unittest.TestCase):
         self.assertNotIn("popcorn", meshes["middle"])
 
     def test_a_stretched_plain_stitch_is_no_tall_one(self):
-        """The rounds of a wide brim are stretched to twice their height: they are drawn as Vs, not on posts."""
+        """The rounds of a wide brim are stretched to twice their height: they are drawn as plain stitches, not on posts."""
         spec = ball([], [])
         spec["parts"][0].update(rounds=["mr 6", "inc 6 to 24", "even 2", "48", "96", "shells 5 every 4"], end="open")
         toy = Toy(spec)

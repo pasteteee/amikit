@@ -96,9 +96,10 @@ FIBRE_RINGS, FIBRE_BEND = (4, 11), 38.0
 NUB_GAP, NUB_RADIUS, NUB_DARK = 2.1, 1.35, 0.74
 
 
-def _nubbed(m, curls, shade):
+def _nubbed(m, curls, shade, own=None):
     """The mesh m of a piece in boucle yarn with its curls as bumps of its own surface: (mesh, its AO or None).
-    shade: the AO of the curls' vertices (the fabric's own is that of the dark under them)."""
+    shade: the AO of the curls' vertices (the fabric's own is that of the dark under them, which counts where no curls grow,
+    as on the smooth face of a sheep)."""
     F_ = np.asarray(curls["FIBRES"], np.int64)
     first, n = F_[:, 0], int(F_[0, 1] * F_[0, 2])
     P = curls["V"][first[:, None] + np.arange(n)[None]].mean(axis=1)
@@ -115,16 +116,18 @@ def _nubbed(m, curls, shade):
     flat = np.linalg.norm(v - np.einsum("ijk,ik->ij", v, N)[..., None] * N[:, None], axis=2)
     dome = np.sqrt(np.clip(1.0 - (flat / NUB_RADIUS) ** 2, 0.0, 1.0)).max(axis=1)
     dome = dome * (d[:, 0] < 2.6 * NUB_GAP)                     # (no curls grow there: under a patch, round an eye)
+    there = np.clip(2.6 - d[:, 0] / NUB_GAP, 0.0, 1.0)          # (and the dark between them ends with them)
     out = {k: v for k, v in m.items() if k not in ("AMP", "ROFF", "NB")}
     out["V"] = base + N * (dome * NUB_RADIUS * 0.9)[:, None]
     out["N"] = vertex_normals(out["V"], m["F"])
-    out["C"] = m["C"] * (NUB_DARK + (1.04 - NUB_DARK) * dome ** 0.7)[:, None]
+    out["C"] = m["C"] * (1.0 + there * (NUB_DARK + (1.04 - NUB_DARK) * dome ** 0.7 - 1.0))[:, None]
     out["H"] = np.ones(len(base))
     if light is None:
         return out, None
     # (each curl stands in its neighbours' shade: without them the fabric is as bright as the brightest of them)
     light = np.clip(light * 0.93 / max(float(np.percentile(light, 85)), 0.2), 0.0, 1.0)
-    return out, light[tree.query(base)[1]]
+    light = light[tree.query(base)[1]]
+    return out, light if own is None else own + there * (light - own)
 
 
 def _curls_to_nubs(parts, ao, aspect):
@@ -143,7 +146,7 @@ def _curls_to_nubs(parts, ao, aspect):
     for k, p in enumerate(parts):
         c = curls.get(p["name"]) if p.get("inst") is not None else None
         if c is not None:
-            p, light = _nubbed(p, parts[c], cut["ao"][c] if cut["ao"] else None)
+            p, light = _nubbed(p, parts[c], *((cut["ao"][c], cut["ao"][k]) if cut["ao"] else (None,)))
             if light is not None:
                 cut["ao"][k] = light
         if k not in curls.values():

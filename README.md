@@ -69,7 +69,7 @@ their `spec.json` too.
  rounds.py   steps "mr 6", "inc 6 to 42", "even 7" → stitch counts + per-round ops (staggered like designers)
  profile.py  counts × gauge → stuffed profile (1D pressure membrane, yarn lock-up), ~0.3 s per piece
  piece.py    profile → local surface (stadium for chain ovals; flatten / spoon / dish / squash / bend / drape / coil),
-             stitch V relief
+             the stitches' relief
  motif.py    shaped flat pieces (triangle, leaf, hexagon, circle, half circle, crescent, heart, star, lobed, petal,
              two-lobed mask, square; shell / picot / point / feather edgings): written rows -> geometry, pattern rows
  cloth.py    a blanket held by its middle and let fall on the table (a comforter): folds, corners lying flat, arms
@@ -125,19 +125,27 @@ Design choices (and why):
   shape is fixed by its counts, gauge, stuffing and how it is sewn. The old spring simulator took minutes, turned
   runs of equal rounds into boxy belts and moved pieces unpredictably. Here a piece cannot look different from
   what its rounds make, and a change shows in seconds.
-- **Relief is geometry.** Each stitch is two yarn legs in the mesh, with grooves between rounds. Silhouettes and AO
-  show the crocheted texture instead of a painted pattern.
+- **Relief is geometry.** Each stitch is an arch of yarn in the mesh, with grooves between rounds and beside its
+  neighbours. Silhouettes and AO show the crocheted texture instead of a painted pattern.
 - **The strands are drawn, not modelled.** The mesh carries the bulk of a stitch; its two plump strands, their plies
   and the way they reach into the next round are a height field in the shader, built from the real stitch counts of
-  the three rounds that meet there. The site's viewer has a twin of that shader (`components/model/yarnMaterial.ts`
-  in the amigurumi repo): change both together, then run `python -m amikit.calibrate` so yarns keep their colours.
+  the three rounds that meet there. A stitch has the shape of the average one of ten AI previews: an arch with its feet
+  down, on every piece of a toy, also on a head that is worked from the crown down (`Toy._worked_down`). The site's viewer
+  has a twin of that shader (`components/model/yarnMaterial.ts` in the amigurumi repo): change both together, then run
+  `python -m amikit.calibrate` so yarns keep their colours.
 - **Exact first, then soft.** `Toy.build()` places exact, mirrored pieces, and every count, check and measurement uses
   those. Left like that a toy looks turned on a lathe, so what people see goes through `Toy.settled()`: one smooth warp
   of space, the same for the same toy every time, in which nothing that touched comes apart. Do not measure on it.
 - **Yarn has fuzz.** What makes a render look like plastic is a clean outline and stitches that are all alike. The
-  shader makes every stitch a little different (`STITCH["HAND"]`) and lays a thin veil of fibres over the grooves
-  (`VEIL`); `fuzz.py` adds the hairs. In photos of real toys the light on pale yarn varies by 5-7 % between crown and
-  groove, by 25-30 % on brown. Keep near that when tuning, then run `python -m amikit.calibrate`.
+  shader makes every stitch a little different (`STITCH["HAND"]`), gives matt cotton a grain of loose fibres as fine as
+  the picture (`NAP`) and lays a veil of fibres over the grooves of a brushed yarn (`VEIL` in `yarns.py`); `fuzz.py` adds
+  the hairs.
+- **The light is measured, not guessed.** Against its median the light on the stitches of an AI preview goes from 0.68 in
+  the holes to 1.19 on the crowns of a white toy, 0.26 to 1.56 on a pink, 0.22 to 1.76 on an orange and 0.19 to 1.94 on a
+  brown one (1st and 99th percentile). Straight on, 27 % of the fabric is darker than three quarters of the median, at a
+  slant of 65 degrees only 12 %, because the strands hide the holes there. Keep near that when tuning `STITCH`, `PALE` and
+  `BLACK`, then run `python -m amikit.calibrate`: the median of a yarn is the colour of its card (white stays a touch under
+  it, black yarn is blacker than its card: `render.yarn_seen`).
 - **One edit interface.** `edit.apply(spec, ops)` is used by the editor, by LLMs and by the customisation ops.
   Every edit is validated by rebuilding.
 - **Construction stays honest.** Shapes come only from rounds, stuffing, flatten, spoon, dish, squash, bend,
