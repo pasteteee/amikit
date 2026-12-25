@@ -25,7 +25,8 @@ Build takes ~4 s (`--fast` ~3 s). Read `flags.txt` after every build.
 ## name, title
 
 `"name": "teddy"` (an id), `"title": "Teddy bear"`, optional `"title_ru": "Мишка Тедди"` (the Russian pattern's
-title), optional `"subject": "bear"` (the animal for the library audit; default from the name).
+title), optional `"subject": "bear"` (the animal for the library audit; default from the name). `"faceless": true`: a flower or
+another thing without a face: its embroidery is written without the words about eyes, nose and mouth.
 
 ## yarn
 
@@ -98,7 +99,21 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   exactly that many) · `inc 6 to 36 every 2` (an even round after each increase round) · `blo N` / `flo N`
   (back/front loops only: a crisp fold line, e.g. the edge of a flat sole) · `popcorns every K [from O]` (a round of
   sc with a popcorn - 5 dc in one stitch closed together, a bobble on the right side - every K stitches, starting O
-  stitches later; the count stays the same: fleece, berry seeds, textured bands; alternate `from` between rounds).
+  stitches later; the count stays the same: fleece, berry seeds, textured bands; alternate `from` between rounds) ·
+  `hdc N` / `dc N` / `tr N` (one round of tall stitches, 1.5 / 2 / 2.6 plain rounds high; N optional = same count) ·
+  `mr N dc` (a magic ring of tall stitches) · `seed` (sc and dc by turns: a pebbled texture, keeps an even count) ·
+  `loops N` (a round of loop stitch, N optional: a long loop hangs from every stitch; their length is the part's
+  `loop_mm`, default 14).
+- `rounds` that start with `panel N`: two equal halves worked flat in turned rows, sewn together round the edge and
+  stuffed (an old side-view elephant, a cuddle cat). Row 1 has N sc; then `even k`, or changes at an edge as seen from the
+  front of the piece: `L+1` left, `R-1` right, `B+1` both, `E+2` spread along the row, also together, `x3`, `every 2`
+  (`"L+1 R-1 x3"` = three rows that lean to the left). 1-2 st are increases / decreases, 3 or more are chained on or left
+  unworked. `"even 1 pop 6 from 2"` / `"R+1 pop 6"`: one even row with a popcorn every 6 stitches (a lamb's fleece). The
+  flat sides look along az 0 and 180, the seams lie at az +-90; positions count rows as rounds. A colour
+  zone with `az: [-90, 90]` colours the front half only. `end: open` leaves the last row unsewn (the top of a leg).
+  Part key `seam_front: true`: the right edge lies at az 0 and the flat sides at az +-90 (an animal in side view with its
+  head to the front; ears, legs and eyes can then be mirrored). Part key `gusset: 8`: a strip 8 stitches wide sewn between
+  the halves all round (a thicker body).
 - `end`: `closed` (finished by decreasing and pulling the hole shut) or `open` (left open and sewn on by the
   opening).
 - `stuff`: `firm` | `medium` | `light` | `none` (default firm for closed, none for open). Stuffing is physics: a
@@ -549,7 +564,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   pair goes the same way. The pattern says to catch the paw there with a few stitches.
 - `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
   way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
-  (a baby ray, a fish) riding on another. `across: true` is the bow: sewn by its knot, loops following the parent.
+  (a baby ray, a fish) riding on another. `across_round: 17` rests it by the underside of that round instead of the
+  middle (a horse's head on its neck, the muzzle reaching forward); `dir` is then kept as written. `across: true` is the bow: sewn by its knot, loops following the parent.
 - `front`: override the piece's front reference (world vector). `roll`: spin the piece about its axis (deg).
 - `seam: "flat"`: the opening is pressed flat and sewn as a line — what designers do with most arms, legs of
   sitting toys, ears and tails (arms then hang along the body instead of sticking out as stubs). `seam_line`

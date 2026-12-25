@@ -23,9 +23,10 @@ from scipy.spatial import cKDTree
 
 from . import cloth, yarns
 from .coats import closed_eye
+from .panel import check_rows as check_panel, half_colours, row_text as panel_row_text
 from .piece import LEAN, SPOON_CURL_DEG, brim_round
-from .rounds import compress, check
-from .toy import BAND_ROUNDS, METAL, TASSEL_STRANDS, WOOD, default_seat
+from .rounds import HEIGHTS, TALL, compress, check
+from .toy import BAND_ROUNDS, LOOP_MM, METAL, TASSEL_STRANDS, WOOD, default_seat
 
 # ---------------------------------------------------------------------------------------------------------------
 # small helpers
@@ -399,8 +400,22 @@ def round_body(ops, colours, lang):
     return " ".join(out)
 
 
+# rounds of tall stitches: the word that stands for "sc" in their text
+TALL_WORD = {"ru": {"hdc": "пссн", "dc": "ссн", "tr": "сс2н"}, "en": {"hdc": "hdc", "dc": "dc", "tr": "tr"}}
+
+
+def tall_text(text, loop, lang):
+    """The text of a round, written for sc, in the tall stitch it is worked in."""
+    word = TALL_WORD[lang].get(loop)
+    if not word:
+        return text
+    return re.sub(r"\bсбн\b" if lang == "ru" else r"\bsc\b", word, text)
+
+
 def special_round_text(r, lang):
     """Ribbing and shell-edging rounds (amikit.rounds 'rib N', 'shells K every E')."""
+    if r.loop == "seed":
+        return (f"(сбн, ссн) ×{r.n // 2}" if lang == "ru" else f"(sc, dc) ×{r.n // 2}")
     if r.loop == "rib":
         return (f"(РЛСН, РИСН) ×{r.n // 2}" if lang == "ru" else f"(fpdc, bpdc) ×{r.n // 2}")
     import re as _re
@@ -416,6 +431,7 @@ def parse_count(text):
     """(consumed, produced) of a round body written by round_body (used by tests and the self-check)."""
     import re
     s = re.sub(r"\[[^\]]*\]", ",", text)
+    s = re.sub(r"\b(?:hdc|dc|tr)\b", "sc", re.sub(r"\b(?:пссн|ссн|сс2н)\b", "сбн", s))      # (tall rounds)
     cons = prod = 0
 
     def item(it):
@@ -1173,6 +1189,7 @@ def pattern_model(toy):
     # parts ------------------------------------------------------------------------------------------------
     parts = []
     stitches_by_colour = {}
+    longer = {}              # colour -> stitches' worth of yarn that tall stitches and long loops take on top
     for pid in order:
         if pid not in toy.defs:      # chain cords have no rounds: described in the assembly
             continue
@@ -1190,8 +1207,14 @@ def pattern_model(toy):
             for ri, row in enumerate(ch):
                 if op is not None and ri >= op["from"]:
                     row = row[op["left"]:len(row) - op["right"]]      # the unworked front window
+                worked = pdef.rounds[ri].loop if ri < len(pdef.rounds) else "both"
+                more = HEIGHTS.get(worked, 1.0) - 1.0 if worked != "rib" else 0.0
+                if worked == "loops":
+                    more = 2.0 * pdef.loop_mm / (6.0 * pdef.w)
                 for c in row:
                     stitches_by_colour[c] = stitches_by_colour.get(c, 0) + 1
+                    if more:
+                        longer[c] = longer.get(c, 0.0) + more
             if (entry_of.get(inst_.name, {}).get("attach") == "edge" and not pdef.dish > 0
                     and getattr(pdef, "motif", None) is None):                               # the plain back circle
                 stitches_by_colour[pdef.colour] = stitches_by_colour.get(pdef.colour, 0) + sum(pdef.counts)
@@ -1218,11 +1241,14 @@ def pattern_model(toy):
             if i == 1:
                 rd["start"] = r.start
                 rd["chain"] = r.chain
-            if r.loop in ("rib", "shell"):
+            if pdef.start == "panel":
+                half = ops[:len(ops) // 2]
+                rd["text_ru"], rd["text_en"] = panel_row_text(half, "ru"), panel_row_text(half, "en")
+            elif r.loop in ("rib", "shell", "seed"):
                 rd["text_ru"] = special_round_text(r, "ru"); rd["text_en"] = special_round_text(r, "en")
             else:
-                rd["text_ru"] = round_body(ops, cols, "ru")
-                rd["text_en"] = round_body(ops, cols, "en")
+                rd["text_ru"] = tall_text(round_body(ops, cols, "ru"), r.loop, "ru")
+                rd["text_en"] = tall_text(round_body(ops, cols, "en"), r.loop, "en")
             rounds.append(rd)
             cur = segs[-1][0]
         # instances whose colour chart differs (asymmetric zones on a mirrored pair)
@@ -1231,8 +1257,9 @@ def pattern_model(toy):
             diff = []
             for i, (r, cols) in enumerate(zip(pdef.rounds, ch), 1):
                 if cols != charts[0][i - 1]:
-                    diff.append({"round": i, "n": r.n, "text_ru": round_body(list(r.ops), cols, "ru"),
-                                 "text_en": round_body(list(r.ops), cols, "en"),
+                    diff.append({"round": i, "n": r.n,
+                                 "text_ru": tall_text(round_body(list(r.ops), cols, "ru"), r.loop, "ru"),
+                                 "text_en": tall_text(round_body(list(r.ops), cols, "en"), r.loop, "en"),
                                  "colour_runs": [[c, sum(PRODUCE[t] for t in toks)]
                                                  for c, toks in colour_segments(list(r.ops), cols)]})
             if diff:
@@ -1300,9 +1327,13 @@ def pattern_model(toy):
             **({"sculpt": pdef.sculpt} if getattr(pdef, "sculpt", None) else {}),
             **({"cleft": pdef.cleft} if getattr(pdef, "cleft", 0.0) > 0 else {}),
             "oval_axis": getattr(pdef, "oval_axis", "side"),
-            "start": pdef.start, "chain": pdef.rounds[0].chain, "closed": pdef.closed, "stuff": pdef.stuff,
+            "start": pdef.start, "chain": pdef.rounds[0].chain,
+            **({"gusset": [int(pdef.d["gusset"]), pdef.panel.around]} if pdef.d.get("gusset") and pdef.panel else {}),
+            **({"seam_front": True} if pdef.d.get("seam_front") and pdef.start == "panel" else {}),
+            **({"halves": half_colours(charts[0])} if pdef.start == "panel" else {}), "closed": pdef.closed, "stuff": pdef.stuff,
             **({"split": True} if getattr(pdef, "split", False) else {}),
             **({"fold": int(_fold_of(toy, pid))} if _fold_of(toy, pid) else {}),
+            **({"loop_mm": pdef.loop_mm} if any(r.loop == "loops" for r in pdef.rounds) else {}),
             **({"brim": "western"} if getattr(pdef, "western", None) else {}),
             **({"opening": {"from": op["from"], "stitches": op["stitches"], "left": op["left"],
                             "right": op["right"]}} if op is not None else {}),
@@ -1447,6 +1478,10 @@ def pattern_model(toy):
             st["edge_stitches"] = max(2, int(round(m.mean() * pdef.counts[r_rim - 1])))
             st["edge_round"] = pdef.counts[r_rim - 1]
             st["dish"] = pdef.dish > 0
+            if pdef.dish > 0 and "face" in e and not isinstance(at.get("round", "end"), str):
+                # (a petal round a bud: its hollow holds what it is sewn to; an ear's looks forward)
+                nrm = parent.base_normal(np.array([float(at["round"])]), np.radians([float(at.get("az", 0.0))]))[0]
+                st["hugs"] = bool(_norm3(e["face"]) @ nrm < -0.5)
             st["rim_round"] = r_rim
             if getattr(pdef, "motif", None) is not None:
                 st["motif"] = pdef.kind; st["sew"] = pdef.sew
@@ -1493,6 +1528,7 @@ def pattern_model(toy):
             st["lies"] = e["across"] == "body"
             if st["lies"]:
                 st["pose"] = _side_pose(parent, inst, at)
+                st["lies_round"] = e.get("across_round")
             st["knot_round"] = int(getattr(inst, "knot_round", max(1, pdef.N // 2)))
             P_, _, T_ = inst.samples(per_round=3, per_stitch=1.0)
             sd, _, _ = parent.signed_distance(P_)
@@ -1733,7 +1769,7 @@ def pattern_model(toy):
     for c in set(extra_m) | set(stitches_by_colour):
         stitches_by_colour.setdefault(c, 0)
     for c, n in sorted(stitches_by_colour.items(), key=lambda kv: -(kv[1] + 100 * extra_m.get(kv[0], 0))):
-        m = (n * per_st + tails.get(c, 0) + extra_m.get(c, 0)) * 1.15
+        m = ((n + longer.get(c, 0.0)) * per_st + tails.get(c, 0) + extra_m.get(c, 0)) * 1.15
         colours.append({"name": c, "hex": hexes.get(c, ""), "stitches": n,
                         "extra_m": round(extra_m.get(c, 0), 2),
                         "metres": int(math.ceil(m / 5.0) * 5)})
@@ -1774,7 +1810,7 @@ def pattern_model(toy):
         "size": _toy_size(toy), "yarn": dict(yarn), "colours": colours, "hardware": hardware,
         "yarn_per_stitch_m": round(per_st, 4), "parts": parts, "assembly": steps, "face": face_steps,
         "groups": _viewer_layers(toy, parts, face_steps, face),
-        "hex": hexes,
+        "hex": hexes, **({"faceless": True} if spec.get("faceless") else {}),
         "flags": list(toy.flags),
     }
 
@@ -2424,8 +2460,78 @@ def _fold_of(toy, pid):
     return int(next((q.get("fold", 0) for q in toy.spec.get("parts", []) if q.get("id") == pid), 0) or 0)
 
 
+def _panel_lines(part, lang):
+    """The rows of a stuffed panel (amikit/panel.py): made twice, sewn together."""
+    ru = lang == "ru"
+    rows, key = part["rounds"], "text_" + lang
+    n1 = rows[0]["n"] // 2
+    c0 = yarn_ru(part["colour"]) if ru else colour_word(part["colour"], "en")
+    two = 2 * part["make"]
+    L = [f"Вяжется плоско, поворотными рядами: свяжите {two} {_plural_ru(two, 'одинаковую половинку', 'одинаковые половинки', 'одинаковых половинок')}"
+         + (f" (по 2 на каждую из {part['make']} деталей)" if part["make"] > 1 else "")
+         + ". В конце каждого ряда 1 цеп. п. (в счёт не входит), поверните работу. В сборке «ряд» этой детали — ряд с "
+           "тем же номером, а петли считаются по обеим половинкам вместе." if ru else
+         f"Worked flat in turned rows: make {two} equal halves"
+         + (f" (2 for each of the {part['make']} pieces)" if part["make"] > 1 else "")
+         + ". At the end of every row ch 1 (not counted) and turn. In the assembly a round of this piece is the row of "
+           "that number, and its stitches are counted through both halves.", ""]
+    if part.get("seam_front"):
+        L[0] += (" На готовой детали швы проходят посередине спереди и сзади." if ru else
+                 " The seams run down the middle of its front and its back.")
+    if any(r["loop"] == "popcorn" for r in rows):
+        L[0] += (" Попкорны выталкивайте на лицевую сторону: у второй половинки она другая, чем у первой." if ru else
+                 " Push the popcorns out to the right side: on the second half it is the other side than on the first.")
+    halves = part["halves"]
+    two_ways = halves["front"] != halves["back"]
+    if two_ways:
+        for side, who in (("front", "Передняя половинка" if ru else "Front half"),
+                          ("back", "Задняя половинка" if ru else "Back half")):
+            L.append(f"{who}: " + ", ".join(
+                (f"Р{a}{'' if a == b else f'–{b}'} {yarn_ru(c)}" if ru else
+                 f"{f'row {a}' if a == b else f'rows {a}-{b}'} in {colour_word(c, 'en')}") for c, a, b in halves[side])
+                + ".")
+        L.append("")
+    w0 = "" if two_ways else f"{c0} " if ru else f"with {c0}: "
+    L.append(f"{_label(lang, 1)}: {w0}наберите {n1 + 1} цеп. п.; начиная со 2-й петли от крючка: {n1} сбн ({n1})" if ru
+             else f"{_label(lang, 1)}: {w0}ch {n1 + 1}; starting in the 2nd ch from hook: {n1} sc ({n1})")
+    k = 1
+    while k < len(rows):
+        j = k
+        while j + 1 < len(rows) and rows[j + 1][key] == rows[k][key] and rows[j + 1]["change_to"] is None:
+            j += 1
+        r = rows[k]
+        a, b = r["round"], rows[j]["round"]
+        if r["change_to"] and not two_ways:
+            L.append(f"{change_ru(r['change_to'])}; последний протяг Р{a - 1} сделайте уже новой нитью." if ru else
+                     f"Change to {colour_word(r['change_to'], 'en')} (pull it through on the last yarn-over of R{a - 1}).")
+        tail = "" if a == b else (f" — {_rounds_ru(b - a + 1)}" if ru else f" — {b - a + 1} rows")
+        L.append(f"{_label(lang, a, b)}: {r[key]}{tail}")
+        k = j + 1
+    way = STUFF_RU if ru else STUFF_EN
+    if part.get("gusset"):
+        g, n = part["gusset"]
+        L.append(f"Вставка: наберите {g + 1} цеп. п. и вяжите полоску, по {g} сбн в каждом ряду, ≈ {n} рядов: она должна "
+                 "обойти край половинки по всему контуру. Вшейте её между половинками." if ru else
+                 f"Gusset: ch {g + 1} and work a strip, {g} sc in every row, about {n} rows: it has to reach all the way "
+                 "round the edge of a half. Sew it in between the halves.")
+    if part["closed"]:
+        L.append("Сложите половинки изнанкой внутрь (вторую переверните) и сшейте по краю"
+                 + (f"; когда останется отверстие 4–5 см, набейте деталь ({way[part['stuff']]}) и зашейте его."
+                    if part["stuff"] != "none" else " по всему контуру. Деталь не набивается.") if ru else
+                 "Lay the halves wrong sides together (turn the second one over) and sew them together round the edge"
+                 + (f"; when a gap of 4–5 cm is left, stuff the piece ({way[part['stuff']]}) and sew the gap up."
+                    if part["stuff"] != "none" else ", all the way round. This piece is not stuffed."))
+    else:
+        L.append("Сложите половинки изнанкой внутрь (вторую переверните) и сшейте по краю, последний ряд оставьте открытым."
+                 if ru else "Lay the halves wrong sides together (turn the second one over) and sew them together round "
+                            "the edge, but leave the last row open.")
+    return L
+
+
 def _round_lines(part, lang, breaks=()):
     """Round lines with identical consecutive rounds merged (never across a round in `breaks`)."""
+    if part["start"] == "panel":
+        return _panel_lines(part, lang)
     key = "text_" + lang
     rows = part["rounds"]
     lines = []
@@ -2473,9 +2579,13 @@ def _round_lines(part, lang, breaks=()):
                          + r1[key])
     else:
         if lang == "ru":
-            lines.append(f"{_label(lang, 1)}: {c0}: {r1['n']} сбн в КА ({r1['n']})")
+            tall = f" ({TALL_WORD['ru'][r1['loop']]})" if r1["loop"] in TALL else ""
+            lines.append(f"{_label(lang, 1)}{tall}: {c0}: "
+                         + tall_text(f"{r1['n']} сбн в КА ({r1['n']})", r1["loop"], "ru"))
         else:
-            lines.append(f"{_label(lang, 1)}: with {c0}: {r1['n']} sc in MR ({r1['n']})")
+            tall = f" ({r1['loop']})" if r1["loop"] in TALL else ""
+            lines.append(f"{_label(lang, 1)}{tall}: with {c0}: "
+                         + tall_text(f"{r1['n']} sc in MR ({r1['n']})", r1["loop"], "en"))
         if len(r1["colour_runs"]) > 1:
             lines.append(("   цвета ряда 1 по порядку: " if lang == "ru" else "   colours of round 1 in order: ")
                          + r1[key])
@@ -2516,6 +2626,12 @@ def _round_lines(part, lang, breaks=()):
             lab += " (ракушки)" if lang == "ru" else " (shells)"
         elif r["loop"] == "popcorn":
             lab += " (попкорны)" if lang == "ru" else " (popcorns)"
+        elif r["loop"] in TALL:
+            lab += f" ({TALL_WORD[lang][r['loop']]})"
+        elif r["loop"] == "seed":
+            lab += " (через один)" if lang == "ru" else " (seed)"
+        elif r["loop"] == "loops":
+            lab += " (вытянутые петли)" if lang == "ru" else " (loops)"
         pre = ""
         if r["change_to"]:
             lines.append(f"{change_ru(r['change_to'])}; последний протяг "
@@ -2530,6 +2646,9 @@ def _round_lines(part, lang, breaks=()):
         if r.get("joins"):
             lines += _join_lines(r, part, lang)
         k = j + 1
+    if part.get("loop_mm"):
+        lines.append(f"Длина вытянутых петель: {part['loop_mm']:g} мм." if lang == "ru" else
+                     f"Loop length: {part['loop_mm']:g} mm.")
     if int(part.get("fold", 0) or 0) > 0:
         # (preset beanie: its ribbing is worked twice as long and the lower half turned up)
         n_f = int(part["fold"])
@@ -2954,7 +3073,7 @@ def _part_section(part, model, lang):
                  f"≈ {_num(sz['length'] / 10, lang)} см в длину; всего {_rounds_ru(nr)}.")
     else:
         L.append(f"Size before assembly: about {_num(sz['diameter'] / 10, lang)} cm at the widest, "
-                 f"{_num(sz['length'] / 10, lang)} cm long; {nr} rounds.")
+                 f"{_num(sz['length'] / 10, lang)} cm long; {nr} {'rows' if part['start'] == 'panel' else 'rounds'}.")
     if part["start"] == "ch" and sz.get("chain_lies"):
         ax = sz["chain_lies"]
         if part["applique"]:
@@ -2984,7 +3103,7 @@ def _part_section(part, model, lang):
             L.append(f"Each piece is two circles (front and back): make {n2} circles — {make} as below"
                      + (" (with the colours)" if part["multicolour"] or any(r["change_to"] for r in part["rounds"]) else "")
                      + f" and {make} plain in {colour_word(mc, 'en')} (same rounds, no colour changes).")
-    if part["multicolour"]:
+    if part["multicolour"] and part["start"] != "panel":
         if ru:
             s = ("Разноцветные ряды расписаны по петлям от маркера начала ряда; держите начало ряда на "
                  f"{LINE_RU[part['ref']]} детали (в готовой игрушке).")
@@ -3003,7 +3122,7 @@ def _part_section(part, model, lang):
     lines = _round_lines(part, lang, breaks=(stuff_after,) if stuff_after else ())
     for ln in lines:
         L.append(ln)
-        if stuff_after and _range_ends_at(ln, stuff_after, lang):
+        if stuff_after and part["start"] != "panel" and _range_ends_at(ln, stuff_after, lang):
             L.append("")
             L.append(_stuff_note(part, lang))
             L.append("")
@@ -3244,10 +3363,11 @@ def _press_text(part, lang):
         pct = int(round(100 * float(part["dish"])))
         k = d.get("front_rounds", 1)
         if ru:
-            return (f"Не набивайте. Сформируйте «тарелочку»: ряды 1–{k} — лицевая сторона ушка, кольцо амигуруми — "
+            what = "ушка" if any(w.startswith("ear") for w in part["id"].lower().split("_")) else "детали"
+            return (f"Не набивайте. Сформируйте «тарелочку»: ряды 1–{k} — лицевая сторона {what}, кольцо амигуруми — "
                     f"её центр. Вдавите центр внутрь, чтобы лицевая сторона стала вогнутой (≈ {_mm(d.get('depth', 0), lang)} "
                     f"в центре), а ряды {min(k + 1, n)}–{n} подверните назад: они образуют толстый округлый бортик "
-                    f"(≈ {_mm(d.get('rim', 0), lang)} толщиной) и ложатся сзади вторым слоем; ширина ушка "
+                    f"(≈ {_mm(d.get('rim', 0), lang)} толщиной) и ложатся сзади вторым слоем; ширина {what} "
                     f"≈ {_mm(d.get('width', 0), lang)}.<!-- (dish {pct} %) -->")
         return (f"Do not stuff. Shape it into a dish: rounds 1–{k} are the front of the piece, the magic ring its "
                 f"centre. Push the centre in so the front is concave (about {_mm(d.get('depth', 0), lang)} at the "
@@ -3446,7 +3566,9 @@ def _finish_notes(part, lang):
     if part["closed"] and part["flatten"] > 0:
         out.append(f"Сплющите деталь{th_ru} (в сечении — овал).<!-- press the piece flat by {pct} % -->" if ru else
                    f"Press the piece flat{th_en} (oval cross-section).<!-- press the piece flat by {pct} % -->")
-    if part["closed"]:
+    if part["closed"] and part["start"] == "panel":
+        pass                                            # (its halves are sewn together: said with its rows)
+    elif part["closed"]:
         more = ("Добейте набивку, если нужно. " if ru else "Top up the stuffing if needed. ") if part["stuff"] != "none" else ""
         if part["start"] == "ch" and n_last > GATHERED:
             # (the top of a slice of toast is as long as its chain: with all its stitches pulled together it would be a point)
@@ -3738,9 +3860,11 @@ def _assembly(model, lang):
             L[-1] += fine_text(st, lang)
             continue
         if st["kind"] == "root":
-            L.append(f"{n}. **{title}** — основа сборки; кольцо амигуруми {pn(part, 'gen')} — "
-                     f"{WHERE2_RU[st['start_at']]}." if ru else
-                     f"{n}. **{title}** is the base; its magic ring is {WHERE_EN[st['start_at']]}.")
+            rows_ = any(p["id"] == part and p["start"] == "panel" for p in model["parts"])      # (it has no ring)
+            L.append(f"{n}. **{title}** — основа сборки; {'первый ряд' if rows_ else 'кольцо амигуруми'} "
+                     f"{pn(part, 'gen')} — {WHERE2_RU[st['start_at']]}." if ru else
+                     f"{n}. **{title}** is the base; its {'first row' if rows_ else 'magic ring'} is "
+                     f"{WHERE_EN[st['start_at']]}.")
             L[-1] += fine_text(st, lang)
             continue
         parent = st["on"]
@@ -3944,9 +4068,11 @@ def _assembly(model, lang):
         if st["kind"] == "by_edge" and st.get("dish"):
             k = st.get("edge_stitches", 4)
             rr = st.get("rim_round", "")
-            s += (f"Поставьте «тарелочку» на бортик вогнутой стороной вперёд и пришейте нижней дугой бортика — "
+            way_ru = f"к детали «{par_nom}»" if st.get("hugs") else "вперёд"
+            way_en = f"toward the {par_nom}" if st.get("hugs") else "forward"
+            s += (f"Поставьте «тарелочку» на бортик вогнутой стороной {way_ru} и пришейте нижней дугой бортика — "
                   f"≈ {k} п. ряда {rr}, захватывая и задний слой; шов — {_foot_text(fp, lang, of_ru)}." if ru else
-                  f"Stand the dish on its rim, hollow side forward, and sew it on by the lower arc of the rim — about "
+                  f"Stand the dish on its rim, hollow side {way_en}, and sew it on by the lower arc of the rim — about "
                   f"{k} st of round {rr}, catching the back layer too; the seam covers {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "by_edge" and st.get("motif"):
             key, hangs = (st["motif"], st.get("sew", "base")), st.get("hangs")
@@ -4120,6 +4246,14 @@ def _assembly(model, lang):
                 if gap >= 3 and not st.get("frill"):
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
+        elif st["kind"] == "across" and st.get("lies") and st.get("lies_round") is not None:
+            r_ = _num(float(st["lies_round"]), lang)
+            if ru:
+                s += (f"Приложите деталь к этой точке нижней стороной ряда {r_} и пришейте, не сминая; место касания — "
+                      f"{_foot_text(fp, lang, of_ru)}.")
+            else:
+                s += (f"Set the piece on this point by the underside of its round {r_} and sew it on, keeping its shape; "
+                      f"it touches {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "across" and st.get("lies") and st["pose"] != "lies":
             if ru:
                 s += (f"{SIDE_POSE_RU[st['pose']]}, и пришейте там, где она касается, не сминая; место касания — "
@@ -4842,6 +4976,37 @@ def _haberdashery(model, lang):
     return L
 
 
+def _tall_abbreviations(model, lang):
+    """What the labels of tall rounds, seed stitch and loop stitch mean, for the abbreviation table."""
+    used = {r["loop"] for p in model["parts"] for r in p["rounds"]}
+    shaped = any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"])
+    names = {"ru": {"hdc": "полустолбик с накидом", "dc": "столбик с одним накидом", "tr": "столбик с двумя накидами"},
+             "en": {"hdc": "half double crochet", "dc": "double crochet", "tr": "treble crochet"}}[lang]
+    chains = {"hdc": 2, "dc": 3, "tr": 4}
+    out = []
+    for st in TALL:
+        if st not in used and not (st == "dc" and "seed" in used):
+            continue
+        word = TALL_WORD[lang][st]
+        if not shaped:                             # (a motif or a shell edging explains these words itself)
+            out.append(f"| {word} | {names[st]} |")
+        if st in used:
+            out.append(f"| ({word}) | весь ряд вяжите {word}: в начале {chains[st]} цеп. п. подъёма (в счёт не входят), в "
+                       f"конце сс в первый {word}; пр = 2 {word} в одну петлю, уб = 2 {word} вместе |" if lang == "ru" else
+                       f"| ({word}) | work the whole round in {word}: ch {chains[st]} at its start (not counted), sl st "
+                       f"in the first {word} at its end; inc = 2 {word} in the same stitch, dec = 2 {word} together |")
+    if "seed" in used:
+        out.append("| (через один) | чередуйте сбн и ссн; в следующем таком ряду сбн вяжите в ссн, а ссн в сбн |"
+                   if lang == "ru" else
+                   "| (seed) | sc and dc by turns; in the next such round work the sc in the dc and the dc in the sc |")
+    if "loops" in used:
+        out.append("| (вытянутые петли) | каждый сбн ряда с вытянутой петлёй: оберните нить вокруг пальца, захватите обе "
+                   "нити за пальцем, протяните их и довяжите сбн; петли остаются на лицевой стороне |" if lang == "ru" else
+                   "| (loops) | every sc of the round is a loop stitch: wrap the yarn round a finger, catch both strands "
+                   "behind it, pull them through and finish the sc; the loops stay on the right side |")
+    return out
+
+
 def render_markdown(model, lang):
     ru = lang == "ru"
     y = model["yarn"]
@@ -4986,7 +5151,7 @@ def render_markdown(model, lang):
             L.append("- Глазки и носик на креплении не подходят для игрушек детям до 3 лет — замените вышивкой.")
         if any(h["type"] in SMALL_PARTS for h in model["hardware"]):
             L.append("- Пуговицы, бусины и кольцо для ключей — мелкие детали: не для детей до 3 лет.")
-        elif not (eyes or noses):
+        elif not (eyes or noses or model.get("faceless")):
             L.append("- Мордочка полностью вышита — твёрдых деталей нет, игрушка подходит и малышам.")
     else:
         L.append("- Fibrefill stuffing, a stitch marker, a yarn needle, pins, scissors.")
@@ -4994,7 +5159,7 @@ def render_markdown(model, lang):
             L.append("- Safety eyes and noses are not safe for children under 3 — embroider them instead.")
         if any(h["type"] in SMALL_PARTS for h in model["hardware"]):
             L.append("- Buttons, beads and a key ring are small parts: not for children under 3.")
-        elif not (eyes or noses):
+        elif not (eyes or noses or model.get("faceless")):
             L.append("- The face is fully embroidered — no hard parts, safe for small children.")
     L.append("")
     # gauge
@@ -5030,6 +5195,7 @@ def render_markdown(model, lang):
         if any(r["loop"] == "rib" for p in model["parts"] for r in p["rounds"]):
             L += ["| РЛСН | рельефный лицевой столбик с накидом (крючок вводится под столбик спереди) |",
                   "| РИСН | рельефный изнаночный столбик с накидом (крючок вводится под столбик сзади) |"]
+        L += _tall_abbreviations(model, "ru")
         if any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"]):
             L += ["| пссн | полустолбик с накидом |", "| ссн | столбик с одним накидом |",
                   "| сс2н | столбик с двумя накидами |", "| пико | 3 цеп. п., сс в 3-ю цеп. п. от крючка |"]
@@ -5057,6 +5223,7 @@ def render_markdown(model, lang):
         if any(r["loop"] == "rib" for p in model["parts"] for r in p["rounds"]):
             L += ["| fpdc | front post dc: yarn over, hook around the post of the st from the front |",
                   "| bpdc | back post dc: yarn over, hook around the post of the st from the back |"]
+        L += _tall_abbreviations(model, "en")
         if any(p.get("motif") or any(r["loop"] == "shell" for r in p["rounds"]) for p in model["parts"]):
             L += ["| hdc | half double crochet |", "| dc | double crochet |", "| tr | treble crochet |",
                   "| picot | ch 3, sl st in the 3rd ch from hook |", "| hdc2tog | 2 hdc worked together |"]
@@ -5081,7 +5248,11 @@ def render_markdown(model, lang):
     # assembly
     L.append("## Сборка" if ru else "## Assembly")
     L.append("")
-    if ru:
+    pieces = [st for st in model["assembly"] if st.get("kind") != "root"]
+    if pieces and all(st.get("join") for st in pieces):              # (all crocheted in: nothing to sew on)
+        L.append("«В k п. от центральной линии» — считайте k петель по указанному ряду." if ru else
+                 "“k st from the centre line” means count k stitches along that round.")
+    elif ru:
         L.append("Перед пришиванием отметьте маркером центр нужного ряда спереди (центральную линию: середина "
                  "мордочки/животика). «В k п. от центральной линии» — считайте k петель по указанному ряду. "
                  "Сначала приколите все детали булавками и сравните с картинкой, потом шейте. Пришивайте концом, "
@@ -5103,6 +5274,11 @@ def render_markdown(model, lang):
                      "удобнее делать до пришивания детали." if ru else
                      "Safety eyes and noses go in before the piece is stuffed and closed (see the pieces above); "
                      "embroidery is easier before the piece is sewn on.")
+        elif model.get("faceless"):                                          # (a flower: stitches, but no eyes or mouth)
+            L.append("Перед вышивкой наметьте центры булавками и сравните с картинкой. Концы ниток выводите в местах, "
+                     "которые потом закроет пришитая деталь, или прячьте внутрь набивки." if ru else
+                     "Mark the centres with pins first and compare with the picture. Bring thread ends out where a "
+                     "sewn-on piece will cover them, or bury them in the stuffing.")
         else:
             roles = {it.get("role") for it in model["face"]}
             rims = "rim" in roles                                            # (a panda's: dark patches with pale rims)
@@ -5157,9 +5333,12 @@ def self_check(model):
         for r in part["rounds"]:
             if part.get("motif"):              # motif rows: checked by amikit.motif.check_rows
                 break
+            if part["start"] == "panel":
+                errs = check_panel(part["rounds"])
+                break
             if sum(c for _, c in r["colour_runs"]) != r["n"]:
                 errs.append(f"R{r['round']}: colour runs sum to {sum(c for _, c in r['colour_runs'])}, not {r['n']}")
-            if r["round"] > 1 and r.get("loop") not in ("rib", "shell"):
+            if r["round"] > 1 and r.get("loop") not in ("rib", "shell", "seed"):
                 # the first turned row of a front opening leaves the window's stitches of the last full round
                 # unworked: it works only the rest
                 want = prev - op["stitches"] if op and r.get("turned") and r["round"] == op["from"] + 1 else prev

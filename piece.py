@@ -13,7 +13,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-from .rounds import expand
+from .panel import PanelShape, expand_rows
+from .rounds import TALL, expand
 from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
@@ -22,6 +23,7 @@ SEAM_DEEP, SEAM_WIDE = 0.75, 0.17      # the furrow between two stitches of a ro
 # sixteenths that mark its rounds for render.stitch_yarn (one more: the round shows its wrong side)
 RIB_DEEP = 0.95
 RIB_CODE = 4
+LOOP_MM = 14.0          # the loops of loop stitch (a finger's width), unless the part says otherwise
 # how far a thin layer of stuffing holds a spoon ear's two walls apart (x the unstuffed two-layer gap, added)
 SPOON_CURL_DEG = 110.0  # a `curl: 1` ear's side edges turn this far forward: past square, rolled in (its section a U)
 SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
@@ -141,14 +143,18 @@ class PieceDef:
         self.closed = d.get("end", "closed") == "closed"
         self.stuff = d.get("stuff", "firm" if self.closed else "none")
         self.start = self.rounds[0].start
+        self.loop_mm = float(d.get("loop_mm", LOOP_MM))    # loop stitch: how long its loops hang
         self.oval = (self.rounds[0].chain - 2) * self.w if self.start == "ch" else 0.0
         loops = [r.loop for r in self.rounds]
         # (a hat on a head: a little stuffing under its crown, so it is a soft dome and not a flat lid)
         crown = padded_crown(self.counts, loops, self.w, self.h, self.start) \
             if d.get("_worn") and not self.closed and self.stuff == "none" else 0
-        r, z, info = solve(self.counts, self.w, self.h, closed=self.closed,
-                           stuffing=f"light:{crown}" if crown else self.stuff,
-                           oval_len=self.oval, loops=loops, start=self.start)
+        self.panel = PanelShape(expand_rows(d["rounds"]), self.w, self.h, self.stuff, self.closed, self.thick,
+                                bool(d.get("seam_front")), int(d.get("gusset", 0))) \
+            if self.start == "panel" else None
+        r, z, info = self._panel_profile() if self.panel is not None else \
+            solve(self.counts, self.w, self.h, closed=self.closed, stuffing=f"light:{crown}" if crown else self.stuff,
+                  oval_len=self.oval, loops=loops, start=self.start)
         self.crown = crown                     # rounds with that stuffing under them (0: none)
         self.solve_info = info
         self.rb, self.zb = r, z
@@ -195,6 +201,12 @@ class PieceDef:
         self.shell = self._shell_setup() if self.rounds[-1].loop == "shell" else None
         self.opening, self.opening_errors = self._opening_setup(d.get("opening"))
 
+    def _panel_profile(self):
+        """Half width and height of a panel's boundaries: what `solve` gives for a round piece."""
+        t = np.arange(self.N + 1 + self.closed, dtype=float)
+        r = np.asarray(self.panel.half(t), float)
+        return r, np.asarray(self.panel.z(t), float), {"converged": True, "energy": 0.0, "r_rest": r}
+
     def _opening_setup(self, op):
         """`opening: {"from": k, "stitches": g}`: after round k the piece is worked in turned rows that leave the g
         stitches at the centre front (az 0, where the rounds start) unworked - the face opening of a hood or a bob,
@@ -220,7 +232,7 @@ class PieceDef:
                 errs.append(f"opening: round {i + 1} has {r.n} st, too few for {g} unworked")
                 continue
             ops = list(r.ops)
-            if r.loop in ("rib", "shell", "popcorn") or any(o != "sc" for o in ops[:left] + ops[len(ops) - right:]):
+            if r.loop not in ("both", "blo", "flo") or any(o != "sc" for o in ops[:left] + ops[len(ops) - right:]):
                 errs.append(f"opening: round {i + 1} changes count or texture inside the {g} unworked front stitches "
                             f"(only sc may sit there)")
         if errs:
@@ -297,7 +309,7 @@ class PieceDef:
     def tall_rounds(self):
         """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging, ribbing.
         (The posts of a popcorn are pressed together: they read as plain stitches.)"""
-        return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib")]
+        return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib", *TALL)]
 
     def flat_points(self, t, th):
         """The piece laid flat (a sewn-on applique): polar coordinates by distance along the fabric."""
@@ -342,7 +354,11 @@ class PieceDef:
             r, z, th = self._ring_rz(t, th)
         else:
             r = self.r_t(t); z = self.z_t(t)
-        if self.spoon > 0:
+        if self.panel is not None:
+            x, y, z = self.panel.points(t, th)
+            if self.sculpt:
+                x, y = self._apply_sculpt(x, y, t, th, sculpt_sign)
+        elif self.spoon > 0:
             x, y = self._spoon(r, th, t)
         else:
             x, y = self._section(r, th)

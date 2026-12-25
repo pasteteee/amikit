@@ -13,6 +13,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import minimize
 
+from .rounds import HEIGHTS
+
 # stuffing -> pressure (dimensionless, relative to fabric stiffness)
 PRESSURE = {"firm": 0.050, "medium": 0.032, "light": 0.016, "none": 0.0015}
 K_LOCK = 40.0          # quartic stiffening of yarn past the elastic range
@@ -58,8 +60,11 @@ def solve(counts, w, h, closed=True, stuffing="firm", oval_len=0.0, loops=None, 
         r_rest[0] = r_rest[1]                         # a chain ring (collar, snood): the start is a circle, not a point
     if loops:
         for i, lp in enumerate(loops):
-            if lp == "rib":
-                seg_len[i] = 2.0 * h                  # (fpdc, bpdc) ribbing: double-crochet rounds
+            tall = HEIGHTS.get(lp)                    # ((fpdc, bpdc) ribbing: double-crochet rounds)
+            if tall and (i or start != "mr"):
+                seg_len[i] = tall * h
+            elif tall:
+                seg_len[0] = max(r_rest[1], tall * h)
     if closed:
         r_rest = np.concatenate([r_rest, [0.0]])
         seg_len = np.concatenate([seg_len, [max(r_rest[-2], 0.3 * h) * 0.9]])

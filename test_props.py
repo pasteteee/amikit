@@ -5,6 +5,7 @@ wearers of 2026-12: each builds without flags and its written pattern rebuilds t
 """
 from __future__ import annotations
 
+import numpy as np
 import copy
 import unittest
 
@@ -96,6 +97,19 @@ class TestLaidOn(PropsBase):
         self.assertIn("by the middle of its underside", self.pattern(spec))
         self.assert_rebuilds(spec)
 
+    def test_across_round_rests_on_that_round_and_reads_back(self):
+        """A horse's head lies on its neck by the back rounds, the muzzle reaching past it."""
+        spec = _ball(self.BABY, assembly=[{"part": "baby", "on": "body", "at": {"round": 5, "az": 0}, "sink": 2,
+                                           "across": "body", "across_round": 3, "dir": [1, 0, 0.2], "face": [0, 1, 0]}])
+        toy = Toy(copy.deepcopy(spec))
+        P, _ = toy.inst["body"].point(5.0, 0.0)
+        baby = toy.inst["baby"]
+        side = np.array([1, 0, 0.2]) / np.linalg.norm([1, 0, 0.2])
+        X, _, _ = baby.samples(per_round=3, per_stitch=1.0)
+        self.assertGreater(float(((X - P) @ side).max()), 1.5 * abs(float(((X - P) @ side).min())))
+        self.assertIn("by the underside of its round 3", self.pattern(spec))
+        self.assert_rebuilds(spec)
+
     def test_a_copy_used_as_a_parent_is_called_by_its_number(self):
         """Two babies, each with its own tail and eyes: the text says which baby, and the reader finds it."""
         tail = {"id": "tail", "rounds": ["mr 4", "even 3"], "colour": "light", "end": "open", "stuff": "none"}
@@ -122,6 +136,26 @@ class TestChainedBend(PropsBase):
                                        "attach": "start"}])
         self.assertIn("around round 19, the opposite way", self.pattern(spec))
         self.assert_rebuilds(spec)
+
+
+class TestFlower(PropsBase):
+    def _rose(self, **k):
+        petal = {"id": "petal", "rounds": ["mr 6", "12", "18"], "end": "open", "stuff": "none", "dish": 0.7, "colour": "light"}
+        return {**_ball(petal, assembly=[{"part": "petal", "on": "body", "at": {"round": 8, "az": 90}, "attach": "edge",
+                                          "dir": [1, 2, 0], "face": [-1, 0.2, 0]}],
+                        face=[{"type": "stitch", "on": "body", "points": [[20, 0], [20, 60]], "colour": "main"}]), **k}
+
+    def test_a_petal_hugs_the_bud(self):
+        self.assertIn("hollow side toward the ", self.pattern(self._rose()))
+        self.assertIn("лицевая сторона детали", self.pattern(self._rose(), "ru"))
+        self.assert_rebuilds(self._rose())
+
+    def test_a_flower_has_no_face(self):
+        self.assertIn("The whole face is embroidered", self.pattern(self._rose()))
+        text = self.pattern(self._rose(faceless=True))
+        self.assertNotIn("face is", text)
+        self.assertNotIn("eyes", text)
+        self.assertNotIn("ордочка", self.pattern(self._rose(faceless=True), "ru").split("## Сборка")[0])
 
 
 class TestCostumeWearers(PropsBase):
