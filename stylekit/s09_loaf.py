@@ -1,66 +1,74 @@
 """09 Loaf: the animal lying like a bun of bread.
 
-From the 10 reference photos (09-loaf/), what makes a loaf:
+From the 10 reference photos (09-loaf/) and the site's own pictures of the style, what makes a loaf:
 - ONE horizontal bean: in 8 of 10 photos head and body are a single piece; the face is simply the front end of
-  the bean (no neck, no separate head). Width : height ~1.4-1.8, length ~1.3x the width;
-- the face sits LOW on the front end: small eyes wide apart, a tiny nose, a w-mouth, whiskers as long stitches;
-- small pointed ears right on the top-front, a tail curled snugly along the rear/side of the body,
+  the bean (no neck, no separate head). A plump egg: 0.8 as high as it is wide, 1.3x as long;
+- the face sits on the front end: eyes wide apart at half its height, brows, a small nose low between them, a wide smile,
+  rosy cheeks, a cat's whiskers as short stitches;
+- the ears every style has on the upper front corners, a tail curled snugly along the rear/side of the body,
   paws are 2 tiny nubs tucked under the front;
 - coats: calico / bicolour patches, tabby stripes over the back only, plain velvet colours; chunky (velvet) yarn
   is common, so the stitches read big.
-The `headed` variant (refs 01, 09) presses a separate wide head upright onto the front end of the body instead.
+The `headed` variant (refs 01, 09) presses a separate round head upright onto the front end of the body instead.
 """
 from __future__ import annotations
 
-from .base import Style, register
 from ..coats import fox_mask
-from ._s0610_common import colours_from, nrounds, palette, set_yarn, species_of
+from ..custom import apply_op
+from ..facemap import Face
+from ..stylegen import species as S
+from ..stylegen.base import Host
+from ..stylegen.styles0105 import head_steps
+from ..wild import muzzle
+from ._kit1115 import Spec
+from .base import Style, register
+from ._s0610_common import colours_from, features, kind_of, nrounds, palette, set_yarn, species_of
+
+COAT = {"bear": "caramel", "bunny": "white"}                                # the palettes these wear in this style
+EAR = {"dog": "hound"}
+# the ears on the bean: how big, how many rounds behind the front of it, how many degrees from its top, which way they stand
+EAR_AT = {"cat": (0.95, 9.0, 42, [0.56, 0.92, 0.1]), "fox": (1.05, 9.0, 40, [0.5, 0.96, 0.1]),
+          "bear": (1.2, 8.5, 48, [0.7, 0.95, 0.0]), "bunny": (0.92, 9.0, 28, [0.34, 1.0, -0.2]),
+          "dog": (0.62, 9.0, 66, [0.95, 0.1, 0.05])}
+OWN = {"fox": {"marks": ["ear_tips"], "muzzle": "none"}}
 
 
-def _ear(sp: str, on_face: str, N: int) -> tuple[dict, dict]:
-    """Species-specific ear part + assembly entry for one-piece (`body`) or `headed` (`head`)."""
-    if sp in ("cat", "fox"):
-        p = {"id": "ear", "rounds": ["mr 4", "8", "12", "16", "20", "22"], "colour": "main",
-             "end": "open", "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]}
-        if sp == "fox":                       # taller ears with dark tips
-            p["rounds"] = ["mr 4", "8", "12", "16", "20", "even 1", "24"]
-            p["colours"].append({"rounds": [1, 2], "colour": "dark"})
-        if on_face == "body":
-            e = {"part": "ear", "on": "body", "at": {"round": N - 7.0, "az": 40}, "dir": [0.38, 1, 0.12], "mirror": True}
-        else:
-            e = {"part": "ear", "on": "head", "at": {"round": 5.8, "az": 76}, "dir": [0.60, 1, 0.05], "mirror": True}
-        return p, e
-    if sp == "dog":
-        p = {"id": "ear", "rounds": ["mr 6", "10", "14", "even 5", "12", "even 1"], "colour": "dark",
-             "end": "open", "stuff": "none", "flatten": 0.7,
-             "bend": {"drape": True, "deg": 95, "at": 6, "over": 3, "relax_mm": 6.5, "min_radius_mm": 4.5,
-                      "toward": [0.15, -1, 0.15]}}
-        if on_face == "body":
-            e = {"part": "ear", "on": "body", "at": {"round": N - 7.5, "az": 72}, "dir": [0.80, -0.16, 0.15],
-                 "front": [0, 1, 0], "mirror": True, "seam": "flat", "seam_line": [0, 0, 1], "sink": 1.0}
-        else:
-            e = {"part": "ear", "on": "head", "at": {"round": 6.5, "az": 88}, "dir": [0.95, 0.12, 0.1],
-                 "front": [0, 1, 0], "mirror": True, "seam": "flat", "seam_line": [0, 0, 1], "sink": 2.0}
-        return p, e
-    if sp == "bunny":
-        p = {"id": "ear", "rounds": ["mr 6", "12", "15", "even 8", "12", "even 2"], "colour": "main",
-             "end": "open", "stuff": "none", "flatten": 0.65, "colours": [{"inner": True, "colour": "inner"}]}
-        if on_face == "body":
-            e = {"part": "ear", "on": "body", "at": {"round": N - 7.5, "az": 24}, "dir": [0.16, 0.8, -0.75],
-                 "mirror": True}
-        else:
-            e = {"part": "ear", "on": "head", "at": {"round": 4.8, "az": 36}, "dir": [0.34, 1, -0.25], "mirror": True}
-        return p, e
-    # bear: round dish ears
-    p = {"id": "ear", "rounds": ["mr 6", "12", "15", "even 1", "dec 3 to 12"], "colour": "main",
-         "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": True, "colour": "light"}]}
-    if on_face == "body":
-        e = {"part": "ear", "on": "body", "at": {"round": N - 7.5, "az": 48}, "dir": [0.65, 1, 0], "mirror": True,
-             "attach": "edge", "face": [0, 0.2, 1], "sink": 5}
+def _bean_face(spec: dict, sp: str, N: int) -> None:
+    """The face on the front dome of the bean, whose rounds run round the nose: drawn on the sheet of the face."""
+    st = Spec(spec, thread="black")
+    st.colour("blush", "#f08a86")
+    size = 10.5
+    st.add_face(type="safety_eye", on="body", at={"round": N - 4.3, "az": 80}, size_mm=size, mirror=True, highlight=True, id="eye")
+    face = Face(spec)                                    # (in halves of the distance between the eyes, y down from them)
+    u = face.u
+
+    def at(x, y):
+        r, az = face.places([(x * u, y * u)])[0]
+        return {"round": r, "az": az}
+
+    def thread(fid, points, mm, mirror=True):
+        st.add_face(type="stitch", on="body", points=face.places([(x * u, y * u) for x, y in points]), colour="dark",
+                    thickness_mm=mm, id=fid, **({"mirror": True} if mirror else {}))
+
+    if sp != "fox":
+        thread("brow", [(0.76, -0.52), (1.0, -0.63), (1.25, -0.53)], 1.0)
+    if sp == "bear":
+        # a broad pale muzzle low on the face, the nose and the smile on it
+        steps = ["ch 5", "12", "18", "even 1"]
+        st.part("muzzle", rounds=steps, colour="light", end="open", stuff="light")
+        st.place("muzzle", on="body", at=at(0, 0.66), dir=[0, -0.15, 1], sink=1)
+        S.nose_and_smile(st, (1.5, 2.0, 2.75, 2.5), 0.6, 13.6, 8.6, "wide")
     else:
-        e = {"part": "ear", "on": "head", "at": {"round": 5.5, "az": 62}, "dir": [0.75, 1, 0], "mirror": True,
-             "attach": "edge", "face": [0.1, 0.25, 1], "sink": 5}
-    return p, e
+        dark = sp in ("dog", "fox")
+        st.add_face(type="satin", on="body", at=at(0, 0.4), width_mm=round((0.42 if dark else 0.44) * u, 1),
+                    height_mm=round((0.32 if dark else 0.31) * u, 1), shape="oval" if dark else "triangle",
+                    colour="nose", id="nose")
+        thread("line", [(0, 0.54), (0, 0.8)], 1.1, mirror=False)
+        thread("mouth", [(0, 0.8), (0.27, 0.93), (0.52, 0.76)], 1.1)
+    st.add_face(type="blush", on="body", at=at(1.32, 0.52), size_mm=1.45 * size, colour="blush", mirror=True, strength=0.6)
+    if sp == "cat":
+        for i, (y, tip) in enumerate(((0.52, 0.42), (0.68, 0.68))):
+            thread(f"whisker{i}", [(0.72, y), (1.12, tip)], 0.9)
 
 
 @register
@@ -74,30 +82,29 @@ class Loaf(Style):
         sp = self.check_species(species_of(species))
         pname, pal = palette_for(sp, palette)
         spec = self.skeleton(f"loaf_{sp}_{pname}", f"{pname.title()} {sp} loaf", sp, colours_from(pal))
+        headed = variant == "headed"
         # horizontal bean: axis toward front (round 1 = rump, round N_BODY = front dome), low & wide
         body_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 12",
                        "dec 6 to 42 every 2", "dec 6 to 6"]
         N_BODY = nrounds(body_rounds)
-        body = {"id": "body", "rounds": body_rounds, "colour": "main", "stuff": "firm",
-                "flatten": 0.22 if variant == "onepiece" else 0.40, "colours": []}
-        spec["parts"].append(body)
+        spec["parts"].append({"id": "body", "rounds": body_rounds, "colour": "main", "stuff": "firm",
+                              "flatten": 0.40 if headed else 0.14, "colours": []})
         spec["assembly"].append({"part": "body", "axis": [0, 0, 1]})
 
-        on_face = "body"
-        N_FACE = N_BODY
-        if variant == "headed":
-            head_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 4",
-                           "dec 6 to 36 every 2", "dec 6 to 6"]
-            N_HEAD = nrounds(head_rounds)
-            head = {"id": "head", "rounds": head_rounds, "colour": "main", "stuff": "firm", "colours": []}
-            spec["parts"].append(head)
+        ear, own = EAR.get(sp), OWN.get(sp)
+        if headed:
+            head_rounds = head_steps(48, 6)
+            on_face, N_FACE = "head", nrounds(head_rounds)
+            spec["parts"].append({"id": "head", "rounds": head_rounds, "colour": "main", "stuff": "firm", "colours": []})
             spec["assembly"].append({"part": "head", "on": "body", "at": {"round": N_BODY - 8.5, "az": 0},
                                      "attach": "end", "dir": [0, 1, 0.05], "sink": 20, "sink_dir": "axis"})
-            on_face, N_FACE = "head", N_HEAD
-
-        ear, ear_e = _ear(sp, on_face, N_FACE)
-        spec["parts"].append(ear)
-        spec["assembly"].append(ear_e)
+            features(spec, sp, pal, head_rounds, (0.5 if sp in ("bear", "dog") else 0.54, 29, 9), ear=ear, own=own)
+        else:
+            on_face, N_FACE = "body", N_BODY
+            size, back, az, way = EAR_AT[sp]
+            S.add_ears(Spec(spec, thread="black"), kind_of(sp, pal, ear, own), Host("body", head_steps(54), True), size=size)
+            next(e for e in spec["assembly"] if e["part"] == "ear").update(at={"round": N_BODY - back, "az": az}, dir=way)
+            _bean_face(spec, sp, N_BODY)
 
         # tail: curled snugly around the rear/side of the loaf for cats & dogs (matching refs_06_10 panel 4);
         # bunnies & bears get a rear pompom anchored at "start" (exact rump pole)
@@ -111,7 +118,7 @@ class Loaf(Style):
             # a thick brush with a white tip, laid round the side of the body
             spec["parts"].append({"id": "tail", "rounds": ["mr 6", "12", "18", "even 9", "15", "12"],
                                   "colour": "main", "end": "open", "stuff": "medium",
-                                  "colours": [{"rounds": [1, 5], "colour": "light",
+                                  "colours": [{"id": "tail_tip", "rounds": [1, 5], "colour": "light",
                                                "zigzag": {"teeth": 6, "amp": 0.9, "edge": "end"}}],
                                   "bend": {"deg": 95, "at": 8, "over": 7, "toward": [0, 0, 1]}})
             spec["assembly"].append({"part": "tail", "on": "body", "at": {"round": 4.2, "az": 112},
@@ -130,61 +137,11 @@ class Loaf(Style):
 
         # paws: two tiny tucked nubs peeking out under the front
         paw_col = "light" if (sp == "cat" and pname in ("tabby", "ginger", "calico", "tuxedo")) else "dark" if sp == "fox" else "main"
-        spec["parts"].append({"id": "paw", "rounds": ["mr 6", "9", "even 1"], "colour": paw_col,
+        spec["parts"].append({"id": "paw", "rounds": ["mr 6", "11", "even 1"], "colour": paw_col,
                               "end": "open", "stuff": "light"})
         spec["assembly"].append({"part": "paw", "on": "body",
                                  "at": {"round": N_BODY - 6.5, "az": 158},
                                  "dir": [0.18, -0.42, 1], "mirror": True})
-
-        # face: small eyes wide apart, nose below eyes, upright w-mouth BELOW nose (eye_Y > nose_Y > mouth_Y)
-        if on_face == "body":
-            eye_r = round(N_BODY - 3.9, 1)
-            nose_r = round(N_BODY - 1.4, 1)  # at az=180 (lower half of front dome), smaller round = LOWER Y!
-            spec["face"] = [
-                {"type": "safety_eye", "on": "body", "at": {"round": eye_r, "az": 72}, "size_mm": 11, "mirror": True,
-                 "highlight": True, "id": "eye"},
-                {"type": "satin", "on": "body", "at": {"round": nose_r, "az": 180},
-                 "width_mm": 6, "height_mm": 4, "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"},
-                {"type": "stitch", "on": "body", "points": [[nose_r - 0.3, 180], [nose_r - 1.1, 180]],
-                 "colour": "black", "thickness_mm": 0.95, "id": "line"},
-                {"type": "stitch", "on": "body",
-                 "points": [[nose_r - 1.1, 180], [nose_r - 1.6, 162], [nose_r - 1.0, 144]],
-                 "colour": "black", "thickness_mm": 0.95, "mirror": True, "id": "mouth"},
-                *[{"type": "stitch", "on": "body", "points": [[nose_r - 0.5, 126 + d], [nose_r - 2.2, 114 + d * 1.3]],
-                   "colour": "black", "thickness_mm": 0.85, "mirror": True, "id": f"whisker{i}"}
-                  for i, d in enumerate((-8, 6)) if sp == "cat"],
-            ]
-            if sp == "fox":
-                next(f for f in spec["face"] if f["id"] == "nose").update(shape="oval", colour="black", width_mm=7,
-                                                                          height_mm=5)
-            if sp in ("dog", "bear"):
-                body["colours"].append({"ellipse": {"center": [nose_r - 0.5, 180], "radii": [2.6, 40]},
-                                        "colour": "light"})
-                for f in spec["face"]:
-                    if f["id"] == "nose":
-                        f.update(shape="oval", colour="black", width_mm=7, height_mm=5)
-        else:
-            eye_r = round(N_FACE * 0.54, 1)
-            nose_r = round(eye_r + 1.6, 1)
-            spec["face"] = [
-                {"type": "safety_eye", "on": "head", "at": {"round": eye_r, "az": 28}, "size_mm": 9, "mirror": True,
-                 "highlight": True, "id": "eye"},
-                {"type": "satin", "on": "head", "at": {"round": nose_r, "az": 0},
-                 "width_mm": 6, "height_mm": 4, "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"},
-                {"type": "stitch", "on": "head", "points": [[nose_r + 0.4, 0], [nose_r + 1.1, 0]],
-                 "colour": "black", "thickness_mm": 0.95, "id": "line"},
-                {"type": "stitch", "on": "head",
-                 "points": [[nose_r + 1.1, 0], [nose_r + 1.6, 8], [nose_r + 1.2, 16]],
-                 "colour": "black", "thickness_mm": 0.95, "mirror": True, "id": "mouth"},
-            ]
-            if sp in ("dog", "bear"):
-                head = next(p for p in spec["parts"] if p["id"] == "head")
-                head["colours"].append({"ellipse": {"center": [nose_r + 0.4, 0], "radii": [2.6, 26]},
-                                        "colour": "light"})
-                for f in spec["face"]:
-                    if f["id"] == "nose":
-                        f.update(shape="oval", colour="black", width_mm=7, height_mm=5)
-
         _coat(spec, sp, pname, N_BODY, on_face, N_FACE)
         set_yarn(spec, yarn)
         return spec
@@ -193,7 +150,7 @@ class Loaf(Style):
 def palette_for(sp, name):
     if sp == "cat" and name in ("bicolour", "bicolor"):
         name = "grey"
-    return palette(sp, name)
+    return palette(sp, name or COAT.get(sp))
 
 
 def _coat(spec, sp, pname, N, on_face, N_FACE):
@@ -204,14 +161,16 @@ def _coat(spec, sp, pname, N, on_face, N_FACE):
     hz = head["colours"] if head is not None else None
 
     if sp == "cat" and pname in ("tabby", "ginger"):
-        # stripes across the back only, lower face & belly stay light
-        z.append({"rounds": [N - 8, N], "az": [105, 255], "colour": "light"})
-        for r in range(6, N - 5, 3):
-            z.append({"rounds": [r, r], "az": [-60, 60], "colour": "dark"})
-        if hz is not None:
-            for r in range(3, N_FACE - 6, 3):
-                hz.append({"rounds": [r, r], "az": [60, 300], "colour": "dark"})
-            hz.append({"ellipse": {"center": [round(N_FACE * 0.64, 1), 0], "radii": [2.8, 30]}, "colour": "light"})
+        # stripes over the back and on the forehead, lower face & belly stay light
+        if head is not None:
+            muzzle(spec, "light")
+        apply_op(spec, {"op": "marking", "kind": "stripes", "colour": "dark"})
+        if head is None:
+            face = Face(spec)
+            face.paint("chin", "light", [(0, 0.34), (1.0, 0.34), (2.0, 0.42), (2.5, 0.8), (2.3, 2.3), (0, 2.5)])
+            face.done()
+        else:
+            body["colours"].append({"rounds": [N - 8, N], "az": [105, 255], "colour": "light"})
     elif sp == "fox":
         # white cheeks and chest: the lower front, rising to a point under each eye with an orange bridge between
         z.append({"shape": [[N - 9, 100], [N - 4.6, 92], [N - 3.0, 100], [N - 1.6, 140], [N + 0.4, 150],
@@ -219,8 +178,6 @@ def _coat(spec, sp, pname, N, on_face, N_FACE):
                   "colour": "light"})
         if hz is not None:
             hz.append({"shape": fox_mask(N_FACE * 0.54, 28, 1, N_FACE), "colour": "light"})
-            next(f for f in spec["face"] if f["id"] == "nose").update(shape="oval", colour="black", width_mm=7,
-                                                                      height_mm=5)
     elif sp == "cat" and pname == "grey":
         # bicolour cat: grey saddle & cap, white belly, muzzle, and white paws
         grey_hex = spec["colours"]["main"]
@@ -238,26 +195,7 @@ def _coat(spec, sp, pname, N, on_face, N_FACE):
                 p["colour"] = "main"
     elif sp == "cat" and pname == "calico":
         spec["colours"]["patch"] = spec["colours"].get("patch", "#d9823b")
-        z += [{"patch": {"at": {"round": 12, "az": 40}, "size_mm": [34, 26], "wobble": 0.3, "seed": 3},
-               "colour": "patch"},
-              {"patch": {"at": {"round": 20, "az": -30}, "size_mm": [28, 22], "wobble": 0.3, "seed": 8},
-               "colour": "dark"},
-              {"patch": {"at": {"round": N - 6, "az": 35}, "size_mm": [22, 18], "wobble": 0.25, "seed": 5},
-               "colour": "patch"},
-              {"patch": {"at": {"round": 6, "az": -60}, "size_mm": [24, 18], "wobble": 0.3, "seed": 2},
-               "colour": "patch"}]
-        if hz is not None:
-            hz += [{"patch": {"at": {"round": 6, "az": 45}, "size_mm": [22, 18], "wobble": 0.25, "seed": 5},
-                    "colour": "patch"},
-                   {"patch": {"at": {"round": 7, "az": -50}, "size_mm": [20, 16], "wobble": 0.25, "seed": 9},
-                    "colour": "dark"}]
-        for p in spec["parts"]:
-            if p["id"] == "tail":
-                p["colour"] = "patch"
-            if p["id"] == "ear":
-                p["colour"] = "dark"
+        apply_op(spec, {"op": "marking", "kind": "calico", "colour": "patch", "dark": "dark"})
     elif sp == "cat" and pname == "tuxedo":
-        z.append({"rounds": [N - 7, N], "az": [110, 250], "colour": "light"})
-        z.append({"rounds": [1, N], "az": [140, 220], "colour": "light"})
-        if hz is not None:
-            hz.append({"ellipse": {"center": [round(N_FACE * 0.65, 1), 0], "radii": [3.0, 32]}, "colour": "light"})
+        apply_op(spec, {"op": "eyes", "colour": "iris"})
+        apply_op(spec, {"op": "marking", "kind": "bicolor", "colour": "light", "amount": 0.6})

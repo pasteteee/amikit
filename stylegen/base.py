@@ -59,6 +59,7 @@ class Style:
     id = "base"
     yarn = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
     options: dict = {}
+    wears_coat = True                      # the face is the animal's own (it can carry the marks of its coat)
 
     def __init__(self, **opts):
         o = dict(self.options)

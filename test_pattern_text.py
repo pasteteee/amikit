@@ -10,7 +10,7 @@ from pathlib import Path
 from .toy import Toy
 from .pattern_text import (write_patterns, parse_count, colour_segments, round_body, group_ops, ru_decline,
                            part_name, qualifier, colour_word, yarn_ru, change_ru, _usage_groups,
-                           COLOUR_OVERRIDE, PART_OVERRIDE)
+                           COLOUR_HEX, COLOUR_OVERRIDE, PART_OVERRIDE)
 
 HERE = Path(__file__).parent
 
@@ -462,6 +462,78 @@ class SeoBatchBugTests(unittest.TestCase):
         self.assertIn(f"начиная с последнего ряда (ряд {n})", body_ru)
         self.assertIn("От последнего ряда до 8-го прихватите", body_ru)
         self.assertNotIn("Хвост закручивается", ru)
+
+
+class RussianNamesTests(unittest.TestCase):
+    YARN_SIZES = {"DK", "Fingering", "Sport", "Worsted", "Bulky"}
+
+    def test_no_part_and_no_colour_is_left_in_english(self):
+        from . import starter
+        for model, style, options in (("cat", "food", {}), ("frog", "food", {"food": "sushi"}), ("dino", "food", {"food": "strawberry"}),
+                                      ("cat", "costume", {}), ("bear", "costume", {}), ("bear", "puppet", {}), ("axolotl", "chibi", {})):
+            with self.subTest(model=model, style=style, **options):
+                _, ru, _ = _write(starter.make(model, style, options=options)["spec"])
+                text = re.sub(r"<!--.*?-->|`#\w+`", "", ru, flags=re.S)
+                self.assertEqual(set(re.findall(r"[A-Za-z_]{3,}", text)) - self.YARN_SIZES, set())
+
+    def test_an_animal_in_a_costume_is_called_so(self):
+        from . import starter
+        _, ru, _ = _write(starter.make("bear", "costume")["spec"])
+        self.assertIn("# Мишка в костюме лягушки", ru)
+
+    def test_an_elephant_has_a_trunk_and_a_tree_has_another(self):
+        from . import starter
+        _, ru, en = _write(starter.make("elephant", "jellycat")["spec"])
+        self.assertIn("### Хобот", ru)
+        self.assertIn("### Trunk", en)
+        for model, style, name in (("tree", "ornaments", "### Tree trunk"), ("palm", "playset", "### Palm trunk")):
+            self.assertIn(name, _write(starter.make(model, style)["spec"])[2])
+
+    def test_a_marker_for_the_tips_is_named_with_its_shade(self):
+        from . import starter
+        spec = starter.make("hedgehog", "chibi")["spec"]
+        _, ru, en = _write(spec)
+        shade = spec["colours"]["spike"]
+        self.assertIn(f"Colour their tips with a fabric marker (spike `{shade}`).", en)
+        self.assertRegex(ru, rf"Кончики подкрасьте маркером для ткани \(цвет: [а-яё -]+ `{shade}`\)\.")
+
+    def test_every_joined_stitch_is_explained(self):
+        from . import starter
+        spec = starter.make("bunny", "classic")["spec"]
+        spec["parts"].append({"id": "bandana", "preset": "bandana", "colour": "main"})
+        spec["assembly"].append({"part": "bandana", "on": "body"})
+        _, _, en = _write(spec)
+        used = set(re.findall(r"\b(?:sc|hdc|dc|tr)\dtog\b", en))
+        self.assertIn("sc3tog", used)
+        for word in used:
+            self.assertIn(f"| {word} | {word[-4]} {word[:-4]} worked together |", en)
+
+    def test_every_sculpted_zone_has_a_name(self):
+        from .piece import SOFT_SCULPT
+        spec = json.loads(json.dumps(TEST_SPEC))
+        kinds = [*SOFT_SCULPT, "instep", "indent"]
+        spec["parts"][1]["sculpt"] = [{"kind": k, "at": {"round": 7, "az": 60 * i}, "radii": [2, 20],
+                                       "mm": -1.0 if k == "indent" else 1.0} for i, k in enumerate(kinds)]
+        _, ru, en = _write(spec)
+        self.assertIn("Shaping (full cheeks, soft muzzle volume, rounded belly, soft jowls, foot instep, "
+                      "needle-sculpted indent): ", en)
+        self.assertIn("утяжкой (пухлые щёки, мягкий объём мордочки, округлый животик, мягкие брыли, подъём стопы, утяжка): ", ru)
+
+    def test_satin_of_one_round(self):
+        spec = json.loads(json.dumps(TEST_SPEC))
+        spec["face"][2]["height_rounds"] = 1
+        self.assertIn(" 3 st wide and 1 round tall, ", _write(spec)[2])
+        self.assertIn(" 3 st wide and 2 rounds tall, ", _write(TEST_SPEC)[2])
+
+    def test_a_shade_is_called_by_its_colour(self):
+        saved = dict(COLOUR_HEX)
+        try:
+            COLOUR_HEX.update(lining="#ffc2cf", crust="#d49547", jumper="#7fb4dc", horn="#f2e2b8")
+            self.assertEqual([colour_word(n, "ru") for n in ("lining", "crust", "jumper", "horn")],
+                             ["светло-розовый", "золотисто-коричневый", "голубой", "кремовый"])
+        finally:
+            COLOUR_HEX.clear()
+            COLOUR_HEX.update(saved)
 
 
 if __name__ == "__main__":

@@ -38,10 +38,6 @@
      "tail": "feathers",
      "feet": "toes",
      "feet_colour": "charcoal"
-    },
-    {
-     "op": "eye_discs",
-     "colour": "white"
     }
    ]
   },
@@ -58,18 +54,18 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "golden"
+     "colour": "#d9a45a"
     },
     {
      "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.9
+     "kind": "penguin",
+     "colour": "white"
     },
     {
      "op": "marking",
      "kind": "belly",
-     "colour": "white"
+     "colour": "white",
+     "amount": 0.9
     },
     {
      "op": "beak",
@@ -163,11 +159,6 @@
      "count": 12
     },
     {
-     "op": "marking",
-     "kind": "eyebrows",
-     "colour": "white"
-    },
-    {
      "op": "eyes",
      "colour": "yellow"
     },
@@ -258,12 +249,9 @@
      "colour": "yellow"
     },
     {
-     "op": "spot",
-     "colour": "orange",
-     "on": "head",
-     "where": "cheek_L",
-     "size": "medium",
-     "mirror": true
+     "op": "marking",
+     "kind": "cheek_patch",
+     "colour": "orange"
     },
     {
      "op": "beak",
@@ -303,22 +291,6 @@
      "colour": "red"
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.6
-    },
-    {
-     "op": "colour",
-     "target": "front_legs",
-     "colour": "#2f6fc0"
-    },
-    {
-     "op": "colour",
-     "target": "tail",
-     "colour": "#2f6fc0"
-    },
-    {
      "op": "beak",
      "kind": "hooked",
      "colour": "cream"
@@ -334,6 +306,11 @@
      "tail_tip": "#2f6fc0",
      "feet": "toes",
      "feet_colour": "charcoal"
+    },
+    {
+     "op": "eye_discs",
+     "kind": "cheeks",
+     "colour": "white"
     }
    ]
   },
@@ -360,12 +337,6 @@
      "amount": 0.8
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.6
-    },
-    {
      "op": "beak",
      "kind": "hooked",
      "colour": "black"
@@ -379,6 +350,11 @@
      "tail_colour": "#2f8fd8",
      "feet": "toes",
      "feet_colour": "charcoal"
+    },
+    {
+     "op": "eye_discs",
+     "kind": "cheeks",
+     "colour": "white"
     }
    ]
   },
@@ -398,17 +374,6 @@
      "colour": "silver"
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.5
-    },
-    {
-     "op": "colour",
-     "target": "tail",
-     "colour": "red"
-    },
-    {
      "op": "beak",
      "kind": "hooked",
      "colour": "black"
@@ -421,6 +386,11 @@
      "tail_colour": "red",
      "feet": "toes",
      "feet_colour": "charcoal"
+    },
+    {
+     "op": "eye_discs",
+     "kind": "cheeks",
+     "colour": "white"
     }
    ]
   },
@@ -528,11 +498,9 @@
      "amount": 1.0
     },
     {
-     "op": "spot",
-     "near": "eyes",
-     "place": "outer",
-     "colour": "#f2b13c",
-     "size": "medium"
+     "op": "marking",
+     "kind": "ear_patches",
+     "colour": "#f2b13c"
     },
     {
      "op": "beak",
@@ -564,21 +532,14 @@
      "colour": "silver"
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.9
-    },
-    {
      "op": "colour",
      "target": "head",
      "colour": "black"
     },
     {
      "op": "marking",
-     "kind": "mask",
-     "colour": "white",
-     "amount": 0.9
+     "kind": "penguin",
+     "colour": "white"
     },
     {
      "op": "beak",
@@ -623,11 +584,6 @@
      "amount": 1.0
     },
     {
-     "op": "marking",
-     "kind": "eyebrows",
-     "colour": "white"
-    },
-    {
      "op": "beak",
      "kind": "pointed",
      "colour": "charcoal"
@@ -638,6 +594,11 @@
      "tail": "penguin",
      "feet": "webbed",
      "feet_colour": "pink"
+    },
+    {
+     "op": "eye_discs",
+     "colour": "white",
+     "size": 0.8
     }
    ]
   },
@@ -669,15 +630,6 @@
      "amount": 1.0
     },
     {
-     "op": "marking",
-     "kind": "eyebrows",
-     "colour": "yellow"
-    },
-    {
-     "op": "eyes",
-     "colour": "red"
-    },
-    {
      "op": "beak",
      "kind": "pointed",
      "colour": "#d0542b"
@@ -691,7 +643,11 @@
     },
     {
      "op": "crest",
-     "kind": "punk",
+     "kind": "punk"
+    },
+    {
+     "op": "tufts",
+     "kind": "plumes",
      "colour": "yellow"
     }
    ]
@@ -712,15 +668,9 @@
      "colour": "#5b7fa6"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "white",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "op": "marking",
+     "kind": "penguin",
+     "colour": "white"
     },
     {
      "op": "marking",
@@ -772,7 +722,8 @@
     {
      "op": "marking",
      "kind": "collar",
-     "colour": "white"
+     "colour": "white",
+     "amount": 0.25
     },
     {
      "op": "beak",
@@ -840,12 +791,22 @@
     {
      "op": "colour",
      "target": "head",
-     "colour": "#3a5f8a"
+     "colour": "#2f6468"
     },
     {
      "op": "marking",
-     "kind": "half_face",
+     "kind": "fox_face",
      "colour": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "cheek_patch",
+     "colour": "#e8a45c"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "#7a4a78"
     },
     {
      "op": "beak",
@@ -919,8 +880,7 @@
     {
      "op": "beak",
      "kind": "duck",
-     "colour": "#e8692e",
-     "tip": "black"
+     "colour": "#e8692e"
     },
     {
      "op": "bird",
@@ -946,11 +906,6 @@
      "op": "colour",
      "target": "all",
      "colour": "rust"
-    },
-    {
-     "op": "colour",
-     "target": "tail",
-     "colour": "black"
     },
     {
      "op": "beak",
@@ -1030,8 +985,8 @@
     },
     {
      "op": "beak",
-     "kind": "cone",
-     "colour": "charcoal"
+     "kind": "small",
+     "colour": "#7f93a8"
     },
     {
      "op": "bird",
@@ -1066,30 +1021,8 @@
     },
     {
      "op": "colour",
-     "target": "tail",
-     "colour": "#1f4f3a"
-    },
-    {
-     "op": "colour",
      "target": "head",
      "colour": "orange"
-    },
-    {
-     "op": "spot",
-     "on": "head",
-     "where": "top",
-     "colour": "red",
-     "size_mm": [
-      16,
-      12
-     ]
-    },
-    {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "red",
-     "size": "small"
     },
     {
      "op": "beak",
@@ -1163,8 +1096,14 @@
     },
     {
      "op": "marking",
+     "kind": "penguin",
+     "colour": "#fbf1d8"
+    },
+    {
+     "op": "marking",
      "kind": "chest",
-     "colour": "white"
+     "colour": "#fbf1d8",
+     "amount": 0.7
     },
     {
      "op": "beak",
@@ -1198,21 +1137,21 @@
      "colour": "#8a6a4a"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "#e2672e",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "op": "marking",
+     "kind": "penguin",
+     "colour": "#e2672e"
     },
     {
      "op": "marking",
      "kind": "chest",
      "colour": "#e2672e",
      "amount": 0.9
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "#f3e9da",
+     "amount": 0.4
     },
     {
      "op": "beak",
@@ -1281,13 +1220,14 @@
     {
      "op": "marking",
      "kind": "chest",
-     "colour": "#d0743a"
+     "colour": "#d0743a",
+     "amount": 1.0
     },
     {
      "op": "marking",
      "kind": "belly",
      "colour": "white",
-     "amount": 0.4
+     "amount": 0.2
     },
     {
      "op": "beak",
@@ -1322,12 +1262,23 @@
     {
      "op": "colour",
      "target": "head",
-     "colour": "grey"
+     "colour": "#8a5638"
+    },
+    {
+     "op": "marking",
+     "kind": "penguin",
+     "colour": "#f1e8da"
     },
     {
      "op": "marking",
      "kind": "belly",
      "colour": "cream"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "#2f2a28",
+     "amount": 0.4
     },
     {
      "op": "marking",
@@ -1338,7 +1289,7 @@
     },
     {
      "op": "beak",
-     "kind": "cone",
+     "kind": "small",
      "colour": "charcoal"
     },
     {
@@ -1370,41 +1321,26 @@
      "colour": "grey"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "#e05a4a",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "op": "colour",
+     "target": "head",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "penguin",
+     "colour": "#e05a4a"
     },
     {
      "op": "marking",
      "kind": "chest",
      "colour": "#e05a4a",
-     "amount": 0.9
+     "amount": 1.0
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "top",
-     "colour": "black",
-     "size_mm": [
-      60,
-      40
-     ]
-    },
-    {
-     "op": "colour",
-     "target": "front_legs",
-     "colour": "black"
-    },
-    {
-     "op": "colour",
-     "target": "tail",
-     "colour": "black"
+     "op": "marking",
+     "kind": "belly",
+     "colour": "#e05a4a",
+     "amount": 1.0
     },
     {
      "op": "beak",
@@ -1440,15 +1376,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "near": "eyes",
-     "place": "around",
-     "colour": "white",
-     "size_mm": [
-      26,
-      24
-     ],
-     "wobble": 0
+     "op": "marking",
+     "kind": "penguin",
+     "colour": "white"
     },
     {
      "op": "marking",
@@ -1464,9 +1394,9 @@
     },
     {
      "op": "beak",
-     "kind": "cone",
-     "colour": "orange",
-     "size": 1.2
+     "kind": "puffin",
+     "colour": "#5f7186",
+     "tip": "#ef7b2e"
     },
     {
      "op": "bird",
@@ -1496,11 +1426,6 @@
     {
      "op": "colour",
      "target": "head",
-     "colour": "white"
-    },
-    {
-     "op": "colour",
-     "target": "tail",
      "colour": "white"
     },
     {
@@ -1647,9 +1572,31 @@
    "aliases": [
     "giant panda",
     "большая панда",
-    "panda bear"
+    "panda bear",
+    "panda",
+    "панда"
    ],
-   "ops": []
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#fbfaf7"
+    },
+    {
+     "op": "colour",
+     "target": "legs",
+     "colour": "#2f2c34"
+    },
+    {
+     "op": "ears",
+     "kind": "round"
+    },
+    {
+     "op": "marking",
+     "kind": "panda",
+     "colour": "#2f2c34"
+    }
+   ]
   },
   "red_panda": {
    "species": "red panda",
@@ -1664,21 +1611,13 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "rust"
+     "colour": "#b9562b"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
+     "op": "marking",
+     "kind": "red_panda",
      "colour": "white",
-     "size": "large"
-    },
-    {
-     "op": "spot",
-     "near": "eyes",
-     "place": "over",
-     "colour": "white",
-     "size": "small"
+     "dark": "#7a2f16"
     },
     {
      "op": "colour",
@@ -1693,18 +1632,19 @@
     {
      "op": "ears",
      "kind": "pointed",
-     "size": 0.9,
+     "size": 0.95,
      "inner": "white"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.8
     },
     {
      "op": "marking",
-     "kind": "stripes",
-     "colour": "brown",
-     "on": "tail"
+     "kind": "rings",
+     "colour": "#e2a06a"
     }
    ]
   },
@@ -1717,7 +1657,28 @@
     "koala",
     "коала"
    ],
-   "ops": []
+   "ops": [
+    {
+     "op": "colour",
+     "target": "all",
+     "colour": "#aaa8ab"
+    },
+    {
+     "op": "marking",
+     "kind": "koala",
+     "colour": "#2e3036"
+    },
+    {
+     "op": "ears",
+     "kind": "koala",
+     "inner": "white"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "#f5f3ef"
+    }
+   ]
   },
   "red_fox": {
    "species": "fox",
@@ -1791,8 +1752,8 @@
     {
      "op": "ears",
      "kind": "pointed",
-     "size": 0.75,
-     "inner": "cream"
+     "size": 0.8,
+     "inner": "#f0d9d2"
     },
     {
      "op": "nose",
@@ -1800,7 +1761,14 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.9
+    },
+    {
+     "op": "coat",
+     "kind": "brushed",
+     "amount": 0.55
     }
    ]
   },
@@ -1820,17 +1788,26 @@
      "colour": "sand"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "cream",
-     "size": "large"
+     "op": "marking",
+     "kind": "fox_face",
+     "colour": "white"
     },
     {
      "op": "ears",
      "kind": "pointed",
      "size": 1.7,
-     "inner": "cream"
+     "inner": "#f3d9cf"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "white"
+    },
+    {
+     "op": "tail",
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.6
     },
     {
      "op": "marking",
@@ -1846,7 +1823,10 @@
    "group": "wild",
    "aliases": [
     "grey wolf",
-    "серый волк"
+    "серый волк",
+    "wolf",
+    "волк",
+    "волчонок"
    ],
    "ops": [
     {
@@ -1855,25 +1835,13 @@
      "colour": "grey"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "white",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "op": "muzzle",
+     "length": "long"
     },
     {
      "op": "marking",
-     "kind": "chest",
+     "kind": "wolf",
      "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "saddle",
-     "colour": "charcoal"
     },
     {
      "op": "ears",
@@ -1882,7 +1850,14 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.7
+    },
+    {
+     "op": "marking",
+     "kind": "tail_tip",
+     "colour": "charcoal"
     },
     {
      "op": "eyes",
@@ -1891,10 +1866,6 @@
     {
      "op": "nose",
      "colour": "black"
-    },
-    {
-     "op": "muzzle",
-     "length": "long"
     }
    ]
   },
@@ -1918,20 +1889,15 @@
      "length": "long"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
-    },
-    {
      "op": "ears",
      "kind": "pointed",
-     "inner": "cream"
+     "inner": "#f0d9d2"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.9
     },
     {
      "op": "nose",
@@ -1955,17 +1921,15 @@
      "colour": "golden"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "cream",
-     "size": "large"
+     "op": "marking",
+     "kind": "puff",
+     "colour": "cream"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.55,
-     "inner": "cream"
+     "size": 0.62,
+     "inner": "#c78a4c"
     },
     {
      "op": "nose",
@@ -1973,11 +1937,14 @@
     },
     {
      "op": "mane",
-     "kind": "lion"
+     "kind": "lion",
+     "colour": "#a5562a"
     },
     {
      "op": "tail",
-     "kind": "tuft"
+     "kind": "tuft",
+     "add": true,
+     "tuft": "#a5562a"
     }
    ]
   },
@@ -1998,26 +1965,20 @@
      "colour": "orange"
     },
     {
-     "op": "marking",
-     "kind": "stripes",
-     "colour": "black"
-    },
-    {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
+     "op": "tail",
+     "kind": "long",
+     "add": true
     },
     {
      "op": "marking",
-     "kind": "chest",
-     "colour": "white"
+     "kind": "tiger",
+     "colour": "black",
+     "light": "white"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.5,
+     "size": 0.62,
      "inner": "white"
     },
     {
@@ -2042,14 +2003,20 @@
      "colour": "white"
     },
     {
+     "op": "tail",
+     "kind": "long",
+     "add": true
+    },
+    {
      "op": "marking",
-     "kind": "stripes",
-     "colour": "charcoal"
+     "kind": "tiger",
+     "colour": "charcoal",
+     "light": "white"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.5,
+     "size": 0.62,
      "inner": "pink"
     },
     {
@@ -2079,9 +2046,8 @@
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "charcoal",
-     "count": 14
+     "kind": "puff",
+     "colour": "white"
     },
     {
      "op": "marking",
@@ -2091,12 +2057,20 @@
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.8
+     "size": 0.6,
+     "inner": "white"
     },
     {
      "op": "tail",
-     "kind": "long",
-     "length": 1.3
+     "kind": "plume",
+     "add": true,
+     "length": 1.3,
+     "fluffy": 0.6
+    },
+    {
+     "op": "marking",
+     "kind": "leopard",
+     "colour": "charcoal"
     }
    ]
   },
@@ -2117,21 +2091,24 @@
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "chocolate",
-     "count": 16
-    },
-    {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "cream",
-     "size": "large"
+     "kind": "puff",
+     "colour": "cream"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.85
+     "size": 0.62,
+     "inner": "cream"
+    },
+    {
+     "op": "tail",
+     "kind": "long",
+     "add": true
+    },
+    {
+     "op": "marking",
+     "kind": "leopard",
+     "colour": "chocolate"
     }
    ]
   },
@@ -2152,25 +2129,29 @@
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "black",
-     "count": 20
-    },
-    {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
+     "kind": "puff",
+     "colour": "white"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.8
+     "size": 0.55,
+     "inner": "white"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "long",
+     "add": true
+    },
+    {
+     "op": "marking",
+     "kind": "cheetah",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "tear_lines",
+     "colour": "black"
     }
    ]
   },
@@ -2193,7 +2174,7 @@
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.85
+     "size": 0.62
     },
     {
      "op": "eyes",
@@ -2201,7 +2182,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "long",
+     "add": true
     }
    ]
   },
@@ -2223,20 +2205,17 @@
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "brown",
-     "count": 10
+     "kind": "puff",
+     "colour": "white"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
+     "op": "ruff",
+     "colour": "white"
     },
     {
      "op": "ears",
      "kind": "pointed",
+     "size": 1.1,
      "inner": "white"
     },
     {
@@ -2245,8 +2224,24 @@
      "colour": "black"
     },
     {
+     "op": "ear_tufts",
+     "colour": "black"
+    },
+    {
      "op": "tail",
-     "kind": "stub"
+     "kind": "stub",
+     "add": true
+    },
+    {
+     "op": "marking",
+     "kind": "tail_tip",
+     "colour": "black"
+    },
+    {
+     "op": "marking",
+     "kind": "cheetah",
+     "colour": "#a9743f",
+     "amount": 0.3
     }
    ]
   },
@@ -2267,31 +2262,31 @@
     },
     {
      "op": "marking",
-     "kind": "mask",
+     "kind": "raccoon",
      "colour": "charcoal",
-     "amount": 0.6
-    },
-    {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "white",
-     "size": "large"
-    },
-    {
-     "op": "marking",
-     "kind": "stripes",
-     "colour": "charcoal",
-     "on": "tail"
+     "light": "white"
     },
     {
      "op": "ears",
      "kind": "round",
+     "size": 0.62,
      "inner": "white"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "bushy",
+     "add": true,
+     "fluffy": 0.7
+    },
+    {
+     "op": "marking",
+     "kind": "rings",
+     "colour": "charcoal"
+    },
+    {
+     "op": "marking",
+     "kind": "belly",
+     "colour": "silver"
     }
    ]
   },
@@ -2311,25 +2306,24 @@
      "colour": "brown"
     },
     {
-     "op": "spot",
-     "near": "nose",
-     "place": "under",
-     "colour": "sand",
-     "size": "large"
-    },
-    {
      "op": "marking",
-     "kind": "chest",
+     "kind": "otter",
      "colour": "sand"
     },
     {
      "op": "ears",
      "kind": "round",
-     "size": 0.6
+     "size": 0.5,
+     "inner": "tan"
+    },
+    {
+     "op": "nose",
+     "colour": "black"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "long",
+     "add": true
     }
    ]
   },
@@ -2346,36 +2340,20 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "chocolate"
-    },
-    {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "sand",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
-    },
-    {
-     "op": "marking",
-     "kind": "belly",
-     "colour": "sand"
+     "colour": "#e6cfa8"
     },
     {
      "op": "ears",
-     "kind": "round",
-     "size": 0.6,
-     "inner": "sand"
+     "kind": "small",
+     "inner": "#d9a58c"
     },
     {
      "op": "nose",
      "colour": "black"
     },
     {
-     "op": "spines"
+     "op": "spines",
+     "colour": "#7a5238"
     }
    ]
   },
@@ -2394,7 +2372,12 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "rust"
+     "colour": "#b9562b"
+    },
+    {
+     "op": "marking",
+     "kind": "puff",
+     "colour": "cream"
     },
     {
      "op": "marking",
@@ -2404,11 +2387,16 @@
     {
      "op": "ears",
      "kind": "pointed",
-     "size": 1.1
+     "size": 0.95
+    },
+    {
+     "op": "ear_tufts",
+     "colour": "#8a3d1c"
     },
     {
      "op": "tail",
-     "kind": "bushy"
+     "kind": "squirrel",
+     "add": true
     }
    ]
   },
@@ -2432,31 +2420,29 @@
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "white",
-     "count": 10,
-     "on": "body"
+     "kind": "fawn",
+     "colour": "white"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
-     "colour": "cream",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "op": "marking",
+     "kind": "muzzle",
+     "colour": "cream"
+    },
+    {
+     "op": "marking",
+     "kind": "chest",
+     "colour": "cream"
     },
     {
      "op": "ears",
-     "kind": "pointed",
-     "size": 1.3,
-     "inner": "cream"
+     "kind": "side",
+     "size": 1.15,
+     "inner": "#f0d3bd"
     },
     {
      "op": "tail",
-     "kind": "stub"
+     "kind": "stub",
+     "add": true
     },
     {
      "op": "nose",
@@ -2485,9 +2471,14 @@
     },
     {
      "op": "ears",
-     "kind": "round",
-     "size": 1.6,
+     "kind": "fan",
      "inner": "pink"
+    },
+    {
+     "op": "tail",
+     "kind": "tuft",
+     "add": true,
+     "tuft": "charcoal"
     }
    ]
   },
@@ -2508,17 +2499,18 @@
     },
     {
      "op": "marking",
-     "kind": "half_face",
+     "kind": "monkey",
      "colour": "sand"
     },
     {
      "op": "ears",
-     "kind": "round",
+     "kind": "cup",
      "inner": "sand"
     },
     {
      "op": "tail",
      "kind": "long",
+     "add": true,
      "length": 1.4
     }
    ]
@@ -2539,21 +2531,18 @@
      "colour": "#a08a70"
     },
     {
-     "op": "spot",
-     "on": "head",
-     "where": "chin",
+     "op": "marking",
+     "kind": "sloth",
      "colour": "cream",
-     "size_mm": [
-      55,
-      30
-     ],
-     "wobble": 0
+     "dark": "#6b4a35"
     },
     {
-     "op": "marking",
-     "kind": "eye_patch",
-     "colour": "chocolate",
-     "amount": 0.2
+     "op": "ears",
+     "kind": "none"
+    },
+    {
+     "op": "nose",
+     "colour": "#3a2a24"
     }
    ]
   },
@@ -2570,7 +2559,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "#a8784c"
+     "colour": "#c49a6c"
     },
     {
      "op": "ears",
@@ -2580,21 +2569,21 @@
     {
      "op": "muzzle",
      "length": "medium",
-     "width": 1.4
+     "width": 1.2
     },
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#8a5e3a"
+     "colour": "#8a5e3c"
     },
     {
      "op": "nose",
-     "colour": "#4a3020",
+     "colour": "#3e271b",
      "size": 1.3
     },
     {
      "op": "eyes",
-     "size": 0.75
+     "size": 0.9
     }
    ]
   },
@@ -2611,18 +2600,21 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "#e7b45a"
+     "colour": "#edbf66"
     },
     {
      "op": "marking",
-     "kind": "spots",
-     "colour": "#9a5a2a",
-     "count": 24
+     "kind": "giraffe",
+     "colour": "#a5642e"
+    },
+    {
+     "op": "marking",
+     "kind": "muzzle",
+     "colour": "cream"
     },
     {
      "op": "ears",
-     "kind": "pointed",
-     "size": 0.9,
+     "kind": "side",
      "inner": "cream"
     },
     {
@@ -2632,6 +2624,12 @@
     {
      "op": "horns",
      "kind": "ossicones"
+    },
+    {
+     "op": "tail",
+     "kind": "tuft",
+     "add": true,
+     "tuft": "brown"
     }
    ]
   }

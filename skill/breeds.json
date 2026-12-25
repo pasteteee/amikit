@@ -18,10 +18,10 @@
            {"op": "colour", "target": "tail", "colour": "white"}]},
   "hamster": {"species": "mouse", "name": "Hamster", "name_ru": "Хомяк",
    "aliases": ["hamster", "syrian hamster", "хомяк", "хомячок", "джунгарик"],
-   "ops": [{"op": "colour", "target": "all", "colour": "caramel"},
-           {"op": "marking", "kind": "belly", "colour": "cream"},
-           {"op": "colour", "target": "muzzle", "colour": "cream"},
-           {"op": "ears", "kind": "round", "size": 0.8, "inner": "pink"},
-           {"op": "tail", "kind": "stub"}]}
+   "ops": [{"op": "colour", "target": "all", "colour": "#dba56c"},
+           {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"},
+           {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
+           {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"},
+           {"op": "marking", "kind": "inner_ears", "colour": "pink"}]}
  }
 }

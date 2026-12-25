@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from . import presets
 from .pattern_text import write_patterns
@@ -128,6 +129,33 @@ class TestBeanie(unittest.TestCase):
         self.assertGreater(tip, 8.0, "they stand on the hat")
         long_ = Toy(_spec(ears=["mr 6", "inc 6 to 18", "even 14"]))
         self.assertEqual({e["on"] for e in long_.spec["assembly"] if e["part"] == "ear"}, {"head"})
+
+    def test_its_pompom_nestles_in_the_crown(self):
+        """A little under half as wide as the hat, tied down into it: no ball stood on its rim."""
+        for widest, tall, eye in self.HEADS:
+            toy = Toy(_spec(widest, tall, eye, hat={"pompom": True}))
+            f = next(f for f in toy.spec["face"] if f["type"] == "pompom")
+            r, _ = _outline(toy)
+            self.assertTrue(0.36 < f["size_mm"] / (2.0 * r.max()) < 0.52, f)
+            self.assertGreaterEqual(f["sink"], 0.12 * f["size_mm"])
+            mesh = {m["name"]: m["V"] for m in toy.build(ku=4, kv=4)}
+            ball, hat = mesh["pompom@hat"], cKDTree(mesh["hat"])
+            away = np.linalg.norm(ball[:, [0, 2]] - ball[:, [0, 2]].mean(0), axis=1) / (0.5 * f["size_mm"])
+            for low, high in ((0.3, 0.5), (0.5, 0.7)):
+                under = ball[(away > low) & (away < high) & (ball[:, 1] < ball[:, 1].mean())]
+                gap = np.sort(hat.query(under)[0])[:max(20, len(under) // 100)]
+                self.assertLess(float(gap.mean()), 1.5, f"head {widest}: it comes down to the hat all round")
+        text, _ = _texts(toy)
+        back, _ = to_spec(text)
+        self.assertEqual([f.get("sink") for f in back["face"] if f["type"] == "pompom"], [f["sink"]])
+
+    def test_its_cuff_is_not_folded_over_a_slice(self):
+        """(over the thin sides of a slice of toast a folded cuff stood off in flaps)"""
+        slice_, ball = _bun(), _bun()
+        slice_["parts"][0]["flatten"] = 0.5
+        folds = [next(q for q in Toy(s).spec["parts"] if q["id"] == "hat").get("fold") for s in (slice_, ball)]
+        self.assertFalse(folds[0])
+        self.assertTrue(folds[1])
 
     def test_pattern_rebuilds_the_same_hat(self):
         toy = Toy(_spec(ears=["mr 6", "inc 6 to 18", "even 2"]))

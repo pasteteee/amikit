@@ -14,20 +14,19 @@ from .piece import RIB_CODE
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
-# (re-measured 2026-12-22 on llvmpipe, the server's backend, for the interlocking strands under their veil of loose
-# fibres; exposure 0.56, yarn-lit folds, holes and shadows, the hue-true inverse below. White yarn's lit front is
-# 0.957: a lit cream of the concepts (#f8ebd7) is within reach, and white yarn still keeps its stitch shading. Another
-# backend: cal_out_for.)
-CAL_OUT = np.array([0.0, 0.075, 0.18, 0.298, 0.427, 0.553, 0.689, 0.834, 0.929, 0.957])
+# (re-measured 2026-12-23 on llvmpipe, the server's backend, for the plump rows of single crochet; exposure 0.56,
+# yarn-lit folds, warm holes and shadows, the hue-true inverse below. White yarn's lit front is 0.957: a lit cream of
+# the concepts (#f8ebd7) is within reach, and white yarn still keeps its stitch shading. Another backend: cal_out_for.)
+CAL_OUT = np.array([0.0, 0.078, 0.18, 0.29, 0.416, 0.537, 0.667, 0.8, 0.918, 0.957])
 
 
 # the share of a colour's saturation the albedo keeps (measured by calibrate.py on the CHECK yarns)
-CAL_SAT = 1.0
+CAL_SAT = 0.98
 # and how much richer a pale bright yarn renders than its albedo (yarn lights yarn the more the paler it is): the
 # exponent 1 + CAL_K * m^CAL_N * q on a channel's ratio q to the strongest channel m. Fitted on calibrate.CHECK
-# (17 yarns, every one within 6/255 on llvmpipe; refitted 2026-12-22 for the interlocking strands and their fibres).
-CAL_K, CAL_N = 0.55, 6.0
-CAL_WHITE = 0.22                # how much of what a colour is above 0.88 is left out: room for the stitches of a white yarn
+# (18 yarns, every one within 6/255 on llvmpipe; refitted 2026-12-23 for the plump rows and their warm holes).
+CAL_K, CAL_N = 0.65, 6.0
+CAL_WHITE = 0.12                # how much of what a colour is above 0.88 is left out: room for the stitches of a white yarn
 
 
 def backend_key(gl_renderer: str) -> str:
@@ -332,6 +331,7 @@ void main(){
     // shade between the strands of a cream is a richer cream, or a pale muzzle looks grubby)
     vec3 cavc = mix(pow(vec3(cav), vec3(1.0) + STITCH_RICH * (1.0 + PALE_RICH * pale) * sat_w),
                     max(vec3(cav), ((cav * mb_a + mb_b) * cav + mb_c) * cav), mix(STITCH_BOUNCE, PALE_BOUNCE, pale));
+    if(v_amp > 0.0) cavc *= mix(WARM_DARK, vec3(1.0), smoothstep(0.15, 0.95, cav));
     // subtle warm interreflection in shaded folds (keeps creases clean yarn chroma rather than muddy grey)
     vec3 ao_chroma = pow(vec3(mix(0.70, 1.0, pow(ao, 0.92))), 0.45 * sat_w);
     float wrap = mix(plush ? .35 : STITCH_WRAP, PALE_WRAP, pale);
@@ -395,9 +395,7 @@ void main(){
     // (glass deepens a colour as it darkens it: the ring keeps its chroma, EYE_RING_SAT, or it turns to grey mud)
     vec3 iris_s = max(mix(vec3(dot(iris_c, vec3(0.3, 0.59, 0.11))), iris_c, 1.10), vec3(0.0));
     vec3 ring_c = iris_s * fib * limb * inner * glow * vec3(1.04, 1.0, 0.94);
-    // a plain black bead has the same warm crescent, faint: deep brown glass, not a hole
-    float bead = (1.0 - has_iris) * smoothstep(0.60, 0.88, rho) * (1.0 - smoothstep(0.92, 0.98, rho)) * pow(low, 2.2);
-    vec3 base = mix(vec3(0.0070, 0.0048, 0.0034), ring_c, ring) + vec3(0.078, 0.042, 0.021) * bead;
+    vec3 base = mix(vec3(0.0070, 0.0048, 0.0034), ring_c, ring);
     float dk = max(dot(N,key_dir),0.0);
     col = base * (keyc * (0.36 + 0.30 * dk) * mix(0.8, 1.0, sh) + amb * 0.9) * mix(0.75, 1.0, ao);
     vec3 R = reflect(-V, N);
@@ -409,23 +407,28 @@ void main(){
     float spec = (1.0 - drawn) * (smoothstep(0.978, 0.991, rk)*5.8*sh + pow(rk, 46.0)*0.38*sh);
     vec3 room = mix(gnd*1.1, sky*1.45, smoothstep(-0.15, 0.35, R.y)) * (0.58 + 0.42*smoothstep(0.0, 0.12, abs(R.y)));
     // (the room in the glass only toward the rim: a flat veil over the whole lens turns the black pupil grey)
-    col += vec3(1.0,0.99,0.97)*spec + room*(0.003 + 0.30*fr)*mix(1.0, ao, 0.45);
-    // a soft sheen across the top of the dome: the big soft box seen wide and dim in the glass
-    // (only over the upper part of the picture: the pupil's middle and lower half stay deep black)
-    // it hugs the upper rim as a crescent, its lower edge clear: that edge is what tells glass from black paint
-    float moon = smoothstep(0.30, 0.44, length(v_uv - vec2(0.10, -0.42)) - 0.80) * (1.0 - smoothstep(0.90, 0.985, rho));
-    col += vec3(1.0,0.98,0.95) * (0.045 * pow(max(dot(N, normalize(key_dir + V)), 0.0), 5.0) * smoothstep(0.10, 0.90, v_uv.y)
-                                  + 0.115 * moon * smoothstep(0.0, 0.75, v_uv.y)) * sh;
+    col += vec3(1.0,0.99,0.97)*spec + room*(0.003 + 0.24*fr)*mix(1.0, ao, 0.45);
+    // the table the toy sits on, dim in the lower part of the dome: its far edge is a clear line across the glass, and
+    // that line is what tells polished glass from black paint. Over it the room is dark
+    float table = (1.0 - smoothstep(EYE_TABLE - 0.05, EYE_TABLE + 0.05, R.y)) * (1.0 - smoothstep(0.93, 0.985, rho));
+    col += gnd * vec3(1.0, 0.94, 0.85) * 0.050 * table * (1.0 - 0.72 * ring);
+    // the bead's moulded edge catches the light under it, on the side of the window
+    float edge = smoothstep(0.90, 0.945, rho) * (1.0 - smoothstep(0.975, 0.998, rho));
+    float below = max(dot(normalize(v_uv + vec2(1e-5)), vec2(-0.62, -0.78)), 0.0);
+    col += vec3(1.0, 0.98, 0.95) * 0.34 * edge * pow(below, 3.0) * mix(0.35, 1.0, ao);
     if(drawn > 0.5){
-      // the catchlight: the soft box in the glass, a white round spot whose edge melts a little into the lens, with
-      // the faintest glow round it (v_h: its radius in the picture, + 1 when a second small one lies opposite)
+      // the catchlight: the window in the glass, an upright oval that follows the rim, brightest at its outer upper side,
+      // with the faintest glow round it (v_h: its radius in the picture, + 1 when a second small one lies opposite)
       float g_r = fract(v_h);
-      float g1 = length(v_uv - vec2(EYE_GLINT_U, EYE_GLINT_V)) / g_r;
+      vec2 g = v_uv - vec2(EYE_GLINT_U, EYE_GLINT_V);
+      g = vec2(g.x * EYE_GLINT_C - g.y * EYE_GLINT_S, g.x * EYE_GLINT_S + g.y * EYE_GLINT_C) / g_r;
+      float g1 = length(g * vec2(EYE_GLINT_A, 1.0 / EYE_GLINT_A));
       float g2 = (v_h > 1.0) ? length(v_uv - vec2(EYE_GLINT2_U, EYE_GLINT2_V)) / (g_r * EYE_GLINT2_R) : 9.0;
-      float gw = max(1.2 * fwidth(g1), 0.10);
+      float gw = max(1.2 * fwidth(g1), 0.12);
       float gl = max(1.0 - smoothstep(1.0 - gw, 1.0 + gw, g1), 0.9 * (1.0 - smoothstep(1.0 - 2.0 * gw, 1.0 + 2.0 * gw, g2)));
-      col += vec3(1.0, 0.98, 0.95) * 0.048 * exp(-2.0 * max(g1 - 1.0, 0.0));
-      col = mix(col, vec3(4.2, 4.15, 4.05), gl * (1.0 - smoothstep(1.0, 2.0, rho)));
+      vec3 pane = vec3(1.90, 1.95, 2.02) * mix(0.42, 1.0, smoothstep(-1.1, 0.7, g.y - 0.5 * g.x));
+      col += vec3(1.0, 0.98, 0.95) * 0.030 * exp(-2.0 * max(g1 - 1.0, 0.0));
+      col = mix(col, pane, gl * (1.0 - smoothstep(1.0, 2.0, rho)));
     }
   } else if(v_mat < 1.5){
     // glossy safety eye / nose: a deep dark dome with lively catchlights and a warm, readable coloured iris
@@ -523,8 +526,9 @@ void main(){
 
 # the single crochet's shape, in round heights (1 = one round): each stitch is a V of two plump strands of yarn, as the
 # right side of crocheted fabric shows it (measured on macro photos of yarn-over single crochet, 2026-12-22). The
-# strands are nearly half a stitch thick, so they touch: what is between them is a small dark hole at the V's foot,
-# never a flat ground. A foot dives into the round below between the tops of its Vs, so the rounds interlock.
+# strands are more than half a stitch thick: the tops of two neighbours press together into a plump cap, and all that is
+# left open is a small dark triangle between their feet. A foot dives behind the tops of the round below, so that every
+# round is a row of its own with a furrow under it (thinner strands that reach far into it were columns of knitting).
 # FOOT / TOP: half-distance of the two strands at the V's foot and its top, BOT / END: where they start and end (below
 # 0 = inside the round below), W: a strand's half-thickness, WFOOT: its share left at the foot, BOW: how far a strand
 # curves outward, DIVE / TUCK: how deep its foot goes into the fabric and its top under the next round, PLIES / TWIST /
@@ -537,19 +541,23 @@ void main(){
 # the crowns' sheen, GAIN their tone (calibrate keeps the lit crown at the card colour). PDLO, PDHI: the pixel's size in
 # stitches where the plies start to fade and are gone; POLE, PLO, PHI: the relief left where a round is gathered to a
 # point, and the stitch widths it comes back between. LEAN: how far a round's stitches sit past the round below's.
-STITCH = {"FOOT": 0.100, "TOP": 0.310, "BOT": 0.02, "END": 0.82, "W": 0.262, "WFOOT": 0.86, "BOW": 0.012,
-          "DIVE": 0.60, "TUCK": 0.54, "CROSS": 0.12, "PLIES": 3.4, "TWIST": 0.42, "PLY": 0.20, "FUZZ": 0.06,
-          "BLEND": 0.03, "LOOPH": 0.46, "LOOPW": 0.20, "LOOPY": 0.00, "HOLE": 0.05, "BACK": 0.30, "SHADE": 0.75,
-          "GAIN": 1.24, "RELIEF": 2.0, "WRAP": 0.36, "CAV": 0.40, "CAVLO": 0.10, "CAVHI": 0.74, "EDGE": 0.62,
-          "RICH": 0.60, "BOUNCE": 0.42, "SHEEN": 0.20, "PDLO": 0.10, "PDHI": 0.24, "POLE": 0.30, "PLO": 0.12,
-          "PHI": 0.62, "LEAN": 0.10, "HAND": 2.2}
+# TURNED: how much thicker the strands of a flat piece's rows are drawn, whose Vs stand foot to foot in every other row.
+STITCH = {"FOOT": 0.130, "TOP": 0.370, "BOT": 0.04, "END": 0.80, "W": 0.300, "WFOOT": 0.86, "BOW": 0.012,
+          "DIVE": 0.60, "TUCK": 0.52, "CROSS": 0.12, "PLIES": 5.0, "TWIST": 0.34, "PLY": 0.14, "FUZZ": 0.09,
+          "BLEND": 0.03, "LOOPH": 0.30, "LOOPW": 0.20, "LOOPY": 0.00, "HOLE": 0.05, "BACK": 0.14, "SHADE": 0.75,
+          "GAIN": 1.28, "RELIEF": 3.0, "WRAP": 0.22, "CAV": 0.24, "CAVLO": 0.10, "CAVHI": 0.74, "EDGE": 0.50,
+          "RICH": 0.60, "BOUNCE": 0.26, "SHEEN": 0.20, "PDLO": 0.10, "PDHI": 0.24, "POLE": 0.30, "PLO": 0.12,
+          "PHI": 0.62, "LEAN": 0.10, "HAND": 2.2, "TURNED": 1.20}
+# what little light comes out of a hole has gone through the yarn and is warm (linear red, green, blue in its dark)
+WARM = (1.0, 0.94, 0.86)
 # the loops along a free edge: LONG half the length of one (in stitches), W half its width, IN how far its middle lies in
 # from the edge, SLANT how much further in its one end lies (all in rounds), DIVE how deep that end goes under the loop before
 RIM = {"LONG": 0.74, "W": 0.215, "IN": 0.24, "SLANT": 0.13, "DIVE": 0.72}
 PLAIN_TALL = 1.5                # a plain stitch is drawn at most this many rounds tall, however far it is stretched
 # the post of a tall stitch (all in rounds): its two strands (half as wide as W) turn round each other at the distance R
-# from its middle, TURN radians a round, the one behind DEEP lower; they part FORK below its top
-POST = {"R": 0.19, "W": 0.32, "TURN": 3.0, "DEEP": 0.34, "FORK": 0.50}
+# from its middle, TURN radians a round, the one behind DEEP lower; they part FORK below its top. BACK: the light on what
+# shows between two of them (yarn and air, not the inside of a toy)
+POST = {"R": 0.22, "W": 0.46, "TURN": 3.0, "DEEP": 0.34, "FORK": 0.50, "BACK": 0.60}
 # the posts of ribbing are cords of yarn, by turns in front of the fabric (FRONT rounds in radius, up to FILL times more in
 # a band stretched wide, or it was a ladder) and behind it (BACK, SUNK lower). Each is hooked round the one below it: its
 # foot reaches PAST the border over that one's top, which is TUCKed under it, and both are drawn in there (WAIST). The yarn
@@ -686,7 +694,7 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
         // (in a round drawn in, where a stitch is narrower than its yarn, the strands are squeezed: thinner to see,
         // or its two sides would close into one smooth ribbon)
         float W = STITCH_W / tall * clamp(min(0.22 + 0.80 * A * tall, 1.06 * A * tall), 0.30, 1.0) * (1.0 + r2 * 0.08)
-                  * mix(STITCH_WFOOT, 1.0, smoothstep(0.0, 0.55 / tall, t)) * (1.0 + r4 * 0.05);
+                  * mix(STITCH_WFOOT, 1.0, smoothstep(0.0, 0.55 / tall, t)) * (1.0 + r4 * 0.05) * (turned ? STITCH_TURNED : 1.0);
         // the strand's own line: its foot comes out of the fabric, its top bends back under the next round
         float zc = 1.0 - STITCH_DIVE * (1.0 - smoothstep(-0.12, 0.50, t * tall)) - STITCH_TUCK * smoothstep(-0.40, 0.18, (t - 1.0) * tall);
         zc -= STITCH_CROSS * float(lg) * (1.0 - smoothstep(0.0, 0.6, t * tall));    // one foot lies over the other
@@ -696,14 +704,14 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
           // a tall stitch (a double crochet of a shell, a treble of a heart) stands on a post: its two strands are wound
           // round each other and part only near its top. All in plain rounds
           float Y = y * tall, end = tall - 1.0 + STITCH_END, part = end - POST_FORK, B = A * tall;
-          float ph = POST_TURN * (part - Y) + r1 * 0.25, R = min(POST_R, 0.19 * B);
+          float ph = POST_TURN * (part - Y) + r1 * 0.25, R = min(POST_R, 0.20 * B);
           float o = clamp((Y - part) / POST_FORK, 0.0, 1.0), wide = STITCH_TOP * B - R;
           float xc = s * (Y < part ? R * cos(ph) : R * cos(r1 * 0.25) + wide * o * o * (3.0 - 2.0 * o));
           float sl = s * (Y < part ? R * POST_TURN * sin(ph) : wide * 6.0 * o * (1.0 - o) / POST_FORK);
           float zp = 1.0 - STITCH_DIVE * (1.0 - smoothstep(-0.12, 0.50, Y)) - STITCH_TUCK * smoothstep(-0.40, 0.18, Y - end)
                      - POST_DEEP * (0.5 - 0.5 * s * sin(ph)) * (1.0 - o);
           ac = mix(ac, (x * tall - xc) * s / sqrt(1.0 + sl * sl) / tall, wound);
-          W = mix(W, min(POST_W, 0.32 * B) * (1.0 + r2 * 0.08) * (1.0 + r4 * 0.05) / tall, wound);
+          W = mix(W, min(POST_W, 0.36 * B) * (1.0 + r2 * 0.08) * (1.0 + r4 * 0.05) / tall, wound);
           ex = mix(ex, max(max(-Y, Y - end), 0.0) / tall, wound);
           al = mix(al, Y, wound); zc = mix(zc, zp, wound);
         }
@@ -776,7 +784,7 @@ vec4 stitch_yarn(vec2 uv, vec4 cnt, bool turned, vec2 cell, float pd, out vec2 w
   }
   // in a wide gap (a stretched round, the posts of a shell) the yarn at the back of the stitch shows, in half shade: a
   // hole is dark only where it is narrow
-  float back = STITCH_BACK * smoothstep(1.15, 2.1, sqrt(gap)) * (0.86 + 0.14 * cos(6.2831853 * y0 * 2.0 * tall));
+  float back = mix(STITCH_BACK, POST_BACK, wound) * smoothstep(1.15, 2.1, sqrt(gap)) * (0.86 + 0.14 * cos(6.2831853 * y0 * 2.0 * tall));
   if(back > hole && top < 0.0){ hole = back; ply = 0.7; }
   h = max(h, hole);
   if(who.y > -0.5 && who.y < 0.5) who.x = floor((who.x + 0.01) / posts);
@@ -798,16 +806,19 @@ for _k in ("CAST", "TOUCH"):
     _FS = _FS.replace("FLOOR_" + _k, repr(float(FLOOR[_k])))
 # embroidery floss (satin noses, mouths, brows): SHEEN / TIGHT the strength and tightness of the strands' broad
 # sheen, RIM the pale rim where a strand turns away. They keep a black nose and mouth legible on a dark muzzle.
-from .toy import BLUSH_BODY, BLUSH_COOL, BLUSH_MORE, EYE_GLINT, EYE_GLINT_2, YARN_TURN, rubbed
+from .toy import BLUSH_BODY, BLUSH_COOL, BLUSH_MORE, EYE_GLINT, EYE_GLINT_2, EYE_GLINT_OVAL, YARN_TURN, rubbed
 _FS = _FS.replace("YARN_TURN", repr(float(YARN_TURN)))
 for _k, _v in {"EYE_GLINT_U": EYE_GLINT[0], "EYE_GLINT_V": EYE_GLINT[1], "EYE_GLINT2_U": EYE_GLINT_2[0],
-               "EYE_GLINT2_V": EYE_GLINT_2[1], "EYE_GLINT2_R": EYE_GLINT_2[2] / EYE_GLINT[2]}.items():
+               "EYE_GLINT2_V": EYE_GLINT_2[1], "EYE_GLINT2_R": EYE_GLINT_2[2] / EYE_GLINT[2],
+               "EYE_GLINT_A": np.sqrt(EYE_GLINT_OVAL[0]), "EYE_GLINT_C": np.cos(EYE_GLINT_OVAL[1]),
+               "EYE_GLINT_S": -np.sin(EYE_GLINT_OVAL[1]), "EYE_TABLE": -0.20}.items():
     _FS = _FS.replace(_k, repr(float(_v)))
 for _k, _v in {"RUB_BODY": BLUSH_BODY, "RUB_COOL": BLUSH_COOL, "RUB_MORE": BLUSH_MORE}.items():
     _FS = _FS.replace(_k, repr(float(_v)))
 # a pale yarn: how much more light bounces between its strands, how much richer their shade is, how much softer their
 # relief looks and how far the light reaches round them
-PALE = {"BOUNCE": 0.70, "RICH": 1.0, "SOFT": 0.38, "WRAP": 0.55}
+PALE = {"BOUNCE": 0.46, "RICH": 1.0, "SOFT": 0.05, "WRAP": 0.40}
+_FS = _FS.replace("WARM_DARK", "vec3(%r, %r, %r)" % WARM)
 for _k, _v in PALE.items():
     _FS = _FS.replace("PALE_" + _k, repr(float(_v)))
 # PLIES / TURN: the plies seen round a strand and their twist (radians per mm along it)
@@ -991,6 +1002,8 @@ class Renderer:
             # its round in the chart of stitch colours, what is rubbed on the yarn (a blush), the chart's own colour
             n_p = len(p["V"])
             YARN.append(np.full(n_p, float(yarns.KINDS.index(p.get("yarn") or ("plush" if p.get("chenille") else "cotton")))))
+            if p.get("PILE") is not None:           # (a coat on some of its stitches only)
+                YARN[-1][p["PILE"]] = float(yarns.KINDS.index("fur"))
             CNT.append(p["CNT"] if "CNT" in p else np.tile([-1.0, 0.0, 0.0, 0.0], (n_p, 1)))
             if p.get("CHART") is not None and not p.get("chenille"):
                 r_ = np.asarray(p["ROW"], float)
@@ -1122,10 +1135,13 @@ class Renderer:
         n, m = P.shape[:2]
         N = np.asarray(p["N"], float).reshape(n, m * sides, 3).mean(axis=1)
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-        C = np.asarray(p["C"], float).reshape(n, m * sides, 3).mean(axis=1)
+        C = np.asarray(p["C"], float).reshape(n, m, sides, 3).mean(axis=2)
+        if not p.get("TIPS"):
+            C = C.mean(axis=1)
         if self.use_calibration:
-            C = calibrated(C, self.cal_out)
-        return fuzz.combed(P, N, C, self.AO[self._roots(P)])
+            C = calibrated(C.reshape(-1, 3), self.cal_out).reshape(C.shape)
+        return fuzz.combed(P, N, C, self.AO[self._roots(P)], spiky=float(p.get("SPIKY", 0.0)), locks=float(p.get("LOCKS", 0.0)),
+                           apart=float(p.get("APART", 0.0)))
 
     def _with_coats(self, parts, drawn, light):
         """A value per drawn vertex as one per vertex of all the `parts` of the scene, the floor's last: what

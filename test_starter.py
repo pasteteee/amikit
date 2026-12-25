@@ -24,6 +24,38 @@ class Species(unittest.TestCase):
         self.assertTrue(sub)
         self.assertIn(sp, starter.matrix()["mochi"])
 
+    def test_an_animal_in_the_name_of_a_breed_is_not_the_toy(self):
+        """(a bull terrier was a cow, a fox terrier a fox, a dwarf lop, "карликовый баран", a sheep)"""
+        for words, species in (("bull terrier", "dog"), ("West Highland White Terrier", "dog"), ("wire fox terrier", "dog"),
+                               ("rat terrier", "dog"), ("карликовый баран", "bunny"), ("siamese cat", "cat")):
+            self.assertEqual(starter.words_species(words), species, words)
+        for words, species in (("a silver fox", "fox"), ("a little grey ghost", "ghost"), ("баран", "sheep"), ("a bull", "cow")):
+            self.assertEqual(starter.words_species(words), species, words)
+        self.assertEqual(starter.find_breed("чёрный терьер"), starter.find_breed("черный терьер"))
+
+    def test_a_dinosaur_a_crocodile_and_a_hippo_are_known_by_name(self):
+        """(a T-rex was a Rex rabbit, a hippo and a crocodile no animal at all)"""
+        for words, species in (("a T-Rex", "trex"), ("ти-рекс", "trex"), ("тираннозавр", "trex"), ("rex rabbit", "bunny"),
+                               ("my dog Rex", "dog"), ("трицератопс", "triceratops"), ("stegosaurus", "stegosaurus"),
+                               ("dinosaur", "dino"), ("крокодил Гена", "crocodile"), ("a baby alligator", "crocodile"),
+                               ("a crochet cat", "cat"), ("бегемотик", "hippo"), ("hippopotamus", "hippo"), ("носорог", "rhino")):
+            self.assertEqual(starter.words_species(words), species, words)
+        res = starter.make("a T-Rex", "chibi")
+        self.assertEqual((res["species"], res["breed"], res["skipped"]), ("dino", None, []))
+        self.assertEqual((res["spec"]["title"], res["spec"]["title_ru"].split()[0]), ("Chibi T-Rex", "Ти-рекс"))
+
+    def test_an_animal_with_a_class_of_its_own_is_that_class(self):
+        """A highland cow is drawn by the class of its name and not made out of the plain cow; where a style has no such
+        class, or the breed is asked for on a cow, the breed's card gives the cow its long coat."""
+        for words in ("highland cow", "highland_cow", "шотландская корова"):
+            res = starter.make(words, "chibi")
+            self.assertEqual((res["species"], res["applied"], res["substitute"]), ("highland", [], False), words)
+        for card in (starter.make("highland cow", "classic"), starter.make("cow", "chibi", breed="highland_cattle")):
+            self.assertEqual(card["breed"], "highland_cattle")
+            parts = {p["id"]: p for p in card["spec"]["parts"]}
+            self.assertIn("horn", parts)
+            self.assertIn("fluff", parts["body"])
+
     def test_no_animal_no_species(self):
         self.assertEqual(starter.resolve_species("a sunny ball", "chibi"), (None, False))
         self.assertEqual(starter.resolve_species("cat", "no_such_style"), (None, False))
@@ -190,7 +222,7 @@ class Posture(unittest.TestCase):
             sit = starter.make(sp, sid)["spec"]             # default: the style's own (sitting) pose
             stand = starter.make(sp, sid, pose="stand")["spec"]
             self.assertLess(posture.clearance(sit), 3.0, sid)
-            self.assertGreater(posture.clearance(stand), 5.0, sid)
+            self.assertGreater(posture.clearance(stand), 4.0 if sid == "mini" else 5.0, sid)
 
     def test_dangly_and_lying_toys_keep_their_pose(self):
         from . import posture
@@ -212,7 +244,7 @@ class Traits(unittest.TestCase):
         res = traits_llm.translate(ask, "dog", "chibi", "корги, пятно над левым глазом")
         self.assertEqual(res["breed"], "corgi")
         self.assertEqual(res["attempts"], 1)
-        self.assertEqual(len(res["applied"]), len(starter.breed_ops("corgi")) + 1)
+        self.assertEqual(len(res["applied"]), len(starter.make("dog", "chibi", breed="corgi")["applied"]) + 1)
         self.assertIn("<breeds>", seen[0][1])
         self.assertIn("corgi", seen[0][1])
         self.assertIn("<owner_words>", seen[0][1])

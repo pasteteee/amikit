@@ -46,18 +46,20 @@ class Snacks(Style):
         self.A.append({"part": pid, **entry})
 
     def _strawberry(self):
-        r = ["mr 6", "9", "12", "15", "18", "21", "24", "27", "30", "33", "36", "39", "42", "even 5", "36", "dec 6 to 6"]
+        r = ["mr 6", "9", "15", "21", "27", "30", "33", "36", "39", "42", "45", "48", "even 5", "dec 6 to 6"]
         N = _n(r)
         self._p("body", "ягодка", r, "main", {"axis": [0, 1, 0]}, end="closed")
         self._p("leaf_cap", "листики", ["mr 6", "12", "18", "24", "shells 5 every 4"], "leaf",
                 {"on": "body", "at": {"round": "end"}, "attach": "start", "dir": [0, 1, 0], "around": True}, stuff="none")
         self._p("stem", "хвостик", ["mr 5", "even 3"], "leaf",
                 {"on": "body", "at": {"round": "end"}, "dir": [0.15, 1, 0], "sink": 1}, stuff="light")
-        self.F += _face("body", N - 8.5, 29, 8, up=1)
-        for k, (rr, az) in enumerate(((6.5, 0), (9, 40), (9, -40), (14.5, 76), (14.5, -76), (10.5, 105), (10.5, -105),
-                                      (15, 140), (15, -140), (10, 180), (18.3, 0))):
+        self.F += _face("body", N - 9.5, 27, 8, up=1)
+        # seeds in rows, each row between those of the one below it, none on the face
+        rows = ((4.2, (0, 72, 144)), (6.8, (36, 108, 180)), (9.4, (0, 72, 108, 144)), (12.0, (54, 90, 126, 180)),
+                (14.6, (72, 108, 144)), (17.2, (90, 126, 180)), (19.6, (0, 45, 90, 135)))
+        for k, (rr, az) in enumerate((rr, az) for rr, row in rows for az in row):
             self.F.append({"type": "stitch", "on": "body", "points": [[rr, az], [rr + 0.6, az]], "colour": "light",
-                           "thickness_mm": 1.8, "id": f"seed{k}"})
+                           "thickness_mm": 2.0, "id": f"seed{k}", **({} if az in (0, 180) else {"mirror": True})})
 
     def _avocado(self):
         r = ["mr 6", "inc 6 to 48", "even 6", "42", "even 2", "36", "even 2", "30", "even 2", "24", "dec 6 to 6"]
@@ -101,25 +103,27 @@ class Snacks(Style):
                            "thickness_mm": 0.9, "id": f"line{k}"})
 
     def _nigiri(self):
-        # one piece: the rice, then six more stitches in a round so that the salmon lies over its edge
-        rice = ["ch 8", "20", "26", "32", "38", "44", "even 4", "blo 52", "even 2", "46", "40", "34", "28", "22"]
-        N = _n(rice)
-        self._p("body", "рис с лососем", rice, "main", {"axis": [0, 1, 0]}, end="closed", en="rice and salmon",
-                colours=[{"rounds": [11, N], "colour": "salmon"},
-                         *({"rounds": [k, k], "colour": "main"} for k in (13, 15, 17))])
-        self.F += _face("body", 8.0, 20, 7.5, up=1)
+        # a low pillow of rice worked up from a long chain, the slice of salmon over it like a blanket
+        rice = ["ch 12", "inc 6 to 48", "even 7", "dec 6 to 36 every 2", "dec 6 to 24"]
+        self._p("body", "рис", rice, "main", {"axis": [0, 1, 0]}, en="rice")
+        self._p("salmon", "ломтик лосося", ["ch 12", "inc 6 to 48", "even 1"], "salmon",
+                {"on": "body", "at": {"round": "end"}, "applique": True, "pad": 5, "lift": 1.0}, en="slice of salmon", stuff="none",
+                colours=[{"rounds": [1, 6], "az": [a, a + 9], "colour": "main"} for a in (-44, -18, 9, 35, 136, 162, -171, -145)])
+        self.F += _face("body", 9.4, 20, 7.5, up=1)
 
     def _boba(self):
         cup = ["mr 6", "inc 6 to 36", "blo 36", "even 2", "39", "even 3", "42", "even 5", "45", "even 2"]
         N = _n(cup)
-        spots = [{"ellipse": {"center": [rr, a], "radii": [1.2, 11]}, "colour": "pearl"}
-                 for rr, sh in ((8.6, 0), (10.8, 20)) for a in range(-160 + sh, 181, 40)]
-        self._p("body", "стаканчик", cup, "main", {"axis": [0, 1, 0]}, colours=spots, en="cup")
+        self._p("body", "стаканчик", cup, "main", {"axis": [0, 1, 0]}, en="cup")
         self._p("lid", "крышечка", ["mr 6", "inc 6 to 42", "48", "even 1"], "light",
                 {"on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 6, "sink_dir": "axis"})
         self._p("straw", "трубочка", ["mr 6", "blo 6", "even 9"], "straw",
                 {"on": "lid", "at": {"round": 3.2, "az": 120}, "dir": [0.22, 1, 0]}, stuff="firm")
         self.F += _face("body", N - 4.2, 28, 8, up=1)
+        # the pearls lie at the bottom in two rows, embroidered as round dots
+        for k, (rr, az) in enumerate([(8.4, a) for a in (0, 40, 80, 120, 160)] + [(10.9, a) for a in (20, 60, 100, 140, 180)]):
+            self.F.append({"type": "satin", "on": "body", "at": {"round": rr, "az": az}, "width_mm": 7, "height_mm": 7,
+                           "shape": "oval", "colour": "pearl", "id": f"pearl{k}", **({} if az in (0, 180) else {"mirror": True})})
 
     def _cupcake(self):
         liner = ["mr 6", "inc 6 to 36", "blo 36", "39", "42", "45", "48", "even 3"]

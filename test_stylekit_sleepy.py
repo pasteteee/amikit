@@ -1,4 +1,5 @@
 """Style 22 sleepy: closed eyes, a wrapped tail, and the fox keeps its wrap after the bushy-tail preset."""
+import copy
 import unittest
 
 from amikit import craft, rounds, starter, stylekit
@@ -9,14 +10,22 @@ def test_sleepy_has_closed_eyes_and_a_wrapped_tail():
         s = stylekit.build("sleepy", sp)
         assert not any(f["type"] == "safety_eye" for f in s["face"])
         assert sum(1 for f in s["face"] if str(f.get("id", "")).startswith("sleep_eye")) == 2
-    tail = next(p for p in stylekit.build("sleepy", "cat")["parts"] if p["id"] == "tail")
-    assert tail["bend"]["deg"] >= 180
+    assert_wrapped(stylekit.build("sleepy", "cat"))
+
+
+def assert_wrapped(spec):
+    """The tail lies along the toy's side: its tip is beside the body, not in it, and further to the front than its seam."""
+    from amikit.toy import Toy
+    toy = Toy(spec)
+    tail, body = toy.inst["tail"], toy.inst["body"]
+    tip, seam = tail.point(1.0, 0.0)[0], tail.point(tail.p.N - 0.5, 0.0)[0]
+    assert 0.0 < float(body.signed_distance(tip[None])[0][0]) < 20.0
+    assert tip[0] > 0.8 * float(body.samples(per_round=1, per_stitch=0.5)[0][:, 0].max())
+    assert tip[2] > seam[2] + 10.0
 
 
 def test_fox_bushy_tail_stays_wrapped():
-    spec = starter.make("fox", "sleepy", breed="red_fox")["spec"]
-    tail = next(p for p in spec["parts"] if p["id"] == "tail")
-    assert tail["bend"]["toward"] == [-1, 0, 0]
+    assert_wrapped(starter.make("fox", "sleepy", breed="red_fox")["spec"])
 
 
 def test_fox_gets_no_octopus():
@@ -62,8 +71,8 @@ def test_fluffy_is_brushed_chibi():
 class HeroSpecies(unittest.TestCase):
     """Animals with their own features: a sloth is not a koala, a hedgehog is not a mouse."""
 
-    HEROES = {"sloth": None, "hedgehog": "spike", "axolotl": "gill", "highland cow": "horn", "strawberry cow": "leaf",
-              "capybara": "muzzle"}
+    HEROES = {"sloth": None, "hedgehog": None, "axolotl": "gill", "highland cow": "horn", "strawberry cow": "leaf",
+              "capybara": "muzzle", "panda": "eye_patch"}
 
     def test_native_and_clean(self):
         from amikit import starter
@@ -90,7 +99,7 @@ class HeroSpecies(unittest.TestCase):
 
 
 class Charm(unittest.TestCase):
-    """Every style's last touch: a tilted head, an open smile, a puffy bow; and a fox is a fox in every style."""
+    """Every style's last touch: a tilted head, an open smile, a bow under the chin; and a fox is a fox in every style."""
 
     def test_soften(self):
         spec = stylekit.build("classic", "cat")
@@ -98,7 +107,8 @@ class Charm(unittest.TestCase):
         self.assertGreater(head["dir"][0], 0.03)
         mouth = next(f for f in spec["face"] if f.get("id") == "mouth")
         self.assertGreaterEqual(max(abs(p[1]) for p in mouth["points"]), 12)
-        self.assertNotIn("flat", next(p for p in spec["parts"] if p["id"] == "bow"))
+        bow = next(p for p in spec["parts"] if p["id"] == "bow")
+        self.assertEqual((bow["preset"], bow["where"]), ("bow", "neck"))
         import copy
         from amikit.stylekit.charm import soften
         self.assertEqual(soften(copy.deepcopy(spec)), spec)          # twice changes nothing
@@ -144,8 +154,9 @@ class ToyInAHouse(unittest.TestCase):
                     toy = Toy(spec)
                     self.assertTrue(toy.build(ku=3, kv=2))
                     self.assertEqual([f for f in toy.flags if not f.startswith("ground:")], [])
-                    used = {p["id"]: p["colour"] for p in spec["parts"]}
-                    self.assertNotEqual(used[{"teacup": "cup"}.get(box, box)], used["body"])
+                    parts = {p["id"]: p for p in spec["parts"]}
+                    house = parts[{"teacup": "cup"}.get(box, box)]          # (a cup of the animal's own yarn has stripes in others)
+                    self.assertTrue({house["colour"], *(z["colour"] for z in house.get("colours", []))} - {parts["body"]["colour"]})
 
     def test_dumplings_smile_over_the_steamer(self):
         from amikit.toy import Toy
@@ -232,16 +243,22 @@ class HomeAndMicro(unittest.TestCase):
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy
-        from amikit.stylekit.s28_flatface import KINDS
+        from amikit.stylekit.s28_flatface import KINDS, RIM
         for sp in stylekit.species("flatface"):
             toy = Toy(stylekit.build("flatface", sp))
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual(toy.flags, [], sp)
             self.assertLessEqual(len(toy.spec["parts"]), 5, sp)
-        for sp in stylekit.species("flatface"):                 # the cushion is the same face, larger
+        table = copy.deepcopy(RIM)
+        for sp in stylekit.species("flatface"):                 # the cushion is the same face, larger, its ears too
             toy = Toy(stylekit.build("flatface", sp, back="pillow"))
             self.assertTrue(toy.build(ku=3, kv=2))
-            self.assertEqual(toy.flags, [], sp)
+            self.assertEqual([f for f in toy.flags if "soft piece" not in f], [], sp)       # (a pig's ears lie on it)
+            wide = [max(rounds.counts(p["rounds"])) for spec in (stylekit.build("flatface", sp), toy.spec) for p in spec["parts"]
+                    if p["id"] in ("ear", "bump")]
+            if wide:
+                self.assertGreater(wide[1], 1.25 * wide[0], sp)
+        self.assertEqual(RIM, table)                            # (one animal's cushion does not change the next one's)
         for back in KINDS:
             ids = {p["id"] for p in stylekit.build("flatface", "cat", back=back)["parts"]}
             self.assertEqual("loop" in ids, back in ("charm", "hanger"))

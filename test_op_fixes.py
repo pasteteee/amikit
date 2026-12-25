@@ -13,7 +13,11 @@ class TestEarSizes(unittest.TestCase):
     def test_scale_part_reaches_the_width_in_whole_steps(self):
         # a 5-stitch ring growing by 3 reaches 8, 11, 14 - never 12: x0.8 made a 16-round horn
         spec = starter.make("fox", "mini")["spec"]
-        old = counts(_part(spec, "ear")["rounds"])
+        ear = _part(spec, "ear")
+        for key in ("preset", "kind", "max", "inner"):
+            ear.pop(key, None)
+        ear["rounds"] = ["mr 5", "8", "11", "14", "even 1"]
+        old = counts(ear["rounds"])
         for f in (0.8, 1.2):
             new, _ = edit.apply(spec, [{"op": "scale_part", "part": "ear", "factor": f}], validate=False)
             c = counts(_part(new, "ear")["rounds"])

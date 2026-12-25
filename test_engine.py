@@ -806,6 +806,12 @@ class TestEdit(unittest.TestCase):
         self.assertGreaterEqual(max(counts(arm["rounds"])), 15,
                                 f"ENGINE BUG (edit.scale_steps ignores bare-count steps): {arm['rounds']}")
 
+    def test_one_ring_made_smaller_is_smaller(self):
+        """The lining of a finger puppet's ear, asked for at two thirds of its size, came out twice as wide as it was."""
+        self.assertEqual(self.edit.scale_steps(["mr 7"], 0.65), ["mr 5"])
+        self.assertEqual(self.edit.scale_steps(["mr 6"], 1.2), ["mr 7"])
+        self.assertEqual(self.edit.scale_steps(["mr 6"], 2.0), ["mr 6", "12"])
+
     def test_recolour(self):
         new, _ = self.edit.apply(self.spec, [{"op": "recolour", "from": "pink", "to": "#00ff00"}])
         self.assertEqual(new["colours"]["pink"], "#00ff00")

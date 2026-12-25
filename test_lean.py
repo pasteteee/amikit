@@ -12,16 +12,19 @@ from .toy import Toy
 SPEC = {
     "name": "lean", "yarn": {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 3.8, "round_mm": 3.4, "thickness_mm": 1.8},
     "colours": {"main": "#f2e6d2"},
-    "parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 12"], "colour": "main",
+    "parts": [{"id": "body", "rounds": ["mr 6", "inc 6 to 24", "even 16"], "colour": "main", "end": "open", "stuff": "firm"},
+              {"id": "head", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 12"], "colour": "main",
                "end": "closed", "stuff": "firm"},
               {"id": "ear", "colour": "main", "stuff": "light", "spoon": 0.0, "end": "open",
                "rounds": ["mr 6", "10", "14", "17", "19", "20", "even 6", "18", "even 2", "16", "even 2", "14",
                           "even 2", "12", "even 4"],
                "bend": {"drape": True, "deg": 90, "over": 3, "relax_mm": 3.5, "toward": [0.12, -1.0, 0.04],
                         "at": 26, "snug": True}}],
-    "assembly": [{"part": "head", "axis": [0, 1, 0]},
-                 {"part": "ear", "on": "head", "at": {"round": 4.6, "az": 76}, "mirror": True,
-                  "dir": [0.2, -0.98, 0.0], "front": [0.6, -0.5, 0.6], "sink": 1.5}],
+    # (the head sits on a body, high enough for the ears to hang free: over the table they would lie down on it)
+    "assembly": [{"part": "body", "axis": [0, 1, 0]},
+                 {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 3},
+                 {"part": "ear", "on": "head", "at": {"round": 5.6, "az": 82}, "mirror": True,
+                  "dir": [0.9, 0.05, 0.1], "front": [0.6, -0.5, 0.6], "sink": 1.5}],
     "face": [],
 }
 
@@ -29,7 +32,7 @@ SPEC = {
 def _spec(lean=None):
     s = copy.deepcopy(SPEC)
     if lean is not None:
-        s["parts"][1]["bend"]["lean_deg"] = lean
+        s["parts"][2]["bend"]["lean_deg"] = lean
     return s
 
 

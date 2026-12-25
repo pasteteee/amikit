@@ -7,35 +7,43 @@ from __future__ import annotations
 import copy
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
+
+from ..stylegen import species as S
+from ..stylegen.base import Host
+from ._kit1115 import Spec
 
 # ---- palettes: per species, named coats. Keys: main, light (belly / muzzle / socks), dark (markings),
 # nose, inner (inside of the ears), iris (eye colour; None = plain black safety eyes)
 PALETTES: dict[str, dict[str, dict]] = {
     "cat": {
         "grey":    {"main": "#8c8a8c", "light": "#c9c6c4", "dark": "#5e5b5c", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#d79a2b"},
-        "tabby":   {"main": "#a98a68", "light": "#f1ebe2", "dark": "#4b3626", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#7fa35a"},
+        "tabby":   {"main": "#b69278", "light": "#f4eee6", "dark": "#53392a", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#7fa35a"},
         "ginger":  {"main": "#d9823b", "light": "#f6ead6", "dark": "#a85a22", "nose": "#e58f98", "inner": "#f2b3a3", "iris": "#6f9a4c"},
         "tuxedo":  {"main": "#262324", "light": "#f4f1ec", "dark": "#141213", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227"},
         "calico":  {"main": "#f4f1ec", "light": "#f4f1ec", "dark": "#2a2626", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227", "patch": "#d9823b"},
         "white":   {"main": "#f4f1ec", "light": "#ffffff", "dark": "#d8d2cb", "nose": "#f0a0aa", "inner": "#f2b8c0", "iris": "#6ea3d0"},
+        "beige":   {"main": "#dcc4b0", "light": "#f7f0e8", "dark": "#8d6f5c", "nose": "#ef93a4", "inner": "#f0a3ae", "iris": "#7fa35a"},
     },
     "dog": {
-        "husky":     {"main": "#6f6f74", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
+        "grey":      {"main": "#abacb4", "light": "#f8f6f2", "dark": "#4e4e57", "nose": "#1f1c1c", "inner": "#f8f6f2", "iris": None},
+        "husky":     {"main": "#7f7f87", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
         "chihuahua": {"main": "#d8b48a", "light": "#f3e6d2", "dark": "#b38a5c", "nose": "#1f1c1c", "inner": "#f3e6d2", "iris": None},
         "lab":       {"main": "#3b3735", "light": "#4a4542", "dark": "#1f1c1b", "nose": "#141212", "inner": "#3b3735", "iris": "#7a5230"},
         "golden":    {"main": "#d39a55", "light": "#efd2a4", "dark": "#a8743f", "nose": "#231f1f", "inner": "#efd2a4", "iris": None},
         "beagle":    {"main": "#c98a4a", "light": "#f6f1ea", "dark": "#2c2522", "nose": "#231f1f", "inner": "#c98a4a", "iris": None},
     },
     "bear": {
-        "brown": {"main": "#9a5e33", "light": "#f1e3cb", "dark": "#6e3f1f", "nose": "#231f1f", "inner": "#f1e3cb", "iris": None},
+        "brown": {"main": "#a3643b", "light": "#f5ead8", "dark": "#6e3f1f", "nose": "#231f1f", "inner": "#f7f0e4", "iris": None},
+        "caramel": {"main": "#ba7747", "light": "#f8f0e4", "dark": "#6e4226", "nose": "#231f1f", "inner": "#faf5ec", "iris": None},
         "honey": {"main": "#c98f53", "light": "#f3e2c3", "dark": "#8d5a2b", "nose": "#231f1f", "inner": "#f3e2c3", "iris": None},
         "white": {"main": "#f4f1ec", "light": "#ffffff", "dark": "#d8d2cb", "nose": "#231f1f", "inner": "#f6d6da", "iris": None},
         "pink":  {"main": "#f2b6c4", "light": "#fbe3e8", "dark": "#d98aa0", "nose": "#231f1f", "inner": "#fbe3e8", "iris": None},
     },
     "bunny": {
-        "cream": {"main": "#efe2cc", "light": "#fbf6ee", "dark": "#c9b597", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
-        "white": {"main": "#f7f4ef", "light": "#ffffff", "dark": "#dcd6ce", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
+        "cream": {"main": "#f1e8dc", "light": "#fbf8f2", "dark": "#c9b597", "nose": "#ef93a4", "inner": "#f3adbb", "iris": None},
+        "white": {"main": "#f7f4ef", "light": "#ffffff", "dark": "#dcd6ce", "nose": "#ef93a4", "inner": "#f1a2b2", "iris": None},
         "grey":  {"main": "#b9b8c0", "light": "#e9e7ec", "dark": "#8c8a94", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
         "tan":   {"main": "#cfa67a", "light": "#f3e6d2", "dark": "#a37b52", "nose": "#5a3a2a", "inner": "#f3e6d2", "iris": None},
     },
@@ -43,11 +51,11 @@ PALETTES: dict[str, dict[str, dict]] = {
         "red": {"main": "#d9692c", "light": "#f8f1e6", "dark": "#2c2522", "nose": "#231f1f", "inner": "#f8f1e6", "iris": None},
     },
     "mouse": {
-        "grey": {"main": "#c2bdcc", "light": "#efecf2", "dark": "#9a94a8", "nose": "#ef8fa6", "inner": "#f6b9c8", "iris": None},
+        "grey": {"main": "#b9acd0", "light": "#efecf2", "dark": "#9a94a8", "nose": "#ef8fa6", "inner": "#f3a3b3", "iris": None},
     },
 }
 
-DEFAULT_PALETTE = {"cat": "tabby", "dog": "husky", "bear": "brown", "bunny": "cream", "fox": "red", "mouse": "grey"}
+DEFAULT_PALETTE = {"cat": "tabby", "dog": "grey", "bear": "brown", "bunny": "cream", "fox": "red", "mouse": "grey"}
 
 ALIASES = {"kitten": "cat", "kitty": "cat", "puppy": "dog", "teddy": "bear", "rabbit": "bunny", "hare": "bunny"}
 
@@ -70,13 +78,34 @@ def palette(species: str, name: str | None = None) -> tuple[str, dict]:
 
 def colours_from(pal: dict, extra: dict | None = None) -> dict:
     c = {"main": pal["main"], "light": pal["light"], "dark": pal["dark"], "nose": pal["nose"],
-         "inner": pal["inner"], "black": "#1e1a19", "blush": "#f29aa8"}
+         "inner": pal["inner"], "black": "#1e1a19", "blush": "#f08a86"}
     if pal.get("iris"):
         c["iris"] = pal["iris"]
     if pal.get("patch"):
         c["patch"] = pal["patch"]
     c.update(extra or {})
     return c
+
+
+def kind_of(species: str, pal: dict, ear: str | None = None, own: dict | None = None) -> S.Species:
+    """The species the shared features are drawn for, in the yarns of a palette. ear: another kind of ear than its own, own:
+    other traits (`Species`) it has in this style."""
+    plain = S.SPECIES[species]
+    traits = {"ear": ear or plain.ear, "mouth": "w" if species == "bunny" else plain.mouth, "marks": [], **(own or {})}
+    return replace(plain, **traits, colours={**plain.colours, **{k: pal[k] for k in ("main", "light", "inner", "nose", "dark")}})
+
+
+def features(spec: dict, species: str, pal: dict, steps: list, eyes: tuple, *, on: str = "head", ear: str | None = None,
+             own: dict | None = None, ears: dict | None = None, **face) -> dict:
+    """The ears and the face all styles share (stylegen/species.py) on the head worked in `steps`, in black thread. eyes: how
+    far down the head they are (a share of its rounds), how far round it (degrees) and how big; on: the piece that is the head
+    (a body of one piece is worked from the bottom up); ear, own: see `kind_of`; ears: options of `add_ears`, face: of
+    `add_face`. Returns the round and the az of the eyes."""
+    kind, st = kind_of(species, pal, ear, own), Spec(spec, thread="black")
+    host = Host(on, steps, crown_at_start=on == "head")
+    S.add_ears(st, kind, host, **(ears or {}))
+    down, az, mm = eyes
+    return S.add_face(st, kind, host, eye_from_top=down * host.n, eye_az=az, eye_mm=mm, **{"brows": True, **face})
 
 
 def eye(on, rnd, az, size, pal=None, **kw):
@@ -183,6 +212,8 @@ def set_yarn(spec: dict, yarn: str | None):
                 if k in e and e[k] is not None:
                     e[k] = _scale_val(e[k], scale, 2)
         for p in spec.get("parts", []):
+            if "cleft" in p:
+                p["cleft"] = _scale_val(p["cleft"], scale, 2)
             if isinstance(p.get("cord"), dict):
                 for k in ("length_mm", "thickness_mm", "link_mm"):
                     if k in p["cord"]:

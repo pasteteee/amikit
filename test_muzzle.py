@@ -27,7 +27,7 @@ class TestMuzzleCounts(unittest.TestCase):
 
     def test_flat_is_wider_and_never_under_three_rounds(self):
         c = custom.muzzle_counts([10, 16, 22, 24], *[custom.MUZZLE_LENGTHS["flat"], custom.MUZZLE_WIDTHS["flat"]])
-        self.assertEqual(c, [14, 20, 26, 28])          # ch 7: every round 4 wider, same profile
+        self.assertEqual(c, [16, 22, 28, 30])          # ch 8: every round 6 wider, same profile
         real = custom.muzzle_counts([10, 16, 22, 22, 22, 22, 22, 24], 0.55, 1.3)
         self.assertLess(len(real), 8)
         self.assertEqual(real[-1] - real[-2], 2)       # the seam flare stays
@@ -89,8 +89,9 @@ class TestMuzzleOp(unittest.TestCase):
         base = starter.make("dog", "chibi")["spec"]
         s = copy.deepcopy(base)
         custom.apply_op(s, {"op": "shape", "target": "muzzle", "length": 0.7})
-        self.assertNotEqual(_muzzle(s)["rounds"], _muzzle(base)["rounds"])
-        self.assertGreater(max(counts(_muzzle(s)["rounds"])), max(counts(_muzzle(base)["rounds"])))
+        short, first = counts(_muzzle(s)["rounds"]), counts(_muzzle(base)["rounds"])
+        self.assertLess(len(short), len(first))
+        self.assertGreater(max(short), 0.9 * max(first))
         real = starter.make("dog", "realistic")["spec"]
         r = copy.deepcopy(real)
         custom.apply_op(r, {"op": "shape", "target": "muzzle", "length": 0.7})
