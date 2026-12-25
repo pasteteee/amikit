@@ -7,6 +7,7 @@ from the front, and the written pattern gives the same toy back.
 from __future__ import annotations
 
 import copy
+import functools
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ import numpy as np
 
 from . import custom, presets, starter
 from .pattern_text import write_patterns
+from .piece import brim_round, padded_crown
 from .reverse import to_spec
 from .roundtrip import compare
 from .toy import Toy
@@ -97,6 +99,27 @@ def open_eyes(toy, over, tip=8.0):
     disc = [(0.0, 0.0)] + [(r * np.cos(q), r * np.sin(q)) for r in (0.5, 1.0) for q in turn]
     return [1.0 - float(covered(toy, over, [at + (size or 6.0) * (0.45 * (x * across + y * up) + 0.3 * near) for x, y in disc],
                                 tip).mean()) for at, size in eyes(toy)]
+
+
+HATS = {"beanie": {"preset": "beanie", "pompom": True}}
+
+
+@functools.lru_cache(maxsize=None)
+def in_hat(species, style, kind, on=None):
+    """A starter toy in one of the ready-made hats (a beanie with a pompom among them), as the button of the site puts it on."""
+    return Toy(dressed(species, style, {"id": "hat", **HATS.get(kind, {"preset": "hat", "kind": kind})}, on))
+
+
+def sewn_on(toy, *words):
+    """The pieces that are called by one of these words: {name of the entry: what it is sewn on}."""
+    parts = {p["id"]: p for p in toy.spec["parts"]}
+    return {e.get("name") or e["part"]: e.get("on") for e in toy.spec["assembly"]
+            if presets._called(e, parts[e["part"]], set(words))}
+
+
+def in_it(toy, name, hat="hat"):
+    """The share of a piece that is inside a hat."""
+    return float(np.isfinite(toy.inst[hat].penetration(points(toy, name))).mean())
 
 
 class AccessoryBase(unittest.TestCase):
@@ -849,6 +872,176 @@ class TestHats(AccessoryBase):
         for species, style, kind in (("dog", "chibi", "cap"), ("dog", "classic", "cowboy")):
             with self.subTest(toy=f"{species} {style}", kind=kind):
                 self.assertFalse([f for f in self.hat(species, style, kind).flags if "helicopter" in f])
+
+
+class TestWholeOnAHat(AccessoryBase):
+    """What stands on a head under a hat is whole on the hat, comes out of it, or is not there: no tips come up through the
+    fabric and no ears are cut by it."""
+
+    def test_spikes_plates_and_leaves_are_left_off_under_it(self):
+        for species, kind, name in (("dino", "beanie", "spike"), ("stegosaurus", "bucket", "plate"),
+                                    ("strawberry cow", "straw", "leaf")):
+            with self.subTest(species=species, kind=kind):
+                self.assertIn("head", sewn_on(Toy(dressed(species, "chibi")), name).values())
+                self.assertNotIn("head", sewn_on(in_hat(species, "chibi", kind), name).values())
+        toy = in_hat("stegosaurus", "chibi", "bucket")                                  # (those on its back are still there)
+        self.assertTrue(sewn_on(toy, "plate"))
+        for name in sewn_on(toy, "plate"):
+            self.assertEqual(in_it(toy, name), 0.0, name)
+
+    def test_horns_and_a_comb_are_sewn_on_it_whole(self):
+        for species, kind, word in (("giraffe", "beanie", "ossicone"), ("cow", "cowboy", "horn"), ("goat", "cowboy", "horn"),
+                                    ("rooster", "bucket", "comb")):
+            with self.subTest(species=species, kind=kind):
+                toy = in_hat(species, "chibi", kind)
+                self.assertEqual(set(sewn_on(toy, word).values()), {"hat"})
+                for name in (n for n in toy.inst if n.startswith(word)):
+                    self.assertLess(in_it(toy, name), 0.2, name)
+                    # (in the crease of a cowboy hat, or behind the front of it, only two tips were seen)
+                    self.assertLess(float(covered(toy, "hat", points(toy, name)[::4]).mean()), 0.25, name)
+
+    def test_horns_stand_beside_a_pompom_not_in_it(self):
+        toy = in_hat("giraffe", "chibi", "beanie")
+        ball = next(m["V"] for m in toy.build(ku=2, kv=2) if m["name"].startswith("pompom@")) - [0, toy.ground_shift, 0]
+        far = np.linalg.norm(points(toy, "ossicone_L") - ball.mean(0), axis=1)
+        self.assertGreater(float(far.min()), 0.4 * float(np.ptp(ball[:, 0])))
+
+    def test_a_comb_there_is_no_room_for_goes_with_its_lobes(self):
+        """(on a point and under a pompom the middle of it was left off and its sides stayed there as two red dots)"""
+        self.assertEqual(len(sewn_on(Toy(dressed("rooster", "chibi")), "comb")), 2)
+        for kind in ("witch", "santa", "beanie", "grad"):
+            self.assertEqual(sewn_on(in_hat("rooster", "chibi", kind), "comb"), {}, kind)
+        self.assertEqual(sewn_on(in_hat("whale", "chibi", "witch"), "spout"), {})
+
+    def test_upright_ears_are_seen_on_a_cowboy_hat(self):
+        """(an oval hat is wider at the sides than its rounds are on the average: a raccoon's ears were in it)"""
+        toy = in_hat("raccoon", "chibi", "cowboy")
+        for ear in ("ear_L", "ear_R"):
+            self.assertLess(in_it(toy, ear), 0.4)
+            self.assertLess(float(covered(toy, "hat", points(toy, ear)[::4]).mean()), 0.45)
+
+    def test_tiny_ears_are_left_off_under_a_beanie(self):
+        self.assertEqual(sewn_on(in_hat("hedgehog", "chibi", "beanie"), "ear"), {})
+        self.assertTrue(sewn_on(in_hat("cat", "chibi", "beanie"), "ear"))
+
+    def test_no_mane_grows_through_it(self):
+        toy = in_hat("lion", "chibi", "witch")
+        mane = np.vstack([m["V"] for m in toy.build(ku=2, kv=2) if m["name"].startswith("fringe@head")]) - [0, toy.ground_shift, 0]
+        hat = toy.inst["hat"]
+        brim = float(brim_round(hat.p.counts, [r.loop for r in hat.p.rounds]))
+        edge = float(hat.base(np.full(24, brim), np.arange(24) * np.pi / 12)[:, 1].max())
+        self.assertLess(float((mane[:, 1] > edge + 2.0).mean()), 0.01)
+
+    def test_a_graduation_cap_has_them_on_its_board_beside_it_or_below(self):
+        for species, word, on in (("cat", "ear", "hat_board"), ("frog", "bump", "hat_board"), ("cow", "horn", "hat_board"),
+                                  ("cow", "ear", "head"), ("bear", "ear", "head"), ("dog", "ear", "head")):
+            with self.subTest(species=species, piece=word):
+                self.assertEqual(sewn_on(in_hat(species, "chibi", "grad"), word)[word], on)
+        self.assertGreater(min(open_eyes(in_hat("frog", "chibi", "grad"), "hat")), 0.99)
+        for species, ear, hidden in (("cat", "ear_L", 0.1), ("cow", "ear_L", 0.1), ("bear", "ear_L", 0.75), ("dog", "ear_L", 0.45)):
+            with self.subTest(species=species):
+                toy = in_hat(species, "chibi", "grad")
+                self.assertLess(float(covered(toy, "hat", points(toy, ear)[::4]).mean()), hidden)
+        cap = dressed("cat", "chibi", {"id": "hat", "preset": "hat", "kind": "grad"})
+        en, ru = self.pattern(cap), self.pattern(cap, "ru")
+        self.assertRegex(en, r"[\d.]+ mm from the middle of the Mortarboard top toward its front left edge")
+        self.assertRegex(ru, r"в [\d,]+ мм от середины верха академической шапочки, по направлению к переднему левому краю")
+        self.assert_rebuilds(cap)
+
+    def test_worn_on_the_first_round_or_the_last_it_sits_on_top(self):
+        """(a hat worn at a lean goes on with its axis through the middle of the head: on "round 1" it stood in the air. Which
+        end of a piece is up is for the engine to know: a witch hat hung on the back of a mochi, a bonnet stood on its frill)"""
+        for style, kind, places in (("chibi", "straw", (1, "end")), ("chibi", "bonnet", (1, "start")), ("mochi", "witch", (1, "start")),
+                                    ("mochi", "bonnet", (0,)), ("chibi", "beanie", ("end",)), ("mochi", "beanie", (0, 1))):
+            for place in places:
+                with self.subTest(style=style, kind=kind, place=place):
+                    hat = {"id": "hat", "preset": "beanie", "pompom": True} if kind == "beanie" else \
+                        {"id": "hat", "preset": "hat", "kind": kind}
+                    spec = dressed("cat", style, hat)
+                    spec["assembly"][-1]["at"] = {"round": place, "az": 0}
+                    np.testing.assert_allclose(points(Toy(spec), "hat"), points(in_hat("cat", style, kind), "hat"), atol=1e-6)
+
+    def test_it_sits_on_the_back_of_a_small_head(self):
+        """(the eyes of a finger puppet are near the top of its head: a brim was before them)"""
+        for species, kind, seen in (("cow", "straw", 0.55), ("cow", "bucket", 0.45), ("cat", "bonnet", 0.9), ("cat", "witch", 0.95)):
+            with self.subTest(species=species, kind=kind):
+                self.assertGreater(min(open_eyes(in_hat(species, "puppet", kind, "tube"), "hat")), seen)
+        back = {style: next(e["dir"][2] for e in in_hat("cat", style, "straw", on).spec["assembly"] if e["part"] == "hat")
+                for style, on in (("puppet", "tube"), ("chibi", None))}
+        self.assertGreater(back["puppet"], presets.CAP_BACK)
+        self.assertLessEqual(back["chibi"], presets.CAP_BACK)                           # (over brows it goes no farther back)
+
+
+class TestBonnet(AccessoryBase):
+    """A round cap worn on the back of the head, a frill round the face; a mob cap on a toy that is all in one piece."""
+
+    def test_it_is_made_for_the_head_and_frames_the_face(self):
+        for species, style in (("cat", "chibi"), ("bear", "classic"), ("cow", "chibi"), ("cat", "micro")):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = in_hat(species, style, "bonnet")
+                self.assertEqual(self.flags(toy, species, style), [])
+                self.assertEqual(min(open_eyes(toy, "hat")), 1.0)
+                self.assertFalse(covered(toy, "hat", mouth(toy)).any())
+                hat, head = toy.inst["hat"], toy.inst["head"]
+                loops = [r.loop for r in hat.p.rounds]
+                frill = brim_round(hat.p.counts, loops)
+                self.assertEqual(loops[frill - 1], "rib")
+                self.assertEqual(padded_crown(hat.p.counts, loops, 4.0, 3.6), 0)
+                turn = np.arange(48) * np.pi / 24
+                crown = np.vstack([hat.base(np.full(48, t), turn) for t in np.linspace(1.0, frill, 8)])
+                off = head.signed_distance(crown)[0]
+                self.assertGreater(float(off.min()), 0.0)
+                self.assertLess(float(np.median(off)), 8.0, "it lies on the head, no second ball behind it")
+                edge, rim = (hat.base(np.full(48, float(t)), turn) for t in (frill, hat.p.N))
+                middle = head.samples()[0].mean(0)
+                self.assertGreater(float(edge[:, 2].max()), float(middle[2]), "it comes round to the front")
+                self.assertLess(float(edge[:, 2].max()), min(float(at[2]) for at, _ in eyes(toy)), "the face is before it")
+                self.assertGreater(float(np.ptp(rim[:, 0])), float(np.ptp(edge[:, 0])) + 6.0, "its frill stands out")
+
+    def test_a_frogs_eyes_are_before_it(self):
+        toy = in_hat("frog", "chibi", "bonnet")
+        self.assertEqual(min(open_eyes(toy, "hat")), 1.0)
+        self.assertEqual(sewn_on(toy, "bump"), {"bump": "head"})
+
+    def test_ears_and_horns_are_whole_on_it(self):
+        toy = in_hat("cow", "chibi", "bonnet")
+        self.assertEqual(sewn_on(toy, "horn"), {"horn": "hat"})
+        for name in ("horn_L", "horn_R"):
+            self.assertLess(in_it(toy, name), 0.2)
+        self.assertEqual(sewn_on(in_hat("dino", "chibi", "bonnet"), "spike").get("spike0"), None)
+
+    def test_a_bow_only_where_there_is_none(self):
+        bonnet = {"id": "hat", "preset": "hat", "kind": "bonnet"}
+        self.assertIn("hat_knot", in_hat("cat", "chibi", "bonnet").inst)
+        spec = copy.deepcopy(starter.make("cat", "chibi")["spec"])                      # (it comes with its own bow)
+        spec["parts"].append(dict(bonnet))
+        spec["assembly"].append({"part": "hat", "on": "head"})
+        self.assertNotIn("hat_knot", Toy(spec).inst)
+        self.assertNotIn("hat_knot", in_hat("cat", "inobject", "bonnet").inst, "it came out through the wall of the cup")
+        self.assertIn("hat_knot", Toy(dressed("cat", "inobject", dict(bonnet, bow=True))).inst)
+
+    def test_a_toy_in_one_piece_wears_a_mob_cap(self):
+        for species, style in (("cat", "mochi"), ("frog", "blind"), ("bear", "weighted")):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = in_hat(species, style, "bonnet")
+                self.assertEqual(self.flags(toy, species, style), [])
+                worn = next(e for e in toy.spec["assembly"] if e["part"] == "hat")
+                self.assertEqual(worn["dir"][1], -1.0)
+                self.assertGreater(min(open_eyes(toy, "hat")), 0.9)
+                self.assertNotIn("hat_knot", toy.inst)
+                self.assertGreater(toy.inst["hat"].p.crown, 0, "a full crown, on its stuffing")
+
+    def test_the_pattern_says_how_and_gives_it_back(self):
+        spec = dressed("cat", "chibi", {"id": "hat", "preset": "hat", "kind": "bonnet"})
+        for text, words in ((self.pattern(spec), ("its ribbed edge round the face and its frill in front of that",
+                                                  "Put no stuffing under it: it lies right on the head")),
+                            (self.pattern(spec, "ru"), ("край с резинкой — вокруг личика, рюша — перед ним",
+                                                        "Набивку не подкладывайте: деталь лежит прямо на основе"))):
+            for word in words:
+                self.assertIn(word, text)
+        for species, style in (("cat", "chibi"), ("cow", "micro"), ("cat", "mochi")):
+            with self.subTest(toy=f"{species} {style}"):
+                self.assert_rebuilds(dressed(species, style, {"id": "hat", "preset": "hat", "kind": "bonnet"}))
 
 
 class TestGlasses(AccessoryBase):

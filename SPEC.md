@@ -274,9 +274,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   a little stuffing (the entry's `loft`, written by the preset). `max` (default head max + 6) is the most stitches it
   has: with fewer than the head needs there it is a small cap further up. Rounds written out as a flat lid on a
   cylinder (every increase in consecutive rounds, a wall, the ribbing) are taken as a hat of that girth and made
-  round too. What is sewn on the head under the hat: long ears come out through its crown; short ears, horns,
-  antlers and antennae that it would hide by more than 30 % are sewn on the hat instead, right where they would come
-  out. A bow or a flower under it, or across its edge, is sewn on it too, lying on its crown above the cuff or the brim.
+  round too. What is sewn on the head under the hat is whole on the hat, comes out of it, or is not there: no tips
+  through the fabric. Long ears come out through its crown; short ears, horns, ossicones, antlers and antennae that it
+  would hide by more than 15 % (ears that stand on their rim: 30 %) are sewn on the hat instead, right where they would
+  come out, beside its pompom and clear of the crease of a cowboy hat. A bow or a flower under it, or across its edge, is
+  sewn on it too, lying on its crown above the cuff or the brim, and so is a comb or a crest where the hat has room for it;
+  on a point, under a pompom and on a graduation cap there is none: it is left off with all its lobes. Spikes, plates and
+  leaves the hat lies on are left off, those below its edge stay. No hair, curls or mane grow through it.
   **Worn as measured:** `"depth": mm` (its top straight down to its edge at the forehead) and optionally
   `"depth_back": mm` (the same at the nape) make the hat for the head instead: the narrowest rounds whose dome
   lies on the skull with no air under it, as tall as asked, its ribbed edge round the head where it ends (`max`
@@ -291,20 +295,25 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
     brim), `cowboy` (an oval lid, a ribbon, part key `"brim": "western"`), `bucket` (a flat top and a sloping brim);
   - `cap` (a peak in front, a `button`), `deerstalker` (the detective's: a peak in front and behind, the flaps' bow on
     top), `helmet` (a brim all round, a guard over the neck, a `badge`): the peak is sewn along the edge. Where the eyes
-    are high up on the head a hat with a peak or a brim is pushed back (`dir`), just as far as they need;
+    are high up on the head a hat with a peak or a brim is pushed back (`dir`), just as far as they need: on a finger puppet
+    and the tiniest heads it sits on the back of the head;
   - `mushroom` (a toadstool's cap: a sharp rim, `blo`, and its underside worked on inward in `trim_colour`; `spots` 9),
     `frog` (a round cap with two eyes on top), `grad` (a snug cap, a board in two layers held flat by card, `stiff`, and
-    a cord with a `tassel` hanging over its edge).
+    a cord with a `tassel` hanging over its edge). Ears that point up, horns and a bow are sewn on the board, toward a
+    corner or an edge of it (`"at": {"corner": "left", "out_mm": 20}`, `{"edge": "front_left", ...}`); ears that stand
+    out to the side are seen below it.
   `size` 1 = made to measure (a smaller hat sits higher), `depth_mm` = how far below the top of the head its edge is in
-  front, `accent` / `trim_colour` / `band_colour` the second colour. On a toy in one piece it goes on the body. Ears that
-  stand under it are treated as under a `beanie`; ears that hang from the side of the head are sewn on below its brim. Hair
-  (a `fringe`, a mane) comes out from under its edge. A toy that lies (a loaf, a sprawl, a flat face) wears a beanie or a
-  hat on its back, between the ears and over the eyes; eyes that stand out there (a frog's bumps, a monster's eyeballs) stay
-  free;
+  front, `accent` / `trim_colour` / `band_colour` the second colour. On a toy in one piece it goes on the body. A hat finds
+  the top of the head by itself: leave `at` out (`1`, `"start"` and `"end"` mean the same place). Ears that stand under it
+  are treated as under a `beanie`; ears that hang from the side of the head are sewn on below its brim. Hair (a `fringe`, a
+  mane) comes out from under its edge. A toy that lies (a loaf, a sprawl, a flat face) wears a beanie or a hat on its back,
+  between the ears and over the eyes; eyes that stand out there (a frog's bumps, a monster's eyeballs) stay free;
   `{"id": "hat", "preset": "hat", "kind": "bonnet", "colour": "blue", "trim_colour": "white"}` on the head — a baby
-  bonnet: worn from the back, its opening round the face, a scalloped trim, a bow under the chin (`bow: false`
-  without; `ties: true` adds the two ribbon ends; `depth_rounds` how far it comes forward). A toy that lies has no neck to
-  tie it at (an error);
+  bonnet: a round cap made for the head as that is built, turned down over the back of it so that it lies right on it (no
+  stuffing), its ribbed edge round the face clear of the eyes, a scalloped frill that stands round that, and a bow under
+  the chin of a toy that has nothing at its neck and sits in no cup (`bow: true` / `false` either way; `ties: true` adds
+  the two ribbon ends; `depth_rounds` how far it comes forward). A toy all in one piece has no neck to tie it at: it wears a
+  mob cap, a full crown with the same ribbing and frill all round. One that lies has no head of its own for it (an error);
   **ready-made accessories** — one part with `preset` and `kind`, one entry with `on` (the head, the body; on a toy in one
   piece always the body); the place, the size and the pieces that go with it follow from the toy, `size` (1) scales it,
   an `at` or `dir` in the entry is kept:

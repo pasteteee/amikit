@@ -317,6 +317,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   (rounds 1-10 + a polygon to the nape with a fringe line).
 - **Ready-made hats first:** preset `hat` (`witch`, `santa`, `straw`, `bucket`, `cowboy`, `cap`, `deerstalker`, `helmet`,
   `mushroom`, `frog`, `grad`, `bonnet`) makes the hat for the head it is on. The recipes below are for special ones.
+- **Under any hat nothing is cut by it:** ears, horns, a comb and a bow are sewn on the hat whole or come out of it, spikes,
+  plates and leaves it lies on are left off (the engine does it: never move them by hand, never cut slits for them).
 - **Witch hat:** `mr 4, 6, 8, even 1, 10, 12, even 1, 14, inc 4 to 30 every 2, even 1, flo 30, 36, 42, 48`, band
   rounds 15-16, `wear: true`, `dir [0,-1,0.12]`, pad 2. The cat's ears go below the brim. A level brim starts with
   `flo M+12, M+24`, then +6 a round; `flo M, +6` a round hangs like a bell.
@@ -334,7 +336,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - **Hooded faces** (puffin, pangolin): head in the hood colour with cream ellipse zones.
 
 - **Bonnet** (a goose, a bunny): preset `hat` kind `bonnet`, `bow: false` + a separate `bow` on the neck when the bill
-  or muzzle hangs low over the chin.
+  or muzzle hangs low over the chin. A toy in one piece gets a mob cap of it, with the frill all round.
 - **Swim ring:** preset `swim_ring` at ~0.55 of a sitting body's rounds, above the legs; flippers or hands with `dir`
   out and a little down rest on it.
 - **Swing:** preset `swing`, `width` 21-24 for a 54-st head, arms `dir [1, 0.15, 0.35]`. Pieces standing out from the

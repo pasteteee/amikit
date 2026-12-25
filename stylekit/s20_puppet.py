@@ -65,7 +65,7 @@ class Puppet(Style):
         er = FACE_ROUND
         # the ears and the face each animal has in every style, on the head end of the tube; the lion wears a bear's, the
         # chick and the elephant have their own
-        own = {"fox": {"marks": ["ear_tips"]}, "cow": {"marks": ["small_muzzle"]}}.get(sp)
+        own = {"fox": {"marks": ["ear_tips"]}, "cow": {"marks": ["small_muzzle", "tiny_muzzle"], "eye_lift": 0.06}}.get(sp)
         if sp in SHARED:
             C.shared_ears(spec, sp, HEAD, on="tube", crown=True, own=own, size=EAR.get(sp, 1.0))
             C.shared_face(spec, sp, HEAD, (0.54, 28, 6), on="tube", crown=True, own=own, nose_mm=4.2, blush_mm=6)

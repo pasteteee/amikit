@@ -188,7 +188,7 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 - On a quadruped loaf (horizontal body) neckwear sits on the head's neck.
 - On a toy in one piece (mochi, mini, a loaf or a food with its face on the body) every accessory goes `"on": "body"`
   without a round: the collar, bandana and scarf presets then sit under the face, never write a round for them there. One
-  that lies on its belly wears a hat on its back over the eyes, and no bonnet.
+  that lies on its belly wears a hat on its back over the eyes, and no bonnet; the others wear a bonnet as a mob cap.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.

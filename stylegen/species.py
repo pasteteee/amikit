@@ -447,7 +447,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
                 mz_steps = ["mr 5", "10", "blo 10", "even 1"]
         elif sp.muzzle == "cow":
             if "small_muzzle" in sp.marks:       # (on a slice of toast: the kawaii face keeps its eyes close together)
-                mz_steps = ["ch 4", "10", "14", "even 1"]
+                mz_steps = ["ch 3", "8", "12", "even 1"] if "tiny_muzzle" in sp.marks else ["ch 4", "10", "14", "even 1"]
             elif "big_muzzle" in sp.marks and M >= 48:
                 mz_steps = ["ch 5", "16", "22", "26", "even 2"]
             else:

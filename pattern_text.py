@@ -23,7 +23,7 @@ from scipy.spatial import cKDTree
 
 from . import cloth, yarns
 from .coats import closed_eye
-from .piece import LEAN, SPOON_CURL_DEG
+from .piece import LEAN, SPOON_CURL_DEG, brim_round
 from .rounds import compress, check
 from .toy import BAND_ROUNDS, METAL, TASSEL_STRANDS, WOOD, default_seat
 
@@ -1522,7 +1522,13 @@ def pattern_model(toy):
             t, az, _ = loc.locate(parent, P_[near])
             st["footprint"] = _footprint(parent, t, az)
             ths_ = np.linspace(0, 2 * np.pi, 96, endpoint=False)
-            tr_ = np.full_like(ths_, float(pdef.N))
+            # (the edge of a hat with a brim is where that grows from; a frill grows from the ribbing of a bonnet)
+            loops = [r.loop for r in pdef.rounds]
+            brim = brim_round(pdef.counts, loops)
+            if brim and loops[brim - 1] == "rib":
+                st["frill"] = True
+                st["rest_rounds"] = [next(i for i in range(brim, 0, -1) if i == 1 or loops[i - 2] != "rib"), brim]
+            tr_ = np.full_like(ths_, float(brim or pdef.N))
             keep = ~pdef.in_opening(tr_ - 0.5, ths_)
             rim = inst.base(tr_[keep], ths_[keep])
             st["edge_gap_mm"] = max(0, int(round(float(np.median(parent.signed_distance(rim)[0])))))
@@ -2003,6 +2009,16 @@ def _fleeting_stem(w):
     return w
 
 
+def _starts_genitive(words):
+    """True when adjectives lead to another noun: they belong to it ('академической шапочки'), not to the noun before."""
+    for w in words:
+        if not w or w.startswith("("):
+            return False
+        if not _is_adj(w):
+            return True
+    return False
+
+
 def ru_decline(phrase, case):
     """Decline a Russian noun phrase given in the nominative: leading adjectives and the head noun (a hyphenated
     'голова-тело' declines both halves); whatever follows the head noun (a genitive, a note in brackets) stays."""
@@ -2015,8 +2031,12 @@ def ru_decline(phrase, case):
     out = []
     done = False
     post = False              # adjectives right after the head noun agree with it: 'сегмент жёлтый' -> 'сегмента жёлтого'
-    for w in phrase.split(" "):
+    words = phrase.split(" ")
+    for i, w in enumerate(words):
         if done and post and w and not w.startswith("(") and _is_adj(w):
+            if _starts_genitive(words[i:]):              # ('верх академической шапочки' -> 'верха академической шапочки')
+                out += words[i:]
+                break
             out.append(_decl_adj(w, g, case)); continue
         post = False
         if done or w.startswith("(") or not w:
@@ -4068,13 +4088,16 @@ def _assembly(model, lang):
                               "right": "к правому боку игрушки"}[st["lean"][1]]
                     lean_ru = (f"; деталь сдвинута {way_ru} примерно на {st['lean'][0]}°: с этой стороны её край "
                                "ниже, с противоположной — выше")
+                if st.get("frill"):
+                    lean_ru = ", край с резинкой — вокруг личика, рюша — перед ним"
                 s += (f"Наденьте {pn(part, 'acc')} на {pn(parent, 'acc')}, как шапочку: кольцо амигуруми — над этой "
                       f"точкой" + lean_ru + (", вырез (непровязанные петли) — спереди" if st.get("opening") else "")
                       + (". Острую верхушку не набивайте: она мягкая и сама заваливается набок. " if st.get("floppy") else
+                         ". Набивку не подкладывайте: деталь лежит прямо на основе. " if st.get("frill") else
                          f". Подложите под деталь набивку — {_pad_words(st, lang)}: деталь шире основы и сама держит форму. ")
                       + f"Пришейте её {rows_ru} {pn(part, 'gen')} — там, где она лежит на основе; место: "
                       f"{_foot_text(fp, lang, of_ru)}.")
-                if gap >= 3:
+                if gap >= 3 and not st.get("frill"):
                     s += (f" Нижний край не притягивайте: изнутри прихватите его к основе в 4–6 местах свободными "
                           f"стежками длиной ≈ {gap} мм, чтобы сохранилась форма.")
             else:
@@ -4084,14 +4107,17 @@ def _assembly(model, lang):
                               "left": "toward the toy's left", "right": "toward the toy's right"}[st["lean"][1]]
                     lean_en = (f"; it is pushed {way_en} by about {st['lean'][0]}°: its edge comes down lower on "
                                "that side and sits higher on the opposite one")
+                if st.get("frill"):
+                    lean_en = ", its ribbed edge round the face and its frill in front of that"
                 s += (f"Put the {pn(part)} on the {par_nom} like a hat: its magic ring over this point" + lean_en
                       + (", the opening (the unworked stitches) at the front" if st.get("opening") else "")
                       + (". Leave its pointed top empty: it is soft and flops over by itself. " if st.get("floppy") else
+                         f". Put no stuffing under it: it lies right on the {par_nom}. " if st.get("frill") else
                          f". Put stuffing under it - {_pad_words(st, lang)}: it is wider than the {par_nom} and keeps its "
                          "own shape. ")
                       + f"Sew it on {rows_en} of the {pn(part)}, where it rests on the {par_nom}; it covers "
                       f"{_foot_text(fp, lang, of_en)}.")
-                if gap >= 3:
+                if gap >= 3 and not st.get("frill"):
                     s += (f" Do not pull the lower edge in: tack it from the inside in 4-6 places with loose stitches "
                           f"about {gap} mm long so it keeps its shape.")
         elif st["kind"] == "across" and st.get("lies") and st["pose"] != "lies":

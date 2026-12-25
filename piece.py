@@ -93,8 +93,11 @@ def padded_crown(counts, loops, w, h, start="mr"):
     """How many rounds of a worn piece have stuffing under them: the crown of a hat worked as a disc, down to its brim
     (0: none). A lid stays flat and a box stays square on purpose: a disc that ends in a fold (a back-loop round right
     after its last increase - a top hat, a pillbox; not a toadstool's cap, that goes on inward under it). So does a cone
-    - a wizard's hat, a roof."""
+    - a wizard's hat, a roof. And a bonnet, whose frill grows from ribbing, lies on the head as it is."""
     if start != "mr" or pointed(counts, w, h):
+        return 0
+    frill = brim_round(counts, loops)
+    if frill and loops[frill - 1] == "rib":
         return 0
     fold = next((i for i, lp in enumerate(loops) if i >= 2 and lp in ("blo", "flo")), len(counts))
     if fold < len(counts) and counts[fold - 1] > counts[fold - 2] and counts[fold] >= counts[fold - 1]:

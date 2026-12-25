@@ -2130,6 +2130,11 @@ class Toy:
                     lambda v: np.convolve(np.pad(v, 2, mode="wrap"), ker_a, mode="valid"), 1, arr
                 )
                 push[:, :, c_i] = arr
+            brim = brim_round(p.counts, [r.loop for r in p.rounds]) if ribr.any() else None
+            if brim is not None:
+                # (a bonnet's frill goes where the ribbing goes that it grows from: it is not pulled in to the head itself)
+                k_b = int(np.searchsorted(tg, float(brim) - 1e-9))
+                push[k_b:] = push[k_b]
             # re-verify minimum clearance after smoothing so parent never pokes through the hat
             X_pushed = X_all + push.reshape(-1, 3)
             sd_after, _, N_after = parent.signed_distance(X_pushed)
@@ -5012,16 +5017,29 @@ class Toy:
                 coats = [(fl, m["PILE"]), (all_over, ~m["PILE"])]
             over = [q["V"] for q in pieces if q is not m]
             over = cKDTree(np.vstack(over)) if over else None
+            capped = self._under_hats(inst, m["V"])
             for fl, where in coats:
                 if not fl:
                     continue
-                grown = dict(m, F=m["F"][where[m["F"]].all(axis=1)]) if where is not None else m
+                here = ~capped if where is None else where & ~capped
+                grown = m if here.all() else dict(m, F=m["F"][here[m["F"]].all(axis=1)])
+                if not len(grown["F"]):
+                    continue
                 coat = (self._curls if fl.get("curl") else self._fluff)(grown, fl, clear, seed=i, over=over)
                 if coat is not None:
                     if where is None:
                         m["yarn"] = coat["yarn"]          # (the fabric under it is seen only between the hairs)
                     out.append(coat)
         return out
+
+    def _under_hats(self, inst, V):
+        """Which points of a piece are in a hat that is worn on it: its hair lies flat there (a lion's mane stood out through
+        the back of a witch hat, where the cone leaves the head)."""
+        under = np.zeros(len(V), bool)
+        for o in self.inst.values():
+            if (getattr(o, "worn", None) or {}).get("parent") == inst.name:
+                under |= np.isfinite(o.penetration(V))
+        return under
 
     def _pile_stitches(self, m, fl):
         """Which vertices of a piece's mesh are of the stitches a pile grows on: those worked in one of the colours
