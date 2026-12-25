@@ -15,15 +15,21 @@ Used by build.py (visibility.json + flags) and the skill's quality check.
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 import numpy as np
+
+from .presets import COAT_MARKS, WORN_NAME
 
 # minimum visible share from the front camera, per kind of feature
 # (calibrated on 177 toys: real overlaps such as a muzzle bridge over the lower rim of small eyes, 0.68-0.78, pass;
 # a muzzle buried in the head and the nose / mouth on it score 0)
 LIMITS = {"eye": 0.6, "nose": 0.5, "mouth": 0.4, "muzzle": 0.2}
 VIEWS = {"front": (0.0, 8.0), "34": (35.0, 8.0)}
+# what is sewn on the front of a head by its name: a piece of the face (wherever it is), or none at all (on a toy in one piece)
+FACE_PIECE = re.compile(r"muzzle|snout|beak|bill|nose|face|mask|patch|trunk|cheek")
+NO_FACE = re.compile(r"foot|feet|paw|leg|arm|hand|tail|wing|belly|" + WORN_NAME.pattern)
 
 _VS = """
 #version 330
@@ -66,7 +72,7 @@ def features(toy, parts):
         if not fi:
             continue
         t, role, fid = fi["type"], fi.get("role") or "", str(fi.get("id") or "")
-        if t in ("safety_eye", "eye") or (t == "satin" and role == "eye"):
+        if t in ("safety_eye", "eye") or (t in ("satin", "stitch") and role == "eye"):      # (a closed one is a line)
             at = fi.get("at") or {}
             side = "L" if float(at.get("az", 0.0)) >= 0 else "R"
             add(f"eye {side} ({fi['on']})", "eye", i, fi["on"])
@@ -75,6 +81,12 @@ def features(toy, parts):
             add(f"nose ({fi['on']})", "nose", i, fi["on"])
     hosts = set(eye_hosts)
     face_pieces = []
+
+    def place(on, at):
+        """Where a place of a piece is and the way it looks (z: to the viewer)."""
+        return toy.inst[on].point(at.get("round", "end"), float(at.get("az") or 0.0))
+    eyes = {on: max((place(on, parts[i]["face_item"].get("at") or {})[0][1] for kind, ids, on_ in groups.values()
+                     if kind == "eye" and on in on_ for i in ids), default=np.inf) for on in eye_hosts}
     for e in toy.entries:
         name = e.get("name")
         inst = toy.inst.get(name)
@@ -84,13 +96,15 @@ def features(toy, parts):
             parent = toy._side(e["on"], None)
         except KeyError:
             continue
-        if parent not in eye_hosts or "ear" in name.lower():
+        if parent not in eye_hosts or "ear" in name.lower() or NO_FACE.search(name.lower()):
             continue
-        at = e.get("_at") or e.get("at") or {}
-        az = at.get("az")
-        if az is None or abs(((float(az) + 180) % 360) - 180) > 30:
+        at, face = e.get("_at") or e.get("at") or {}, FACE_PIECE.search(name.lower())
+        P, way = place(parent, at)                      # (on a lying toy and on a flat face az 0 is the back or the forehead)
+        if way[2] < 0.5 or abs(way[0]) > 0.5:
             continue
-        if e.get("applique") and float(e.get("pad", 0.0)) < 6.0 and "muzzle" not in name.lower()                 and "face" not in name.lower() and "snout" not in name.lower():
+        if not face and ("az" not in at or P[1] > eyes[parent]):
+            continue                        # (a frill all round; a comb, a horn, a strawberry's leaves: a hat may cover them)
+        if e.get("applique") and float(e.get("pad", 0.0)) < 6.0 and not any(w in name.lower() for w in ("muzzle", "face", "snout")):
             continue
         face_pieces.append(name)
         hosts.add(name)
@@ -99,11 +113,11 @@ def features(toy, parts):
             add(f"muzzle {m['name']}", "muzzle", i, None)
     for i, m in enumerate(parts):
         fi = m.get("face_item")
-        if fi and fi["type"] in ("stitch", "embroidery", "line") and fi["on"] in hosts:
+        if fi and fi["type"] in ("stitch", "embroidery", "line") and fi["on"] in hosts and fi.get("role") != "eye":
             # (brows and lashes are not the mouth: under a hat's brim they read "mouth 4% visible" on a penguin
             # that has a beak and no mouth at all)
             tag = (str(fi.get("id") or "") + " " + str(fi.get("role") or "")).lower()
-            if any(w in tag for w in ("brow", "lash", "whisker", "freckle")):
+            if any(w in tag for w in ("brow", "lash", "whisker", "freckle", "seed", *COAT_MARKS)):
                 continue
             add("mouth", "mouth", i, fi["on"])
     return groups

@@ -68,8 +68,8 @@ def compare(spec_a, spec_b):
             bad = [i + 1 for i, (x, y) in enumerate(zip(ca, cb)) if x != y]
             row["colour_rounds"] = bad[:12]
             res["colours_ok"] = False
-        for k in ("closed", "stuff", "flatten", "squash"):
-            va, vb = getattr(A.p, k), getattr(B.p, k)
+        for k in ("closed", "stuff", "flatten", "squash", "cleft"):
+            va, vb = getattr(A.p, k, None), getattr(B.p, k, None)
             if va != vb:
                 row[k] = [va, vb]
         Va, Vb = ma[na]["V"], mb[nb]["V"]

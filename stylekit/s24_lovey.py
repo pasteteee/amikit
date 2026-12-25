@@ -8,9 +8,12 @@ and tail are left out.
 """
 from __future__ import annotations
 
+from ..coats import PATCH_LID, closed_lid, eye_contrast
 from .base import Style, register
+from .s22_sleepy import LID, LID_THREAD
 
 BLANKET_ROUNDS = 20    # a round blanket ~15 cm across in DK: the head stays the star
+BUMP_LID = ((0.2, -50), (0.65, -26), (0.8, 0), (0.65, 26), (0.2, 50))       # a closed eye across a frog's bump, from where a bead sits
 
 
 def head_colour(spec: dict) -> str:
@@ -67,11 +70,22 @@ class Lovey(Style):
                 continue
             if f.get("type") == "safety_eye":
                 r, az = f["at"]["round"], f["at"]["az"]
+                patch = next((e for e in spec["assembly"] if e["part"] == "eye_patch"), None)
+                if patch is not None:
+                    # a panda's patches lie over the head there: its eyes are stitched on the patches
+                    patch.pop("anchor", None)
+                    patch["at"] = {"round": r, "az": az}
+                    spec["face"].append({"type": "stitch", "on": "eye_patch", "colour": dark, "thickness_mm": LID_THREAD,
+                                         "id": "eye", "points": [list(q) for q in PATCH_LID], "mirror": True})
+                    continue
+                lid = {"type": "stitch", "on": f["on"], "colour": dark, "thickness_mm": LID_THREAD}
+                if any(e["part"] == f["on"] and e.get("mirror") for e in spec["assembly"]):         # (one on each of a frog's bumps)
+                    spec["face"].append({**lid, "id": "eye", "points": [[round(r + dr, 2), az + da] for dr, da in BUMP_LID],
+                                         "mirror": True})
+                    continue
                 for sg in ((1, -1) if f.get("mirror") else (1,)):
-                    w = max(2.0, f.get("size_mm", 10) * 0.28)
-                    spec["face"].append({"type": "stitch", "on": f["on"], "colour": dark, "thickness_mm": 2.4,
-                                         "id": f"eye_{'l' if sg > 0 else 'r'}",
-                                         "points": [[r + 0.3, sg * az - w], [r - 0.4, sg * az], [r + 0.3, sg * az + w]]})
+                    spec["face"].append({**lid, "id": f"eye_{'l' if sg > 0 else 'r'}",
+                                         "points": closed_lid(spec, f["on"], {"round": r, "az": sg * az}, LID * f.get("size_mm", 10))})
                 continue
             spec["face"].append(f)
         # the blanket is its own soft pastel yarn: the head's colour mixed toward white
@@ -86,4 +100,5 @@ class Lovey(Style):
                                  "stuff": "none", "colours": [
                                      {"rounds": [BLANKET_ROUNDS - 3, BLANKET_ROUNDS - 3], "colour": head_colour(spec)},
                                      {"rounds": [BLANKET_ROUNDS - 1, BLANKET_ROUNDS], "colour": head_colour(spec)}]})
+        eye_contrast(spec)                       # (a closed eye on a cow's dark patch in a light thread)
         return spec

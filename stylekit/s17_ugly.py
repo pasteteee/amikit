@@ -24,24 +24,22 @@ PALETTES = {
 
 def eyeball(spec, name, on, rnd, az, size_st=18, look=(1.7, 170), lid=0.0, pupil_mm=7.5, dir=None):
     """A bulging eyeball: an open white dome sewn flat against `on` with `front=[0, 1, 0]` so az=0 is ALWAYS UP
-    and az=180 is DOWN. When `lid > 0`, the top half (az in [-85..85]) is coloured in the body colour as a droopy
-    eyelid; `look=(round, az)` places the black pupil cleanly on the white lower/front face (az ~120..240)."""
+    and az=180 is DOWN. `lid` > 0: a flat circle in the body colour sewn over its top is the droopy eyelid, down to just
+    under the middle of the ball at 0.5; `look=(round, az)` places the black pupil cleanly on the white lower/front face
+    (az ~120..240)."""
     pid = f"{name}ball"
+    side_en, side_ru = ("left", "левое") if name.endswith("L") else ("right", "правое")
     k = size_st // 6
     rounds = ["mr 6"] + [str(6 * i) for i in range(2, k + 1)] + ["even 2", str(max(6, size_st - 6))]
-    n_eye = C.nrounds(rounds)
-    zones = []
-    if lid > 0:
-        # Top cap of the eyeball in body colour: az=0 is straight UP because front=[0, 1, 0].
-        # For stronger lid, cover from round 1..n_eye on the top arc; for light lid, rounds 2..n_eye.
-        r0 = 1 if lid >= 0.35 else 2
-        half_arc = int(round(65 + 25 * min(lid, 1.0)))
-        zones.append({"rounds": [r0, n_eye], "az": [-half_arc, half_arc], "colour": "main"})
     C.part(spec, pid, rounds, colour="eyeball", end="open", stuff="firm",
-           name_en="eyeball", name_ru="глазное яблоко", colours=zones)
+           name_en=f"{side_en} eyeball", name_ru=f"{side_ru} глазное яблоко")
     e = C.entry(spec, pid, on=on, at={"round": rnd, "az": az}, sink=3.5, front=[0, 1, 0])
     if dir:
         e["dir"] = dir
+    if lid > 0:
+        C.part(spec, f"{name}lid", ["mr 6"] + [str(6 * i) for i in range(2, k + 2)], colour="main", end="open", stuff="none",
+               name_en=f"{side_en} eyelid", name_ru=f"{side_ru} веко")
+        C.entry(spec, f"{name}lid", on=pid, at={"round": round(k + 1.1 + (0.5 - lid) * 1.8 * k, 2), "az": 0}, applique=True, lift=0.6)
     C.face(spec, type="safety_eye", on=pid, at={"round": look[0], "az": look[1]}, size_mm=pupil_mm,
            highlight=True, id=f"{name}_pupil")
 
@@ -105,7 +103,7 @@ class Ugly(Style):
             # Grounded sitting feet along the floor plane (body rests solidly on the floor)
             C.part(spec, "leg", ["mr 6", "12", "even 2", "10"], end="open", stuff="firm",
                    name_en="leg", name_ru="ножка")
-            C.entry(spec, "leg", on="body", at={"round": 6.5, "az": 34}, dir=[0.25, -0.05, 1.0], mirror=True, sink=3)
+            C.entry(spec, "leg", on="body", at={"round": 5.7, "az": 34}, dir=[0.25, -0.2, 1.0], mirror=True, sink=3)
         elif sp == "frog":
             body = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 6", "dec 6 to 42 every 2", "dec 6 to 6"]
             C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело", squash=0)
@@ -121,7 +119,7 @@ class Ugly(Style):
             # Grounded forward sitting feet resting at floor level (not lifting body off ground)
             C.part(spec, "leg", ["mr 6", "12", "even 2", "9", "even 1"], end="open", stuff="light",
                    name_en="leg", name_ru="лапка")
-            C.entry(spec, "leg", on="body", at={"round": 6.5, "az": 36}, dir=[0.3, -0.05, 1.0], mirror=True, sink=3)
+            C.entry(spec, "leg", on="body", at={"round": 6.0, "az": 36}, dir=[0.3, -0.2, 1.0], mirror=True, sink=3)
         elif sp == "cat":
             body = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 9", "dec 6 to 42 every 2", "even 2",
                     "dec 6 to 6"]
@@ -175,9 +173,8 @@ class Ugly(Style):
             C.entry(spec, "wing", on="body", at={"round": n - 16, "az": 88}, dir=[0.75, -0.75, -0.15], mirror=True,
                     seam="flat")
         elif sp == "blob":
-            body = ["ch 7", "inc 6 to 38", "inc 6 to 50 every 2", "even 10", "dec 6 to 38 every 2",
-                    "dec 6 to 8"]
-            C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело", squash=0)
+            body = ["mr 6", "inc 6 to 36", "inc 6 to 48 every 2", "even 10", "dec 6 to 36 every 2", "dec 6 to 6"]
+            C.part(spec, "body", body, stuff="firm", name_en="body", name_ru="тело", squash=0, flatten=0.16)
             C.entry(spec, "body", axis=[0, 1, 0])
             n = C.nrounds(body)
             # Genuinely asymmetric potato: mismatched eye sizes/heights (mirror=False), uneven grumpy brows, buck tooth
@@ -199,6 +196,6 @@ class Ugly(Style):
             # Grounded forward stub legs resting on the floor plane
             C.part(spec, "leg", ["mr 6", "9", "even 1"], end="open", stuff="light", name_en="leg",
                    name_ru="ножка")
-            C.entry(spec, "leg", on="body", at={"round": 5.5, "az": 38}, dir=[0.3, -0.05, 1.0], mirror=True, sink=2.5)
+            C.entry(spec, "leg", on="body", at={"round": 4.6, "az": 38}, dir=[0.3, -0.2, 1.0], mirror=True, sink=2.5)
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)

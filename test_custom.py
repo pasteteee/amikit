@@ -35,7 +35,7 @@ class TestZonesFollowTheFace(unittest.TestCase):
     def test_symmetric_zone_is_centred(self):
         # a blaze written symmetric about az 0 must be centred on the face (x ~ 0) in every round, also high up
         # where the spiral drift of the stitch columns is largest
-        s, _ = edit.apply(DOG, [{"op": "marking", "kind": "blaze", "colour": "white", "amount": 0.3}],
+        s, _ = edit.apply(DOG, [{"op": "marking", "kind": "blaze", "colour": "white", "amount": 0.3, "method": "yarn"}],
                           validate=False)
         toy = Toy(s)
         P = stitches(toy, "head", "white")
@@ -59,6 +59,25 @@ class TestRoles(unittest.TestCase):
         for pid in ("heart", "heart_lobe", "beard", "pear", "earring"):
             self.assertNotEqual(custom.role_of(pid), "ear", pid)
         self.assertEqual(custom.role_of("inner_ear"), "inner_ear")
+
+    def test_what_a_toy_wears_is_no_part_of_the_animal(self):
+        # (a coat worked in brown turned its crown, its headphones and its wings brown)
+        for pid in ("headphones", "head_top", "headband", "wings", "wing_charm", "scarf_tail", "glasses"):
+            self.assertIsNone(custom.role_of(pid), pid)
+        self.assertEqual((custom.role_of("wing"), custom.role_of("wing_L"), custom.role_of("head")), ("wing", "wing", "head"))
+        s = json.loads(json.dumps(CAT))
+        worn = {"crown": {"preset": "head_top", "kind": "crown", "colour": "gold"}, "my_ears": {
+            "preset": "headphones", "colour": "gold"}, "second_head": {"preset": "hat", "kind": "cap", "colour": "gold"}}
+        s["colours"]["gold"] = "#d8a531"
+        for pid, part in worn.items():
+            s["parts"].append({"id": pid, **part})
+            s["assembly"].append({"part": pid, "on": "head"})
+        self.assertFalse(set(worn) & {q for ids in custom.roles(s).values() for q in ids})
+        for target in ("all", "coat"):
+            r, _ = edit.apply(s, [{"op": "colour", "target": target, "colour": "#7a5a3c"}], validate=False)
+            self.assertEqual({p["id"]: p["colour"] for p in r["parts"] if p["id"] in worn}, dict.fromkeys(worn, "gold"))
+            self.assertNotEqual(next(p for p in r["parts"] if p["id"] == "head")["colour"],
+                                next(p for p in s["parts"] if p["id"] == "head")["colour"])
 
 
 class TestInnerEar(unittest.TestCase):
@@ -107,6 +126,18 @@ class TestSpots(unittest.TestCase):
         with self.assertRaises(edit.EditError):
             edit.apply(DOG, [{"op": "spot", "near": "eye_L", "colour": "black", "offset_mm": [400, 0]}],
                        validate=False)
+
+    def test_spot_between_the_stitches_is_embroidered(self):
+        # (it was refused: too small for a stitch of the patch to fall in it, "land on no piece")
+        s, _ = edit.apply(DOG, [{"op": "spot", "near": "eye_L", "place": "under", "colour": "black",
+                                 "size_mm": [2.0, 1.5]}], validate=False)
+        self.assertFalse([z for p in s["parts"] for z in p.get("colours", []) if "patch" in z])
+        spot = next(f for f in s["face"] if str(f.get("id", "")).startswith("spot"))
+        self.assertEqual((spot["type"], spot["on"], spot["colour"]), ("satin", "head", "black"))
+        self.assertEqual((spot["width_mm"], spot["height_mm"]), (2.0, 1.5))
+        eye = next(f for f in s["face"] if f["type"] == "safety_eye")
+        at = [Toy(s).inst["head"].point(f["at"]["round"], f["at"]["az"])[0] for f in (eye, spot)]
+        self.assertTrue(0 < at[0][1] - at[1][1] < 12 and abs(at[0][0] - at[1][0]) < 3)
 
     def test_satin_spot(self):
         s, _ = edit.apply(DOG, [{"op": "marking", "kind": "eyebrows", "colour": "#a8642e"}], validate=False)
@@ -165,6 +196,100 @@ class TestOps(unittest.TestCase):
         leg1 = len(counts(next(p for p in s["parts"] if p["id"] == "front_leg")["rounds"]))
         self.assertLess(leg1, leg0)
         self.assertGreater(abs(next(p for p in s["parts"] if p["id"] == "tail")["bend"]["deg"]), 150)
+
+    def test_marks_on_toys_that_lie(self):
+        from . import coats, starter
+        from .rounds import counts
+
+        def marked(animal, style, **op):
+            spec = edit.apply(starter.make(animal, style)["spec"], [op], validate=False)[0]
+            return spec, next(p for p in spec["parts"] if p["id"] == "body")
+
+        # stripes go over the back, which is on top, and stop behind the head; a cushion that is all face has none
+        spec, body = marked("dog", "loaf", op="marking", kind="stripes", colour="#8a5a34")
+        rounds = [z for z in body["colours"] if z.get("id") == "stripes"]
+        self.assertTrue(rounds)
+        for z in rounds:
+            self.assertEqual(z["az"], [-110, 110])
+        for animal in ("dog", "cat"):
+            body = marked(animal, "flatface", op="marking", kind="stripes", colour="#8a5a34")[1]
+            self.assertFalse([z for z in body.get("colours", []) if z.get("id") == "stripes"], animal)
+        # the colour of the head ends a little behind the eyes (it went over the whole loaf)
+        for animal, style in (("dog", "loaf"), ("cat", "sprawl")):
+            spec, body = marked(animal, style, op="colour", target="head", colour="#8a5a34")
+            head = next(z for z in body["colours"] if z.get("id") == "head")["rounds"]
+            eye = coats.eye_items(spec)[0]["at"]["round"]
+            self.assertEqual(head[1], len(counts(body["rounds"])))
+            self.assertTrue(3 <= eye - head[0] <= 7, (head, eye))
+
+    def test_a_collar_is_the_rounds_at_the_neck(self):
+        """(it was a cord laid round the end of the body, half in the head)"""
+        from . import starter
+        from .rounds import counts
+        for style, at_end in (("chibi", True), ("classic", True), ("inobject", False)):
+            with self.subTest(style=style):
+                spec = edit.apply(starter.make("cat", style)["spec"], [
+                    {"op": "marking", "kind": "collar", "colour": "white"}], validate=False)[0]
+                body = next(p for p in spec["parts"] if p["id"] == "body")
+                first, last = next(z for z in body["colours"] if z.get("id") == "collar")["rounds"]
+                self.assertEqual((first, last)[at_end], len(counts(body["rounds"])) if at_end else 1)
+                self.assertEqual(last - first, 2)
+        for style, why in (("sleepy", "asleep lies on its neck"), ("mochi", "in one piece has no neck")):
+            with self.assertRaisesRegex(edit.EditError, why):
+                edit.apply(starter.make("cat", style)["spec"], [{"op": "marking", "kind": "collar", "colour": "white"}])
+
+    def test_hair_in_the_yarn_of_the_coat_takes_its_new_colour(self):
+        """(a brown owl kept the yellow tuft of the chick it was made from)"""
+        from . import starter
+        spec = starter.make("chick", "weighted")["spec"]
+        coat = next(p for p in spec["parts"] if p["id"] == "body")["colour"]
+        self.assertEqual([f.get("colours") or [f.get("colour")] for f in spec["face"] if f["type"] == "fringe"], [[coat]])
+        new = edit.apply(spec, [{"op": "colour", "target": "all", "colour": "#7a5a3c"}], validate=False)[0]
+        coat = next(p for p in new["parts"] if p["id"] == "body")["colour"]
+        self.assertEqual([f["colours"] for f in new["face"] if f["type"] == "fringe"], [[coat]])
+
+    def test_a_stub_grows_into_a_plume(self):
+        from . import starter
+        from .rounds import counts
+        long, plume = (counts(next(p for p in edit.apply(starter.make("bear", "chibi")["spec"], [
+            {"op": "tail", "kind": kind, "add": True}], validate=False)[0]["parts"] if p["id"] == "tail")["rounds"])
+            for kind in ("long", "plume"))
+        self.assertGreater(len(plume), 12)
+        self.assertGreater(max(plume), max(long) + 2)
+
+    def test_a_curl_is_straightened_and_a_tail_round_a_sleeper_is_not(self):
+        from . import starter
+
+        def tail(s):
+            return next(p for p in s["parts"] if p["id"] == "tail")
+        asleep = starter.make("cat", "sleepy")["spec"]
+        curled = edit.apply(DOG, [{"op": "tail", "kind": "curled"}])[0]
+        tail(curled)["bend"]["over"] = 14.0                 # a wide curl, turned over most of the tail
+        for kind, bend in (("up", 0), ("straight", 0), ("long", 55)):
+            with self.subTest(kind=kind):
+                up = edit.apply(curled, [{"op": "tail", "kind": kind}])[0]
+                self.assertEqual(tail(up).get("bend", {}).get("deg", 0), bend)
+                still = edit.apply(asleep, [{"op": "tail", "kind": kind}])[0]
+                self.assertEqual(tail(still)["bend"]["deg"], tail(asleep)["bend"]["deg"])
+
+    def test_a_tail_at_the_side_stays_in_sight_and_a_stub_goes_to_the_middle(self):
+        from . import starter
+        from .toy import Toy
+
+        def seam(style, kind):
+            spec = edit.apply(starter.make("dog", style)["spec"], [{"op": "tail", "kind": kind}], validate=False)[0]
+            self.assertFalse([f for f in Toy(spec).flags if "tail" in f])
+            return next(e for e in spec["assembly"] if e["part"] == "tail")
+        for style in ("chibi", "loaf"):
+            for kind in ("up", "long", "straight"):
+                with self.subTest(style=style, kind=kind):
+                    e = seam(style, kind)
+                    self.assertGreater(e["dir"][0], abs(e["dir"][2]))      # out to the side more than back: the front shows it
+                    self.assertLess(e["at"]["az"], 170)
+        for kind in ("stub", "bob"):
+            with self.subTest(kind=kind):
+                self.assertEqual(seam("chibi", kind)["at"]["az"], 180)
+                self.assertEqual(seam("loaf", kind)["at"], {"round": "start"})
 
     def test_width(self):
         from .rounds import counts

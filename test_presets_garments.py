@@ -271,6 +271,25 @@ class EarMuzzleTests(_RoundTrip, unittest.TestCase):
         self.assertLess(tip[1], seam[1])                            # ... its flap folded down below the seam
         self.assertGreater(tip[0], 0)                               # on the toy's left side, by the cheek
 
+    def test_folded_ears_stand_up_and_are_a_pair(self):
+        """Both ears of a pug or a boxer stand off the head and fold over the same way, each the other's mirror image, also
+        on a head that leans to one side."""
+        from . import starter
+        for species, style in (("boxer", "chibi"), ("pug", "loaf"), ("pug", "classic")):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = Toy(starter.make(species, style)["spec"])
+                left, right = (toy.inst[f"ear_{side}"] for side in "LR")
+                t, th = np.meshgrid(np.linspace(0.5, left.p.M - 0.5, 9), np.linspace(0, 2 * np.pi, 24, endpoint=False))
+                a, b = left.base(t, th).reshape(-1, 3), (right.base(t, -th) * [-1.0, 1.0, 1.0]).reshape(-1, 3)
+                a, b = a - a.mean(0), b - b.mean(0)
+                u, _, v = np.linalg.svd(b.T @ a)                          # (as they lie, whichever way the head leans)
+                turn = u @ np.diag([1.0, 1.0, np.sign(np.linalg.det(u @ v))]) @ v
+                self.assertLess(float(np.linalg.norm(b @ turn - a, axis=1).max()), 2.5)
+                t, th = np.meshgrid(np.linspace(0.0, left.p.M, 30), np.linspace(0, 2 * np.pi, 16, endpoint=False))
+                height = left.base(t, th)[..., 1].mean(0)                 # of its middle, from its tip to its seam
+                self.assertGreater(float(height.max()), float(height[-1]) + 1.0)                # (up from its seam ...
+                self.assertLess(float(height[0]), float(height.max()) - 5.0)                    # ... and over)
+
     def test_inner_on_an_ear_written_round_by_round(self):
         ear = {"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 2"], "soft": "ear",
                "spoon": 0.5, "end": "open", "stuff": "light", "colour": "ginger", "inner": "pink"}

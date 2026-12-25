@@ -10,37 +10,17 @@ From the 8 reference photos (08-inobject/):
 """
 from __future__ import annotations
 
+from ..stylegen.styles0105 import head_steps
 from .base import Style, register
-from ._s0610_common import colours_from, nrounds, palette as get_palette, set_yarn, species_of
+from ._s0610_common import colours_from, features, nrounds, palette as get_palette, set_yarn, species_of
 
-CUP = {"cup": "#fbf7f1", "rim": "#c8b3d8", "stripe1": "#b8dbc8", "stripe2": "#f2d6c4", "saucer": "#e6dcee",
+CUP = {"cup": "#fbf7f1", "rim": "#c8b3d8", "stripe1": "#b8dbc8", "stripe2": "#f2d6c4",
        "flower1": "#f6b6c8", "flower2": "#a9dcc8", "flower3": "#f9e08b", "leaf": "#8cbf88",
        "egg": "#b9dde2", "basket": "#d9b27c", "basket2": "#a87a45"}
 
 
-def _ears(sp, r):
-    if sp == "bunny":
-        return ({"id": "ear", "rounds": ["mr 6", "9", "12", "15", "even 9", "12", "even 2"], "colour": "main",
-                 "end": "open", "stuff": "light", "spoon": 0.45, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": "head", "at": {"round": r - 1, "az": 36}, "dir": [0.32, 1, -0.05], "mirror": True})
-    if sp == "bear":
-        return ({"id": "ear", "rounds": ["mr 6", "12", "15", "even 1", "dec 3 to 12"], "colour": "main",
-                 "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": True, "colour": "light"}]},
-                {"part": "ear", "on": "head", "at": {"round": r, "az": 60}, "dir": [0.75, 1, 0], "mirror": True,
-                 "attach": "edge", "face": [0.1, 0.25, 1], "sink": 6})
-    if sp == "cat":
-        return ({"id": "ear", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1"], "colour": "main", "end": "open",
-                 "stuff": "none", "spoon": 0.55, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": "head", "at": {"round": r - 0.5, "az": 60}, "dir": [0.55, 1, 0.05], "mirror": True})
-    if sp == "mouse":
-        return ({"id": "ear", "rounds": ["mr 6", "inc 6 to 24", "even 2", "dec 6 to 6"], "colour": "main",
-                 "end": "closed", "stuff": "none", "dish": 0.5, "colours": [{"inner": True, "colour": "inner"}]},
-                {"part": "ear", "on": "head", "at": {"round": r + 1, "az": 70}, "dir": [0.85, 0.7, 0], "mirror": True,
-                 "attach": "edge", "face": [0.15, 0.25, 1], "sink": 7})
-    # dog: soft floppy hang ears
-    return ({"id": "ear", "preset": "ear", "kind": "floppy", "max": 18, "length": 4, "hang": True, "colour": "dark"},
-            {"part": "ear", "on": "head", "at": {"round": r + 1.5, "az": 82}, "mirror": True,
-             "front": [0, -1, 0.45], "toward": [0.05, -1, 0]})
+# the size of the ears, of the species' own: only the head is to be seen, so they are big
+EARS = {"bear": 1.28, "mouse": 1.38, "cat": 1.15, "bunny": 1.1, "dog": 1.0}
 
 
 @register
@@ -55,11 +35,9 @@ class InObject(Style):
         pname, pal = get_palette(sp, palette)
         spec = self.skeleton(f"inobject_{sp}_{pname}_{container}", f"{sp.title()} in a {container}", sp,
                              colours_from(pal, CUP))
-        if sp == "bunny" and container == "teacup":        # a pale bunny would melt into a white cup
-            spec["colours"]["cup"] = "#f3c4cf"
         # the container is half of the toy: it keeps its own two yarns (three in the striped cup)
         spec["craft"] = {"accessory_max": 3 if container == "teacup" else 2}
-        P, A, F = spec["parts"], spec["assembly"], spec["face"]
+        P, A = spec["parts"], spec["assembly"]
         if container == "teacup":
             # pastel striped teacup worked from the flat blo base up to a 60-st rim, plus saucer & outside C-handle
             cup_rounds = ["mr 6", "inc 6 to 36", "blo 36", "42", "even 2", "48", "even 2", "54", "even 2", "60",
@@ -72,16 +50,16 @@ class InObject(Style):
                                {"rounds": [13, 15], "colour": "stripe1"},
                                {"rounds": [16, NC], "colour": "rim"}]},
                   {"id": "saucer", "name_en": "saucer", "name_ru": "блюдце",
-                   "rounds": ["ring 36", "45", "54", "63", "72", "shells 5 every 6"], "colour": "saucer",
+                   "rounds": ["ring 36", "45", "54", "63", "72", "shells 5 every 6"], "colour": "cup",
                    "end": "open", "stuff": "none",
-                   "colours": [{"rounds": [3, 3], "colour": "stripe1"}, {"rounds": [5, 6], "colour": "cup"}]},
+                   "colours": [{"rounds": [2, 5], "colour": "rim"}, {"rounds": [3, 3], "colour": "stripe1"}]},
                   {"id": "handle", "name_en": "cup handle", "name_ru": "ручка",
                    "rounds": ["mr 6", "even 14"], "colour": "rim", "end": "open", "stuff": "light",
                    "bend": {"deg": 190, "at": 9.5, "over": 9, "toward": [0, -1, 0]}}]
             A += [{"part": "cup", "axis": [0, 1, 0]},
                   {"part": "saucer", "on": "cup", "at": {"round": 7}, "around": True},
                   {"part": "handle", "on": "cup", "at": {"round": NC - 2.0, "az": 90}, "dir": [1, 0.25, 0], "sink": 2.0}]
-            root, rim, body_even = "cup", NC - 0.5, 7
+            root, rim, body_even = "cup", NC - 0.5, 5
         elif container == "egg":
             # wide 60-st eggshell with jagged shell rim (container_to_head_width >= 1.2)
             egg_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 60 every 2", "even 5", "shells 3 tr every 4"]
@@ -124,53 +102,24 @@ class InObject(Style):
                   "stuff": "firm"})
         A.append({"part": "body", "on": root, "at": {"round": "start"}, "attach": "end", "dir": [0, 1, 0], "sink": 0.5})
 
-        head_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 48 every 2", "even 7",
-                       "dec 6 to 42 every 2", "dec 6 to 6"]
-        NH = nrounds(head_rounds)
+        head_rounds = head_steps(48, 7)
         P.append({"id": "head", "rounds": head_rounds, "colour": "main", "stuff": "firm"})
         A.append({"part": "head", "on": "body", "at": {"round": "start"}, "attach": "end", "dir": [0, 1, 0],
                   "sink": 5, "sink_dir": "axis"})
 
         if container == "pot" and sp != "bunny":      # a bunny wears its flowers instead
-            A.append({"part": "leaf", "on": "head", "at": {"round": 1.8, "az": 70}, "dir": [0.7, 0.75, 0.35],
+            A.append({"part": "leaf", "on": "head", "at": {"round": 1.6, "az": 80}, "dir": [0.48, 0.95, 0.3],
                       "mirror": True})
 
-        ear, ear_e = _ears(sp, 6.0)
-        P.append(ear)
-        A.append(ear_e)
-
         # cute rounded closed paws resting cleanly over the top lip of the container rim
-        P.append({"id": "paw", "rounds": ["mr 6", "12", "even 2", "dec 6 to 6"], "colour": "main",
+        P.append({"id": "paw", "rounds": ["mr 6", "12", "15", "even 1", "12", "dec 6 to 6"], "colour": "main",
                   "stuff": "firm"})
         A.append({"part": "paw", "on": root, "at": {"round": rim, "az": 24}, "attach": "end",
                   "dir": [0.05, -0.18, 1], "mirror": True, "sink": 4.5})
 
-        # face: sweet chibi face well above the rim on all species (eyes cleanly clear muzzle on bear/dog)
-        eye_r = round(NH * (0.50 if sp in ("bear", "dog") else 0.54), 1)
-        eye_az = 30 if sp in ("bear", "dog") else 25
-        F.append({"type": "safety_eye", "on": "head", "at": {"round": eye_r, "az": eye_az}, "size_mm": 9.5, "mirror": True,
-                  "highlight": True, "id": "eye"})
-        if sp in ("bear", "dog"):
-            P.append({"id": "muzzle", "rounds": ["ch 3", "12", "15", "even 1"], "colour": "light", "end": "open",
-                      "stuff": "light"})
-            A.append({"part": "muzzle", "on": "head", "at": {"round": round(NH * 0.65, 1), "az": 0},
-                      "dir": [0, -0.06, 1]})
-            F += [{"type": "satin", "on": "muzzle", "at": {"round": 1.2, "az": 0}, "width_mm": 6, "height_mm": 4,
-                   "shape": "oval", "colour": "black", "thickness_mm": 1.3, "id": "nose"},
-                  {"type": "stitch", "on": "muzzle", "points": [[1.2, 180], [2.3, 180]], "colour": "black",
-                   "thickness_mm": 1.0, "id": "line"},
-                  {"type": "stitch", "on": "muzzle", "points": [[2.3, 180], [2.6, 152], [2.3, 128]], "colour": "black",
-                   "thickness_mm": 0.9, "mirror": True, "id": "mouth"}]
-        else:
-            nose_r = round(eye_r + 1.4, 1)
-            F += [{"type": "satin", "on": "head", "at": {"round": nose_r, "az": 0}, "width_mm": 5, "height_mm": 3.5,
-                   "shape": "triangle", "colour": "nose", "thickness_mm": 1.2, "id": "nose"},
-                  {"type": "stitch", "on": "head", "points": [[nose_r + 0.5, 0], [nose_r + 1.2, 0]], "colour": "black",
-                   "thickness_mm": 0.9, "id": "line"},
-                  {"type": "stitch", "on": "head", "points": [[nose_r + 1.2, 0], [nose_r + 1.6, 8], [nose_r + 1.3, 15]],
-                   "colour": "black", "thickness_mm": 0.9, "mirror": True, "id": "mouth"}]
-        F.append({"type": "blush", "on": "head", "at": {"round": round(eye_r + 1.8, 1), "az": 42}, "size_mm": 8,
-                  "colour": "blush", "mirror": True, "strength": 0.5})
+        # the face stands well above the rim
+        features(spec, sp, pal, head_rounds, (0.48 if sp in ("bear", "dog") else 0.54, 30, 9), muzzle=1.15,
+                 ears={"size": EARS[sp], **({"colour": "main"} if sp == "dog" else {})})
 
         # flower crown (bunnies by default): 5 well-spaced flowers across the front brow arc cleanly in front of ears
         if crown if crown is not None else sp == "bunny":

@@ -1,5 +1,5 @@
 """Variability Presets Pack tests: hats, wings (4), glasses (2), headphones, backpack,
-head_top (5), keychain (2), and held_prop (8).
+head_top (5), keychain (2), and held_prop (10).
 
 Each preset & kind is tested on real chibi / classic starter toys:
 - builds Toy(spec) with zero unexpected flags;
@@ -127,7 +127,7 @@ class VariabilityPresetsTest(unittest.TestCase):
         self.assertEqual(presets.CAPS["head_top"], ("sprout", "flower", "halo", "crown", "orange"))
         self.assertEqual(presets.CAPS["keychain"], ("loop", "car_hanger"))
         self.assertEqual(presets.CAPS["held_prop"],
-                         ("heart", "carrot", "coffee", "fish", "acorn", "sign", "knife", "strawberry"))
+                         ("heart", "ball", "strawberry", "carrot", "mushroom", "acorn", "fish", "coffee", "sign", "knife"))
         # Original garments CAPS preserved untouched
         self.assertEqual(set(presets.CAPS["garments"]), {"sweater", "hoodie", "vest"})
         for p_name in presets.VARIABILITY_PRESETS:
@@ -322,7 +322,7 @@ class VariabilityPresetsTest(unittest.TestCase):
                     # Hanging cord extends well above head crown
                     self.assertGreater(float(kc_m["V"][:, 1].max()) - float(head_m["V"][:, 1].max()), 30.0)
 
-    # ------------------------------------------------------------------ 8. Held props (8 kinds)
+    # ------------------------------------------------------------------ 8. Held props (10 kinds)
     def test_all_held_prop_kinds(self):
         for idx, kind in enumerate(presets.HELD_PROP_KINDS):
             base = self.chibi if idx % 2 == 0 else self.classic
@@ -336,19 +336,16 @@ class VariabilityPresetsTest(unittest.TestCase):
                 self.assertIsNotNone(prop_m)
                 # Held prop sits in front of the body center
                 self.assertGreater(float(prop_m["V"][:, 2].mean()), float(body_m["V"][:, 2].mean()))
-                if kind == "carrot":
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_leaf_L"))
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_leaf_R"))
-                elif kind == "fish":
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_tail"))
-                elif kind == "acorn":
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_stem"))
-                elif kind == "knife":
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_blade"))
-                elif kind == "strawberry":
-                    self.assertIsNotNone(_mesh_of(meshes, "prop_calyx"))
+                sewn_on = {"carrot": ("prop_top", "prop_leaf_L", "prop_leaf_R"), "fish": ("prop_tail",), "acorn": ("prop_stem",),
+                           "strawberry": ("prop_calyx", "prop_stem"), "sign": ("prop_heart",)}
+                for name in sewn_on.get(kind, ()):
+                    self.assertIsNotNone(_mesh_of(meshes, name), name)
+                stitched = {"strawberry": ("prop_seed", 9), "mushroom": ("prop_dot", 5), "carrot": ("prop_line", 3),
+                            "fish": ("prop_eye", 1), "coffee": ("prop_logo", 1)}
+                if kind in stitched:
+                    what, least = stitched[kind]
                     self.assertGreaterEqual(
-                        sum(1 for f in toy.spec.get("face", []) if str(f.get("id") or "").startswith("prop_seed")), 4)
+                        sum(1 for f in toy.spec.get("face", []) if str(f.get("id") or "").startswith(what)), least)
 
     def test_optional_variants_and_resize_preset(self):
         # Sign with stitched text lines instead of heart

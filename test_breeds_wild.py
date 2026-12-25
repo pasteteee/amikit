@@ -3,6 +3,10 @@
     python -m amikit.test_breeds_wild        (from the folder that contains amikit/)
 """
 import json
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 from . import starter
@@ -43,6 +47,19 @@ def test_unknown_words_resolve():
         assert sp is not None, bid
 
 
+def test_the_file_is_what_its_generator_writes():
+    """(an edit of the file by hand is lost the next time skill/scripts/gen_breeds_wild.py runs)"""
+    with tempfile.TemporaryDirectory() as folder:
+        scripts = Path(folder) / "scripts"
+        scripts.mkdir()
+        for name in ("gen_breeds_wild.py", "wild_roster.py"):
+            shutil.copy(WILD.parent / "scripts" / name, scripts)
+        subprocess.run([sys.executable, str(scripts / "gen_breeds_wild.py")], check=True, capture_output=True)
+        written = json.loads((Path(folder) / WILD.name).read_text(encoding="utf-8"))["breeds"]
+    assert written == presets(), [bid for bid in presets() if written.get(bid) != presets()[bid]]
+
+
 if __name__ == "__main__":
-    test_presets_shape(); test_unknown_words_resolve(); test_every_preset_builds_on_chibi()
+    test_presets_shape(); test_unknown_words_resolve(); test_the_file_is_what_its_generator_writes()
+    test_every_preset_builds_on_chibi()
     print("ok", len(presets()))

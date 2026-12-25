@@ -352,10 +352,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -480,10 +479,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -627,13 +625,13 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.3
+     "amount": 0.3,
+     "count": 18
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "ears",
@@ -812,10 +810,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -1224,10 +1221,9 @@
      "colour": "chocolate"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "chocolate",
-     "size": "large"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -1558,7 +1554,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.4
+     "amount": 0.4,
+     "count": 24
     },
     {
      "op": "ears",
@@ -1596,10 +1593,9 @@
      "colour": "black"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "black",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -2000,10 +1996,9 @@
      "colour": "white"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "ginger",
-     "size": "medium"
+     "size": 1.35
     },
     {
      "op": "marking",
@@ -2154,7 +2149,6 @@
    "name": "Silver Fox Rabbit",
    "name_ru": "Серебристая лисица (кролик)",
    "aliases": [
-    "silver fox",
     "silver fox rabbit",
     "серебристая лисица (кролик)"
    ],
@@ -2858,10 +2852,9 @@
      "colour": "chocolate"
     },
     {
-     "op": "spot",
-     "where": "front",
+     "op": "nose",
      "colour": "chocolate",
-     "size": "large"
+     "size": 1.35
     },
     {
      "op": "colour",
@@ -3680,7 +3673,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 26
     },
     {
      "op": "colour",
@@ -3948,7 +3942,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "white",
-     "amount": 0.3
+     "amount": 0.3,
+     "count": 20
     },
     {
      "op": "colour",
@@ -4169,7 +4164,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "white",
-     "amount": 0.3
+     "amount": 0.3,
+     "count": 20
     },
     {
      "op": "colour",
@@ -4292,7 +4288,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 22
     }
    ]
   },
@@ -4689,7 +4686,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 26
     }
    ]
   },
@@ -6697,7 +6695,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 22
     }
    ]
   },
@@ -6784,7 +6783,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 24
     }
    ]
   },
@@ -7257,7 +7257,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "white"
     },
     {
      "op": "side_ears",
@@ -7267,6 +7268,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -7297,18 +7303,13 @@
      "colour": "brown"
     },
     {
-     "op": "marking",
-     "kind": "mask",
-     "colour": "brown"
-    },
-    {
      "op": "colour",
      "target": "muzzle",
      "colour": "cream"
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7346,7 +7347,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7418,7 +7419,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "white"
     },
     {
      "op": "side_ears",
@@ -7433,6 +7435,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -7467,7 +7474,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7519,7 +7526,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7534,6 +7541,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -7565,7 +7577,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7580,6 +7592,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -7614,7 +7631,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7629,6 +7646,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     },
     {
      "op": "horns",
@@ -7667,7 +7689,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7677,6 +7699,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -7707,7 +7734,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7722,6 +7749,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -7754,7 +7786,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7789,7 +7821,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7799,6 +7831,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -7826,7 +7863,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7878,7 +7915,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7918,7 +7955,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7964,7 +8001,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -7979,6 +8016,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8009,7 +8051,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8019,6 +8061,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8049,7 +8096,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8064,6 +8111,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -8099,7 +8151,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8134,7 +8186,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8144,6 +8196,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -8176,7 +8233,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8191,6 +8248,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8234,7 +8296,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8244,6 +8306,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8281,7 +8348,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8296,6 +8363,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -8321,7 +8393,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8370,7 +8442,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8415,7 +8487,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8430,6 +8502,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8460,7 +8537,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8470,6 +8547,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8494,7 +8576,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8504,6 +8586,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8528,7 +8615,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8567,7 +8654,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "black"
     },
     {
      "op": "side_ears",
@@ -8577,6 +8665,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -8601,7 +8694,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8616,6 +8709,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8641,7 +8739,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8651,6 +8749,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8675,7 +8778,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8690,6 +8793,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8714,7 +8822,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8724,6 +8832,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8759,7 +8872,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8774,6 +8887,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8809,7 +8927,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8819,6 +8937,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -8861,7 +8984,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8871,6 +8994,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -8901,7 +9029,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8937,7 +9065,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8976,7 +9104,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -8991,6 +9119,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -9017,7 +9150,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9067,7 +9200,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9077,6 +9210,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9102,7 +9240,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9112,6 +9250,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -9152,7 +9295,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9162,6 +9305,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9186,7 +9334,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9196,6 +9344,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -9226,12 +9379,13 @@
     },
     {
      "op": "marking",
-     "kind": "mask",
-     "colour": "brown"
+     "kind": "eye_patch",
+     "colour": "brown",
+     "amount": 0.2
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9241,6 +9395,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -9265,13 +9424,9 @@
      "colour": "silver"
     },
     {
-     "op": "marking",
-     "kind": "tail_tip",
-     "colour": "black"
-    },
-    {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "black"
     },
     {
      "op": "side_ears",
@@ -9281,6 +9436,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#7d7470"
     }
    ]
   },
@@ -9310,7 +9470,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "white"
     },
     {
      "op": "side_ears",
@@ -9354,7 +9515,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "white"
     },
     {
      "op": "side_ears",
@@ -9364,6 +9526,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9389,7 +9556,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9399,6 +9566,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9441,7 +9613,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9451,6 +9623,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#f2b9ae"
     }
    ]
   },
@@ -9475,7 +9652,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9485,6 +9662,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9509,7 +9691,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9524,6 +9706,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9548,7 +9735,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9558,6 +9745,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -9598,7 +9790,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9638,7 +9830,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9693,7 +9885,8 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft",
+     "tuft": "white"
     },
     {
      "op": "side_ears",
@@ -9744,7 +9937,7 @@
     },
     {
      "op": "tail",
-     "kind": "long"
+     "kind": "tuft"
     },
     {
      "op": "side_ears",
@@ -9754,11 +9947,12 @@
     {
      "op": "horns",
      "kind": "longhorn",
-     "colour": "cream"
+     "colour": "cream",
+     "size": 0.75
     },
     {
      "op": "coat",
-     "kind": "teddy",
+     "kind": "long",
      "colour": "ginger"
     },
     {
@@ -9769,6 +9963,11 @@
     {
      "op": "hooves",
      "colour": "charcoal"
+    },
+    {
+     "op": "colour",
+     "target": "muzzle",
+     "colour": "#ecc3ad"
     }
    ]
   },
@@ -10262,12 +10461,6 @@
      "colour": "black"
     },
     {
-     "op": "marking",
-     "kind": "spots",
-     "colour": "white",
-     "amount": 0.2
-    },
-    {
      "op": "tail",
      "kind": "stub"
     },
@@ -10450,11 +10643,6 @@
      "kind": "sheep",
      "wool": "cream",
      "face": "cream"
-    },
-    {
-     "op": "marking",
-     "kind": "eyebrows",
-     "colour": "black"
     },
     {
      "op": "marking",
@@ -12501,7 +12689,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.4
+     "amount": 0.4,
+     "count": 20
     },
     {
      "op": "tail",
@@ -12773,7 +12962,8 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "amount": 0.5
+     "amount": 0.5,
+     "count": 18
     },
     {
      "op": "tail",
