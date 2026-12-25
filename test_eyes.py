@@ -60,6 +60,23 @@ class LivingEyes(unittest.TestCase):
             self.assertLess(p["EYE"]["rho"][k], 0.16, "the pupil's centre sits near the middle of the bead")
             self.assertLess(float(np.hypot(*centre)), 0.05)
 
+    def test_its_whole_circle_shows(self):
+        """The bead lies on the stitches round its socket: seen along its own axis none of them comes over it. (Sunk
+        deeper, its side at the nose was cut off, and the eyes looked half shut.)"""
+        parts = Toy(copy.deepcopy(SPEC)).build(ku=4, kv=3)
+        head = next(p["V"] for p in parts if p["name"] == "head")
+        for p in (p for p in parts if p["name"].startswith("eye@")):
+            rho = p["EYE"]["rho"]
+            rim = p["V"][:p["EYE"]["n_dome"]][(rho > 0.97) & (rho <= 1.0)]
+            c = rim.mean(0)
+            axis = np.linalg.svd(rim - c)[2][2]
+            axis *= np.sign(axis @ (c - head.mean(0)))
+            up = (head - c) @ axis
+            out = np.linalg.norm(head - c - up[:, None] * axis, axis=1) / np.linalg.norm(rim - c, axis=1).mean()
+            near = (out < 0.98) & (up > -2.0)
+            dome = 0.5 * 13 * toy_mod.EYE_DOME * (1.0 - out[near] ** toy_mod.EYE_SHOULDER) ** (1.0 / toy_mod.EYE_SHOULDER)
+            self.assertLess(float((up[near] - dome).max()), 0.1, "yarn over the bead")
+
     def test_iris_ring_is_dark_glass(self):
         iris = np.asarray(hex_rgb("#855233"), float)
         for p in self.eyes:

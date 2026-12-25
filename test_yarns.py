@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import export, reverse, soft, yarns
+from . import export, reverse, soft, starter, yarns
 from .pattern_text import pattern_model, render_markdown
 from .toy import LOOSE, MAT, Toy, vertex_normals
 
@@ -142,6 +142,22 @@ class Yarns(unittest.TestCase):
         nodes = {m["name"]: m.get("extras", {}) for m in glb(parts)["meshes"]}
         self.assertEqual(nodes["head"].get("yarn"), "teddy")
         self.assertNotIn("yarn", nodes["muzzle"])
+
+    def test_a_sheep_keeps_the_colour_of_its_smooth_face(self):
+        """Its wool is curls, its face is not: the dark between the curls is not on the face."""
+        parts = Toy(starter.make("sheep", "mochi")["spec"]).build(4, 3)
+        light = np.linspace(0.3, 1.0, sum(len(m["V"]) for m in parts))
+        out, ao, _ = export.light_fibres(parts, light)
+        was, now = (next(m for m in ps if m["name"] == "body") for ps in (parts, out))
+        curls = next(m for m in parts if m["name"] == "fringe@body~fluff")
+        near = cKDTree(curls["V"]).query(was["V"])[0]
+        face, wool = near > 7.0, near < 1.0
+        self.assertGreater(face.sum(), 100)
+        np.testing.assert_allclose(now["C"][face], was["C"][face])
+        self.assertLess((now["C"][wool] / was["C"][wool]).min(), 0.8)
+        first = [sum(len(m["V"]) for m in ps[:[m["name"] for m in ps].index("body")]) for ps in (parts, out)]
+        own, shown = (a[i:i + len(was["V"])][face] for a, i in zip((light, ao), first))
+        np.testing.assert_allclose(shown, own, rtol=1e-5)
 
     def test_the_light_of_a_fur_coat_lines_up_with_its_mesh(self):
         parts = Toy(bear("fur", muzzle="cotton")).build(4, 3)

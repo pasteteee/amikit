@@ -8,7 +8,8 @@ import unittest
 
 import numpy as np
 
-from .render import STITCH, stitch_aspect
+from .piece import stitch_height
+from .render import STITCH, STITCH_GLSL, stitch_aspect
 from .toy import Toy
 
 
@@ -23,21 +24,153 @@ def _yarn_piece(spec):
 
 
 class TestStitchShape(unittest.TestCase):
-    def test_two_strands_side_by_side(self):
-        """The V is two plump strands that touch: together about as wide as the stitch, a hole only at their feet."""
-        width = 2 * (STITCH["TOP"] + STITCH["W"])
-        self.assertGreater(width, 1.0)                                    # neighbours press on each other
-        self.assertLess(width, 1.4)
-        self.assertLess(STITCH["TOP"], 1.3 * STITCH["W"])                 # no gap between a V's own two strands
+    def test_an_arch_on_two_feet(self):
+        """A stitch is two plump strands that meet at its top and stand apart at its feet, a small hole between them."""
+        foot = STITCH["W"] * STITCH["WFOOT"]
+        self.assertLess(STITCH["TOP"], 0.6 * STITCH["W"])                 # they lie over each other at the top
+        self.assertGreater(STITCH["FOOT"], 2.0 * STITCH["TOP"])
+        self.assertGreater(STITCH["FOOT"], foot)                          # the hole
+        self.assertGreater(STITCH["FOOT"] + foot, 0.45)                   # neighbours press on each other
+
+    def test_every_stitch_is_a_bead_of_its_own(self):
+        """Along a round the relief falls between two stitches too: the rim of an ear is bumpy, not smooth as a coin."""
+        fu = np.linspace(0.0, 1.0, 101)
+        row = stitch_height(fu, np.full_like(fu, 0.55))
+        self.assertLess(row[[0, -1]].max(), 0.4 * row.max())
+        self.assertGreater(row[30:71].min(), 0.6 * row.max())
 
     def test_rounds_interlock(self):
-        """A foot starts at the top of the round below, dives under it and shows a hole there; a top bends back
-        under the next round: the border between two rounds is no straight crease."""
-        self.assertLess(STITCH["BOT"] - STITCH["W"], -0.15)               # a foot reaches into the round below
-        self.assertGreater(STITCH["END"] + STITCH["W"], 1.05)             # a top reaches up to the next one's feet
+        """A foot comes out from behind the top of the round below, a top reaches the feet of the next round: the border
+        between two rounds is no straight crease."""
+        self.assertLess(STITCH["BOT"] - STITCH["W"], -0.10)
+        self.assertGreater(STITCH["END"] + STITCH["W"], 1.05)
         self.assertGreater(STITCH["DIVE"], 0.4)
-        self.assertGreater(STITCH["TUCK"], 0.4)
         self.assertLess(STITCH["HOLE"], STITCH["BACK"])
+
+
+class TestStitchField(unittest.TestCase):
+    """The shader's stitch by itself, over a flat sheet of rounds."""
+    SIZE = 256
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import moderngl
+            cls.ctx = moderngl.create_standalone_context()
+        except Exception as ex:  # noqa: BLE001 - no OpenGL on this machine
+            raise unittest.SkipTest(f"no OpenGL: {ex}")
+        prog = cls.ctx.program(
+            vertex_shader="#version 330\nin vec2 p; out vec2 q; void main(){ q = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }",
+            fragment_shader="#version 330\nuniform vec4 cnt; uniform bool turned; uniform vec3 down; in vec2 q; out vec4 o;\n"
+            + STITCH_GLSL + """
+            void main(){
+              vec2 who, slope;
+              float furrow;
+              vec4 s = stitch_yarn(vec2(3.0, cnt.x) + vec2(8.0, 1.0) * q, cnt, turned, down, vec2(1.05, 1.0), 0.0, 0.25,
+                                   who, slope, furrow);
+              o = vec4(s.x, slope, s.w);
+            }""")
+        cls.prog = prog
+        quad = cls.ctx.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], "f4").tobytes())
+        cls.vao = cls.ctx.vertex_array(prog, [(quad, "2f", "p")])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.release()
+
+    def field(self, cnt=(5, 36, 36, 36), down=(0, 0, 0), turned=False):
+        import moderngl
+        self.prog["cnt"].value, self.prog["down"].value = tuple(map(float, cnt)), tuple(map(float, down))
+        self.prog["turned"].value = turned
+        tex = self.ctx.texture((self.SIZE, self.SIZE), 4, dtype="f4")
+        fbo = self.ctx.framebuffer([tex])
+        fbo.use()
+        self.vao.render(moderngl.TRIANGLE_STRIP)
+        out = np.frombuffer(fbo.read(components=4, dtype="f4"), "f4").reshape(self.SIZE, self.SIZE, 4).copy()
+        fbo.release(); tex.release()
+        return out
+
+    def _middle(self, f):
+        """The height up the middles of the eight stitches, low and high in the round."""
+        u = (np.arange(self.SIZE) + 0.5) / self.SIZE * 8.0
+        v = (np.arange(self.SIZE) + 0.5) / self.SIZE
+        # (a round leans: its stitches' middles shift with the height)
+        at = np.array([[np.argmin(np.abs(u - (k + 0.5))) for k in range(8)]])
+        h = f[:, at[0], 0]
+        return float(h[(v > 0.08) & (v < 0.28)].mean()), float(h[(v > 0.55) & (v < 0.80)].mean())
+
+    def test_the_cap_is_up_and_the_hole_between_the_feet(self):
+        low, high = self._middle(self.field())
+        self.assertGreater(high, 0.75)
+        self.assertLess(low, 0.6 * high)
+
+    def test_worked_downwards_it_stands_on_its_feet_too(self):
+        """A round worked downwards runs along the piece the other way: drawn upside down there, it stands upright."""
+        top, foot = self._middle(self.field(down=(1, 1, 1)))
+        self.assertGreater(top, 0.75)
+        self.assertLess(foot, 0.6 * top)
+
+    def test_turned_rows_stand_on_their_feet(self):
+        """Worked flat, every other row is seen from behind: left and right change places, up and down do not. (Feet to
+        feet, two rows closed round big square holes: a bib was a ladder.)"""
+        seen = [self.field(cnt=(row, 36, 36, 36), turned=True) for row in (4, 5)]
+        for f in seen:
+            low, high = self._middle(f)
+            self.assertGreater(high, 0.75)
+            self.assertLess(low, 0.6 * high)
+        holes = [float((f[..., 0] < 0.2).mean()) for f in (*seen, self.field())]
+        self.assertLess(max(holes[:2]), 1.2 * holes[2])
+
+    def test_the_middle_of_a_magic_ring_is_a_sole(self):
+        """Its strands lie side by side whatever the next round is: the ears of a finger puppet (6 stitches, then 6 again)
+        had a star of six slits."""
+        lower = [self.field(cnt=(0, -2, 6, above))[:self.SIZE // 2, :, 0] for above in (12, 6)]
+        slits = [float((h < 0.3).mean()) for h in lower]
+        self.assertLess(slits[1], slits[0] + 0.03, slits)
+
+    def test_no_two_neighbours_lean_apart(self):
+        """Stitches differ in width, not in the gaps between them: where the same two leaned apart in round after round, a
+        dark line ran down the front of a toy."""
+        u = (np.arange(self.SIZE) + 0.5) / self.SIZE * 8.0
+        up = slice(int(0.45 * self.SIZE), int(0.70 * self.SIZE))
+        low = []
+        for row in range(2, 32):
+            side = self.field(cnt=(row, 36, 36, 36))[up, :, 0].mean(axis=0)
+            low += [float(side[np.abs(u - k) < 0.5].min()) for k in range(1, 8)]
+        self.assertGreater(min(low), 0.42)
+        self.assertGreater(np.std(low), 0.02)                             # (hand-made all the same)
+
+    def test_the_slope_is_the_heights(self):
+        """The light uses the slope the stitch gives, not the height's difference between two pixels."""
+        f = self.field()
+        h = f[..., 0]
+        num = np.stack([np.gradient(h, axis=1) * self.SIZE / 8.0, np.gradient(h, axis=0) * self.SIZE], -1)
+        crease = np.abs(np.gradient(num[..., 0], axis=1)) + np.abs(np.gradient(num[..., 1], axis=0))
+        ok = (crease < np.percentile(crease, 70)) & (h > 0.15)
+        a, b = f[..., 1:3][ok], num[ok]
+        same = (a * b).sum(1) / np.maximum(np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1), 1e-6)
+        self.assertGreater(float(np.median(same)), 0.95)
+
+
+class TestWorkedDown(unittest.TestCase):
+    def down(self, spec, part):
+        mesh = next(p for p in Toy(spec).build(ku=4, kv=3) if p.get("DOWN") is not None and p["name"] == part)
+        real = mesh["CNT"][:, 0] > -0.5
+        return mesh["DOWN"][real], mesh
+
+    def test_a_head_and_a_body(self):
+        """A piece hung with its start up shows its stitches upside down as they were made: all its rounds are turned."""
+        spec = _tube()
+        self.assertEqual(float(self.down(spec, "body")[0].max()), 0.0)
+        spec["assembly"] = [{"part": "body", "axis": [0, -1, 0]}]
+        turned, mesh = self.down(spec, "body")
+        rounds = np.floor(mesh["CNT"][mesh["CNT"][:, 0] > -0.5, 0] + 0.01)
+        self.assertTrue(np.all(turned[(rounds > 1) & (rounds < 20)] == 7.0))
+
+    def test_lying_it_has_no_up(self):
+        spec = _tube()
+        spec["assembly"] = [{"part": "body", "axis": [0, 0, 1]}]
+        self.assertEqual(float(self.down(spec, "body")[0].max()), 0.0)
 
 
 class TestStitchAspect(unittest.TestCase):
@@ -105,8 +238,8 @@ class TestRender(unittest.TestCase):
 
     def test_rows_read_horizontal(self):
         """On a tube's side the stitch pattern varies more down the image (round after round) than across it
-        (stitch after stitch): the fabric reads as stacked rounds of Vs, never as knitting's columns. (The strands
-        of a V and the holes at their feet show across a round too, as on a real toy: about a third as much.)"""
+        (stitch after stitch): the fabric reads as stacked rounds of stitches, never as knitting's columns. (The strands
+        of an arch and the hole between its feet show across a round too, as on a real toy: about a third as much.)"""
         from scipy.ndimage import uniform_filter1d
         self.r.set_scene(Toy(_tube()).build(), ao_dirs=16)
         im = np.asarray(self.r.render(0, 0, fit=0.35).convert("L")).astype(float)
@@ -133,6 +266,33 @@ class TestRender(unittest.TestCase):
         ring = float(g[(rr > 0.20 * w) & (rr < 0.30 * w)].mean())
         self.assertLess(centre, ring, (centre, ring))
 
+    def test_holes_hide_at_a_slant(self):
+        """Looking down along the fabric one sees the strands' upper sides, not the holes behind them: the top of a head is
+        lighter and softer than its front, and a stitch still a stitch there."""
+        parts = Toy(_tube()).build()
+        self.r.set_scene(parts, ao_dirs=16)
+        V = np.concatenate([p["V"] for p in parts])
+        side = np.array([0.0, 0.5 * (V[:, 1].min() + V[:, 1].max()), V[:, 2].max()])
+
+        def holes(elev):
+            im = np.asarray(self.r.render(0, elev, target=side, radius=0.3 * self.r.radius).convert("L")).astype(float)
+            cloth = im[160:240, 120:280]
+            return float((cloth < 0.8 * np.median(cloth)).mean())
+        front, slant, steep = holes(0), holes(40), holes(60)
+        self.assertGreater(front, 0.12)
+        self.assertGreater(slant, 0.4 * front, (front, slant))
+        self.assertLess(steep, 0.3 * front, (front, steep))
+
+    def test_no_bright_wires_under_a_white_belly(self):
+        """Where the fabric turns to the floor, the edges of its strands that face the lamp by themselves lie in its shade."""
+        spec = {"name": "ball", "colours": {"white": "#fbfaf7"},
+                "parts": [{"id": "ball", "rounds": ["mr 6", "inc 6 to 48", "even 8", "dec 6 to 6"], "colour": "white",
+                           "stuff": "firm"}], "assembly": [{"part": "ball"}]}
+        self.r.set_scene(Toy(spec).build(), ao_dirs=24)
+        lum = np.asarray(self.r.render(0, 2, fit=1.0).convert("RGB")).astype(float) @ [0.3, 0.59, 0.11]
+        front, under = lum[150:200, 150:250], lum[284:297, 150:250]                     # (the last rounds over the floor)
+        self.assertLess(np.percentile(under, 95), 0.82 * np.median(front))
+
     def test_black_floss_on_dark_yarn(self):
         """A black satin nose on a charcoal muzzle keeps a lit sheen on its strands (it is not a flat black
         hole)."""
@@ -153,6 +313,20 @@ class TestRender(unittest.TestCase):
         # the strands' crowns catch the light: the brightest of the nose is well above its darkest (a flat black
         # nose spread 14 levels, its sheen now ~50)
         self.assertGreater(float(np.percentile(vals, 95) - np.percentile(vals, 10)), 30.0)
+
+    def test_black_floss_is_black(self):
+        """The palettes' black is a violet grey: a nose in it is as black as the yarn of the same colour."""
+        spec = {"name": "muzzle", "colours": {"light": "#f5e8d3", "black": "#2f2c34"},
+                "parts": [{"id": "head", "rounds": ["mr 6", "inc 6 to 36", "even 6", "dec 6 to 6"], "colour": "light"}],
+                "assembly": [{"part": "head"}],
+                "face": [{"type": "satin", "on": "head", "at": {"round": 9, "az": 0}, "width_mm": 14,
+                          "height_mm": 10, "shape": "oval", "colour": "black", "thickness_mm": 1.3}]}
+        self.r.set_scene(Toy(spec).build(), ao_dirs=16)
+        im = np.asarray(self.r.render(0, 4, fit=0.5).convert("RGB")).astype(float)
+        nose = np.median(im[im.max(axis=-1) < 110], axis=0)
+        self.assertLess(nose.max(), 60.0, nose)
+        self.assertLess(np.ptp(nose), 7.0, nose)
+
 
 if __name__ == "__main__":
     unittest.main()

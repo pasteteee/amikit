@@ -7,7 +7,7 @@ the piece's "front" reference, local y = z cross x. Deformations are expressed i
   bend     {"deg": a, "at": round, "over": rounds}  the axis bends toward local +x (a foot, an elbow);
            "then": [{"deg", "at", "over", "twist"}, ...] chains further bends (a wired limb: shoulder, elbow, wrist)
 The mesh carries per-vertex stitch coordinates (u = stitch index along the round, t = round parameter) and the
-height of the yarn relief, so every round shows its own number of V stitches as real geometry.
+height of the yarn relief, so every round shows its own number of stitches as real geometry.
 """
 from __future__ import annotations
 import numpy as np
@@ -18,6 +18,7 @@ from .rounds import TALL, expand
 from .profile import solve
 
 LEAN = 0.10                 # stitch columns drift along a spiral (stitches per round)
+SEAM_DEEP, SEAM_WIDE = 0.75, 0.17      # the furrow between two stitches of a round: its share of the relief, half its width
 # ribbing (fpdc, bpdc): its posts stand out of the fabric and sink into it by this much (in stitch reliefs), and the
 # sixteenths that mark its rounds for render.stitch_yarn (one more: the round shows its wrong side)
 RIB_DEEP = 0.95
@@ -31,12 +32,12 @@ SPOON_PUFF = {"none": 0.0, "light": 0.62, "medium": 1.6, "firm": 2.2}
 def stitch_height(fu, fv):
     """Relief of one single-crochet stitch seen from the right side, 0 (groove) .. 1 (top of a yarn leg).
 
-    Two yarn legs form a V: they meet at the bottom centre and open toward the top corners; the groove between
-    rounds is where the next round's legs sit on the previous round's top loops."""
+    Two yarn legs form an arch, as the renderer draws them (render.STITCH): they stand in the bottom corners and meet at the
+    top; the groove between rounds is where the next round's legs sit on the previous round's top loops."""
     h = np.zeros_like(fu)
     for sgn in (-1.0, 1.0):
-        p0 = np.array([0.5 + sgn * 0.08, 0.14])
-        p1 = np.array([0.5 + sgn * 0.34, 0.86])
+        p0 = np.array([0.5 + sgn * 0.34, 0.14])
+        p1 = np.array([0.5 + sgn * 0.08, 0.86])
         d = p1 - p0
         L2 = d @ d
         px, py = fu - p0[0], (fv - p0[1]) * 0.95
@@ -49,7 +50,10 @@ def stitch_height(fu, fv):
     # every round is a plump row of its own: the relief goes down to a furrow at the edges of its band, and neighbouring
     # rounds (with their own stitch counts) meet there without cracks
     env = np.sin(np.pi * np.clip(fv, 0, 1)) ** 0.75
-    return env * (0.30 + 0.70 * h)
+    # and every stitch is a plump bead of its own: beside its neighbour the relief goes down too, or the rim of an ear, where
+    # one looks along a round, is as smooth as a coin
+    seam = np.exp(-(np.minimum(fu, 1.0 - fu) / SEAM_WIDE) ** 2)
+    return env * (0.30 + 0.70 * h) * (1.0 - SEAM_DEEP * seam)
 
 
 def _smoothstep(x):
@@ -304,7 +308,7 @@ class PieceDef:
 
     def tall_rounds(self):
         """The rounds (from 0) whose tall stitches stand side by side on their posts: the shells of an edging, ribbing.
-        (The posts of a popcorn are pressed together: they read as Vs.)"""
+        (The posts of a popcorn are pressed together: they read as plain stitches.)"""
         return [i for i, r in enumerate(self.rounds) if r.loop in ("shell", "rib", *TALL)]
 
     def flat_points(self, t, th):

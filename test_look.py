@@ -11,7 +11,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .fuzz import FUZZ, fibres
-from .toy import Toy, chain_mesh, floss_mesh, hex_rgb, ribbon_mesh, rubbed, yarn_strand
+from .toy import BOW_TURNS, Toy, chain_mesh, floss_mesh, hex_rgb, ribbon_mesh, rubbed, yarn_strand
 
 YARN = {"weight": "DK", "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
 TOY = {
@@ -104,6 +104,15 @@ class Fuzz(unittest.TestCase):
         self.assertLess(nearest(self.grow()), 0.5 * FUZZ["cotton"]["CLEAR"])
         self.assertGreater(nearest(self.hairs), FUZZ["cotton"]["CLEAR"] - 1e-3)
 
+    def test_a_single_fibre_of_black_yarn_is_grey(self):
+        """One hair lets light through: without it the black fabric of a panda's ear looks like leather."""
+        def grown(colour):
+            h = self.head
+            C = np.tile(np.float32(hex_rgb(colour)), (len(h["V"]), 1))
+            return fibres(h["V"], h["NB"], C, np.ones(len(h["V"])), h["F"], YARN["round_mm"])["C"].max(axis=1)
+        self.assertGreater(np.median(grown("#101010")), max(hex_rgb("#101010")) + 0.08)
+        self.assertAlmostEqual(float(np.median(grown("#8a5a35"))), max(hex_rgb("#8a5a35")), delta=0.02)
+
     def test_the_same_toy_has_the_same_ones(self):
         np.testing.assert_array_equal(self.grow(self.eye)["P"], self.hairs["P"])
 
@@ -175,10 +184,22 @@ class Bow(unittest.TestCase):
 
     def test_yarn_is_wrapped_round_the_knot(self):
         wraps = [p for p in self.parts if p["name"] == "wrap@bow"]
-        self.assertEqual(len(wraps), 3)
+        self.assertEqual(len(wraps), BOW_TURNS)
         self.assertFalse([p for p in self.parts if p["name"] == "wrap@patch"])
         mid = np.vstack([w["V"] for w in wraps])
         self.assertLess(abs(mid[:, 0].mean() - self.by["bow"]["V"][:, 0].mean()), 0.5)
+
+    def test_a_puffy_one_is_drawn_in_too(self):
+        """Crocheted in the round, it is wound tightly in the middle as well: left as wide as its stitches it was a barrel."""
+        spec = copy.deepcopy(TOY)
+        spec["parts"].append({"id": "tie", "colour": "red", "stuff": "light", "flatten": 0.35,
+                              "rounds": ["mr 6", "12", "even 1", "9", "6", "9", "12", "even 1", "6"]})
+        spec["assembly"].append({"part": "tie", "on": "body", "at": {"round": 13, "az": 0}, "across": True, "sink": 1.5})
+        parts = Toy(spec).build(ku=4, kv=3)
+        tie = next(p["V"] for p in parts if p["name"] == "tie")
+        knot = np.vstack([p["V"] for p in parts if p["name"] == "wrap@tie"])
+        self.assertLess(np.ptp(knot[:, 1]), 0.62 * np.ptp(tie[:, 1]))
+        self.assertGreater(np.ptp(knot[:, 1]), 0.9 * np.ptp(knot[:, 2]))                 # (a round bundle)
 
     def test_it_lies_on_the_toy(self):
         self.assertFalse([f for f in self.toy.flags if "bow" in f and "floats" in f])

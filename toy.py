@@ -279,7 +279,10 @@ BOW_LIE_AZ = 15.0               # a preset bow sewn further than this from the f
 BOW_FRONT_AZ = 52.0             # a lying bow written further round the head's side than this comes to this az
 BOW_TEMPLE_UP = 0.8             # a bow written near the crown but to one side goes down to where the surface faces
 BOW_TEMPLE_MAX = 0.35           # up no more than this (at most this share of the head's rounds down): the temple
-BOW_WRAP_MM = 0.75              # the yarn wrapped round a bow's knot: strand radius (three turns side by side)
+BOW_WRAP_MM = 0.48              # the yarn wound tightly round a bow's knot: strand radius, ...
+BOW_TURNS = 5                   # ... and its turns side by side
+BOW_DRAWN = 0.5                 # ... they draw the middle of a puffy bow in by this share of its height, and less and less
+BOW_DRAWN_OVER = 1.1            # ... of the rounds beside it (over so many)
 WORN_HUG_FROM = 0.45            # a worn hat's rounds below this share of its length pull in to the head (the cuff
 WORN_HUG_MM = 9.0               # fully), by at most this much
 EYE_LOOK_N = 0.42              # the gaze of an eye on a cheek: this much the surface normal, the rest straight ahead
@@ -287,6 +290,11 @@ EYE_SHIFT = 0.10               # ... and how far the pupil's centre moves toward
                                # a hint only - pupils pulled toward the nose read cross-eyed and vacant, a bead's pupil is centred
 EYE_DOME = 0.45                # a safety eye's dome: this deep (of its radius), a cabochon and not a half ball
 EYE_SHOULDER = 2.35            # ... with a superellipse profile of this power (2 = an ellipsoid)
+EYE_PROUD = 0.13               # ... its rim this much (of its radius) out of its socket: the bead lies on the stitches, and from
+                               # in front all of its circle shows. Sunk deeper, the cheek cut off a tenth of it beside the nose
+# where the tops of the loops are, among the heights of the fabric's nearest points (a percentile: many of them lie in the
+# furrows round each stitch): under an embroidered line, under a satin patch; on a piece without its loops (facemap.Face)
+CROWNS, LOOPS, BARE = 88, 80, 70
 SATIN_SAG = 14.0               # mm: the radius of the ball that rests on the same loops as the threads of a satin patch
 TAUT_MM = 1.6                  # ... on a curved surface: the ground under the loops is their mean this far around
 SATIN_FLAT_MM = 7.5            # a satin patch wider or higher than this goes with the curve of the surface
@@ -346,6 +354,7 @@ CAPE_HEM_UP = 0.8               # a cape's hem hangs down to where the back turn
 WORN_LEAN_DEG = (8.0, 14.0)     # a worn piece seated on the crown's pole (round "start") whose `dir` leans this
                                 # far off its seat's normal turns about the parent's middle (from the first:
                                 # partly; from the second: fully)
+WORKED_DOWN = 0.2               # a piece that ends this share of its length below its start was worked from its top down
 BAND_ROUNDS = 4                 # an `around` ring of at most this many rounds is a band:
 YARN_TURN = 2.1                # the plies of a loose strand turn this many radians per radius of its length
 FELT_THICK_MM = 0.8             # a felt shape glued on another one lies this much higher
@@ -1672,6 +1681,10 @@ class Toy:
             off = np.convolve(np.pad(off, 1, mode="edge"), ker, mode="valid")
         off = off - off[k]                                     # the knot stays where it is sewn
         vec = np.repeat((off[:, None] * nP[None, :])[:, None, :], ng, axis=1)
+        # (wound with yarn, a flat middle is a round bundle: it loses its height, not its depth)
+        tall = np.cross(nP, a)
+        drawn = BOW_DRAWN * np.exp(-(((tg - tg[k]) / BOW_DRAWN_OVER) ** 2))
+        vec = vec - (drawn[:, None] * ((X - C[:, None, :]) @ tall))[..., None] * tall
         inst.push = (tg, ng, vec)
         inst.push_open = False
         inst.invalidate()
@@ -2432,11 +2445,10 @@ class Toy:
         puff, deep = np.zeros_like(X), np.zeros_like(X)
         if pinch:
             X, Y, puff, deep = _gathered(X, Y, W * w, R * h, pinch, thick)
-        fu = np.mod(U, 1.0)
         rowi = np.floor(np.clip(Vv, 0, R - 1e-6))
-        fv = np.mod(Vv, 1.0)
-        fv = np.where(rowi % 2 == 1, 1 - fv, fv)            # turned rows: every other row shows its back
-        Hh = stitch_height(fu, fv)
+        fu = np.mod(U, 1.0)
+        fu = np.where(rowi % 2 == 1, 1 - fu, fu)            # turned rows: every other row is seen from behind
+        Hh = stitch_height(fu, np.mod(Vv, 1.0))
         lift = float(e.get("lift", 1.0)) + thick
         pts = P + X[..., None] * ex + Y[..., None] * ey
         if e.get("conform"):
@@ -2528,7 +2540,7 @@ class Toy:
                                  # (worked in turned rows: render.stitch_yarn shows every other row from its back)
                                  "CNT": np.concatenate([cnt, cnt]), "TURNED": True})
         if pinch:
-            # "wrap the middle tightly several times with the same yarn": three turns side by side round the knot
+            # "wrap the middle tightly several times with the same yarn": its turns side by side round the knot
             k = len(u) // 2
             mid, out_ = (front[k] + back[k]) / 2, _norm(nn[k].mean(axis=0))
             c = mid.mean(axis=0)
@@ -2536,13 +2548,13 @@ class Toy:
             across = _norm(np.cross(out_, along))
             a = 0.5 * float(np.ptp(mid @ across)) + 0.6 * BOW_WRAP_MM
             b = 0.5 * float(np.linalg.norm((front[k] - back[k]).mean(axis=0))) + 0.8 * BOW_WRAP_MM
-            th = np.linspace(0, 2 * np.pi, 33)
+            th = np.linspace(-0.5 * np.pi, 1.5 * np.pi, 33)      # (their ends meet behind)
             nrm = np.cos(th)[:, None] * across + np.sin(th)[:, None] * out_
-            for i in (-1, 0, 1):
+            for i in np.arange(BOW_TURNS) - 0.5 * (BOW_TURNS - 1):
                 ring = c + a * np.cos(th)[:, None] * across + b * np.sin(th)[:, None] * out_ \
                     + along * (i * 1.7 * BOW_WRAP_MM)
                 self.flat_meshes.append(dict(yarn_strand(ring, nrm, BOW_WRAP_MM), name=f"wrap@{name}"))
-                self.flat_meshes[-1]["C"] = np.tile(np.asarray(col) * 0.94, (len(self.flat_meshes[-1]["V"]), 1))
+                self.flat_meshes[-1]["C"] = np.tile(col, (len(self.flat_meshes[-1]["V"]), 1))
 
     def _frame(self, inst, d, e):
         """Orient an instance extending along d from its seam; roll; bend direction in its own frame."""
@@ -4812,7 +4824,7 @@ class Toy:
             w = np.exp(-(d / rad) ** 2 * 1.5)
             # The washer compresses raised loops as well as pulling the
             # fabric into a socket. Don't let a yarn crown cut into a bead.
-            near, soft = (.40, .53) if m.get("chenille") else (.62, .34)
+            near, soft = (.40, .53) if m.get("chenille") else (.74, .38)
             pressure = .95 * (1. - _smooth01((d / rad - near) / soft))
             shift = m["ROFF"] * pressure[:, None]
             m["V"] = m["V"] - shift
@@ -5732,6 +5744,14 @@ class Toy:
         long = np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
         return set(e[(a * b).sum(1) < 0.94 * long].tolist())                 # (20 degrees)
 
+    @staticmethod
+    def _worked_down(inst, last):
+        """A piece made from its top down, like a head from its crown: as they were made, its stitches stand on their heads."""
+        t, th = np.meshgrid(np.arange(last + 1.0), np.arange(12) * np.pi / 6, indexing="ij")
+        way = inst.base(t, th)
+        long = np.linalg.norm(np.diff(way, axis=0), axis=-1).sum(axis=0).mean()
+        return (way[0] - way[-1]).mean(axis=0) @ WORLD_Y > WORKED_DOWN * long
+
     def _mesh_piece(self, inst, ku, kv, relief, kind="cotton"):
         p = inst.p
         chenille = kind == "plush"
@@ -5740,10 +5760,13 @@ class Toy:
         verts, cols, uvs, hs, tri, ts = [], [], [], [], [], []
         nrmls = []                    # per vertex: the fabric's own normal (without the stitch relief)
         amps, roffs = [], []          # per vertex: relief amplitude (mm) and relief offset, for the renderer's bump
-        cnts, rows, charted = [], [], []      # per vertex: its round and the stitch counts round it (render.stitch_yarn),
-        #                               its row in the chart of stitch colours; the chart itself (a colour per stitch)
+        cnts, downs = [], []          # per vertex: its round and the stitch counts round it, and which of these three rounds
+        #                               are drawn the other way up (render.stitch_yarn)
+        rows, charted = [], []        # per vertex: its row in the chart of stitch colours; the chart (a colour per stitch)
         base_idx = 0
         bands = list(range(1, p.N + 1)) + ([p.N + 1] if p.closed else [])
+        # (a post stands on the round it is worked into, and ribbing has no up)
+        upside = set(bands) - {i + 1 for i in p.tall_rounds()} if self._worked_down(inst, bands[-1]) else set()
         # popcorns: (centre round parameter, centre angle, stitches of its round) of every popcorn of the piece. Each is
         # a round ball ~2 stitches across and ~1.8 rounds tall (5 dc gathered), so it spills into the neighbouring
         # rounds: as wide there as in its own, however many stitches they have (or the ball is torn between them)
@@ -5795,7 +5818,7 @@ class Toy:
                 from .chenille import loop_height
                 H = loop_height(U + LEAN * T, Vv, n, b)
             else:
-                H = stitch_height(fu, Vv)
+                H = stitch_height(fu, 1.0 - Vv if b in upside else Vv)
             rib = p.rounds[min(b, p.N) - 1].loop == "rib"
             fold = getattr(inst, "fold_from", None)
             turned_up = fold is not None and b > fold                  # (a cuff's rounds, worn wrong side out)
@@ -5897,13 +5920,14 @@ class Toy:
             # (-1 above: a free edge, the round's own loops show; -2: closed, there is no edge)
             above = of(min(b + 1, p.N)) if b < bands[-1] else (-2 if p.closed else -1)
             if fold is not None and not rib and b <= 2 * fold - p.M < b + 1:
-                above = -2                              # (the next round lies under the cuff: its feet stuck out from there)
-            # (a popcorn is five double crochets closed together: their posts, not one V, run over the ball; the posts of
+                above = -3                              # (the next round lies under the cuff: its feet stuck out from there)
+            # (a popcorn is five double crochets closed together: their posts, not one arch, run over the ball; the posts of
             # ribbing stand out and sink in by turns)
             posts = (RIB_CODE + int(turned_up)) if rib else 0
             if pops is not None and not chenille and rd.loop == "popcorn" and b <= p.N:
                 posts = 2 if sum(1 for t0, _, _ in pops if abs(t0 - (b - 0.5)) < 0.3) * 3 >= n else 1
             cnts.append(np.tile([b - 1.0 + posts / 16.0, below, n, above], (nu * nv, 1)))
+            downs.append(np.full(nu * nv, float((b - 1 in upside) + 2 * (b in upside) + 4 * (b + 1 in upside))))
             rows.append(np.full(nu * nv, b - 1.0))
             verts.append(X.reshape(-1, 3)); cols.append(C.reshape(-1, 3)); nrmls.append(Nn.reshape(-1, 3))
             if rib:
@@ -5931,13 +5955,13 @@ class Toy:
             F = F[:, ::-1]
         C = np.concatenate(cols); UV = np.concatenate(uvs); Hh = np.concatenate(hs); Tt = np.concatenate(ts)
         AMP = np.concatenate(amps); ROFF = np.concatenate(roffs)
-        CNT = np.concatenate(cnts); ROW = np.concatenate(rows)
+        CNT = np.concatenate(cnts); DOWN = np.concatenate(downs); ROW = np.concatenate(rows)
         if getattr(p, "opening", None) is not None:
             # the face opening's window has no fabric: drop its vertices too (nothing may sit in the hole)
             used = np.zeros(len(V), bool); used[F.reshape(-1)] = True
             remap = np.cumsum(used) - 1
             F = remap[F]
-            V, C, UV, Hh, Tt, AMP, ROFF, CNT, ROW = (x[used] for x in (V, C, UV, Hh, Tt, AMP, ROFF, CNT, ROW))
+            V, C, UV, Hh, Tt, AMP, ROFF, CNT, DOWN, ROW = (x[used] for x in (V, C, UV, Hh, Tt, AMP, ROFF, CNT, DOWN, ROW))
         n_front = len(V)
         face = getattr(inst, "edge_face", None)
         if face is not None and getattr(p, "motif", None) is not None:
@@ -6077,11 +6101,12 @@ class Toy:
             k_back = n_front if len(V) >= 2 * n_front else 0
             same = k_back and np.allclose(C[n_front:2 * n_front], C[:n_front])
             CNT = np.concatenate([CNT, CNT[:k_back], np.tile([-1.0, 0.0, 0.0, 0.0], (len(V) - n_front - k_back, 1))])
+            DOWN = np.concatenate([DOWN, DOWN[:k_back], np.zeros(len(V) - n_front - k_back)])
             ROW = np.concatenate([ROW, ROW[:k_back] if same else np.full(k_back, -1.0),
                                   np.full(len(V) - n_front - k_back, -1.0)])
         m = {"name": inst.name, "V": V, "F": F, "C": C, "UV": UV,
              "H": Hh, "T": Tt, "mat": MAT["yarn"], "inst": inst, "AMP": AMP, "ROFF": ROFF,
-             "CNT": CNT, "ROW": ROW, "CHART": charted, "CB": C.copy(), "ROW_MM": float(p.h), "yarn": kind,
+             "CNT": CNT, "DOWN": DOWN, "ROW": ROW, "CHART": charted, "CB": C.copy(), "ROW_MM": float(p.h), "yarn": kind,
              "TALL": p.tall_rounds()}
         if chenille:
             m["chenille"] = True
@@ -6155,7 +6180,7 @@ class Toy:
         return out
 
     def _knot_wraps(self, parts):
-        """The yarn wrapped round a puffy bow's knot (the pattern's "wrap the middle tightly"): three turns of the
+        """The yarn wrapped round a puffy bow's knot (the pattern's "wrap the middle tightly"): a few turns of the
         bow's own yarn side by side round its narrowest round - a narrow raised band that pinches the two loops
         apart, as on the real toy."""
         out = []
@@ -6165,10 +6190,10 @@ class Toy:
             m = by.get(inst.name)
             if tk is None or m is None:
                 continue
-            ths = np.linspace(0, 2 * np.pi, 33)
-            col = np.asarray(m["C"], float).mean(axis=0) * 0.94
+            ths = np.linspace(-np.pi, np.pi, 33)                 # (its ends meet behind)
+            col = np.asarray(m["C"], float).mean(axis=0)
             h = float(inst.p.h)
-            for k in (-1, 0, 1):
+            for k in np.arange(BOW_TURNS) - 0.5 * (BOW_TURNS - 1):
                 t = float(np.clip(tk + k * 1.7 * BOW_WRAP_MM / h, 0.0, inst.p.M))
                 ring = inst.base(np.full_like(ths, t), ths)
                 c = ring[:-1].mean(axis=0)
@@ -6260,34 +6285,31 @@ class Toy:
         # out to the sides.
         fwd = _norm(inst.R[:, 0]) if float(inst.R[:, 0] @ WORLD_Z) > 0.3 else WORLD_Z
         facing = float(n @ fwd) > 0.35
-        n_dome = _norm(0.86 * n + 0.14 * fwd) if facing else n
+        n_dome = _norm(0.90 * n + 0.10 * fwd) if facing else n
         n_look = _norm(EYE_LOOK_N * n + (1.0 - EYE_LOOK_N) * fwd) if facing else n
-        # a safety eye's washer pulls the eye into the fabric: it sits in a soft socket (seat), its rim under the
-        # stitches round it, not on the surface like a button. Needle sculpting (sculpt_mm) deepens that further.
+        # a safety eye's washer pulls the eye into the fabric: it sits in a soft socket (seat), its rim among the
+        # stitches round it, not over them like a button. Needle sculpting (sculpt_mm) deepens that further.
         seat = 0.06 * r if sculpt_mm <= 0 else 0.0
         # (lift_mm: the eye sits on a patch sewn or embroidered there)
         lift = float(f.get("lift_mm", 0.0))
         # (among fat loops or curls it sits higher: they came over its rim)
         over = OVER_LOOPS.get(self.yarn_of(inst.p), 0.0) * inst.p.w
-        c = P + n * (r * (0.40 - sink) + 0.20 - 0.65 * sculpt_mm - seat + over + lift)
+        c = P + n * (r * (0.40 + EYE_PROUD - sink) + 0.20 - 0.65 * sculpt_mm - seat + over + lift)
         if lift > 0.0:                       # (on top of the threads: a big spot of satin is thicker than a small one)
             c = c + n * max(0.0, self._satin_height(inst, P, n, r, parts) - float((c - P) @ n))
         press = (r * 1.48, max(0.20 * r, min(sculpt_mm, 0.55 * r))) if sculpt_mm > 0 else (r * 1.35, 0.18 * r + seat)
         white_mm = float(f.get("white_mm", 0.0) or 0.0)
         if white_mm > 0.0:
             c = c + n * self._felt_lift(host, P, n, c, 0.5 * white_mm, r, press)
-        S = sphere(64, 48)
+        rows = 48
+        S = sphere(64, rows)
         aspect = f.get("aspect", 1.0)       # oval eyes: taller than wide
         up = _norm(WORLD_Y - (WORLD_Y @ n_dome) * n_dome)
         side = np.cross(n_dome, up)
         # a cabochon, not a ball: a low dome (EYE_DOME of the radius deep) with a full, softly rounded shoulder
         # (a superellipse profile), as moulded safety eyes are
-        SV = S["V"].copy()
-        rho = np.clip(np.hypot(SV[:, 0], SV[:, 1]), 0.0, 1.0)
-        zq = (1.0 - rho ** EYE_SHOULDER) ** (1.0 / EYE_SHOULDER)
-        SV[:, 2] = np.where(SV[:, 2] >= 0, zq, -zq)
+        SV = _cabochon(S["V"])
         Mx = np.stack([side * r, up * r * aspect, n_dome * r * EYE_DOME], axis=1)
-        V = SV @ Mx.T + c
         col = self.colours.get(f.get("colour", "black"), hex_rgb("#151313"))
         # the gaze frame: where the lens faces the viewer most (a gentle shift, never over the rim), and the plane
         # across the gaze in which the pupil is round
@@ -6328,19 +6350,26 @@ class Toy:
                             np.sin(np.linspace(0, 2 * np.pi, 48, endpoint=False)), np.zeros(48)], 1) @ Mx.T
         dr_ = rim - centre
         k_l = 0.5 + 0.5 * float(np.min(np.hypot((dr_ @ side_l) / r, (dr_ @ up_l) / (r * aspect))))
-        dv = V - centre
-        UV = np.stack([(dv @ side_l) / (r * k_l), (dv @ up_l) / (r * aspect * k_l)], 1)
+
+        def seen_at(sv):
+            """Where points of the dome lie in the picture: 0 = the pupil's middle, 1 = the nearest rim."""
+            dv = sv @ Mx.T + c - centre
+            return np.stack([(dv @ side_l) / (r * k_l), (dv @ up_l) / (r * aspect * k_l)], -1)
+        pupil = float(np.clip(f.get("pupil", EYE_PUPIL), 0.3, 0.92)) if f.get("iris") else 1.0
+        if f.get("iris"):
+            SV = _pupil_edge(S["V"], rows, lambda sv: np.linalg.norm(seen_at(sv), axis=-1), pupil)
+        rho = np.clip(np.hypot(SV[:, 0], SV[:, 1]), 0.0, 1.0)
+        V = SV @ Mx.T + c
+        UV = seen_at(SV)
         UV[SV[:, 2] < 0] *= 4.0                                # (the back of the housing: outside the picture)
         er = np.hypot(UV[:, 0], UV[:, 1])
         iris_rgb = None
-        pupil = 1.0
         C = np.tile(col, (len(V), 1))
         if f.get("iris"):
             # a coloured safety eye: a deep black pupil (EYE_PUPIL of the eye by default) and a thin warm ring of
             # iris round it, lit from below as a glass lens throws the light, a fine dark limbus at the very rim.
             # The vertex colours are the same picture the studio renderer draws per pixel (the GLB carries them).
             iris_rgb = np.asarray(self.colours.get(f["iris"], hex_rgb(f["iris"]) if str(f["iris"]).startswith("#") else col), float)
-            pupil = float(np.clip(f.get("pupil", EYE_PUPIL), 0.3, 0.92))
             ring = (er > pupil) & (rho < 0.97) & (SV[:, 2] >= 0)
             low = np.clip(0.5 - 0.5 * UV[:, 1] / np.maximum(er, 1e-6), 0.0, 1.0)      # 1 at the bottom of the ring
             # dark glass: the ring is a shade under the yarn-card colour, only a little lighter at the bottom, so the
@@ -6485,12 +6514,12 @@ class Toy:
         if "_kd" not in host:
             host["_kd"] = cKDTree(host["V"])
         N = inst.base_normal(TA[:, 0], TA[:, 1])
-        # ride snugly on top of the stitch crowns (80th percentile avoids hovering above curved forehead domes),
+        # ride snugly on top of the stitch crowns (CROWNS avoids hovering above curved forehead domes),
         # and smoothly tuck both thread ends into the yarn where the needle enters/exits so brows & smiles never float
         d, idx = host["_kd"].query(P, k=12)
         nb = host["V"][idx]
         proj = np.einsum("ijk,ik->ij", nb - P[:, None, :], N)
-        h = np.clip(np.percentile(proj, 80, axis=1), -0.25 * inst.p.w, 0.85 * inst.p.w)
+        h = np.clip(np.percentile(proj, CROWNS, axis=1), -0.25 * inst.p.w, 0.85 * inst.p.w)
         for m in sewn:
             h = _over_patch(m["V"], P, N, h, inst.p.w)
         if len(h) >= 7:
@@ -6532,7 +6561,7 @@ class Toy:
         for _ in range(2):
             d, idx = host["_kd"].query(pts, k=10)
             nb = host["V"][idx]
-            h = np.percentile(np.einsum("ijk,k->ij", nb - pts[:, None, :], n), 70, axis=1)
+            h = np.percentile(np.einsum("ijk,k->ij", nb - pts[:, None, :], n), LOOPS, axis=1)
             pts = pts + n * h[:, None]
         return pts + n * lift
 
@@ -6568,7 +6597,8 @@ class Toy:
         from P ends, going its way along the surface (each step re-seated on the fabric around it, the heading
         turned with the surface). Projected flat along one normal instead, a patch as wide as the tip of a muzzle
         it is worked over lost its lower half down the muzzle's side and lay on top like a lid. `taut`: it lies on the
-        tops of the loops like a tight cloth, not down between them. -> points, their surface normals."""
+        tops of the loops like a tight cloth, not down between them. `host["tops"]`: where these tops are, if not at LOOPS.
+        -> points, their surface normals."""
         if "_kd" not in host:
             host["_kd"] = cKDTree(host["V"])
         xs, ys = np.asarray(xs, float), np.asarray(ys, float)
@@ -6589,7 +6619,7 @@ class Toy:
             d = d / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
             nn = m
         _, idx = host["_kd"].query(pts, k=10)
-        h = np.percentile(np.einsum("ijk,ik->ij", host["V"][idx] - pts[:, None, :], nn), 70, axis=1)
+        h = np.percentile(np.einsum("ijk,ik->ij", host["V"][idx] - pts[:, None, :], nn), host.get("tops", LOOPS), axis=1)
         if taut:
             # the ground without its loops (each point's mean over a stitch or so), then the ball that rolls over what
             # stands up from it
@@ -7310,7 +7340,7 @@ def _over_patch(V, P, N, h, w):
     if on.mean() < LINE_ON_PATCH:
         return h
     for _ in range(2):          # (from under the patch the nearest stitches are its lowest: once more from their height)
-        up = np.percentile(_points_over(tree, V, P + h[:, None] * N, N, 12)[0], 80, axis=1)
+        up = np.percentile(_points_over(tree, V, P + h[:, None] * N, N, 12)[0], CROWNS, axis=1)
         h = np.where(on, np.maximum(h, h + up), h)
     return h
 
@@ -7326,11 +7356,11 @@ def _eased(up, X, w):
 
 def _gathered(X, Y, width, height, pinch, thick):
     """A flat strip gathered in its middle and wrapped with yarn: a bow. The knot is a bundle of folded fabric (never
-    thinner than the yarn allows) as wide as its three turns of yarn; the two loops open out of it, puff towards the
+    thinner than the yarn allows) as wide as the turns of yarn round it; the two loops open out of it, puff towards the
     viewer, curl back at their long edges and end in a round side; soft pleats run out of the knot. Returns the new
     X and Y, how far each point stands off the strip's plane, and how much thicker the fabric is there."""
     half = 0.5 * width
-    band = min(2.7 * BOW_WRAP_MM, 0.3 * half)
+    band = min((0.85 * (BOW_TURNS - 1) + 1.0) * BOW_WRAP_MM, 0.3 * half)
     s = np.clip((np.abs(X) - band) / (half - band), 0.0, 1.0)
     v = Y / (0.5 * height)
     knot = min(max((1.0 - pinch) * height, 2.0 * thick), 0.6 * height)
@@ -7400,6 +7430,38 @@ def sphere(nu, nv):
             a = i * nv + j; b = ((i + 1) % nu) * nv + j
             F += [[a, b, b + 1], [a, b + 1, a + 1]]
     return {"V": V, "F": np.array(F)}
+
+
+def _cabochon(V):
+    """The points of a unit sphere on a safety eye's dome (EYE_SHOULDER), its height still 1."""
+    rho = np.clip(np.hypot(V[:, 0], V[:, 1]), 0.0, 1.0)
+    high = (1.0 - rho ** EYE_SHOULDER) ** (1.0 / EYE_SHOULDER)
+    return np.stack([V[:, 0], V[:, 1], np.where(V[:, 2] >= 0, high, -high)], 1)
+
+
+def _pupil_edge(V, rows, seen, pupil, gap=0.006):
+    """The dome of an eye with an iris, from the vertices of sphere(nu, rows): the rings of its front are moved along it so that
+    the pupil's edge (where seen(points) = pupil) runs between two of them that lie close together. The vertices carry the
+    picture's colours, and on the plain grid a pupil that looks aside had a stepped edge."""
+    turn = np.arctan2(V[1::rows, 1], V[1::rows, 0])            # (the angle of every column)
+    polar = np.linspace(0.0, np.pi, rows)
+    rim = int(np.searchsorted(np.sin(polar[: rows // 2]), 0.97))
+
+    def at(p):
+        return _cabochon(np.stack([np.sin(p) * np.cos(turn), np.sin(p) * np.sin(turn), np.cos(p)], 1))
+    lo, hi = np.zeros(len(turn)), np.full(len(turn), polar[rim] - 0.05)
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        inside = seen(at(mid)) < pupil
+        lo, hi = np.where(inside, mid, lo), np.where(inside, hi, mid)
+    last = int(np.clip(np.searchsorted(polar, np.median(lo)) - 1, 2, rim - 3))              # (the last ring in the pupil)
+    grid = np.tile(polar, (len(turn), 1))
+    grid[:, : last + 1] = polar[: last + 1] * ((lo - gap) / polar[last])[:, None]
+    out = (polar[last + 1: rim + 1] - polar[last + 1]) / (polar[rim] - polar[last + 1])
+    grid[:, last + 1: rim + 1] = (lo + gap)[:, None] + out * (polar[rim] - lo - gap)[:, None]
+    p = grid.ravel()
+    a = np.repeat(turn, rows)
+    return _cabochon(np.stack([np.sin(p) * np.cos(a), np.sin(p) * np.sin(a), np.cos(p)], 1))
 
 
 def heart_edges(u):
