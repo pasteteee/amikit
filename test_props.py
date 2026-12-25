@@ -138,6 +138,26 @@ class TestChainedBend(PropsBase):
         self.assert_rebuilds(spec)
 
 
+class TestFlower(PropsBase):
+    def _rose(self, **k):
+        petal = {"id": "petal", "rounds": ["mr 6", "12", "18"], "end": "open", "stuff": "none", "dish": 0.7, "colour": "light"}
+        return {**_ball(petal, assembly=[{"part": "petal", "on": "body", "at": {"round": 8, "az": 90}, "attach": "edge",
+                                          "dir": [1, 2, 0], "face": [-1, 0.2, 0]}],
+                        face=[{"type": "stitch", "on": "body", "points": [[20, 0], [20, 60]], "colour": "main"}]), **k}
+
+    def test_a_petal_hugs_the_bud(self):
+        self.assertIn("hollow side toward the ", self.pattern(self._rose()))
+        self.assertIn("лицевая сторона детали", self.pattern(self._rose(), "ru"))
+        self.assert_rebuilds(self._rose())
+
+    def test_a_flower_has_no_face(self):
+        self.assertIn("The whole face is embroidered", self.pattern(self._rose()))
+        text = self.pattern(self._rose(faceless=True))
+        self.assertNotIn("face is", text)
+        self.assertNotIn("eyes", text)
+        self.assertNotIn("ордочка", self.pattern(self._rose(faceless=True), "ru").split("## Сборка")[0])
+
+
 class TestCostumeWearers(PropsBase):
     def test_the_new_wearers(self):
         for species, costume in (("duck", "dino"), ("bunny", "shark")):

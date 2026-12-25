@@ -1478,6 +1478,10 @@ def pattern_model(toy):
             st["edge_stitches"] = max(2, int(round(m.mean() * pdef.counts[r_rim - 1])))
             st["edge_round"] = pdef.counts[r_rim - 1]
             st["dish"] = pdef.dish > 0
+            if pdef.dish > 0 and "face" in e and not isinstance(at.get("round", "end"), str):
+                # (a petal round a bud: its hollow holds what it is sewn to; an ear's looks forward)
+                nrm = parent.base_normal(np.array([float(at["round"])]), np.radians([float(at.get("az", 0.0))]))[0]
+                st["hugs"] = bool(_norm3(e["face"]) @ nrm < -0.5)
             st["rim_round"] = r_rim
             if getattr(pdef, "motif", None) is not None:
                 st["motif"] = pdef.kind; st["sew"] = pdef.sew
@@ -1806,7 +1810,7 @@ def pattern_model(toy):
         "size": _toy_size(toy), "yarn": dict(yarn), "colours": colours, "hardware": hardware,
         "yarn_per_stitch_m": round(per_st, 4), "parts": parts, "assembly": steps, "face": face_steps,
         "groups": _viewer_layers(toy, parts, face_steps, face),
-        "hex": hexes,
+        "hex": hexes, **({"faceless": True} if spec.get("faceless") else {}),
         "flags": list(toy.flags),
     }
 
@@ -3359,10 +3363,11 @@ def _press_text(part, lang):
         pct = int(round(100 * float(part["dish"])))
         k = d.get("front_rounds", 1)
         if ru:
-            return (f"Не набивайте. Сформируйте «тарелочку»: ряды 1–{k} — лицевая сторона ушка, кольцо амигуруми — "
+            what = "ушка" if any(w.startswith("ear") for w in part["id"].lower().split("_")) else "детали"
+            return (f"Не набивайте. Сформируйте «тарелочку»: ряды 1–{k} — лицевая сторона {what}, кольцо амигуруми — "
                     f"её центр. Вдавите центр внутрь, чтобы лицевая сторона стала вогнутой (≈ {_mm(d.get('depth', 0), lang)} "
                     f"в центре), а ряды {min(k + 1, n)}–{n} подверните назад: они образуют толстый округлый бортик "
-                    f"(≈ {_mm(d.get('rim', 0), lang)} толщиной) и ложатся сзади вторым слоем; ширина ушка "
+                    f"(≈ {_mm(d.get('rim', 0), lang)} толщиной) и ложатся сзади вторым слоем; ширина {what} "
                     f"≈ {_mm(d.get('width', 0), lang)}.<!-- (dish {pct} %) -->")
         return (f"Do not stuff. Shape it into a dish: rounds 1–{k} are the front of the piece, the magic ring its "
                 f"centre. Push the centre in so the front is concave (about {_mm(d.get('depth', 0), lang)} at the "
@@ -4063,9 +4068,11 @@ def _assembly(model, lang):
         if st["kind"] == "by_edge" and st.get("dish"):
             k = st.get("edge_stitches", 4)
             rr = st.get("rim_round", "")
-            s += (f"Поставьте «тарелочку» на бортик вогнутой стороной вперёд и пришейте нижней дугой бортика — "
+            way_ru = f"к детали «{par_nom}»" if st.get("hugs") else "вперёд"
+            way_en = f"toward the {par_nom}" if st.get("hugs") else "forward"
+            s += (f"Поставьте «тарелочку» на бортик вогнутой стороной {way_ru} и пришейте нижней дугой бортика — "
                   f"≈ {k} п. ряда {rr}, захватывая и задний слой; шов — {_foot_text(fp, lang, of_ru)}." if ru else
-                  f"Stand the dish on its rim, hollow side forward, and sew it on by the lower arc of the rim — about "
+                  f"Stand the dish on its rim, hollow side {way_en}, and sew it on by the lower arc of the rim — about "
                   f"{k} st of round {rr}, catching the back layer too; the seam covers {_foot_text(fp, lang, of_en)}.")
         elif st["kind"] == "by_edge" and st.get("motif"):
             key, hangs = (st["motif"], st.get("sew", "base")), st.get("hangs")
@@ -5144,7 +5151,7 @@ def render_markdown(model, lang):
             L.append("- Глазки и носик на креплении не подходят для игрушек детям до 3 лет — замените вышивкой.")
         if any(h["type"] in SMALL_PARTS for h in model["hardware"]):
             L.append("- Пуговицы, бусины и кольцо для ключей — мелкие детали: не для детей до 3 лет.")
-        elif not (eyes or noses):
+        elif not (eyes or noses or model.get("faceless")):
             L.append("- Мордочка полностью вышита — твёрдых деталей нет, игрушка подходит и малышам.")
     else:
         L.append("- Fibrefill stuffing, a stitch marker, a yarn needle, pins, scissors.")
@@ -5152,7 +5159,7 @@ def render_markdown(model, lang):
             L.append("- Safety eyes and noses are not safe for children under 3 — embroider them instead.")
         if any(h["type"] in SMALL_PARTS for h in model["hardware"]):
             L.append("- Buttons, beads and a key ring are small parts: not for children under 3.")
-        elif not (eyes or noses):
+        elif not (eyes or noses or model.get("faceless")):
             L.append("- The face is fully embroidered — no hard parts, safe for small children.")
     L.append("")
     # gauge
@@ -5263,6 +5270,11 @@ def render_markdown(model, lang):
                      "удобнее делать до пришивания детали." if ru else
                      "Safety eyes and noses go in before the piece is stuffed and closed (see the pieces above); "
                      "embroidery is easier before the piece is sewn on.")
+        elif model.get("faceless"):                                          # (a flower: stitches, but no eyes or mouth)
+            L.append("Перед вышивкой наметьте центры булавками и сравните с картинкой. Концы ниток выводите в местах, "
+                     "которые потом закроет пришитая деталь, или прячьте внутрь набивки." if ru else
+                     "Mark the centres with pins first and compare with the picture. Bring thread ends out where a "
+                     "sewn-on piece will cover them, or bury them in the stuffing.")
         else:
             roles = {it.get("role") for it in model["face"]}
             rims = "rim" in roles                                            # (a panda's: dark patches with pale rims)

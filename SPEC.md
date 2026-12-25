@@ -25,7 +25,8 @@ Build takes ~4 s (`--fast` ~3 s). Read `flags.txt` after every build.
 ## name, title
 
 `"name": "teddy"` (an id), `"title": "Teddy bear"`, optional `"title_ru": "Мишка Тедди"` (the Russian pattern's
-title), optional `"subject": "bear"` (the animal for the library audit; default from the name).
+title), optional `"subject": "bear"` (the animal for the library audit; default from the name). `"faceless": true`: a flower or
+another thing without a face: its embroidery is written without the words about eyes, nose and mouth.
 
 ## yarn
 
