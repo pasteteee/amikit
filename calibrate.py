@@ -1,4 +1,5 @@
-"""Colour calibration of the renderer: a yarn ball of a known colour, the median of its lit front.
+"""Colour calibration of the renderer: a yarn ball of a known colour, the median of its lit front. It is to be the colour
+of the yarn's card, but for white and black yarn (render.yarn_seen).
 
     python -m amikit.calibrate            -> prints input -> output per grey level and channel, and how true a
                                              few yarn colours render with the calibration this backend has
@@ -56,13 +57,14 @@ CHECK = {"grey": (128, 128, 128), "cream": (245, 230, 199), "orange": (217, 130,
          "mint": (159, 211, 191), "pink": (227, 168, 181), "yellow": (247, 208, 44), "red": (216, 35, 42),
          "light pink": (244, 200, 205), "light blue": (190, 215, 235), "beige": (225, 205, 175),
          "off-white": (246, 240, 228), "peach": (240, 180, 150), "butter": (250, 225, 120), "teal": (60, 140, 140),
-         "brown": (138, 90, 53), "navy": (40, 60, 110), "bright orange": (240, 138, 28)}
+         "brown": (138, 90, 53), "navy": (40, 60, 110), "bright orange": (240, 138, 28), "white": (251, 250, 247),
+         "black": (47, 44, 52), "dark brown": (74, 48, 38), "dark grey": (90, 90, 94)}
 
 
 if __name__ == "__main__":
     import sys
     from pathlib import Path
-    from .render import backend_key
+    from .render import backend_key, yarn_seen
     r = Renderer(300, 1)
     key = backend_key(r.ctx.info.get("GL_RENDERER", ""))
     print("backend:", key)
@@ -77,4 +79,6 @@ if __name__ == "__main__":
     for g in LEVELS:
         print(f"{g:.3f} -> raw {np.round(measure((g, g, g), r, raw=True), 3)}  calibrated {np.round(measure((g, g, g), r), 3)}")
     for name, rgb in CHECK.items():
-        print(f"{name:10s} {rgb} -> {np.round(measure(np.array(rgb) / 255.0, r) * 255).astype(int).tolist()}")
+        c = np.array(rgb) / 255.0
+        got, want = (np.round(x * 255).astype(int).tolist() for x in (measure(c, r), yarn_seen(c)))
+        print(f"{name:13s} {rgb} -> {got}, wanted {want}")

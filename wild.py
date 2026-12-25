@@ -20,7 +20,7 @@ Marking kinds (`{"op": "marking", "kind": K, "colour": C, ...}`), all on top of 
     puff       the plump muzzle of a big cat or a squirrel
     koala      a flat face with the tall spoon of a nose and a small smile
     sloth      a pale face, a dark stripe running down and out from each eye (`dark`), a wide nose and a wide smile
-    panda      a dark crocheted patch round each eye, the eye rimmed in white
+    panda      a dark crocheted patch round each eye, the eye with a warm brown rim
     penguin    a heart of a face: an arch over each eye, the crown coming down to a point between them (a barn owl's and a
                robin's as well)
     ear_patches  an emperor penguin's golden patches, from behind the eyes down to the throat
@@ -397,7 +397,7 @@ def _sloth(spec, op):
 
 
 def _panda(spec, op):
-    dark, white = colour_name(spec, op["colour"]), colour_name(spec, "#fbfaf6")
+    dark = colour_name(spec, op["colour"])
     old = next((e for e in spec.get("assembly", []) if e["part"] == "eye_patch"), None)
     for f in coats.eye_items(spec) if old else ():
         if f["on"] == "eye_patch":                           # (closed eyes on the patches it had: back on the face for now)
@@ -427,10 +427,12 @@ def _panda(spec, op):
         spec["assembly"].append({"part": "eye_patch", "on": face.host, "at": {"round": r, "az": az}, "applique": True,
                                  "mirror": True, "lift": 0.8, "roll": -30})
     for f in eyes:
-        if f.get("type") == "safety_eye":
-            f.update(iris=white, pupil=0.76)
+        if f.get("type") == "safety_eye":                    # (brown in the pattern, not the coat's name nearest to it)
+            spec["colours"].setdefault("brown", coats.EYE_ON_BLACK[0])
+            f.update(iris="brown", pupil=coats.EYE_ON_BLACK[1])
         elif f.get("type") == "satin":                       # embroidered eyes: a pale rim and a stitch of light
             w, h, lift = float(f["width_mm"]), float(f["height_mm"]), float(f.get("lift_mm", 0.9))
+            white = colour_name(spec, "#fbfaf6")
             rim, glint = (dict(f, id=f"eye_{role}", role=role, colour=white) for role in ("rim", "glint"))
             rim.update(width_mm=round(1.34 * w, 1), height_mm=round(1.34 * h, 1), lift_mm=lift)
             glint.update(width_mm=round(0.26 * w, 1), height_mm=round(0.26 * w, 1), lift_mm=round(lift + 1.7, 2),
@@ -439,7 +441,7 @@ def _panda(spec, op):
             k = spec["face"].index(f)
             spec["face"][k:k + 1] = [rim, f, glint]
         elif f.get("type") == "stitch":                      # closed eyes: pale lines ...
-            f.update(colour=white)
+            f.update(colour=colour_name(spec, "#fbfaf6"))
     lids = [f for f in eyes if f.get("type") == "stitch"]
     if lids and rows >= 2:                                   # ... on the patches themselves, one for the pair
         lids[0].update(id="eye", on="eye_patch", points=[list(q) for q in coats.PATCH_LID], mirror=True)

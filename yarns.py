@@ -22,12 +22,12 @@ KINDS = ("cotton", "wool", "mohair", "teddy", "plush", "fur")
 # PLY: how clearly the plies of a strand show; SHEEN: the gloss of its crowns; HEATHER: how unevenly the fibres took the
 # dye; DEEP: the light left between the hairs of a long pile, where one looks down to the fabric
 LOOK = {
-    "cotton": {"VEIL": 0.19, "RELIEF": 1.00, "PLY": 1.00, "SHEEN": 1.00, "HEATHER": 0.00, "DEEP": 1.00},
-    "wool":   {"VEIL": 0.40, "RELIEF": 0.86, "PLY": 0.45, "SHEEN": 0.45, "HEATHER": 0.16, "DEEP": 1.00},
-    "mohair": {"VEIL": 0.72, "RELIEF": 0.62, "PLY": 0.15, "SHEEN": 0.60, "HEATHER": 0.08, "DEEP": 0.90},
+    "cotton": {"VEIL": 0.00, "RELIEF": 1.00, "PLY": 1.00, "SHEEN": 1.00, "HEATHER": 0.00, "DEEP": 1.00},
+    "wool":   {"VEIL": 0.40, "RELIEF": 0.86, "PLY": 0.45, "SHEEN": 0.45, "HEATHER": 0.16, "DEEP": 0.95},
+    "mohair": {"VEIL": 0.72, "RELIEF": 0.62, "PLY": 0.15, "SHEEN": 0.60, "HEATHER": 0.08, "DEEP": 0.87},
     "teddy":  {"VEIL": 0.90, "RELIEF": 0.30, "PLY": 0.00, "SHEEN": 0.30, "HEATHER": 0.00, "DEEP": 0.62},
     "plush":  {"VEIL": 0.00, "RELIEF": 1.00, "PLY": 0.00, "SHEEN": 1.00, "HEATHER": 0.00, "DEEP": 1.00},
-    "fur":    {"VEIL": 0.92, "RELIEF": 0.30, "PLY": 0.00, "SHEEN": 0.60, "HEATHER": 0.06, "DEEP": 0.66},
+    "fur":    {"VEIL": 0.92, "RELIEF": 0.30, "PLY": 0.00, "SHEEN": 0.60, "HEATHER": 0.06, "DEEP": 0.88},
 }
 
 

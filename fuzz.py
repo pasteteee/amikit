@@ -20,8 +20,8 @@ from scipy.spatial import cKDTree
 # (LONG_X times the length); ROOT, TIP: their light down at the fabric and at the end; MOST: at most this many on a toy;
 # CLEAR: how far they stay from an eye, in round heights (a long one three times as far)
 FUZZ = {
-    "cotton": {"DENSITY": 11.0, "LENGTH": 0.50, "WIDTH": 0.055, "ALPHA": 0.50, "LIFT": 0.62, "BEND": 0.7,
-               "LONG": 0.06, "LONG_X": 2.0, "ROOT": 1.0, "TIP": 1.0, "MOST": 60000, "CLEAR": 0.45},
+    "cotton": {"DENSITY": 26.0, "LENGTH": 0.44, "WIDTH": 0.055, "ALPHA": 0.50, "LIFT": 0.75, "BEND": 0.7,
+               "LONG": 0.02, "LONG_X": 1.4, "ROOT": 1.0, "TIP": 1.0, "MOST": 110000, "CLEAR": 0.45},
     "wool": {"DENSITY": 34.0, "LENGTH": 0.62, "WIDTH": 0.055, "ALPHA": 0.42, "LIFT": 0.80, "BEND": 1.3,
              "LONG": 0.10, "LONG_X": 1.8, "ROOT": 0.92, "TIP": 1.04, "MOST": 130000, "CLEAR": 0.45},
     "mohair": {"DENSITY": 72.0, "LENGTH": 1.25, "WIDTH": 0.045, "ALPHA": 0.36, "LIFT": 0.95, "BEND": 0.9,
@@ -33,7 +33,10 @@ FUZZ = {
     "fur": {"DENSITY": 0.0, "WIDTH": 0.110, "ALPHA": 0.70, "ROOT": 0.68, "TIP": 1.12, "CLEAR": 0.45},
 }
 NODES = 4                       # points along a hair
+DENSE = 60000                   # from so many hairs on they are drawn from the back to the front (Renderer._draw_hairs)
 UNDER = 0.15                    # no hair grows where it is darker than this (ambient occlusion)
+GREY, GREY_FROM = 0.16, 0.25    # one fibre of a black yarn lets light through: so much lighter it is than the yarn (all of it
+#                                 on pure black, none from GREY_FROM on)
 
 
 def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
@@ -85,7 +88,9 @@ def fibres(V, N, C, AO, F, row_mm, kind="cotton", clear=None, seed=7):
         n = len(P)
     if not n:
         return None
-    return ribbons(P, T, nrm, at(C.astype(float)), at(AO.astype(float)), look)
+    C = at(C.astype(float))
+    C = C + GREY * np.clip(1.0 - C.max(axis=1, keepdims=True) / GREY_FROM, 0.0, 1.0)
+    return ribbons(P, T, nrm, C, at(AO.astype(float)), look)
 
 
 def ribbons(P, T, N, C, AO, look):

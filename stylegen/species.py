@@ -508,10 +508,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
             from ..coats import _auto_rim
             eye_kw["white_mm"] = _auto_rim(eye_kw, eye_mm)
         elif "panda" in sp.marks:
-            # bright white sclera rim so black eyes read clearly against the dark panda eye patch
-            st.colour("eye_white", "#fbfaf6")
-            eye_kw["iris"] = "eye_white"
-            eye_kw["pupil"] = 0.76
+            from ..coats import EYE_ON_BLACK
+            eye_kw["iris"], eye_kw["pupil"] = st.colour("brown", EYE_ON_BLACK[0]), EYE_ON_BLACK[1]
         eye = st.add_face(**eye_kw)
         if brows and sp.id not in NO_BROWS:
             from ..stylekit.charm import brow

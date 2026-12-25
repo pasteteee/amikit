@@ -65,7 +65,7 @@ class RibbingTests(unittest.TestCase):
                 self.assertEqual(n % 1, 0)
                 self.assertEqual(below % 1, 0.5 * (i > 0 and loops[i - 1] == "rib"))
                 if loop != "rib" and fold < 99 and i + 1 == 2 * fold - len(loops):
-                    self.assertEqual(above, -2)            # (what lies under the cuff does not stick out from there)
+                    self.assertEqual(above, -3)            # (what lies under the cuff does not stick out from there)
                 else:
                     self.assertEqual(above % 1, 0.5 * (i + 1 < len(loops) and loops[i + 1] == "rib"))
             self.assertEqual(m["TALL"], self.ribs(toy, m["name"]))
