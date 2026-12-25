@@ -8,6 +8,7 @@ import copy
 import unittest
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .motif import MotifDef
 from .piece import PieceDef
@@ -158,6 +159,27 @@ class LieTests(unittest.TestCase):
             under = (beside[:, 0] < 0.4) & (E[i] > 1.2)
             self.assertGreater(int(under.sum()), 5, (low, high))
             self.assertGreater(points[under, 0].min(), 0.0, (low, high))
+
+    def test_the_fabric_stays_under_its_tall_stitches(self):
+        """Between the posts of a blaze on bulky yarn the loops of the head came through (a fifth of what it covers)."""
+        from . import starter
+        toy = Toy(starter.make("dog", "jumbo", breed="rough_collie")["spec"])
+        parts = {p["name"]: p for p in toy.build(3, 2)}
+        blaze, host = parts["blaze"], parts["head"]["V"]
+        k = np.array([[i, j, 5 - i - j] for i in range(6) for j in range(6 - i)]) / 5.0
+        skin = np.einsum("kj,tjd->tkd", k, blaze["V"][blaze["F"]]).reshape(-1, 3)
+        loops = host[np.all((host > skin.min(0)) & (host < skin.max(0)), axis=1)]
+        out = loops - 0.5 * (host.min(0) + host.max(0))
+        out /= np.linalg.norm(out, axis=1)[:, None]
+        tree, over = cKDTree(skin), []
+        for q, n, near in zip(loops, out, tree.query_ball_point(loops, 3.0)):
+            d = skin[near] - q
+            h = d @ n
+            line = np.linalg.norm(d - h[:, None] * n, axis=1) < 0.4           # (the patch right over or under the loop)
+            if line.any():
+                over.append(h[line].max())
+        self.assertGreater(len(over), 60)
+        self.assertLess(np.mean(np.array(over) < -0.05), 0.12)
 
     def test_a_shade_lies_along_its_edge(self):
         """On the fabric beside the patch, not in the yarn's own colour (what a recolouring starts from)."""

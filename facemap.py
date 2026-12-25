@@ -16,8 +16,8 @@ from . import coats, custom
 class Face:
     """`u` = half the distance between the eyes, `d` = an eye's size, `lid` = how far down an eye reaches (a closed one is a
     stitched line that hangs), `nose` and `mouth` = how far under the eyes the middle of the nose (or of a sewn muzzle) and the
-    lowest of the face are, `snout` = half the width of a sewn muzzle (0 without one), `side` = how far out beside the eyes the
-    face goes before it turns away; all mm along the surface."""
+    lowest of the face are, `snout` = half the width of a sewn muzzle (0 without one) and `rim` = how far under the eyes its
+    upper edge is, `side` = how far out beside the eyes the face goes before it turns away; all mm along the surface."""
 
     def __init__(self, spec):
         self.spec = spec
@@ -43,7 +43,7 @@ class Face:
         self._up = np.cross(self._out, self._left)
         down = np.arange(0.0, 2.2 * inst.p.max_radius(), 0.5)
         self._line = down, self._walk(np.zeros_like(down), down)
-        nose, mouth, self.snout = [], [], 0.0
+        nose, mouth, self.snout, self.rim = [], [], 0.0, float("inf")
         closed = [q for f in coats.eye_items(spec) for q in f.get("points", [])]
         self.lid = max([self._depth(inst.point(float(r), float(a))[0]) for r, a, *_ in closed] or [0.5 * self.d])
         for f in spec.get("face", []):
@@ -58,7 +58,9 @@ class Face:
             if custom.role_of(o.p.id) == "muzzle" and o.name != inst.name:
                 rim = o.base(np.full(24, float(o.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
                 nose = nose or [self._depth(rim.mean(axis=0))]
-                mouth.append(max(self._depth(p) for p in rim))
+                deep = [self._depth(p) for p in rim]
+                mouth.append(max(deep))
+                self.rim = min([self.rim, *deep])
                 self.snout = max(self.snout, 0.5 * float(np.ptp(rim @ self._left)))
         self.nose = float(np.mean(nose)) if nose else 0.45 * self.u
         self.mouth = max([*mouth, self.nose + 0.25 * self.d])
@@ -89,12 +91,20 @@ class Face:
         x, y = np.meshgrid(np.arange(-beside, beside + step, step), np.arange(-above, below + step, step))
         return self._walk(x.ravel(), y.ravel())
 
-    def where(self, P, step=2.5):
-        """The (x, y) in mm of the place on the sheet nearest to a point in space (where an ear is sewn on)."""
+    def _where(self, P, step=2.5):
+        """The (x, y) in mm of the place on the sheet nearest to a point in space (where an ear is sewn on): the best of every
+        fourth line of a grid, then of the lines round it."""
         reach = 1.25 * self.side + self.u
-        x, y = np.meshgrid(np.arange(-reach, reach + step, step), np.arange(-4.5 * self.u, 2.0 * self.u + step, step))
-        i = int(np.argmin(np.linalg.norm(self._walk(x.ravel(), y.ravel()) - np.asarray(P, float), axis=1)))
-        return float(x.ravel()[i]), float(y.ravel()[i])
+        xs, ys = np.arange(-reach, reach + step, step), np.arange(-4.5 * self.u, 2.0 * self.u + step, step)
+
+        def nearest(i, j):
+            x, y = (g.ravel() for g in np.meshgrid(xs[i], ys[j]))
+            k = int(np.argmin(np.linalg.norm(self._walk(x, y) - P, axis=1)))
+            return int(i[k % len(i)]), int(j[k // len(i)])
+
+        i, j = nearest(np.arange(2, len(xs), 4), np.arange(2, len(ys), 4))
+        i, j = nearest(np.arange(max(i - 4, 0), min(i + 5, len(xs))), np.arange(max(j - 4, 0), min(j + 5, len(ys))))
+        return float(xs[i]), float(ys[j])
 
     def ears(self):
         """Where the ears are sewn on: [(x, y, half the width of the ear)] in mm of the sheet."""
@@ -104,7 +114,7 @@ class Face:
                 continue
             rim = inst.base(np.full(24, float(inst.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
             half = 0.5 * float(np.linalg.norm(rim[:, None] - rim[None], axis=2).max())
-            out.append((*self.where(rim.mean(axis=0)), half))
+            out.append((*self._where(rim.mean(axis=0)), half))
         return out
 
     def places(self, points):
@@ -113,6 +123,13 @@ class Face:
         i = self._fabric["_kd"].query(self._walk(P[:, 0], P[:, 1]))[1]
         az = np.unwrap((self._az[i] + 180.0) % 360.0 - 180.0, period=360.0)
         return [[round(float(r), 2), round(float(a), 1)] for r, a in zip(self._round[i], az)]
+
+    def put_blush(self, beside, below):
+        """The toy's blush to both cheeks: `beside` the middle of the face and `below` the eyes, in half distances between them."""
+        r, az = self.places([(beside * self.u, below * self.u)])[0]
+        for f in self.spec["face"]:
+            if f.get("type") == "blush" and coats._host_id(self.spec, f.get("on")) == self.host:
+                f["at"] = {"round": r, "az": az if f.get("mirror") or f["at"].get("az", 0.0) > 0 else -az}
 
     def outline(self, points):
         """A closed outline through the points of the sheet, its corners rounded, as the polygon of a colour zone. One

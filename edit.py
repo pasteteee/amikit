@@ -25,19 +25,21 @@ Customisation ops (a pet's look in words; amikit/custom.py has the full referenc
     {"op": "spot", "on": "body", "where": "back", "colour": "black", "size_mm": [30, 24]}
     {"op": "marking", "kind": "blaze"|"mask"|"eye_patch"|"eyebrows"|"tan_points"|"socks"|"tail_tip"|"ear_tips"|
                       "chest"|"belly"|"saddle"|"spots"|"stripes"|"muzzle"|"inner_ears"|"half_face"|"collar"|
-                      "points"|"calico"|"bicolor"|"van", "colour": C}
+                      "points"|"calico"|"bicolor"|"van", "colour": C}    "amount": 0 takes a blaze, chest, belly, saddle,
+                                                                         tail_tip, ear_tips or socks off (no colour)
     {"op": "marking", "kind": "tiger"|"giraffe"|"fawn"|"monkey"|"raccoon"|"red_panda"|"otter"|"wolf"|"koala"|"panda"|"sloth",
                       "colour": C}                                          the whole face of a wild animal          (wild.py)
     {"op": "marking", "kind": "bib"|"cap"|"cheek_patch"|"wrinkles", "colour": C}                       (coats.py)
     {"op": "marking", "kind": "merle"|"brindle"|"roan"|"leopard"|"cheetah", "colour": C, "amount": 0.5}
     {"op": "marking", "kind": "tortie", "colours": [C, C]}           a breed's coat pattern, worked as a maker would
     {"op": "coat", "kind": "brushed"|"boucle"|"silky", "amount": 0.8}   brushed halo / boucle curls / long silky coat
-    {"op": "ears", "kind": "pointed"|"round"|"floppy"|"long"|"folded"|"pendant"|"side"|"fan"|"cup"|"none", "size": 1.1,
-                   "inner": "pink"}
+    {"op": "ears", "kind": "pointed"|"upright"|"round"|"floppy"|"long"|"folded"|"pendant"|"side"|"fan"|"cup"|"none",
+                   "size": 1.1, "inner": "pink"}                                        upright = a French bulldog's
     {"op": "tail", "kind": "curled"|"straight"|"up"|"stub"|"long"|"bushy"|"tuft", "length": 1.2, "add": true}
-    {"op": "animal", "kind": "horse"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}         another animal    (farm.py)
+    {"op": "animal", "kind": "horse"|"unicorn"|"sheep"|"goat"|"cow"|"pig"|"guinea_pig"|"hamster"}   another animal (farm.py)
     {"op": "shape", "target": "legs", "length": 0.8}          size / length / width factors
     {"op": "eyes", "size": 1.2, "colour": "amber"}   {"op": "nose", "colour": "pink"}
+    {"op": "hold", "kind": "heart"|"ball"|"strawberry"|"carrot"|"mushroom"|"acorn"|"fish"|"coffee"|"sign"|"knife"}     held.py
 """
 from __future__ import annotations
 import copy
@@ -50,11 +52,13 @@ class EditError(ValueError):
 
 
 # customisation ops in the words of a pet's owner (amikit/custom.py): colour, spot, marking, ears, tail, shape,
-# eyes, nose, muzzle
+# eyes, nose, muzzle, coat, and those of the modules named beside them
 CUSTOM_OPS = ("colour", "spot", "marking", "ears", "tail", "shape", "eyes", "nose", "muzzle", "coat",
               "beak", "bird", "crest", "comb", "wattle", "tufts", "eye_discs",   # birds.py
               "fish",                                                            # fish.py
-              "shell", "spines", "frill", "horns", "snout")                      # reptiles.py
+              "shell", "spines", "frill", "horns", "snout",                      # reptiles.py
+              "smile", "eye_bumps", "gills", "tentacles", "ghost", "spout", "dragon_wings",      # creatures.py
+              "hold")                                                            # held.py
 
 
 def _ensure_ids(spec):
@@ -112,9 +116,16 @@ def scale_steps(steps, factor):
     straight rounds and decreases), written again as designer-style steps."""
     import numpy as np
     from .rounds import expand
-    from .library import synthesize, counts_to_steps
+    from .library import resize_ball, synthesize, counts_to_steps
+    ball = resize_ball(steps, factor, factor)
+    if ball:
+        return ball
     rounds = expand(steps)
     c = [r.n for r in rounds]
+    if len(c) == 1 and rounds[0].start == "mr":
+        # one ring, the lining of a small ear: fewer or more stitches in it. As two rounds it was twice as wide when made smaller
+        n = max(4, int(round(c[0] * factor)))
+        return [f"mr {n}"] if n <= 9 else [f"mr {int(round(n / 2))}", str(2 * int(round(n / 2)))]
     if rounds[0].start == "ch":
         # chain ovals: scale the chain and keep +inc steps around the turns
         ch = max(3, int(round(rounds[0].chain * factor)))
@@ -216,6 +227,9 @@ def apply(spec, ops, validate=True):
                         new["assembly"] = [e for e in new.get("assembly", [])
                                            if e.get("name", e["part"]) not in names]
                     new["face"] = [f for f in new.get("face", []) if f.get("on") not in names | gone_parts]
+                    for e in new["assembly"]:
+                        if e.get("holds") in names | gone_parts:          # (the paw that held it stays where it is)
+                            del e["holds"]
                 else:
                     obj, key = _resolve(new, path)
                     del obj[key]

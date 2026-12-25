@@ -5,6 +5,7 @@ one small sleepy or smiling face that makes it a friend. The repeated pieces are
 """
 from __future__ import annotations
 
+from . import _late_common as C
 from .base import Style, register
 from .s27_friends import _face, _n
 
@@ -83,19 +84,8 @@ class Home(Style):
         N = _n(r)
         self._p("body", "корзинка", r, "main", {"axis": [0, 1, 0]}, en="basket", stuff="none",
                 colours=[{"rounds": [N - 1, N], "colour": "light"}])
-        self._p("ear", "ушко", ["mr 6", "12", "18", "even 2", "15"], "main",
-                {"on": "body", "at": {"round": N - 1, "az": 52}, "dir": [0.35, 1, 0.1], "mirror": True}, stuff="light",
-                flatten=0.5, colours=[{"inner": True, "colour": "light", "from": 1, "width": 0.55}])
-        self._p("muzzle", "мордочка", ["mr 6", "12", "18", "24", "even 1"], "light",
-                {"on": "body", "at": {"round": N - 8, "az": 0}, "dir": [0, 0, 1]}, stuff="light")
-        self.F += [{"type": "safety_eye", "on": "body", "at": {"round": N - 5.5, "az": 34}, "size_mm": 9, "mirror": True,
-                    "highlight": True, "sink": 0.5, "id": "eye"},
-                   {"type": "satin", "on": "muzzle", "at": {"round": 1.2, "az": 0}, "width_mm": 7, "height_mm": 5,
-                    "shape": "oval", "colour": "dark", "strands": 11, "id": "nose"},
-                   {"type": "stitch", "on": "muzzle", "colour": "dark", "thickness_mm": 1.2, "id": "mouth",
-                    "points": [[2.3, 125], [2.6, 155], [1.7, 180], [2.6, 205], [2.3, 235]]},
-                   {"type": "blush", "on": "body", "at": {"round": N - 8, "az": 50}, "size_mm": 9, "colour": "blush",
-                    "mirror": True, "strength": 0.6, "id": "cheek"}]
+        C.shared_ears(spec, "bear", r, at={"at": {"round": N - 1, "az": 56}, "dir": [0.5, 1, 0.1]}, size=0.8)
+        C.shared_face(spec, "bear", r, (0.21, 26, 9.5), muzzle=0.85)
 
     def _coaster(self, spec):
         self._p("body", "подставка", ["mr 6", "inc 6 to 48", "54", "60", "shells 7 every 6"], "main", {"axis": [0, 0, -1]},

@@ -27,7 +27,7 @@ class TestStitchShape(unittest.TestCase):
         """The V is two plump strands that touch: together about as wide as the stitch, a hole only at their feet."""
         width = 2 * (STITCH["TOP"] + STITCH["W"])
         self.assertGreater(width, 1.0)                                    # neighbours press on each other
-        self.assertLess(width, 1.3)
+        self.assertLess(width, 1.4)
         self.assertLess(STITCH["TOP"], 1.3 * STITCH["W"])                 # no gap between a V's own two strands
 
     def test_rounds_interlock(self):

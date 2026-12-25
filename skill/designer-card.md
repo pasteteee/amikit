@@ -96,13 +96,15 @@ specified.
 ```
 Cat ears: `{"id": "ear", "preset": "ear", "kind": "pointed", "max": 19, "inner": "pink"}` +
 `{"part": "ear", "on": "body", "at": {"round": 27.5, "az": 42}, "dir": [0.5, 1, 0.12], "mirror": true, "sink": 1}`.
-A held prop: a firm ball `mr 6, 12, 18, 24, even 3, 18, 12, 6` at `{"round": 10, "az": 0}`, `attach: "end"`,
-sink 5.
+A held prop: a firm ball `mr 6, 12, 18, 24, even 3, 18, 12, 6` with `{"on": "body", "at": {"round": 10, "az": 0},
+"across": "body", "dir": [0, 1, 0], "face": [0, 0, 1], "sink": 2}` (sewn on by the middle of its back), and `"holds": "<its id>"`
+in the arm's entry: the paws are turned until they lie on it. Ready ones: `{"preset": "held_prop", "kind": "heart"}` (ball,
+strawberry, carrot, mushroom, acorn, fish, coffee, sign, knife).
 
 ## 6. Head on body without a snowman
 
 ```json
-{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 7", "dec 6 to 48 every 2", "dec 6 to 6"]}
+{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 9", "dec 6 to 48 every 2", "dec 6 to 6"]}
 {"id": "body", "rounds": ["mr 6", "inc 6 to 48", "even 5", "45", "even 1", "42", "even 1"], "end": "open"}
 {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 12, "sink_dir": "axis"}
 ```
@@ -179,10 +181,14 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 
 - A skirt's waist is on the body, about half way up (leave `at.round` out): a waist at the bottom hangs a lampshade
   over the legs (flag `skirt covers/swallows legs`).
-- On a quadruped loaf (horizontal body) nothing goes `around` the body: neckwear sits on the head's neck.
+- A skirt is fitted to the toy: under the face of a toy in one piece (a pinafore there is only its skirt), short on a short
+  body, round the middle of an animal on four legs. A toy that lies on its belly wears none.
+- Clothes go on in layers, named in any order: a sweater or a hoodie first, a skirt, pinafore, vest, backpack, scarf or
+  bandana over it.
+- On a quadruped loaf (horizontal body) neckwear sits on the head's neck.
 - On a toy in one piece (mochi, mini, a loaf or a food with its face on the body) every accessory goes `"on": "body"`
   without a round: the collar, bandana and scarf presets then sit under the face, never write a round for them there. One
-  that lies on its belly wears a hat on its back over the eyes, and no bonnet.
+  that lies on its belly wears a hat on its back over the eyes, and no bonnet; the others wear a bonnet as a mob cap.
 - **Scarf:** `{"rounds": ["ring 48", "rib 48 x2"], "end": "open", "stuff": "none"}` `around: true`,
   `dir [0,1,0]` at the body round just under the chin, + an end `{"rounds": ["ch 5", "even 8"], "flatten": 0.9,
   "bend": {"deg": 75, "at": 6, "over": 3, "toward": [0,-1,0]}}` hanging on the chest. Never at mid-body.
@@ -197,8 +203,9 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 - **Hair on one piece, or on some of its stitches:** part key `fluff`. A mane: a colour zone on the head and
   `"fluff": {"amount": 1, "length_mm": 18, "only": ["mane"], "density": 2.5}`. A tail's tuft: `"rounds": [1, 4], "comb": "tip"`.
   A Yorkie: `"comb": "down", "locks": 0.8`. A sheep: `"curl": 1`. A hedgehog: `"spiky": 1, "tips": "cream"`.
-- **Held heart:** `{"motif": {"kind": "heart", "rounds": 3}}` applique at the body's middle round, `pad` 11, arms
-  `dir [-0.3,-0.5,1]` + `avoid_toward [0,0,1]`.
+- **Held heart:** a puffy piece `"rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1", "12", "6"]`, `"stuff": "firm"`,
+  `"flatten": 0.5, "cleft": 4.5`, on the belly with `attach: "start"`, `dir [0,1,0.12]`, `sink` 5, `sink_dir [0,0,1]`, arms
+  `dir [-0.14,-0.35,1]`.
 - **Strawberry:** pointed (cone-ish rounds), rounded polygon colour zones, 5 satin seeds, a green calyx. Not a red
   ball.
 - **Mug / cup held:** an open upright vessel held at the belly by both arms, below the face. Never in front of the
@@ -228,7 +235,7 @@ other pieces, the placement and the written pattern (SPEC.md `preset`). Never re
 | --- | --- |
 | Snowman: ball on a ball | body ends open at ~0.8 x the head count, `sink_dir: "axis"`, sink 14-22, face +1-2 rounds; or the bean |
 | Small head on a long body | shorten the body, enlarge the head (move the face with it) |
-| Box or bun head | last increases every 2nd round, ≤ 7 even rounds |
+| Box or bun head | last increases every 2nd round, M/5 - 3 even rounds (9 at 60 st) |
 | Ears like wings or plates | the ear recipe in §8 |
 | Face hidden (flag) | move the face piece out from under the muzzle, hat or patch; raise the face |
 | Eyes small or "dead" | bigger (§7), lower, with a highlight |

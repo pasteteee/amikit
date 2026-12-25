@@ -97,6 +97,21 @@ class Faces(unittest.TestCase):
                 P = face.inst.point(f["at"]["round"], abs(f["at"]["az"]))[0]
                 self.assertGreater(min(np.linalg.norm(P - e) for e in eyes), 0.7 * face.face.u)
 
+    def test_a_bullfinch_has_a_red_face_and_no_rings_round_its_eyes(self):
+        """(the head is black first: the white rings its eyes got there stayed on the red face)"""
+        for style in ("chibi", "classic"):
+            with self.subTest(style=style):
+                spec = _make("bullfinch", style)
+                self.assertFalse([f for f in spec["face"] if f.get("id") == "eye" and f.get("white_mm")])
+
+    def test_an_emperor_penguin_has_gold_beside_its_dark_face(self):
+        for style in ("chibi", "classic", "mini"):
+            with self.subTest(style=style):
+                face = Painted(_make("emperor_penguin", style))
+                for side in (1.0, -1.0):
+                    self.assertGreater(face.shade(side * 2.1, 0.2), 0.45)
+                    self.assertLess(face.shade(side * 0.5, -0.9), 0.2)
+
     def test_a_mandarin_drake_has_a_white_face_under_a_dark_crown(self):
         for style in ("chibi", "mochi", "loaf", "weighted"):
             with self.subTest(style=style):
@@ -199,6 +214,7 @@ class Faces(unittest.TestCase):
         self.assertFalse(custom.roles(spec).get("tail"))
         self.assertFalse([z for p in spec["parts"] for z in p.get("colours", []) if z.get("id") == "belly"])
         self.assertFalse(custom.flat_face(_make("raccoon", "loaf")))
+        self.assertFalse(custom.flat_face(starter.make("duck", "family")["spec"]))           # (she lies, but has a head)
 
 
 class Ears(unittest.TestCase):
@@ -222,14 +238,27 @@ class Ears(unittest.TestCase):
         self.assertGreater(size["monkey"], size["hedgehog"])
         self.assertLess(high["monkey"], high["hedgehog"])
 
-    def test_long_hair_grows_only_inside_a_koalas_ear(self):
-        spec, *_ = self._ears("koala")
-        coat = next(p for p in spec["parts"] if custom.role_of(p["id"]) == "ear")["colour"]
-        hairy = [p for p in spec["parts"] if p.get("fluff")]
-        self.assertEqual({custom.role_of(p["id"]) for p in hairy} - {"ear", "inner_ear"}, set())
-        self.assertTrue(hairy)
-        for p in hairy:
-            self.assertNotIn(coat, p["fluff"]["only"])
+    def test_a_koalas_big_round_ear_is_smooth_and_pale_inside(self):
+        """(its own koala wears a disc sewn on; a bear dressed as one has the middle of the ear worked in white)"""
+        for style in ("chibi", "classic", "loaf"):
+            with self.subTest(style=style):
+                spec, toy, host, ear = self._ears("koala", style)
+                sewn = [toy.spec["colours"].get(p["colour"], p["colour"]) for p in spec["parts"] if custom.role_of(p["id"]) == "inner_ear"]
+                worked = [z["colour"] for z in ear.p.d.get("colours", []) if z.get("inner")]
+                self.assertEqual(len(sewn) + len(worked), 1)
+                self.assertGreater(coats.lightness(spec, (sewn + worked)[0]), 90)
+                self.assertGreater(ear.p.max_radius(), 0.3 * host.p.max_radius())
+                self.assertFalse([p["id"] for p in spec["parts"] if p.get("fluff")])
+
+    def test_a_lying_koala_has_its_eyes_beside_its_nose(self):
+        """(the rounds of a loaf run round its face: eyes told to stand at a small angle went up to its forehead)"""
+        for style in ("loaf", "sprawl"):
+            with self.subTest(style=style):
+                spec, toy, host, _ = self._ears("koala", style)
+                eye = next(f for f in spec["face"] if f["type"] == "safety_eye")["at"]
+                nose = next(f for f in spec["face"] if f.get("id") == "nose")["at"]
+                E, N = host.point(eye["round"], eye["az"])[0], host.point(nose["round"], nose["az"])[0]
+                self.assertLess(abs(E[1] - N[1]), 0.6 * abs(E[0]))
 
     def test_a_lop_and_a_hound_wear_their_ears_down(self):
         for breed, style in (("holland_lop", "chibi"), ("holland_lop", "loaf"), ("beagle", "mochi")):
@@ -283,11 +312,14 @@ class Pattern(unittest.TestCase):
         for breed, style in (("lion", "chibi"), ("giant_panda", "classic"), ("giant_panda", "micro"),
                              ("giant_panda", "weighted"), ("tiger", "chibi"), ("holstein_friesian", "chibi"),
                              ("highland_cattle", "food"), ("raccoon", "food"), ("hamster", "chibi")):
-            spec = _make(breed, style)
-            with tempfile.TemporaryDirectory() as tmp:
-                write_patterns(Toy(spec), tmp)
-                cls.text[breed, style] = [(Path(tmp) / f"PATTERN_{lang}.md").read_text("utf-8") for lang in ("EN", "RU")]
-            cls.spec[breed, style] = spec
+            cls.spec[breed, style] = _make(breed, style)
+            cls.text[breed, style] = cls._written(cls.spec[breed, style])
+
+    @staticmethod
+    def _written(spec):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_patterns(Toy(spec), tmp)
+            return [(Path(tmp) / f"PATTERN_{lang}.md").read_text("utf-8") for lang in ("EN", "RU")]
 
     def _says(self, key, english, russian):
         for text, words in zip(self.text[key], (english, russian)):
@@ -311,12 +343,19 @@ class Pattern(unittest.TestCase):
     def test_a_stripe_is_a_wedge(self):
         self._says(("tiger", "chibi"), ("a wedge (point down)",), ("клин остриём вниз",))
 
-    def test_a_cows_patches_are_sewn_on(self):
-        self._says(("holstein_friesian", "chibi"), ("### Large patch — make 3", "Sew it flat all round its edge"),
-                   ("### Большое пятно — сделайте 3 детали", "Пришейте большое пятно плоско, по всему краю"))
+    def test_a_cows_patches_are_worked_in_or_sewn_on(self):
+        for text, stitches in zip(self.text["holstein_friesian", "chibi"], (r"\d sc in white, \d+ sc in black, \d",
+                                                                           r"\d сбн белым, \d+ сбн чёрным, \d")):
+            self.assertRegex(text, stitches)
+        spec, _ = edit.apply(self.spec["holstein_friesian", "chibi"], [
+            {"op": "marking", "kind": "spots", "colour": "black", "count": 4, "method": "sewn"}])
+        self.text["holstein_friesian", "sewn"] = self._written(spec)
+        self._says(("holstein_friesian", "sewn"), ("### Large patch", "Sew it flat all round its edge"),
+                   ("### Большое пятно", "Пришейте большое пятно"))
 
     def test_the_hair_of_a_slice_of_toast_grows_from_its_crust(self):
-        self._says(("highland_cattle", "food"), ("together with the main yarn on the crust stitches", "trim the fringe so the eyes stay clear"),
+        self._says(("highland_cattle", "food"),
+                   ("together with the main yarn on the crust stitches", "trim the fringe so the eyes stay clear"),
                    ("на петлях, связанных золотисто-коричневой нитью", "подровняйте чёлку, чтобы глаза были открыты"))
 
     def test_a_hamster_gets_two_cheeks(self):

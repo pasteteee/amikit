@@ -137,7 +137,7 @@ class Ornaments(Style):
                  "blo 48", "dec 6 to 12"]
         self._p("body", "ёлочка", tiers, "main", {"axis": [0, -1, 0]}, en="tree")
         self._p("trunk", "ствол", ["mr 6", "12", "18", "blo 18", "even 2"], "trunk",
-                {"on": "body", "at": {"round": "end"}, "dir": [0, -1, 0]})
+                {"on": "body", "at": {"round": "end"}, "dir": [0, -1, 0]}, en="tree trunk")
         self._p("star", "звёздочка", ["mr 6", "12", "even 1", "7"], "star",
                 {"on": "body", "at": {"round": "start"}, "dir": [0, 1, 0]}, stuff="light", en="gold ball")
         self.F += _face("body", 12.0, 27, 8)

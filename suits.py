@@ -14,7 +14,7 @@ from . import custom
 SUIT = "costume"                       # the name of the suit's colour in the spec
 PAWS = ("paws", "legs", "front_legs", "hind_legs", "arms")
 SOCKS = ("socks", "mittens", "paws")
-HOOFED = ("cow", "horse", "goat", "sheep")
+HOOFED = ("cow", "horse", "unicorn", "goat", "sheep")
 
 
 def _opening(spec):
@@ -85,8 +85,9 @@ def apply(spec, op):
         for z in _paws(spec):
             z["colour"] = coat
     if kind == "animal" and op.get("kind") in HOOFED:
+        from .farm import HOOVES
         for z in _paws(spec):
-            z["colour"] = custom.colour_name(spec, op.get("hoof", "charcoal"))
+            z["colour"] = custom.colour_name(spec, op.get("hoof", HOOVES.get(op["kind"], "charcoal")))
 
 
 def _rename(spec, names):

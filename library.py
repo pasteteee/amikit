@@ -218,6 +218,44 @@ def _profile(c, k=25):
     return np.interp(np.linspace(0, 1, k), x, c / c.max())
 
 
+# how high a ball is, in rounds: by each stitch of its widest round, by each of its straight rounds, and besides (fitted on
+# the solved shapes of balls of 36 to 78 stitches)
+BALL_HIGH = (0.157, 1.118, 2.19)
+
+
+def ball_steps(M, even=None):
+    """Designers' round head: +6 to M-12, the last two increases every other round, a band of even rounds, slow first
+    decreases (full low cheeks), quick close (recipes §2). A band of M/5 - 3 rounds makes it nearly a ball (nine
+    tenths as high as it is wide): a shorter one is a bun."""
+    even = even if even is not None else max(1, round(M / 5) - 3)
+    return ["mr 6", f"inc 6 to {M - 12}", f"inc 6 to {M} every 2", f"even {even}", f"dec 6 to {M - 12} every 2",
+            "dec 6 to 6"]
+
+
+def as_ball(steps):
+    """(stitches of the widest round, straight rounds) of a piece worked as a ball, None for any other piece."""
+    top = [re.fullmatch(p, str(s)) for p, s in zip((r"inc 6 to (\d+) every 2", r"even (\d+)"), steps[2:4])]
+    if len(top) < 2 or not all(top):
+        return None
+    M, even = (int(m.group(1)) for m in top)
+    return (M, even) if M >= 24 and list(steps) == ball_steps(M, even) else None
+
+
+def resize_ball(steps, width=1.0, height=1.0):
+    """The rounds of a ball `width` times as wide and `height` times as high: a ball again, in tidy rounds of six. (Scaled
+    round by round it got a flat crown, and a narrower head came out taller.) None when the piece is not a ball."""
+    ball = as_ball(steps)
+    if ball is None:
+        return None
+    M, even = ball
+    want = M * width / 6.0
+    W = max(4, int(np.ceil(want - 0.5) if want > M / 6.0 else np.floor(want + 0.5))) * 6      # (a tie: the smaller change)
+    if height == width:
+        height = W / M                    # the same shape, as big as whole repeats allow
+    a, b, c = BALL_HIGH
+    return ball_steps(W, max(1, int(round((height * (a * M + b * even + c) - a * W - c) / b))))
+
+
 def synthesize(profile, n, M, start=6, step=None):
     """Rounds of n stitch counts following a normalised shape profile at widest count M, written the way
     designers write them: growth in +start steps, plateaus kept flat, gentle decreases, every step valid.

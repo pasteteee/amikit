@@ -60,6 +60,17 @@ class RoundsMeet(unittest.TestCase):
             "assembly": [{"part": "mat", "axis": [0, 1, 0]}]})
         self.assertLess(max(self._parted_mm(toy, "mat")), 0.5)
 
+    def test_the_side_of_a_hoof_stands_on_the_rim_of_its_sole(self):
+        """Where the fabric turns at once the stitches of both rounds bulge the same way: each in its own, they parted by a slit."""
+        for rounds in (["mr 6", "12", "13", "blo 13", "even 1", "11", "10"], ["mr 6", "12", "18", "blo 18", "even 1", "15", "12"]):
+            with self.subTest(rounds=rounds):
+                toy = Toy({
+                    "name": "hoof", "yarn": YARN, "colours": {"main": "#5a4636"},
+                    "parts": [{"id": "leg", "rounds": rounds, "colour": "main", "end": "open", "stuff": "medium"}],
+                    "assembly": [{"part": "leg", "axis": [0, 1, 0]}]})
+                a, b, _ = _edges(toy, "leg")[rounds.index(next(r for r in rounds if r.startswith("blo"))) - 1]
+                self.assertLess(float(np.percentile(np.linalg.norm(a - b, axis=1), 95)), 0.15)
+
 
 if __name__ == "__main__":
     unittest.main()

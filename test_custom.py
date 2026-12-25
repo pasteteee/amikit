@@ -127,6 +127,18 @@ class TestSpots(unittest.TestCase):
             edit.apply(DOG, [{"op": "spot", "near": "eye_L", "colour": "black", "offset_mm": [400, 0]}],
                        validate=False)
 
+    def test_spot_between_the_stitches_is_embroidered(self):
+        # (it was refused: too small for a stitch of the patch to fall in it, "land on no piece")
+        s, _ = edit.apply(DOG, [{"op": "spot", "near": "eye_L", "place": "under", "colour": "black",
+                                 "size_mm": [2.0, 1.5]}], validate=False)
+        self.assertFalse([z for p in s["parts"] for z in p.get("colours", []) if "patch" in z])
+        spot = next(f for f in s["face"] if str(f.get("id", "")).startswith("spot"))
+        self.assertEqual((spot["type"], spot["on"], spot["colour"]), ("satin", "head", "black"))
+        self.assertEqual((spot["width_mm"], spot["height_mm"]), (2.0, 1.5))
+        eye = next(f for f in s["face"] if f["type"] == "safety_eye")
+        at = [Toy(s).inst["head"].point(f["at"]["round"], f["at"]["az"])[0] for f in (eye, spot)]
+        self.assertTrue(0 < at[0][1] - at[1][1] < 12 and abs(at[0][0] - at[1][0]) < 3)
+
     def test_satin_spot(self):
         s, _ = edit.apply(DOG, [{"op": "marking", "kind": "eyebrows", "colour": "#a8642e"}], validate=False)
         sat = [f for f in s["face"] if f["type"] == "satin" and str(f.get("id", "")).startswith("spot")]
@@ -259,6 +271,25 @@ class TestOps(unittest.TestCase):
                 self.assertEqual(tail(up).get("bend", {}).get("deg", 0), bend)
                 still = edit.apply(asleep, [{"op": "tail", "kind": kind}])[0]
                 self.assertEqual(tail(still)["bend"]["deg"], tail(asleep)["bend"]["deg"])
+
+    def test_a_tail_at_the_side_stays_in_sight_and_a_stub_goes_to_the_middle(self):
+        from . import starter
+        from .toy import Toy
+
+        def seam(style, kind):
+            spec = edit.apply(starter.make("dog", style)["spec"], [{"op": "tail", "kind": kind}], validate=False)[0]
+            self.assertFalse([f for f in Toy(spec).flags if "tail" in f])
+            return next(e for e in spec["assembly"] if e["part"] == "tail")
+        for style in ("chibi", "loaf"):
+            for kind in ("up", "long", "straight"):
+                with self.subTest(style=style, kind=kind):
+                    e = seam(style, kind)
+                    self.assertGreater(e["dir"][0], abs(e["dir"][2]))      # out to the side more than back: the front shows it
+                    self.assertLess(e["at"]["az"], 170)
+        for kind in ("stub", "bob"):
+            with self.subTest(kind=kind):
+                self.assertEqual(seam("chibi", kind)["at"]["az"], 180)
+                self.assertEqual(seam("loaf", kind)["at"], {"round": "start"})
 
     def test_width(self):
         from .rounds import counts

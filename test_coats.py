@@ -205,26 +205,52 @@ class SewnOn(unittest.TestCase):
             _apply(dog, {"op": "marking", "kind": "blaze", "colour": "white", "method": "painted"})
 
     def test_few_spots_are_patches_and_many_are_dots_off_the_face(self):
+        """Few are large patches worked in the other yarn, or sewn on where that is asked; many are embroidered dots."""
         for style in ("chibi", "mochi", "loaf"):
-            for count in (6, 18):
-                with self.subTest(style=style, count=count):
-                    spec = _apply(_make("dog", style), {"op": "marking", "kind": "spots", "colour": "black", "count": count})
+            for count, method in ((4, "auto"), (4, "sewn"), (18, "auto")):
+                with self.subTest(style=style, count=count, method=method):
+                    op = {"op": "marking", "kind": "spots", "colour": "black", "count": count, "method": method}
+                    spec = _apply(_make("dog", style), op)
+                    worked = [z for p in spec["parts"] for z in p.get("colours", []) if z.get("id") == "spots"]
                     sewn = [e for e in spec["assembly"] if e["part"].startswith("coat_patch")]
                     dots = [f for f in spec["face"] if str(f.get("id", "")).startswith("spot")]
-                    self.assertEqual(bool(sewn), count < coats.DOTS)
-                    self.assertEqual(bool(dots), count >= coats.DOTS)
+                    self.assertEqual((bool(worked), bool(sewn), bool(dots)),
+                                     (count < coats.DOTS and method == "auto", method == "sewn", count >= coats.DOTS))
                     toy = custom._toy(spec)
                     host = next(i for i in toy.inst.values() if i.p.id == coats.face_frame(spec)[0])
                     eye = host.point(*coats._at(coats.eye_items(spec)[0]))[0]
                     for item in [e for e in sewn + dots if e["on"] == host.p.id]:
                         P = host.point(item["at"]["round"], item["at"]["az"])[0]
                         self.assertGreater(float(np.linalg.norm(P - eye)), 0.6 * custom._eye_d(spec))
-                    again = _apply(spec, {"op": "marking", "kind": "spots", "colour": "black", "count": count})
-                    self.assertEqual(len(again["face"]), len(spec["face"]))
-                    self.assertEqual(len(again["assembly"]), len(spec["assembly"]))
+                    again = _apply(spec, op)                              # (they take the place of the old ones)
+                    self.assertEqual((len(again["face"]), len(again["assembly"])), (len(spec["face"]), len(spec["assembly"])))
+                    self.assertEqual(sum(len(p.get("colours", [])) for p in again["parts"]),
+                                     sum(len(p.get("colours", [])) for p in spec["parts"]))
+
+    def test_new_patches_do_not_keep_clear_of_the_old_ones(self):
+        """(the toy kept between two questions of an op still wore the patches that had just been taken off)"""
+        cow = _make("cow", breed="holstein_friesian")
+        sewn = {"op": "marking", "kind": "spots", "colour": "black", "count": 4, "method": "sewn"}
+        with_old_ones_seen = _apply(cow, sewn)
+        custom._TOY.clear()
+        self.assertEqual(_apply(cow, sewn)["assembly"], with_old_ones_seen["assembly"])
+
+    def test_a_patch_on_the_body_is_no_button(self):
+        """Large, and off the middle of the belly of a toy that sits up."""
+        for style in ("chibi", "classic", "realistic"):
+            with self.subTest(style=style):
+                spec = _apply(_make("dog", style), {"op": "marking", "kind": "spots", "colour": "black", "count": 3})
+                body = custom._toy(spec).inst["body"]
+                patches = [z["shape"] for z in custom._part(spec, "body")["colours"] if z.get("id") == "spots"]
+                self.assertTrue(patches)
+                for shape in patches:
+                    P, N = (np.array(x) for x in zip(*(body.point(r, az)[:2] for r, az in shape)))
+                    self.assertGreater(np.ptp(P, axis=0).max(), 0.25 * np.ptp(body.samples()[0], axis=0)[0])
+                    if N[:, 2].mean() > 0.5:
+                        self.assertGreater(abs(P[:, 0].mean() - body.origin[0]), 0.1 * np.ptp(body.samples()[0], axis=0)[0])
 
     def test_long_hair_takes_the_patches_into_its_fabric(self):
-        spec = _apply(_make(), {"op": "marking", "kind": "spots", "colour": "black", "count": 5},
+        spec = _apply(_make(), {"op": "marking", "kind": "spots", "colour": "black", "count": 5, "method": "sewn"},
                       {"op": "coat", "kind": "silky"})
         self.assertFalse([p["id"] for p in spec["parts"] if p["id"].startswith("coat_patch")])
         self.assertIn("spots", _zone_ids(spec, "body") + _zone_ids(spec, "head"))

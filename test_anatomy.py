@@ -126,10 +126,21 @@ class Stance(unittest.TestCase):
         self.assertGreater(len(counts(_part(grey, "front_leg")["rounds"])),
                            len(counts(_part(dachs, "front_leg")["rounds"])))
 
+    def test_patches_are_worked_into_the_standing_body(self):
+        def patches(spec):
+            return [z["shape"] for z in _part(spec, "body").get("colours", []) if z.get("id") == "spots"]
+        sitting = _make("cow", "realistic", "holstein_friesian")
+        standing = _apply(sitting, {"op": "stance", "kind": "cow"})
+        self.assertTrue(patches(sitting))
+        self.assertEqual(len(patches(standing)), len(patches(sitting)))
+        N = len(counts(_part(standing, "body")["rounds"]))
+        self.assertTrue(all(0 <= r <= N for shape in patches(standing) for r, _ in shape))
+
     def test_spots_move_onto_the_standing_body(self):
-        spec = _make("cow", "realistic", "holstein_friesian")
+        spec = _make("horse", "realistic", "appaloosa")
         n = sum(1 for f in spec["face"] if f.get("on") == "body" and str(f.get("id", "")).startswith("spot"))
-        spec = _apply(spec, {"op": "stance", "kind": "cow"})
+        self.assertGreater(n, 3)
+        spec = _apply(spec, {"op": "stance", "kind": "horse"})
         moved = [f for f in spec["face"] if f.get("on") == "body" and str(f.get("id", "")).startswith("spot")]
         self.assertEqual(len(moved), n)
         N = len(counts(_part(spec, "body")["rounds"]))

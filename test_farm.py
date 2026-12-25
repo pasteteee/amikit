@@ -118,12 +118,16 @@ class RoomOnTheFace(unittest.TestCase):
                 self.assertGreater(float(snout[:, 1].min()), _floor(toy, "muzzle") - 0.5)
                 self.assertGreater(abs(eye[0]), 0.7 * abs(_placed(bare)[2][0]))
 
-    def test_a_pigs_ears_fold_over_their_seam_and_no_check_takes_them_for_hanging_ones(self):
+    def test_a_pigs_ears_are_broad_triangles_that_lean_out_of_its_head(self):
         for style in ("chibi", "mochi", "loaf", "realistic", "flatface", "micro"):
             with self.subTest(style=style):
                 toy = Toy(starter.make("pig", style)["spec"])
                 self.assertFalse([f for f in toy.flags if "helicopter" in f])
-                self.assertGreaterEqual(next(p for p in toy.spec["parts"] if p["id"] == "ear")["bend"]["deg"], 110)
+                ear = toy.inst["ear_L"]
+                rim = ear.base(np.full(24, float(ear.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
+                way = ear.point(1.0, 0.0)[0] - rim.mean(axis=0)                 # (from the middle of its seam to its tip)
+                self.assertGreater(min(way[0], way[1]), 0.4 * float(np.linalg.norm(way)))
+                self.assertGreater(float(np.linalg.norm(rim[:, None] - rim[None], axis=2).max()), 1.3 * float(np.linalg.norm(way)))
 
     def test_a_ghosts_ears_are_over_its_eyes_and_not_at_its_arms(self):
         for species in ("sheep", "goat", "cow", "guinea"):

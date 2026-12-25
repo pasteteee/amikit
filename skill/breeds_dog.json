@@ -31,9 +31,9 @@
     },
     {
      "op": "ears",
-     "kind": "pointed",
+     "kind": "upright",
      "inner": "pink",
-     "size": 1.4
+     "size": 1.2
     },
     {
      "op": "shape",
@@ -1940,9 +1940,9 @@
     },
     {
      "op": "ears",
-     "kind": "pointed",
+     "kind": "upright",
      "inner": "pink",
-     "size": 1.4
+     "size": 1.1
     },
     {
      "op": "eyes",
@@ -2508,11 +2508,6 @@
     {
      "op": "muzzle",
      "length": "long"
-    },
-    {
-     "op": "marking",
-     "kind": "wrinkles",
-     "count": 3
     }
    ],
    "gaps": [
@@ -2721,7 +2716,7 @@
      "op": "marking",
      "kind": "spots",
      "colour": "black",
-     "count": 16,
+     "count": 24,
      "seed": 5
     },
     {
@@ -4289,7 +4284,6 @@
    "slug": "weimaraner",
    "tier": 2,
    "aliases": [
-    "grey ghost",
     "weim",
     "weimaraner",
     "веймаранер",
@@ -4596,6 +4590,11 @@
     {
      "op": "colour",
      "target": "head",
+     "colour": "brown"
+    },
+    {
+     "op": "colour",
+     "target": "ears",
      "colour": "brown"
     },
     {
@@ -4924,24 +4923,19 @@
     },
     {
      "op": "marking",
-     "kind": "half_face",
-     "colour": "rust"
-    },
-    {
-     "op": "marking",
      "kind": "mask",
-     "colour": "charcoal",
-     "amount": 0.4
-    },
-    {
-     "op": "colour",
-     "target": "ears",
-     "colour": "rust"
+     "colour": "rust",
+     "amount": 0.5
     },
     {
      "op": "marking",
      "kind": "blaze",
      "colour": "white"
+    },
+    {
+     "op": "colour",
+     "target": "ears",
+     "colour": "chocolate"
     },
     {
      "op": "ears",
@@ -4968,11 +4962,6 @@
     {
      "op": "muzzle",
      "length": "short"
-    },
-    {
-     "op": "marking",
-     "kind": "wrinkles",
-     "count": 3
     }
    ],
    "gaps": [
@@ -6828,12 +6817,6 @@
      "op": "marking",
      "kind": "tail_tip",
      "colour": "white"
-    },
-    {
-     "op": "marking",
-     "kind": "blaze",
-     "colour": "white",
-     "amount": 0.4
     },
     {
      "op": "ears",
@@ -11968,7 +11951,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -14060,7 +14043,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -15463,7 +15446,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -17464,7 +17447,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -17842,7 +17825,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -18275,7 +18258,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -18910,7 +18893,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -19307,7 +19290,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -20611,7 +20594,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     },
     {
      "op": "marking",
@@ -21296,7 +21279,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "grey",
-     "shade": 0.4
+     "shade": 0.6
     },
     {
      "op": "eyes",
@@ -22341,7 +22324,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -22617,13 +22600,8 @@
     },
     {
      "op": "marking",
-     "kind": "half_face",
-     "colour": "rust"
-    },
-    {
-     "op": "marking",
      "kind": "mask",
-     "colour": "black",
+     "colour": "rust",
      "amount": 0.5
     },
     {
@@ -22634,7 +22612,7 @@
     {
      "op": "colour",
      "target": "ears",
-     "colour": "rust"
+     "colour": "charcoal"
     },
     {
      "op": "ears",
@@ -23167,7 +23145,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     },
     {
      "op": "marking",
@@ -23680,7 +23658,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     },
     {
      "op": "tail",
@@ -25153,7 +25131,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [
@@ -26164,7 +26142,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     },
     {
      "op": "tail",
@@ -27396,7 +27374,7 @@
      "op": "marking",
      "kind": "brindle",
      "colour": "charcoal",
-     "shade": 0.4
+     "shade": 0.6
     }
    ],
    "gaps": [

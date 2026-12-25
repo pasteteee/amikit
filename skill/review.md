@@ -111,7 +111,7 @@ part bright red for one build to see where it really is.
 | A same-colour part is invisible | no contrast and no shadow | contrast trim, or recolour to check where it is |
 | Animal reads as another animal | wrong identity cue | fix the cue (recipes §5, §7) before polishing |
 | Bandit or cross dog | dark patches round both eyes, brows that slope in | the mask on the muzzle only; a patch droops outwards |
-| Ragged narrow stripe, torn spot | a colour change one to four stitches wide | `blaze`, `spots` (sewn on), satin: recipes §5 |
+| Ragged narrow stripe, torn spot | a colour change one to four stitches wide | `blaze`, `spots` with `method: "sewn"`, satin: recipes §5 |
 | Snout over the eyes or on the floor | a big animal's snout on a one-piece toy | op `animal`; smaller snout, eyes lower |
 | Coloured fur patch looks like a hair slide | a sewn patch on a long coat | a colour zone: the hair takes its colour |
 | Every toy has the same face | copy-pasted face | sleepy arcs, a wink, a cat "w", an open smile, a safety nose |

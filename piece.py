@@ -43,14 +43,13 @@ def stitch_height(fu, fv):
         s = np.clip((px * d[0] + py * d[1] * 0.95) / L2, 0.0, 1.0)
         qx = px - s * d[0]; qy = py - s * d[1] * 0.95
         dist = np.sqrt(qx * qx + qy * qy)
-        # plump yarn: a round leg a little wider than the gap between legs, highest in its middle (soft "u",
-        # not a sharp chevron)
-        leg = np.clip(1.0 - (dist / 0.285) ** 2, 0.0, 1.0)
+        # plump yarn: a round leg wider than the gap between legs, highest in its middle (soft "u", not a sharp chevron)
+        leg = np.clip(1.0 - (dist / 0.33) ** 2, 0.0, 1.0)
         h = np.maximum(h, leg ** 0.42 * (0.80 + 0.20 * np.sin(np.pi * s)))
-    # the band edges are the grooves between rounds: pin the relief there so neighbouring rounds (with their
-    # own stitch counts) meet without cracks
-    env = np.sin(np.pi * np.clip(fv, 0, 1)) ** 0.5
-    return 0.36 * (1 - env) + h * env + 0.36 * env * (1 - h) * 0.6
+    # every round is a plump row of its own: the relief goes down to a furrow at the edges of its band, and neighbouring
+    # rounds (with their own stitch counts) meet there without cracks
+    env = np.sin(np.pi * np.clip(fv, 0, 1)) ** 0.75
+    return env * (0.30 + 0.70 * h)
 
 
 def _smoothstep(x):
@@ -96,8 +95,11 @@ def padded_crown(counts, loops, w, h, start="mr"):
     """How many rounds of a worn piece have stuffing under them: the crown of a hat worked as a disc, down to its brim
     (0: none). A lid stays flat and a box stays square on purpose: a disc that ends in a fold (a back-loop round right
     after its last increase - a top hat, a pillbox; not a toadstool's cap, that goes on inward under it). So does a cone
-    - a wizard's hat, a roof."""
+    - a wizard's hat, a roof. And a bonnet, whose frill grows from ribbing, lies on the head as it is."""
     if start != "mr" or pointed(counts, w, h):
+        return 0
+    frill = brim_round(counts, loops)
+    if frill and loops[frill - 1] == "rib":
         return 0
     fold = next((i for i, lp in enumerate(loops) if i >= 2 and lp in ("blo", "flo")), len(counts))
     if fold < len(counts) and counts[fold - 1] > counts[fold - 2] and counts[fold] >= counts[fold - 1]:
@@ -181,6 +183,8 @@ class PieceDef:
         if self.dish > 0:
             self._dish_setup()
         self.squash = float(d.get("squash", 0.0))
+        # cleft (with flatten): the middle of a closed top pulled down by so many mm with a stitch, the two lobes of a heart
+        self.cleft = float(d.get("cleft", 0.0)) if self.closed else 0.0
         self.bend = d.get("bend")
         # a chain-oval piece's chain runs side to side by default; "front" runs it front to back (a sitting body)
         self.oval_axis = d.get("oval_axis", "side")
@@ -361,6 +365,8 @@ class PieceDef:
         # uniform flattening along local x (an unstuffed ear pressed flat)
         if self.flatten > 0 and self.spoon <= 0:
             x, y = self._press(x, y, self.flatten)
+        if self.cleft > 0:
+            x, z = self._cleave(x, y, z)
         sq = self.squash if squash is None else squash
         if sq > 0:
             ramp = _smoothstep((t - (self.N - squash_rounds)) / squash_rounds) * sq
@@ -622,6 +628,16 @@ class PieceDef:
         tmin = np.minimum(1.0, 1.1 * self.thick / rr)
         sx = np.maximum(1 - f, tmin)
         return x * sx, y * (1 + (np.pi / 2 - 1) * (1 - sx))
+
+    def _cleave(self, x, y, z):
+        """The dip in the top of a puffy heart: the stitch that pulls the middle of the top down by `cleft` mm takes the rounds
+        under it along, less and less down to the widest one, and draws the front and the back together there."""
+        k = int(np.argmax(self.rb))
+        half = float(self._press(np.zeros(1), self.rb[k:k + 1], self.flatten)[1][0])
+        top = float(self.z_t(self.M))
+        deep = max(top - float(self.zb[k]), 1.8 * self.cleft)               # (steeper, the rounds would fold over each other)
+        pull = _smoothstep((z - top + deep) / deep) * np.exp(-(y / (0.34 * half)) ** 2)
+        return x * (1.0 - 0.35 * pull), z - self.cleft * pull
 
     def _coil(self, x, z, flip_total):
         """`bend` with `coil: q` (q > 1, default 4 when true): from the bend's start to the free tip the axis curls

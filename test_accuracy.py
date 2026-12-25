@@ -106,6 +106,8 @@ class Wording(unittest.TestCase):
         self.assertEqual(ru_decline("сегмент жёлтый", "gen"), "сегмента жёлтого")
         self.assertEqual(ru_decline("крыло большое", "gen"), "крыла большого")
         self.assertEqual(ru_decline("голова кота", "gen"), "головы кота")
+        self.assertEqual(ru_decline("верх академической шапочки", "gen"), "верха академической шапочки")
+        self.assertEqual(ru_decline("верх академической шапочки", "dat"), "верху академической шапочки")
 
     def test_not_stuffed_piece_has_no_top_up(self):
         ball = dict(BALL, stuff="none")

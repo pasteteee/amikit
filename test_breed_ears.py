@@ -27,7 +27,7 @@ class TestBreedEars(unittest.TestCase):
                 n = len(counts(p["rounds"]))
                 self.assertGreaterEqual(n, 4)
                 press, amount = presets.BREED_EARS[kind][1]
-                self.assertEqual(p[press], amount)
+                self.assertIn(p[press], (amount, presets.INNER_SPOON.get(kind)))       # (deeper when its inside is another colour)
                 self.assertGreater(p["bend"]["deg"], 20)
                 self.assertTrue(0 < p["bend"]["at"] < n)
                 self.assertEqual(e["dir"], presets.BREED_EARS[kind][5])

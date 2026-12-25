@@ -464,7 +464,7 @@ def parse_round(body, prev, colours=(), cur_colour=None):
     s = re.sub(r"\s*\(\s*(?:watch|you can use)\s+[^)]*\)", "", s, flags=re.I)
     # leading "with pink:" (our format) / "with white yarn," / "in white:"
     m = re.match(r"^(?:with|in|using)\s+(?:colou?r\s+)?([a-z][\w ]*?)(?:\s+yarn)?\s*[:,]\s*", s, re.I)
-    if m and not re.match(r"(?:the |a )?(mr|mc|magic|blo|flo|back|front|both)", m.group(1), re.I):
+    if m and not re.match(r"(?:the |a )?(mr|mc|magic|blo|flo|back|front|both)\b", m.group(1), re.I):
         res["colour"] = m.group(1).strip().lower().replace(" ", "_")
         s = s[m.end():]
     # leading "Change to CHOC, ..." / "Switch to Color 2. ..." when stitch text follows
@@ -779,7 +779,10 @@ def split_document(text):
         lab = round_label(s)
         if lab and section not in ("assembly", "face", "check", "abbreviations"):
             a, b, is_row, rest = lab
-            if cur is None or a == 1 or (head_since_rounds and a <= last_label):
+            other_side = cur is not None and cur.get("_variant") is not None and not cur["variants"][-1]["rounds"]
+            if other_side:                                  # ("for the right piece these rounds differ", from round 1 on)
+                pass
+            elif cur is None or a == 1 or (head_since_rounds and a <= last_label):
                 if cur is not None and a != 1 and not head_since_rounds:
                     pass
                 elif cur is None or a == 1 or head_since_rounds:
@@ -1299,6 +1302,9 @@ def finish_part(part, p, log):
             part["sculpt"] = json.loads(msc.group(1))
         except ValueError:
             pass
+    m = re.search(r"<!-- cleft ([\d.]+) -->", t)
+    if m:
+        part["cleft"] = float(m.group(1))                 # (the two lobes of a puffy heart)
     # flattening: our writer states the amount; designers say "flatten" / "press flat"
     m = re.search(r"flattened ([\d.,]+)\s*%", t) or re.search(r"press the piece flat by ([\d.,]+)\s*%", t)
     if m:
@@ -1359,6 +1365,7 @@ def finish_part(part, p, log):
 # ---------------------------------------------------------------------------------------------------------------
 # placements (our writer's wording)
 
+GARMENT_PIECES = ("neckband", "turtleneck", "hood edge", "hood", "sleeve")
 LINES = {"centre front line": "front", "centre back line": "back", "centre top line": "up",
          "centre bottom line": "down", "line on the toy's left side": "left", "line on the toy's right side": "right"}
 SIDES = {"toward the toy's left": "left", "toward the toy's right": "right", "upward": "up", "downward": "down",
@@ -1519,8 +1526,8 @@ def parse_exact(rest):
             out["conform_parent"] = False; continue
         if bit == "stands free, not laid on the body":
             out["lay"] = False; continue
-        if bit in ("its edge follows the round", "its edge is sewn on straight"):
-            out["along"] = "round" if "follows" in bit else False; continue
+        if bit in ("its edge follows the round", "its edge runs across the piece", "its edge is sewn on straight"):
+            out["along"] = "round" if "follows" in bit else "over" if "across" in bit else False; continue
         for rx, key in _EXACT_NUM:
             mn = re.search(rx, bit)
             if mn:
@@ -1614,6 +1621,8 @@ def _title_ids(title, by_name):
 
 def _lookup(name, by_name):
     k = name.lower().strip()
+    if k in by_name:                                          # (a "left eyeball" that is a piece of its own, not one of a pair)
+        return by_name[k]
     k = re.sub(r"^((left|right)|no\. \d+)\s+", "", k)
     if k in by_name:
         return by_name[k]
@@ -1622,6 +1631,12 @@ def _lookup(name, by_name):
         if nm.rstrip("s") == k2:
             return pid
     return part_id_of(name)
+
+
+def _side_of(name, by_name):
+    """"L" | "R" for one of a pair ("left ear"), None for any other piece, one that has its side in its own name among them."""
+    m = re.match(r"(left|right)\s", name.lower().strip())
+    return None if m is None or name.lower().strip() in by_name else "L" if m.group(1) == "left" else "R"
 
 
 def parse_our_assembly(lines, by_name, parts):
@@ -1656,9 +1671,7 @@ def parse_our_assembly(lines, by_name, parts):
             pid = _lookup(child_nm, by_name)
         st = {"part": pid, "q": q, "text": rest, "title": title}
         if parent_nm:
-            pm = re.match(r"(left|right)\s+(.+)$", parent_nm.lower())
-            st["on_side"] = ("L" if pm.group(1) == "left" else "R") if pm else None
-            st["on_part"] = _lookup(pm.group(2) if pm else parent_nm, by_name)
+            st["on_side"], st["on_part"] = _side_of(parent_nm, by_name), _lookup(parent_nm, by_name)
             mn_ = re.match(r"no\. (\d+)\s", parent_nm.lower())
             st["on_no"] = int(mn_.group(1)) if mn_ else None
         if "is the base" in rest or "is the base" in title:
@@ -1688,7 +1701,7 @@ def parse_our_assembly(lines, by_name, parts):
             mr = re.search(r"lies along round ([\d.]+) of the", rest)
             st["ring_round"] = float(mr.group(1)) if mr else None
             st["fall"] = "hangs from the ring" in rest
-            mu_ = re.search(r"Put it on before you sew on the ([\w ]+?): sew (?:it|them) on over the band\.", rest)
+            mu_ = re.search(r"Put it on before you sew on the ([\w ]+?): sew (?:it|them) on over the [\w ]+\.", rest)
             if mu_:
                 st["under"] = [_lookup(x.strip(), by_name) for x in mu_.group(1).split(" and the ")]
             mo_ = re.search(r"Put the [\w ]+? around the ((?:left |right )?[\w ]+?):", rest)
@@ -1725,6 +1738,9 @@ def parse_our_assembly(lines, by_name, parts):
         st["pos"] = parse_pos(cm.group(1)) if cm else parse_pos(rest)
         st["spot"] = parse_spot(rest)
         st["dir"], st["dir_exact"] = parse_dir(rest)
+        mh_ = re.search(r"Lay its free end on the side of the ([\w ]+?) and catch it there", rest)
+        if mh_:
+            st["holds"] = _lookup(mh_.group(1), by_name)
         st["exact"] = parse_exact(rest)
         mra = re.search(r"<!-- rim arc ([-\d.]+) ([-\d.]+) -->", rest)
         if mra:
@@ -1789,9 +1805,7 @@ def parse_our_assembly(lines, by_name, parts):
                             r"((?:left |right )?[\w ]+?"
                             r"(?: \([^)]*\))?)[:,]", rest)
             if mp_:
-                pm = re.match(r"(left|right)\s+(.+)$", mp_.group(1).lower())
-                st["on_side"] = ("L" if pm.group(1) == "left" else "R") if pm else None
-                st["on_part"] = _lookup(pm.group(2) if pm else mp_.group(1), by_name)
+                st["on_side"], st["on_part"] = _side_of(mp_.group(1), by_name), _lookup(mp_.group(1), by_name)
         if st["kind"] == "flat":
             mw = re.search(r"ch (\d+); Row 1: starting in the 2nd ch from hook, (\d+) sc", rest)
             mr_ = re.search(r"Rows 2-(\d+):", rest) or re.search(r"Row (2):", rest)
@@ -1853,11 +1867,11 @@ def parse_face_exact(rest):
                 break
         else:
             mw = re.match(r"^eye white: a white felt disc ([\d.]+) mm under the eye, on its post, "
-                          r"shifted ([\d.]+) mm (out|in) and ([\d.]+) mm (up|down)$", bit)
+                          r"(?:centred|shifted ([\d.]+) mm (out|in) and ([\d.]+) mm (up|down))$", bit)
             if mw:
                 out["white_mm"] = float(mw.group(1))
-                out["white_at"] = [float(mw.group(2)) * (1 if mw.group(3) == "out" else -1),
-                                   float(mw.group(4)) * (1 if mw.group(5) == "up" else -1)]
+                out["white_at"] = [float(mw.group(2) or 0) * (-1 if mw.group(3) == "in" else 1),
+                                   float(mw.group(4) or 0) * (-1 if mw.group(5) == "down" else 1)]
                 continue
             mg = re.match(r"^glints (\d+)$", bit)
             if mg:
@@ -1880,7 +1894,7 @@ def parse_our_face(lines):
         if not m:
             continue
         title, rest = m.group(1), m.group(2)
-        host = (re.search(r"\(on the ([\w ]+? \([\w ]+\))\)", rest) or re.search(r"\(on the ([\w ]+?)\)", rest)
+        host = (re.search(r"\(on the ([\w ]+? \([\w ]+\))[,)]", rest) or re.search(r"\(on the ([\w ]+?)\)", rest)
                 or re.search(r"\(on (?:the )?([\w ]+?)[,)]", rest))
         host = re.search(r"\(on the (no\. \d+ [\w ]+?)[,)]", rest) or host
         it = {"title": title, "text": rest, "host": host.group(1) if host else None}
@@ -1934,7 +1948,7 @@ def parse_our_face(lines):
                 it["width_mm"] = float(mw.group(1))
             if mh:
                 it["height_mm"] = float(mh.group(1))
-            mw = re.search(r"(\d+(?:\.\d+)?) st wide", rest); mh = re.search(r"(\d+(?:\.\d+)?) rounds tall", rest)
+            mw = re.search(r"(\d+(?:\.\d+)?) st wide", rest); mh = re.search(r"(\d+(?:\.\d+)?) rounds? tall", rest)
             if mw and "width_mm" not in it:
                 it["width_st"] = float(mw.group(1))
             if mh and "height_mm" not in it:
@@ -2027,6 +2041,19 @@ def parse_our_face(lines):
             if mw:
                 it["width_mm"] = float(mw.group(1))
             it["points"] = _pt_list(re.split(r"Sew it (?:flat )?along", rest)[-1])
+        elif "rolls up into a spiral" in rest:
+            it["type"] = "fringe"
+            mn = re.search(r"make (\d+) \(in (?:turn in )?([^)]*)\)", rest)
+            it["count"] = int(mn.group(1)) if mn else 6
+            it["colours"] = [c.strip().replace(" ", "_") for c in mn.group(2).split(",")] if mn else ["black"]
+            ms = re.search(r"a curl about ([\d.]+) mm long and ([\d.]+) mm across", rest)
+            it["length_mm"], it["ringlet"] = (float(ms.group(1)), float(ms.group(2))) if ms else (30.0, 9.0)
+            along = rest.split("by one end along a line: ", 1)[-1].split(", evenly spaced")[0]
+            it["points"] = [parse_pos(x) for x in re.split(r"\s*->\s*", along)]
+            for way, said in (("left", "to the toy's left"), ("right", "to the toy's right"), ("front", "lay them forward"),
+                              ("back", "lay them back")):
+                if said in rest:
+                    it["fall"] = way
         elif "pieces of yarn" in rest:
             it["type"] = "fringe"
             mn = re.search(r"cut (\d+) pieces of yarn \(([^)]*)\)", rest)
@@ -2157,7 +2184,7 @@ def _our_assembly(spec, doc, by_name, log):
         if st["kind"] == "cord" and st["part"] not in parts:
             spec["parts"].append({"id": st["part"], "cord": st["cord"], "colour": st["colour"]})
             parts[st["part"]] = spec["parts"][-1]
-    entries = []
+    entries, arms = [], []
     names = {}
     spec["assembly"] = entries
     toy = None
@@ -2304,6 +2331,8 @@ def _our_assembly(spec, doc, by_name, log):
                     e["attach"] = "start"
                 if st.get("dir"):
                     e["dir"] = st["dir"]
+                if "dir" in ex and "arm" in pid:
+                    arms.append(e)
                 for k in ("sink", "roll", "conform_span", "seat"):
                     if k in st:
                         e[k] = st[k]
@@ -2341,6 +2370,8 @@ def _our_assembly(spec, doc, by_name, log):
                            "toward the toy's left": "left", "toward the toy's right": "right"}.get(w)
                     if key:
                         e["bend_toward"] = list(WORLD[key])
+                if st.get("holds"):
+                    e.update(holds=st["holds"], avoid=False)      # (it was turned until it lies there)
         entries.append(e)
         toy = None
         # chain-oval orientation: the text says which way the chain lies on the finished toy
@@ -2353,6 +2384,18 @@ def _our_assembly(spec, doc, by_name, log):
                 t3 = build_toy(_clean_spec(spec))
                 if _chain_lie(t3.inst[_first_inst(t3, e)]) != part["_chain_lies"]:
                     part.pop("oval_axis")
+    # the neckband, hood and sleeves of a garment belong to the one put on before them
+    worn = None
+    for e in entries:
+        part = parts[e["part"]]
+        if (part.get("name_en") or "").lower() not in GARMENT_PIECES:
+            worn = e["part"] if e.get("around") else worn
+        elif worn:
+            part["group"] = worn
+    # an arm that hangs over two garments is written as it was sewn on, turned out already
+    for e in arms:
+        if sum(bool(q.get("around")) and q.get("on") == e.get("on") for q in entries) > 1:
+            e["avoid"] = False
     # root chain oval
     for e in entries:
         if "on" not in e:
@@ -2425,8 +2468,7 @@ def _our_face(spec, doc, by_name, log):
     out = []
     for it in items:
         host_pid = _lookup(it["host"], by_name) if it.get("host") else "head"
-        hs = re.match(r"(left|right) ", it.get("host") or "")
-        host_side = ("L" if hs.group(1) == "left" else "R") if hs else None
+        host_side = _side_of(it.get("host") or "", by_name)
         host_name = _entry_name_for(host_pid, spec["assembly"], None)
         mn_ = re.match(r"no\. (\d+) ", it.get("host") or "")
         host_name = _numbered(host_pid, int(mn_.group(1)) if mn_ else None, spec["assembly"]) or host_name
@@ -2466,6 +2508,7 @@ def _our_face(spec, doc, by_name, log):
                   "white_mm", "white_at", "glints",
                   "width_st", "height_rounds", "rotate", "offset_mm", "thickness_mm", "strands", "lift_mm", "role",
                   "strength", "count", "colours", "length_mm", "droop", "curl", "spread", "seed", "doubled", "edge", "brushed",
+                  "ringlet", "fall",
                   "holes", "material", "thread", "id"):
             if k in it and it[k] is not None:
                 f[k] = it[k]

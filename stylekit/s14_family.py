@@ -24,8 +24,8 @@ PALETTES = {
     "bunny": {"cream": {}},
     "cat": {"grey": {}},
     "dog": {"beige": {}},
-    "duck": {"yellow": {}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
-    "penguin": {"navy": {}},
+    "duck": {"yellow": {"main": "#f0c850"}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
+    "penguin": {"navy": {"main": "#33455f"}},
 }
 # baby palette: the same as the mama's unless the references show otherwise (black bear + brown cub, white goose +
 # yellow goslings)
@@ -41,38 +41,20 @@ class Family(Style):
     species = ("bear", "bunny", "cat", "dog", "duck", "penguin")
 
     def mama_look(self, species: str) -> Look:
-        L = Look(yarn=self.yarn(), head_even=4, body_even=6, eye_mm=11, eye_frac=0.49, eye_az=25, ear_rel=0.88)
-        if species in ("bunny", "cat"):
-            L = replace(L, muzzle_rel=0.0, head=54, body=42, body_even=6, body_top=36, sink=11,
-                        eye_frac=0.45 if species == "bunny" else 0.49,
-                        arm=["mr 6", "12", "15", "even 2", "12", "even 4", "10"], arm_round=-2.0,
-                        arm_dir=(0.35, -0.9, 0.5))
-        if species == "dog":
-            L = replace(L, ear_kind="lop", ear_rounds=["mr 6", "10", "14", "16", "even 2", "14", "12", "10"],
-                        ear_az=86, ear_round_frac=0.32, ear_dir=(1.0, 0.25, 0.0), ear_toward=(0.6, -1.0, 0.05))
-        if species in ("duck", "penguin"):
-            L = replace(L, eye_mm=12, eye_frac=0.55, eye_az=22, belly=species == "penguin")
+        L = Look(yarn=self.yarn())
+        if species == "penguin":
+            L = replace(L, eye_mm=11.5, eye_at=0.39, eye_az=29)
+        elif species == "duck":
+            L = replace(L, eye_mm=10, eye_az=28)
         return L
 
     def baby_look(self, species: str, mama: Look) -> Look:
+        """The same toy with fewer stitches: a relatively bigger head and eyes, stubby limbs."""
         if species in ("duck", "penguin"):
-            return replace(mama, eye_mm=max(7, mama.eye_mm - 4), eye_az=24, blush=True)
-        B = replace(
-            mama, head=24, head_even=1, body=18, body_even=2, body_top=15, sink=5,
-            arm=["mr 6", "8", "even 2", "7"], arm_round=-1.0, arm_az=86, arm_dir=(0.55, -0.85, 0.35),
-            leg=["mr 6", "9", "even 1", "8", "even 2"], leg_round=None, leg_az=32,
-            eye_mm=5.8, eye_frac=0.50, eye_az=28,
-            ear_rel=1.0, ear_len=(4 if species == "bunny" else None),
-            muzzle_rel=(0.30 if mama.muzzle_rel > 0 else 0.0),
-            blush=True)
-        if species == "bear":
-            B = replace(B, ear_rounds=["mr 5", "10", "even 1", "8"])
-        if species == "bunny":
-            B = replace(B, ear_rounds=["mr 6", "10", "even 3", "8"])
-        if species == "dog":
-            B = replace(B, ear_rounds=["mr 6", "9", "12", "even 2", "10", "8"],
-                        ear_az=88, ear_round_frac=0.34, ear_dir=(1.0, 0.28, 0.0), ear_toward=(0.75, -1.0, 0.05))
-        return B
+            return replace(mama, eye_mm=6)
+        return replace(mama, head=30, body=24, body_even=3, body_top=18, sink=5, arm=("mr 6", "8", "even 2", "7"), arm_down=1.2,
+                       arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"), leg_up=1.0, leg_az=34,
+                       leg_dir=(0.42, 0.0, 1.0), eye_mm=6.5, tail=0.5)
 
     def build(self, species: str, palette: str | None = None, babies: int | None = None, where: str = "side",
               **opts) -> dict:
@@ -85,32 +67,25 @@ class Family(Style):
         L = self.mama_look(sp_)
         B = self.baby_look(sp_, L)
         bird = sp_ in ("duck", "penguin")
+        own = bpal is not pal
         if sp_ == "duck":
             duck(sp, L, B=54, H=42, pal=pal, bonnet="#f3a6b8")
-            n = babies or 2
-            # smaller ducklings sit lower in local Y so their bellies rest on the same floor (Y = 0) as mama
-            for i, (x, y, z, yaw) in enumerate([(-62, -10.9, 32, 16), (62, -10.9, 28, -16), (0, -10.9, 74, 0)][:n]):
-                duck(sp, replace(L, eye_mm=7.5, blush=True), B=24, H=24, prefix=f"baby{i + 1}_", pos=[x, y, z],
-                     pal=bpal, yaw=yaw)
+            # (a smaller body has its middle lower when its belly is on the table beside hers)
+            for i, (x, y, z, yaw) in enumerate([(-62, -13.9, 32, 16), (62, -13.9, 28, -16), (0, -13.9, 74, 0)][:babies or 2]):
+                duck(sp, B, B=24, H=24, prefix=f"baby{i + 1}_", pos=[x, y, z], pal=bpal, yaw=yaw, own_yarn=own)
         elif bird:
-            bean(sp, sp_, L, B=54, even=8, pal=pal)
+            bean(sp, sp_, L, B=54, pal=pal)
             n = babies or 2
-            spots = [(-56, 28, 18), (56, 26, -16), (0, 62, 0)][:n]
-            for i, (x, z, yaw) in enumerate(spots):
-                bean(sp, sp_, B, B=24, even=5, prefix=f"baby{i + 1}_" if n > 1 else "baby_", pos=[x, 0, z],
-                     pal=bpal, yaw=yaw)
+            for i, (x, z, yaw) in enumerate([(-56, 28, 18), (56, 26, -16), (0, 62, 0)][:n]):
+                bean(sp, sp_, B, B=24, prefix=f"baby{i + 1}_" if n > 1 else "baby_", pos=[x, 0, z], pal=bpal, yaw=yaw,
+                     own_yarn=own)
         else:
             mama = animal(sp, sp_, L, pal=pal)
             # a small bow tie at mama's neck adds warmth without cluttering her ears or the baby
-            bow_col = sp.colour("mama_bow", "#e5989b")
-            sp.part(id="mama_bow", preset="bow", where="neck", colour=bow_col)
-            sp.place(part="mama_bow", on=mama["body"])
-            wide = L.body >= 48
-            if where == "front":
-                pos, yaw = [0, 0, 58 if wide else 56], 0
-            else:
-                # snug beside mama's right leg, turned gently toward her, with zero arm/ear overlap
-                dx = 72 if sp_ == "dog" else (60 if wide else 56)
-                pos, yaw = [-dx, 0, 26], 18
-            animal(sp, sp_, B, prefix="baby_", pos=pos, pal=bpal, yaw=yaw)
+            sp.colour("mama_bow", "#e5989b")
+            sp.part("mama_bow", preset="bow", where="neck", colour="mama_bow")
+            sp.place("mama_bow", on=mama["body"])
+            # in front of her or snug beside her right leg, turned a little toward her
+            pos, yaw = ([0, 0, 66], 0) if where == "front" else ([-66, 0, 30], 18)
+            animal(sp, sp_, B, prefix="baby_", pos=pos, pal=bpal, yaw=yaw, own_yarn=own)
         return sp.s

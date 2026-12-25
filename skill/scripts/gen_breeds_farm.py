@@ -110,6 +110,10 @@ def drop(ops, *keys):
     return out
 
 
+# a Californian's or an English Spot's "smut": a dark nose, so much bigger than the style's (a patch of colour changes a few
+# stitches wide was a black blot between the eyes)
+SMUT = 1.35
+
 # animal-fancy colour words: a "blue" rabbit or cat is slate grey, a "red" guinea pig or cow is rust
 FANCY = {"blue": "#8b939c", "red": "rust", "lilac": "#b7a9ad"}
 
@@ -133,6 +137,8 @@ def clean(ops, animal, zebra=False):
             continue
         if o.get("op") == "eyes":
             continue
+        if o.get("op") == "spot" and o.get("where") == "front":
+            o = {"op": "nose", "colour": o["colour"], "size": SMUT}
         if o.get("op") == "marking" and o.get("kind") == "stripes" and not zebra:
             continue
         if o.get("op") == "ears":

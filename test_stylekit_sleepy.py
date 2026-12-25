@@ -1,4 +1,5 @@
 """Style 22 sleepy: closed eyes, a wrapped tail, and the fox keeps its wrap after the bushy-tail preset."""
+import copy
 import unittest
 
 from amikit import craft, rounds, starter, stylekit
@@ -153,8 +154,9 @@ class ToyInAHouse(unittest.TestCase):
                     toy = Toy(spec)
                     self.assertTrue(toy.build(ku=3, kv=2))
                     self.assertEqual([f for f in toy.flags if not f.startswith("ground:")], [])
-                    used = {p["id"]: p["colour"] for p in spec["parts"]}
-                    self.assertNotEqual(used[{"teacup": "cup"}.get(box, box)], used["body"])
+                    parts = {p["id"]: p for p in spec["parts"]}
+                    house = parts[{"teacup": "cup"}.get(box, box)]          # (a cup of the animal's own yarn has stripes in others)
+                    self.assertTrue({house["colour"], *(z["colour"] for z in house.get("colours", []))} - {parts["body"]["colour"]})
 
     def test_dumplings_smile_over_the_steamer(self):
         from amikit.toy import Toy
@@ -241,19 +243,22 @@ class HomeAndMicro(unittest.TestCase):
 class FlatFaceStyle(unittest.TestCase):
     def test_every_back_and_face(self):
         from amikit.toy import Toy
-        from amikit.stylekit.s28_flatface import KINDS
+        from amikit.stylekit.s28_flatface import KINDS, RIM
         for sp in stylekit.species("flatface"):
             toy = Toy(stylekit.build("flatface", sp))
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual(toy.flags, [], sp)
             self.assertLessEqual(len(toy.spec["parts"]), 5, sp)
-        for sp in stylekit.species("flatface"):                 # the cushion is the same face, larger
+        table = copy.deepcopy(RIM)
+        for sp in stylekit.species("flatface"):                 # the cushion is the same face, larger, its ears too
             toy = Toy(stylekit.build("flatface", sp, back="pillow"))
             self.assertTrue(toy.build(ku=3, kv=2))
             self.assertEqual([f for f in toy.flags if "soft piece" not in f], [], sp)       # (a pig's ears lie on it)
-            ear = next((p for p in toy.spec["parts"] if p["id"] == "ear"), None)
-            if ear:
-                self.assertGreater(max(rounds.counts(ear["rounds"])), 0.15 * max(rounds.counts(toy.spec["parts"][0]["rounds"])), sp)
+            wide = [max(rounds.counts(p["rounds"])) for spec in (stylekit.build("flatface", sp), toy.spec) for p in spec["parts"]
+                    if p["id"] in ("ear", "bump")]
+            if wide:
+                self.assertGreater(wide[1], 1.25 * wide[0], sp)
+        self.assertEqual(RIM, table)                            # (one animal's cushion does not change the next one's)
         for back in KINDS:
             ids = {p["id"] for p in stylekit.build("flatface", "cat", back=back)["parts"]}
             self.assertEqual("loop" in ids, back in ("charm", "hanger"))

@@ -77,14 +77,14 @@ collection.
 
 ## 2. Heads
 
-- **Round head:** `mr 6, inc 6 to M-12, inc 6 to M every 2, even ~M/10, dec 6 to M-12 every 2, dec 6 to 6`.
-  - Approved bunny/panda: `mr 6, inc 6 to 42, inc 6 to 54 every 2, even 5, dec 6 to 42 every 2, dec 6 to 6`
-    (24 rounds).
-  - Teddy: `inc 6 to 48, inc 6 to 60 every 2, even 7, dec 6 to 48 every 2, dec 6 to 6`.
-  - `inc 6 to 54` + `even 9` gave a box or a bun.
+- **Round head, a ball:** `mr 6, inc 6 to M-12, inc 6 to M every 2, even E, dec 6 to M-12 every 2, dec 6 to 6` with
+  E = M/5 - 3 (`library.ball_steps(M)`): 7 straight rounds at M = 48, 8 at 54, 9 at 60, 10 at 66. Height is about 0.9 of
+  the width.
+  - Fewer straight rounds make a bun: `even 5` at 54 was a flat one, and the AI previews have none.
+  - Without the two `every 2` (`inc 6 to 54` + `even 9`) the shoulders are square: a box.
   - Note: `every 2` adds no trailing even round.
-- **Cute concepts:** heads wider than tall (w/h 1.1-1.25), head 0.46-0.51 of the total height, the face in the
-  lower half. An egg-shaped head (slow increases off a small start) loses the cuteness.
+- **Cute concepts:** a head as tall as wide or a little wider (w/h 1.0-1.15), 0.46-0.55 of the total height, the eyes at
+  its middle or just under it. An egg-shaped head (slow increases off a small start) loses the cuteness.
 - **Tall dome with full low cheeks** (when the concept's head is taller): slow last increases + 7-8 even rounds,
   e.g. `mr 6, inc 6 to 42, 48, even 1, 54, even 1, 60, even 8, 54, even 1, 48, dec 6 to 6`. Decreasing the bottom
   every 2nd round down to 54 gives fuller low cheeks.
@@ -199,7 +199,9 @@ collection.
   - Farm: `{"op": "animal", "kind": "cow" | "pig" | "sheep" | "goat" | "horse" | "guinea_pig" | "hamster"}`.
   - A whole breed: `starter.make("dog", "chibi", breed="beagle")["spec"]` (`skill/breeds*.json` lists them).
 - A stripe or a spot under five stitches wide is ragged as a colour change. Sew it: `blaze` (a drop of crochet), `spots` with
-  a `count` below 12 (round patches), satin for a brow or a stripe.
+  `method: "sewn"` (round patches), satin for a brow or a stripe.
+- The patches of a cow or a spaniel are large: two to five of them, a third to two thirds of the body wide, worked in the
+  other yarn, one of them on the flank where it is seen from the front. Small ones in the middle of the belly read as buttons.
 - A dog's mask is its muzzle. Dark patches round both eyes make a pug a bandit; if it must have them, they droop outwards.
 - Monkey face: a heart motif (5 rounds) with the safety eyes ON it (`on: <motif>`).
 - A patch or applique sewn over the nose or mouth hides them with no flag. Put the embroidery on the patch.
@@ -216,7 +218,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 | Tiny (capybara) | small dish | `mr 4, 8, even 2, 7` at az 80 |
 | Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 5-6 (soft rounded tip, avoid sharp mr 4 on chibi/mochi), +3 per round to the widest | bean cat: preset `pointed` max 19 at round 27.5, az 42, sink 2-2.5; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel |
 | Folded kitten ear | spoon 0.4 cone `mr 6 -> 26` + inner zone, `bend` 80 at round 4 with drape | `dir [0.8,1,0.3]`, `front [-0.2,-0.5,1]`, az 66 (dish ears made it a mouse) |
-| Bat ears (French bulldog) | pointed preset `mr 6`, +3-4/round to 30, `even 5`, `stuff: light`, pink `inner` | dir [0.55, 1, 0.08] at az 60; shorter or wider reads as a fox or a chihuahua |
+| Bat ears (French bulldog) | the `upright` preset (the `ears` op, kind `upright`, size 1.1-1.2), pink `inner` | tall and round at the top, open to the front; a pointed ear reads as a fox or a chihuahua |
 | Halloween bat | `mr 4, inc 2 to 10, inc 3 to 25 every 2, even 4`, spoon 0.45, light | reject `cute`'s "shrink ears" |
 | Huge (fennec) | cone `mr 4, inc 3 to 13, inc 3 to 37 every 2`, spoon 0.55 + `inner` | dir ~[1.05, 1, -0.3]; reject "shrink ears" |
 | Long (bunny, upright) | spoon 0.3, ~3 more even rounds than you think (the fold eats length); ears in a slight V | |
@@ -315,6 +317,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
   (rounds 1-10 + a polygon to the nape with a fringe line).
 - **Ready-made hats first:** preset `hat` (`witch`, `santa`, `straw`, `bucket`, `cowboy`, `cap`, `deerstalker`, `helmet`,
   `mushroom`, `frog`, `grad`, `bonnet`) makes the hat for the head it is on. The recipes below are for special ones.
+- **Under any hat nothing is cut by it:** ears, horns, a comb and a bow are sewn on the hat whole or come out of it, spikes,
+  plates and leaves it lies on are left off (the engine does it: never move them by hand, never cut slits for them).
 - **Witch hat:** `mr 4, 6, 8, even 1, 10, 12, even 1, 14, inc 4 to 30 every 2, even 1, flo 30, 36, 42, 48`, band
   rounds 15-16, `wear: true`, `dir [0,-1,0.12]`, pad 2. The cat's ears go below the brim. A level brim starts with
   `flo M+12, M+24`, then +6 a round; `flo M, +6` a round hangs like a bell.
@@ -332,7 +336,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 - **Hooded faces** (puffin, pangolin): head in the hood colour with cream ellipse zones.
 
 - **Bonnet** (a goose, a bunny): preset `hat` kind `bonnet`, `bow: false` + a separate `bow` on the neck when the bill
-  or muzzle hangs low over the chin.
+  or muzzle hangs low over the chin. A toy in one piece gets a mob cap of it, with the frill all round.
 - **Swim ring:** preset `swim_ring` at ~0.55 of a sitting body's rounds, above the legs; flippers or hands with `dir`
   out and a little down rest on it.
 - **Swing:** preset `swing`, `width` 21-24 for a 54-st head, arms `dir [1, 0.15, 0.35]`. Pieces standing out from the
@@ -379,15 +383,22 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 
 - A prop must read as its object at thumbnail size and be **held at the body**. A plain ball lying by the feet
   read as "a yellow circle" and was removed. A prop under the toy makes it hover.
+- **A heart, ball, strawberry, carrot, mushroom, acorn, fish, cup of coffee, sign or toy knife in the paws:** the op
+  `{"op": "hold", "kind": "carrot"}` makes it, finds its place under the chin and turns the arms to it (SPEC, "Something in its
+  paws"). For anything else, write the piece, sew it on by the middle of its back (`"across": "body"`) and say `"holds": "<its
+  id>"` in the arm's entry: the paws go to it by themselves.
 - **Upright prop** (pumpkin, egg, cheese): a closed piece `attach: "start"` (or by its end pole),
   `dir [0,1,0..0.65]`, `sink_dir [0,0,1]`, sink ~0.5 x its radius, at body round ~3-6. Arms angled in to its sides.
-- **Heart held at the chest:**
+- **Heart held at the belly:** a puffy one, one piece worked from its point up, a dip pulled into its top (`cleft`), a
+  paw on each side of it:
   ```json
-  {"id": "heart", "colour": "red", "motif": {"kind": "heart", "rounds": 3}}
-  {"part": "heart", "on": "body", "at": {"round": 12, "az": 0}, "applique": true, "lift": 2, "pad": 11}
-  {"part": "arm", "on": "body", "at": {"round": 14.5, "az": 54}, "dir": [-0.3, -0.5, 1], "mirror": true,
-   "seam": "flat", "avoid": true, "avoid_toward": [0, 0, 1], "contact": 0.6}
+  {"id": "heart", "colour": "red", "stuff": "firm", "rounds": ["mr 4", "6", "9", "12", "15", "18", "even 1", "12", "6"],
+   "flatten": 0.5, "cleft": 4.5}
+  {"part": "heart", "on": "body", "at": {"round": 6, "az": 0}, "attach": "start", "dir": [0, 1, 0.12],
+   "sink": 5, "sink_dir": [0, 0, 1]}
+  {"part": "arm", "on": "body", "at": {"round": 12, "az": 76}, "dir": [-0.14, -0.35, 1], "mirror": true, "seam": "flat"}
   ```
+  A flat one is the motif: `"motif": {"kind": "heart", "rounds": 1}`, sewn on (`"applique": true`).
 - **Bean prop:** a firm ball at round 10, az 0, `attach: "end"`, sink 5, + a curled cord.
 - **Bone held across:** two mirrored halves (one closed piece cannot be sewn by its middle).
 - **Containers:** ~18 st wider than the head, the body raised so the chest shows, props at az ±70. Basket: sc
@@ -484,7 +495,8 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 
 - No gravity sag of stuffed parts; `drape` only on unstuffed open pieces. Curled-up poses (a head on a tail) can't
   be posed.
-- No joining two pieces into one (a puffy heart shows a crease). One `bend` per piece (no S-neck).
+- No joining two pieces into one: a puffy heart is one piece with a `cleft` (section 12, held heart). One `bend` per piece
+  (no S-neck).
 - A brim curls up only as a cowboy hat's (`"brim": "western"`).
 - An unstuffed closed piece still renders ~3 cm thick. A root `bend` does not visibly curve a capsule.
 - **`opening` / ring-zone pattern bugs:**

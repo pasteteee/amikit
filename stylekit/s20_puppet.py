@@ -10,12 +10,14 @@ What makes the style (style-references/20-puppet):
 """
 from __future__ import annotations
 
-from ..farm import cow_ears, pig_ears
 from . import _late_common as C
 from .base import Style, register
 
 # a round 24-st head that narrows to an 18-st body, still one open tube worked in one go
 TUBE = ["mr 6", "12", "18", "24", "even 5", "18", "even 7"]
+HEAD = TUBE[:6]                              # ... the rounds of the head
+SHARED = ("bunny", "bear", "pig", "dog", "cat", "lion", "frog", "fox", "mouse", "cow")
+EAR = {"cow": 0.8, "lion": 0.8, "bear": 0.85, "mouse": 0.85, "pig": 0.85}
 FACE_ROUND = 6.0
 NECK = 10                                    # the round where the head becomes the body
 JUMPER = {"fox": "#5fa8a3", "cat": "#f2a5b5", "bear": "#7fb4dc", "dog": "#f3c65b", "pig": "#8fcfae",
@@ -44,7 +46,7 @@ class Puppet(Style):
         n_tube = C.nrounds(TUBE)
         zones = []
         if sp == "fox":
-            zones.append({"ellipse": {"center": [7.0, 0], "radii": [2.2, 50]}, "colour": "accent"})
+            zones.append({"id": "belly", "ellipse": {"center": [7.0, 0], "radii": [2.2, 50]}, "colour": "accent"})
         if sp == "cow":
             colours["spots"] = info["spots"]
             zones += [{"ellipse": {"center": [12, 60], "radii": [3, 40]}, "colour": "spots"},
@@ -61,69 +63,27 @@ class Puppet(Style):
                name_ru="лапка")
         C.entry(spec, "arm", on="tube", at={"round": NECK + 1.6, "az": 72}, dir=[0.85, -0.55, 0.5], mirror=True)
         er = FACE_ROUND
+        # the ears and the face each animal has in every style, on the head end of the tube; the lion wears a bear's, the
+        # chick and the elephant have their own
+        own = {"fox": {"marks": ["ear_tips"]}, "cow": {"marks": ["small_muzzle", "tiny_muzzle"], "eye_lift": 0.06}}.get(sp)
+        if sp in SHARED:
+            C.shared_ears(spec, sp, HEAD, on="tube", crown=True, own=own, size=EAR.get(sp, 1.0))
+            C.shared_face(spec, sp, HEAD, (0.54, 28, 6), on="tube", crown=True, own=own, nose_mm=4.2, blush_mm=6)
         # Ears / top pieces (cleanly spaced for zero midline overlap)
-        if sp == "bunny":
-            C.part(spec, "ear", ["mr 6", "8", "even 6", "7", "even 2"], end="open", stuff="none", spoon=0.45,
-                   colours=[{"inner": True, "colour": "inner"}], name_en="ear", name_ru="ушко")
-            C.entry(spec, "ear", on="tube", at={"round": 2.5, "az": 60}, dir=[0.35, 1, 0], mirror=True)
-        elif sp in ("bear", "lion", "mouse"):
-            C.part(spec, "ear", ["mr 6", "even 1"] if sp != "mouse" else ["mr 6", "12"], end="open",
-                   stuff="none", dish=0.5, name_en="ear", name_ru="ушко")
-            C.entry(spec, "ear", on="tube", at={"round": 2.5, "az": 65}, mirror=True, attach="edge",
-                    face=[0.1, 0.25, 1.0], sink=2.5)
-        elif sp in ("cat", "fox", "pig"):
-            C.part(spec, "ear", ["mr 4", "6", "8", "even 1"], end="open", stuff="none", spoon=0.35,
-                   name_en="ear", name_ru="ушко")
-            C.entry(spec, "ear", on="tube", at={"round": 2.6, "az": 62}, dir=[0.65, 1, 0.15], mirror=True)
-        elif sp in ("dog", "cow"):
-            # Drape neatly down the sides of the tube instead of sticking rigidly sideways
-            C.part(spec, "ear", ["mr 6", "9", "even 4", "7"], end="open", stuff="light", spoon=0.5,
-                   colour="accent" if sp == "dog" else "main", name_en="ear", name_ru="ушко")
-            C.entry(spec, "ear", on="tube", at={"round": 3.0, "az": 80}, dir=[0.42, -1.0, 0.08], mirror=True,
-                    seam="flat")
-        elif sp == "elephant":
+        if sp == "elephant":
             # Compact finger-puppet elephant ears
             C.part(spec, "ear", ["mr 6", "12"], end="open", stuff="none",
                    colours=[{"rounds": [1, 1], "colour": "inner"}], name_en="ear", name_ru="ушко")
             C.entry(spec, "ear", on="tube", at={"round": 4.5, "az": 85}, mirror=True, attach="edge",
                     face=[0.3, 0.0, 1.0], dir=[1, 0.05, -0.2], sink=2.5)
-        elif sp == "frog":
-            C.part(spec, "eyebump", ["mr 6", "9", "even 1"], end="open", stuff="light",
-                   name_en="eye bump", name_ru="бугорок для глаза")
-            C.entry(spec, "eyebump", on="tube", at={"round": 2.6, "az": 62}, dir=[0.65, 1, 0.25], mirror=True)
         elif sp == "chick":
             C.part(spec, "tuft", ["mr 4", "even 2"], end="open", stuff="none", name_en="tuft",
                    name_ru="хохолок")
             C.entry(spec, "tuft", on="tube", at={"round": "start"}, dir=[0.15, 1, 0])
         # Face
-        if sp == "frog":
-            C.face(spec, type="safety_eye", on="eyebump", at={"round": 1.8, "az": 0}, size_mm=4.5, mirror=True,
-                   highlight=True, id="eye")
-            C.smile(spec, "tube", er, w=16, depth=0.6)
-        else:
-            e_off = 1.0 if sp == "pig" else (0.6 if sp in ("cow", "elephant") else 0)
-            e_az = 31 if sp == "pig" else 26
-            C.eyes(spec, "tube", er - e_off, e_az, 6)
-        if sp in ("bear", "dog", "lion"):
-            C.part(spec, "muzzle", ["ch 3", "10", "even 1"], colour="accent" if sp != "lion" else "snout",
-                   end="open", stuff="light", name_en="muzzle", name_ru="мордочка")
-            if sp == "lion":
-                colours["snout"] = "#fbe6b8"
-            C.entry(spec, "muzzle", on="tube", at={"round": er + 2.4, "az": 0}, dir=[0, -0.05, 1])
-            C.face(spec, type="satin", on="muzzle", at={"round": 0.9, "az": 0}, width_mm=3.8, height_mm=2.6,
-                   shape="oval" if sp != "lion" else "triangle", colour="mouth", thickness_mm=1.0, id="nose")
-            # Cute tiny vertical mouth line on the muzzle below the nose
-            C.face(spec, type="stitch", on="muzzle", points=[[1.2, 180], [2.2, 180]], colour="mouth",
-                   thickness_mm=0.9, id="mouth")
-        elif sp in ("pig", "cow"):
-            r = ["mr 6", "12", "blo 12"] if sp == "pig" else ["ch 4", "12", "even 1"]
-            C.part(spec, "snout", r, colour="accent", end="open", stuff="light", name_en="snout",
-                   name_ru="пятачок" if sp == "pig" else "мордочка")
-            C.entry(spec, "snout", on="tube", at={"round": er + (2.4 if sp == "pig" else 2.1), "az": 0}, dir=[0, 0, 1])
-            # Real satin oval nostrils (never zero-length identical-point stitches!)
-            C.face(spec, type="satin", on="snout", at={"round": 1.6, "az": 85}, width_mm=1.6, height_mm=2.5,
-                   shape="oval", colour="mouth", thickness_mm=0.9, mirror=True, id="nostril")
-        elif sp == "chick":
+        if sp in ("chick", "elephant"):
+            C.eyes(spec, "tube", er - (0.6 if sp == "elephant" else 0), 26, 6)
+        if sp == "chick":
             colours["beak"] = "#f39a3c"
             C.part(spec, "beak", ["mr 4", "6"], colour="beak", end="open", stuff="light", name_en="beak",
                    name_ru="клювик")
@@ -133,11 +93,6 @@ class Puppet(Style):
             C.part(spec, "trunk", ["mr 5", "blo 5", "even 4", "6", "even 1"], end="open", stuff="light",
                    name_en="trunk", name_ru="хобот", bend={"deg": 55, "at": 4, "over": 2, "toward": [0, 1, 0.3]})
             C.entry(spec, "trunk", on="tube", at={"round": er + 2.0, "az": 0}, dir=[0, -0.3, 1])
-        elif sp in ("cat", "bunny", "fox", "mouse"):
-            C.face(spec, type="satin", on="tube", at={"round": er + 1.8, "az": 0}, width_mm=3.4, height_mm=2.4,
-                   shape="triangle" if sp in ("cat", "bunny") else "oval",
-                   colour="mouth" if sp == "fox" else "inner", thickness_mm=1.0, id="nose")
-            C.smile(spec, "tube", er + 2.5, w=10, depth=0.6, thickness=1.0)
         if sp == "lion":
             colours["mane"] = info["mane"]
             # Continuous perimeter arc around the face (left cheek -> crown behind ears -> right cheek -> chin)
@@ -150,16 +105,11 @@ class Puppet(Style):
                    droop=0.35, curl=1.1, spread=0.25, id="mane")
             C.face(spec, type="fringe", on="tube", points=[[10.4, -58], [10.8, 0], [10.4, 58]], count=8,
                    length_mm=5.5, colours=["mane"], droop=0.5, curl=1.0, spread=0.2, id="mane_chin")
-        if sp not in ("cow", "elephant"):
+        if sp == "chick":
             C.blush(spec, "tube", er + 1.5, 46, 6)
         if has_scarf:
             # Neatly below the muzzle on bear and at the neck on bunny
             C.face(spec, type="strap", on="tube", points=[[10.2, a] for a in range(0, 361, 45)],
                    colour="scarf", thickness_mm=3.2, id="scarf")
-        if sp == "pig":
-            pig_ears(spec, "accent")
-        if sp == "cow":
-            next(p for p in spec["parts"] if p["id"] == "ear")["colour"] = "spots"
-            cow_ears(spec, "accent")
         spec["colour_names_ru"] = C.colours_ru(spec["colours"])
         return C.finish(spec)
