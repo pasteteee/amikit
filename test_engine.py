@@ -985,8 +985,8 @@ class TestRenderSmoke(unittest.TestCase):
         r.release()
 
     def test_transparent_preview(self):
-        """render(transparent=True): RGBA, the toy opaque, the corners (backdrop) clear; crop_alpha squares
-        the canvas around what is visible."""
+        """render(transparent=True): RGBA, the toy opaque, the corners (backdrop) clear; crop_alpha puts the toy in
+        the middle of a square."""
         try:
             from .render import Renderer
             r = Renderer(size=96, ssaa=1)
@@ -1004,7 +1004,26 @@ class TestRenderSmoke(unittest.TestCase):
         self.assertEqual(int(a[48, 48]), 255, "the toy (centre of the frame) must be opaque")
         c = crop_alpha(im)
         self.assertEqual(c.width, c.height)
-        self.assertLessEqual(c.width, int(96 * 1.2) + 1)
+        self.assertLessEqual(c.width, int(96 * 1.3) + 1)
+
+    def test_a_preview_has_the_toy_in_the_middle(self):
+        """Whatever its shape and wherever its shade falls, a toy is as large as any other in its picture, in the middle of
+        it, and no shade is cut off at the edge."""
+        from PIL import Image
+        from .preview import crop_alpha
+        for wide, high in ((40, 90), (90, 40), (60, 60)):
+            a = np.zeros((200, 200), np.uint8)
+            a[150 - high // 2:154, 50:190] = 90                                # (its shade, to the right)
+            a[150 - high:150, 50:50 + wide] = 255
+            im = crop_alpha(Image.merge("RGBA", [Image.fromarray(a)] * 4))
+            b = np.asarray(im)[..., 3]
+            self.assertEqual(im.width, im.height)
+            ys, xs = np.nonzero(b == 255)
+            self.assertAlmostEqual((xs.min() + xs.max() + 1) / 2, im.width / 2, delta=1.0)
+            self.assertAlmostEqual((ys.min() + ys.max() + 1) / 2, im.width / 2, delta=1.0)
+            self.assertAlmostEqual(max(np.ptp(xs), np.ptp(ys)) + 1, 0.77 * im.width, delta=2.0)
+            self.assertLess(int(max(b[0].max(), b[-1].max(), b[:, 0].max(), b[:, -1].max())), 4)
+            self.assertGreater(int(b[ys.max() - 3, xs.max() + 2]), 20, "its shade beside it")
 
 
 # =========================================================================================================== toys
