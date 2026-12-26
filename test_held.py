@@ -206,6 +206,15 @@ class Giving(unittest.TestCase):
                     custom.apply_op(spec, {"op": "hold", "kind": kind})
                 self.assertEqual(spec, was)
 
+    def test_long_arms_hold_it_before_the_belly_or_in_the_lap(self):
+        """(on so long a body the cheapest places are all at the throat, where these arms do not take hold of it)"""
+        for kind in ("heart", "sign"):
+            with self.subTest(kind=kind):
+                toy = Toy(made("bear", "longleg", {"op": "hold", "kind": kind}))
+                self.assertEqual(len(arms(toy)), 2)
+                for arm, thing in arms(toy):
+                    self.assertTrue(held.lies_on(arm, thing), held.touching(arm, thing))
+
     def test_it_holds_one_thing(self):
         spec = made("cat", "chibi", {"op": "hold", "kind": "heart"}, {"op": "hold", "kind": "ball", "colour": "yellow"})
         self.assertIsNone(part(spec, "heart"))

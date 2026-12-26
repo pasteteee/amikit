@@ -506,12 +506,15 @@ ARMS = ("arm", "wing", "hand", "flipper")
 FRONT = (66.0, 53.0, 40.0)   # an arm that holds something may be sewn on nearer to the front (degrees round from it)
 LONGER = (2, 4)              # rounds a short arm gets
 BENDS = (45.0, 75.0, 100.0)  # what an arm longer than its way to the thing is bent at the elbow
+SHARP, LONG_ARM = 125.0, 20  # and one of so many rounds, which else goes through the lap with a thing before the belly
 SIZES = (1.0, 0.86, 0.74, 0.62, 0.5)
 GRIPS = {"mushroom": 0.3, "knife": 0.2, "acorn": 0.42, "carrot": 0.55, "sign": 0.42}      # how high up the thing the paws are
 BELLY_GIVES = 2.0            # mm the belly is pressed in behind the thing
 CLOTH = 2.5                  # mm a garment holds the thing off the belly
+PLACES = 10                  # so many places on the belly are tried at the most
 CLOSER = 3                   # so many ways to hold it are looked at closer at the most, for every place the thing could have
 CLEAR = 1.2                  # the cost of a good hold
+SMALLER, BENT = 0.7, 0.8     # of every size smaller, and of the best hold there is with a bent arm
 SOSO = 4.0                   # of one that calls for the thing to lie across instead, if it is of that kind
 NO_ROOM = 16.0               # and of what is no hold at all
 
@@ -573,6 +576,7 @@ class _Scene:
         self.entry = next(e for e in toy.entries if e["part"] == pid)
         ids = {e["part"] for e in _arms_of(spec, body)}
         self.arms = [e for e in toy.entries if e["name"] in toy.inst and e["part"] in ids]
+        self.long_arms = any(toy.inst[e["name"]].p.N >= LONG_ARM for e in self.arms)
         self.own = {pid, *(x["name"] for _, x in toy._sewn_on(pid))}
         for e in self.arms:
             self.own |= {e["name"], *(x["name"] for _, x in toy._sewn_on(e["name"]))}
@@ -583,12 +587,24 @@ class _Scene:
         for (i, j), z in zip(np.floor(X[:, :2] / 4.0).astype(int).tolist(), X[:, 2].tolist()):
             self.near[i, j] = max(z, self.near.get((i, j), -1e9))
         self._to_the_middle()
-        free = self.seats()
-        self.free = [q for q in free if q[0] < free[0][0] + 2.0][:5]
+        self.free = self._up_and_down(self.seats())
 
     @property
     def thing(self):
         return self.toy.inst[self.pid]
+
+    def _up_and_down(self, seats):
+        """The five cheapest of these places, and more of the good ones on a body that is long beside the thing: the cheapest are
+        all at the throat there, and long arms do not take hold of it so high up."""
+        good = [q for q in seats if q[0] < seats[0][0] + 2.0]
+        out = good[:5]
+        tall = float(np.ptp(self.thing.samples(per_round=2, per_stitch=1)[0][:, 1])) / self.body.p.h
+        while out and len(out) < PLACES:
+            apart, far = max((min(abs(q[1] - s[1]) for s in out), q) for q in good)
+            if apart < 0.2 * tall:
+                break
+            out.append(far)
+        return out
 
     def _to_the_middle(self):
         """A thing that leans is sewn on a little to one side: its middle is before the middle of the belly then."""
@@ -686,34 +702,38 @@ def _made_to_fit(p, yarn):
             longer = dict(p.d, rounds=[*p.d["rounds"][:-1], f"even {k}", p.d["rounds"][-1]])
             out.append((PieceDef(p.id, longer, yarn), k, None, 0.4 * k))
     if p.N >= 10:
-        for deg in BENDS:
+        for deg in (*BENDS, SHARP) if p.N >= LONG_ARM else BENDS:
             bend = {"deg": deg, "at": round(0.52 * p.N), "over": max(4, p.N // 3), "toward": [-0.6, 0.15, 1.0]}
             out.append((PieceDef(p.id, dict(p.d, bend=bend), yarn), 0, bend, 0.3 + deg / 200.0))
     return out
 
 
+def _any_way(p, yarn):
+    """The arm as it is and made to fit: a long one hangs down past the thing."""
+    return _own(p, yarn) + _made_to_fit(p, yarn)
+
+
 def _search(scene, shapes, grip, dear, best):
     """The cheapest way to hold the thing of this scene with an arm of one of the `shapes`, or `best` where that is cheaper."""
     e = next((q for q in scene.arms if float((q.get("at") or {}).get("az", 0.0)) >= 0), None)
-    if e is None or not scene.free:
+    free = [q for q in scene.free if best is None or q[0] + dear < best["cost"]]
+    if e is None or not free:
         return best
     inst, here = scene.toy.inst[e["name"]], float(e["at"].get("az", 0.0))
     D = directions(12.0)
     D = D[(D[:, 2] > -0.2) & (D[:, 1] < 0.5)]
+    limbs = [(c1 + 0.6 * ((here - az) / 40.0) ** 2, Limb(inst, scene.body.point(e["at"]["round"], az)[0], bend and bend["toward"], p),
+              {"az": az, "more": more, "bend": bend})
+             for p, more, bend, c1 in shapes(inst.p, scene.toy.yarn) for az in [here, *(a for a in FRONT if a < here - 5.0)]]
     tried = []
-    for c0, rnd, sink in scene.free:
-        if best is not None and c0 + dear >= best["cost"]:
-            continue
+    for c0, rnd, sink in free:
         scene.seat(rnd, sink)
         front, hidden = scene.front()
         keys = dict(like=_like(scene.thing, grip), both=True, face=scene.face, front=front, hidden=hidden)
-        for p, more, bend, c1 in shapes(inst.p, scene.toy.yarn):
-            for az in [here, *(a for a in FRONT if a < here - 5.0)]:
-                limb = Limb(inst, scene.body.point(e["at"]["round"], az)[0], bend and bend["toward"], p)
-                c = dear + c0 + c1 + 0.6 * ((here - az) / 40.0) ** 2
-                cost = reach(limb, scene.thing, [], D, **keys)[0]
-                first = np.argsort(cost)[:12]
-                tried.append((c + float(cost[first[0]]), c, rnd, sink, limb, D[first], keys, {"az": az, "more": more, "bend": bend}))
+        for c1, limb, arm in limbs:
+            cost = reach(limb, scene.thing, [], D, **keys)[0]
+            first = np.argsort(cost)[:12]
+            tried.append((dear + c0 + c1 + float(cost[first[0]]), dear + c0 + c1, rnd, sink, limb, D[first], keys, arm))
     closer = {}
     for quick, c, rnd, sink, limb, first, keys, arm in sorted(tried, key=lambda q: q[0]):
         # (the best way at every place, and more of them while they promise something)
@@ -760,20 +780,23 @@ def _best_way(text):
             break
         if lean is not None:
             entry["dir"] = lean
-        scenes = {}
+        scenes, scene = {}, None
         for k, size in enumerate(SIZES):                             # (first the arms as they are, a smaller thing if need be)
+            if scene is not None and scene.long_arms and best is not None and best["cost"] < dear + SMALLER * k + BENT:
+                break
             part["size"] = round(wish * size, 2)
             whole = expand(copy.deepcopy(spec), keep=())
             rounds = str(next(p["rounds"] for p in whole["parts"] if p["id"] == pid))
             if rounds in scenes:
                 continue
             scenes[rounds] = scene = _Scene(whole, pid, body)
-            scene.size, scene.lean, scene.dear = part["size"], lean, dear + 0.7 * k
-            best = _search(scene, _own, grip, scene.dear, best)
+            scene.size, scene.lean, scene.dear = part["size"], lean, dear + SMALLER * k
+            best = _search(scene, _any_way if scene.long_arms else _own, grip, scene.dear, best)
             if best is not None and best["cost"] < CLEAR + dear:
                 return best
         for scene in scenes.values():
-            best = _search(scene, _made_to_fit, grip, scene.dear, best)
+            if not scene.long_arms:
+                best = _search(scene, _made_to_fit, grip, scene.dear, best)
             if best is not None and best["cost"] < CLEAR + dear:
                 return best
     return best
