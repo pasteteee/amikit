@@ -196,18 +196,18 @@ class Costume(Style):
                     az = abs((fa + 2.5) * math.sin(tt))
                     sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": round(r, 2), "az": round(az, 1)},
                              dir=[0.06 * (i - 1), -0.78, 0.68], mirror=True, lift=2.2)
-            # (a tall plump fin on the crown, its tip swept back: pressed flat it was a rod when seen from the front)
-            sp.part(id="fin", rounds=["mr 5", "7", "8", "10", "12", "13", "15", "17", "18", "20", "22", "24"], colour=cm, end="open",
-                    stuff="light", flatten=0.35, bend={"deg": 45, "at": 7, "over": 7, "toward": [0, 0, -1]})
-            fin_at = {"round": round(N * 0.60, 1), "az": 0} if worn else {"round": top + 2, "az": 180}
+            # (a plump fin on the crown, its tip swept back: pressed flat it was a rod when seen from the front, taller a horn)
+            sp.part(id="fin", rounds=["mr 5", "7", "9", "11", "13", "15", "17", "19", "21", "24"], colour=cm, end="open",
+                    stuff="light", flatten=0.35, bend={"deg": 50, "at": 6, "over": 6, "toward": [0, 0, -1]})
+            fin_at = {"round": round(N * 0.60, 1), "az": 0} if worn else {"round": top + 3, "az": 180}
             sp.place(part="fin", on=host, at=fin_at, dir=[0, 1, 0.1], front=[1, 0, 0])
             sp.part(id="tailfin", rounds=["mr 4", "8", "12", "16", "even 2", "14", "12"], colour=cm, end="open",
                     stuff="light", flatten=0.7)
             sp.place(part="tailfin", on="body", at={"round": tail_r + 1, "az": 180}, dir=[0, 0.4, -1], front=[1, 0, 0])
         elif cos == "frog":
             sp.part(id="bump", rounds=["mr 6", "12", "18", "even 3", "15"], colour=cm, end="open", stuff="firm")
-            bump_at = {"round": round(N * 0.68, 1), "az": 34} if worn else {"round": top + 2.8, "az": 36}
-            sp.place(part="bump", on=host, at=bump_at, dir=[0.32, 0.9, 0.45], mirror=True)
+            bump_at = {"round": round(N * 0.68, 1), "az": 42} if worn else {"round": top + 3, "az": 45}
+            sp.place(part="bump", on=host, at=bump_at, dir=[0.36, 0.9, 0.42], mirror=True)
             # frog eyes sit on the front equator of the bump so they look straight forward at the viewer
             sp.part(id="bump_white", rounds=["mr 6", "12"], colour=sp.colour("white", "#ffffff"), end="open")
             sp.place(part="bump_white", on="bump", at={"round": 3.5, "az": 0}, applique=True, mirror=True)

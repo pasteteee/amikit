@@ -380,6 +380,16 @@ def _on_one_table(spec: dict, young: list[str]) -> None:
             e["pos"] = [x, round(y + low[""] - low[whose], 1), z]
 
 
+NAMES = ("id", "part", "on", "name", "name_r", "holds", "under")        # keys under which a piece is named, itself or another
+
+
+def _renamed(item: dict, change) -> dict:
+    """The part, entry or face item with every piece it names called change(its name)."""
+    def new(v):
+        return [new(q) for q in v] if isinstance(v, list) else change(v) if isinstance(v, str) else v
+    return {k: new(v) if k in NAMES else v for k, v in item.items()}
+
+
 def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
     """Cut the baby whose ids start with the prefix out of the spec: (a toy of its own at the origin, facing the front;
     where it stood)."""
@@ -387,7 +397,7 @@ def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
         return isinstance(name, str) and name.startswith(prefix)
 
     def bare(item):
-        return {k: v[len(prefix):] if k in ("id", "part", "on", "name", "name_r") and own(v) else v for k, v in item.items()}
+        return _renamed(item, lambda name: name[len(prefix):] if own(name) else name)
 
     baby = {k: copy.deepcopy(v) for k, v in spec.items() if k not in ("parts", "assembly", "face")}
     baby["parts"] = [bare(p) for p in spec["parts"] if own(p["id"])]
@@ -427,7 +437,7 @@ def _put_back(spec: dict, baby: dict, prefix: str, stand: dict) -> None:
     for key in ("parts", "assembly", "face"):
         for item in baby.get(key, []):
             item = dyed(item) if other else item
-            spec[key].append({k: prefix + v if k in ("id", "part", "on", "name", "name_r") else v for k, v in item.items()})
+            spec[key].append(_renamed(item, lambda name: prefix + name))
 
 
 def capabilities(spec: dict) -> dict:

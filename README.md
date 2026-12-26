@@ -44,7 +44,7 @@ python -m amikit.build toys/teddy.json out/teddy --ref concept.png --fast   # sh
 python -m amikit.cute toys/teddy.json --ref concept.png --out out/teddy_cute --closeups
 python -m amikit.fitview concept.png out/teddy/view_front.png out/teddy/fit.png   # silhouette IoU + overlay
 python -m amikit.visible toys/teddy.json                       # can the eyes / nose / mouth be seen?
-python -m amikit.preview toys/teddy.json out/teddy_preview     # transparent site previews
+python -m amikit.preview toys/teddy.json out/teddy_preview --views card,front   # transparent site previews (card: the first look)
 python -m amikit.server                                        # browser editor at http://127.0.0.1:8765
 ```
 

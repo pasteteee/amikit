@@ -50,6 +50,12 @@ def _ears_down(sp: S.Species) -> S.Species:
     return replace(sp, ear="drops") if sp.ear == "floppy" else sp
 
 
+def _eyes_down(sp: S.Species) -> float:
+    """How far down a toy that is one ball its eyes are, a share of its rounds: higher where a muzzle or a beak is below them (the
+    eyes of a pig and a cow are already up over their big snouts, see `eye_lift`)."""
+    return {"bear": 0.425, "bill": 0.425, "cow": 0.45}.get(sp.muzzle, 0.47)
+
+
 def _animal(style, species, colours) -> S.Species:
     """The animal in its own yarns, in the shade it has in this style (`shades`) and in the ones asked for."""
     shade = style.shades.get(species)
@@ -66,6 +72,8 @@ class MiniKeychain(Style):
     yarn = FINGERING
     options = {"plan": "bean", "ring": True}
     shades = {"bear": "#895640", "penguin": "#31435b", "frog": "#80a76d", "dino": "#88bda5"}
+    NO_BROWS = ("bear", "bunny", "cat", "greycat", "blackcat", "dino", "koala", "mouse")       # (as heavy as that they look stern)
+    SNOUTS = {"cow": 0.8, "duck": 0.85, "penguin": 1.15}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
@@ -82,15 +90,17 @@ class MiniKeychain(Style):
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
             S.body_marks(self, sp, body, host.n, one_piece=True)
-            S.add_ears(self, _ears_down(sp), host, size={"long": 0.85, "lop": 0.85, "floppy": 1.25}.get(sp.ear, 1.05), lining=0.34)
-            eye_f = 0.46 if sp.muzzle != "none" else 0.50
-            S.add_face(self, sp, host, eye_from_top=host.n * eye_f, eye_az=31, eye_mm=7.5, brows=True)
+            ear_sz = {"long": 0.77, "lop": 0.85, "floppy": 1.25, "pointed": 1.18}.get(sp.ear, 1.05)
+            S.add_ears(self, _ears_down(sp), host, size=ear_sz, lining=0.34, slim=0.8, spread=1.12 if sp.ear == "pointed" else 1.0)
+            S.add_face(self, sp, host, eye_from_top=host.n * (0.36 if sp.ear == "frog" else _eyes_down(sp)), eye_az=31,
+                       eye_mm=7 if sp.muzzle == "none" else 6.3, brows=sp.id not in self.NO_BROWS,
+                       muzzle=self.SNOUTS.get(sp.id, 1.0))
             self.part("arm", rounds=["mr 6", "8", "even 1", "9"], colour=limb_col, end="open", stuff="light")
             self.place("arm", on="body", at={"round": host.r(host.n * 0.56), "az": 84}, dir=[0.85, -0.55, 0.25], mirror=True,
                        sink=1.5)
             self.part("foot", rounds=["mr 6", "10", "even 2"], colour=limb_col, end="open", stuff="light")
             self.place("foot", on="body", at={"round": 4.6, "az": 42}, dir=[0.3, -0.3, 1.0], mirror=True, sink=2)
-            S.add_tail(self, sp, host, at_round=9.5, size=0.45)
+            S.add_tail(self, sp, host, at_round=11 if sp.ear == "pointed" else 6.5, size=0.45, peek=True)
             crown = "body"
         else:
             hs = head_steps(36)
@@ -139,7 +149,7 @@ class LongLegged(Style):
     grounded sitting pose with separated thighs and high-contrast stripes."""
     id = "longleg"
     yarn = SPORT
-    options = {"stripes": "legs", "accent": "#a06c46", "paws": True, "leg_rounds": 22, "pose": "sit"}
+    options = {"stripes": "legs", "accent": "#a06c46", "paws": True, "leg_rounds": 19, "pose": "sit"}
     shades = {"bear": "#b88e74", "capybara": "#c0916e", "dog": "#c89c77", "dino": "#73b090"}
 
     def build(self, species, colours=None, **kw):
@@ -156,7 +166,7 @@ class LongLegged(Style):
         acc = self.colour("sock", acc_hex)
 
         hs = head_steps(54, even=7)
-        bs = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 6", "33", "even 1", "30",
+        bs = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 8", "33", "even 1", "30",
               "even 2", "27", "even 1", "24", "even 1", "21", "18"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
@@ -172,8 +182,10 @@ class LongLegged(Style):
         self.part("head", rounds=hs, colour="main", stuff="firm")
         self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0.05], sink=5, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
-        S.add_ears(self, _ears_down(sp), host, size=1.15 if sp.ear in ("long", "lop") else 1.0, lining=0.5)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=31, eye_mm=11, brows=True)
+        S.add_ears(self, _ears_down(sp), host, size=1.15 if sp.ear in ("long", "lop") else 1.0, lining=0.55,
+                   spread=1.4 if sp.ear == "long" else 1.0)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=31, eye_mm=10, brows=True, mask="band",
+                   muzzle=0.8 if sp.muzzle == "bill" else 1.0)
 
         L = int(o["leg_rounds"])
         leg = sewn_flat(["mr 7", "14", "even 2", "13", f"even {L}"])
@@ -186,16 +198,16 @@ class LongLegged(Style):
             lz += [{"rounds": [r, r + 1], "colour": acc} for r in range(6, 5 + L, 4)]
         leg_p = self.part("leg", rounds=leg, colour=limb_col, end="open", stuff="light", colours=lz)
         if o["pose"] == "sit":
-            leg_p["bend"] = {"deg": 24, "at": round(0.5 * n_rounds(leg)), "over": 6, "toward": [-1, 0, 0]}
+            leg_p["bend"] = {"deg": 10, "at": round(0.5 * n_rounds(leg)), "over": 6, "toward": [-1, 0, 0]}
             # Seated flat on the ground: legs project forward horizontally from separated hips, body, legs and hands all
             # on the table (body_minY ~ 0)
-            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.42, 0.02, 1.0], mirror=True,
+            self.place("leg", on="body", at={"round": 7.5, "az": 40}, dir=[0.3, 0.02, 1.0], mirror=True,
                        seam="flat")
         else:
             self.place("leg", on="body", at={"round": 5.0, "az": 38}, dir=[0.08, -1, 0.05], mirror=True,
                        seam="flat")
 
-        A = max(14, int(L * 0.8))
+        A = max(14, int(L * 0.8) + 5)                              # (the hands reach the table beside the hips)
         arm = sewn_flat(["mr 6", "12", "even 2", "10", f"even {A}"])
         arm_p = self.part("arm", rounds=arm, colour=limb_col, end="open", stuff="light",
                           colours=[{"rounds": [1, 3], "colour": paw}])
@@ -220,25 +232,31 @@ class Chibi(Style):
     yarn = DK
     options = {"head": 60, "bow": "#f5a9ba"}
     shades = {"bear": "#a16d50", "bunny": "#f8f6f3"}
+    EYES = {"panda": 11, "cat": 15, "fox": 15.5}               # (a panda's are small in its black patches)
+    PLAIN = ("duck", "frog", "mouse")                          # whose belly is no other colour
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
         sp = _animal(self, species, colours)
+        if sp.ear == "dino" and "spike" not in (colours or {}):       # (a crest as pale as its belly)
+            sp = replace(sp, colours={**sp.colours, "spike": sp.colours["light"]})
         spec = self.new_spec(sp, f"Chibi {sp.title}")
         self.colour("main", sp.colours["main"])
         M = int(o["head"])
-        hs = head_steps(M, even=max(1, round(M / 5) - 4))
-        bs = ["mr 6", "inc 6 to 48", "blo 48", "even 3", "42", "even 2", "36", "even 2", "30"]
+        hs = head_steps(M, even=max(1, round(M / 5) - 5))
+        bs = ["mr 6", "inc 6 to 48", "blo 48", "even 2", "42", "even 2", "36", "even 1", "30"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
         nb = n_rounds(bs)
-        S.body_marks(self, sp, body, nb)
+        if sp.id not in self.PLAIN:
+            S.body_marks(self, sp, body, nb)
 
         self.part("head", rounds=hs, colour="main", stuff="firm")
         self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, 0.05], sink=10, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
-        S.add_ears(self, sp, host, lining=0.5)
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.565, eye_az=32, eye_mm=round(14 * M / 60, 1), brows=True)
+        S.add_ears(self, sp, host, lining=0.55)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.565, eye_az=32, eye_mm=round(self.EYES.get(sp.id, 14) * M / 60, 1),
+                   brows=True, mask="band")
 
         limb = "dark" if "panda" in sp.marks else "main"
         if limb == "dark":
@@ -247,7 +265,7 @@ class Chibi(Style):
         self.place("arm", on="body", at={"round": nb - 2.6, "az": 80}, dir=[0.62, -0.8, 0.4],
                    mirror=True, seam="flat")
         self.part("leg", rounds=["mr 6", "12", "18", "even 2", "15", "12"], colour=limb, end="open", stuff="medium")
-        self.place("leg", on="body", at={"round": 8.0, "az": 40}, dir=[0.34, -0.18, 1.0], mirror=True)     # (on the table)
+        self.place("leg", on="body", at={"round": 8.0, "az": 40}, dir=[0.34, -0.21, 1.0], mirror=True)     # (on the table)
         S.add_tail(self, sp, Host("body", bs, False), at_round=9.5, size=0.7)
 
         if o.get("bow"):
@@ -270,7 +288,10 @@ class Mochi(Style):
     yarn = DK
     options = {"plush": False, "closed_eyes": False, "nubs": False}
     shades = {"bear": "#ca945e", "penguin": "#566074", "fox": "#ef7437", "dino": "#88bda5"}
-    PIG_SNOUT = {"snout": "light", "muzzle": 1.3}             # (big and a deeper pink)
+    NO_BROWS = ("capybara", "cat", "greycat", "blackcat", "dino", "koala", "mouse")
+    # a pig's snout is big and a deeper pink, a duck's beak small, a cat's smile broad
+    FACES = {"pig": {"snout": "light", "muzzle": 1.3}, "duck": {"muzzle": 0.8},
+             **dict.fromkeys(("cat", "greycat", "blackcat"), {"mouth_k": 1.3})}
     # the straight rounds and the slow increases of the ball: a pig is as high as it is wide, a rabbit a flat bun
     BALL = {**dict.fromkeys(("cat", "dog", "duck", "panda"), (3, 4)), "pig": (5, 4),
             **dict.fromkeys(("bunny", "capybara", "cow", "dino", "mouse", "penguin"), (4, 3))}
@@ -294,14 +315,14 @@ class Mochi(Style):
             host = Host("body", steps, crown_at_start=False)
             if "cow_spots" in sp.marks or "belly" in sp.marks:
                 S.body_marks(self, sp, body, host.n, one_piece=True)
-            ear_sz = {"long": 0.8, "lop": 0.55, "floppy": 1.25}.get(sp.ear, 0.8 if o["plush"] else 1.0)
-            S.add_ears(self, _ears_down(sp), host, size=ear_sz, spread=0.98, lining=0.34)
-            em = 14 if o["plush"] else 9.5
-            # Rounds 1..blo_r form the flat base disc; place face cleanly on the lower-middle visible front wall
-            eye_f = 0.46 if sp.muzzle != "none" else 0.50
-            S.add_face(self, sp, host, eye_from_top=host.n * eye_f,
-                       eye_az=32, eye_mm=em, closed_eyes=o["closed_eyes"], brows=True,
-                       **(self.PIG_SNOUT if sp.muzzle == "pig" else {}))
+            ear_sz = {"long": 0.8, "lop": 0.55, "floppy": 1.25, "pig": 0.85}.get(
+                sp.ear, 0.8 if o["plush"] else 1.12 if sp.ear == "pointed" else 1.0)
+            S.add_ears(self, _ears_down(sp), host, size=ear_sz, spread={"pointed": 1.12, "long": 0.75}.get(sp.ear, 0.98), lining=0.4,
+                       bare=0.3, slim=0.88, lean=0.15)
+            em = (14 if o["plush"] else 9.5) * (0.8 if "panda" in sp.marks else 1.0)       # (small in its black patches)
+            S.add_face(self, sp, host, eye_from_top=host.n * _eyes_down(sp), eye_az=32, eye_mm=round(em, 1),
+                       closed_eyes=o["closed_eyes"], brows=sp.id not in self.NO_BROWS, mask="band", patch=["ch 3", "inc 6 to 24"],
+                       **self.FACES.get(sp.id, {}))
             if o["nubs"]:
                 nub_col = "dark" if "panda" in sp.marks else "main"
                 if nub_col == "dark":
@@ -310,7 +331,7 @@ class Mochi(Style):
                           end="open", stuff="light")
                 self.place("nub", on="body", at={"round": blo_r + 1.0, "az": 36}, dir=[0.2, -0.1, 1.0],
                            mirror=True)
-            S.add_tail(self, sp, host, at_round=blo_r + 2.0, size=0.7 if o["plush"] else 0.45)
+            S.add_tail(self, sp, host, at_round=blo_r + 2.0, size=0.7 if o["plush"] else 0.45, peek=True)
             return spec
         finally:
             self.yarn = prev_yarn
@@ -370,7 +391,7 @@ class FoodHybrid(Style):
         host = Host("body", steps, crown_at_start=False)
         self._toast_ears(sp, host, animal_col)
         face_sp = _flat_face_sp(sp)
-        S.add_face(self, face_sp, host, eye_from_top=host.n * 0.6, eye_az=25, eye_mm=8.5,
+        S.add_face(self, face_sp, host, eye_from_top=host.n * 0.55, eye_az=23, eye_mm=8.5,
                    nose_mm=5.0, blush_mm=10, brows=sp.ear in ("floppy", "lop", "hound"))
         for p in self.parts:
             if p["id"] == "muzzle":
@@ -389,7 +410,7 @@ class FoodHybrid(Style):
 
     # the ears of a slice are baked with it, small and plain: their rounds, where they stand on its upper corners and how
     TOAST_EARS = {"pointed": (["mr 4", "7", "10", "even 1"], {}, 1.6, 62, [0.34, 1.0, 0.05]),
-                  "long": (["mr 5", "10", "even 7", "9", "even 1"], {"flatten": 0.45}, 1.0, 36, [0.12, 1.0, 0.0]),
+                  "long": (["mr 5", "10", "even 7", "9", "even 1"], {"flatten": 0.45}, 1.0, 36, [0.3, 1.0, 0.0]),
                   "pig": (["mr 4", "8", "even 1"], {}, 1.6, 60, [0.36, 1.0, 0.1])}
 
     def _toast_ears(self, sp, host, animal_col):

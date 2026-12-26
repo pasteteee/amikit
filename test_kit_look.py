@@ -126,17 +126,19 @@ class Heads(unittest.TestCase):
                 self.assertAlmostEqual((tall / broad) / (high / wide), 1.0, delta=0.11)
 
     def test_its_face_moves_with_it(self):
-        """A muzzle stands as far out of a bigger head as of the first one, and the eyes stay over it."""
+        """A muzzle stands out in front of the brow on a bigger and on a wider head too, and the eyes stay over it."""
         def out(spec):
             toy = Toy(spec)
             tip = toy.inst["muzzle"].samples()[0][:, 2].max()
             return float(tip - toy.inst["head"].samples()[0][:, 2].max()), toy.flags
         for style in ("classic", "chibi"):
-            with self.subTest(style=style):
-                first, flags = out(made("dog", style))
-                grown, more = out(made("dog", style, None, {"op": "shape", "target": "head", "size": 1.15}))
-                self.assertGreater(grown, 0.6 * first)
-                self.assertEqual(len(more), len(flags))
+            first, flags = out(made("dog", style))
+            self.assertGreater(first, 1.0)                                                                       # (mm)
+            for key, f in (("size", 1.15), ("width", 1.35)):
+                with self.subTest(style=style, change=f"{key} {f}"):
+                    grown, more = out(made("dog", style, None, {"op": "shape", "target": "head", key: f}))
+                    self.assertGreater(grown, 1.0)
+                    self.assertEqual(len(more), len(flags))
 
 
 class Ears(unittest.TestCase):
@@ -159,31 +161,43 @@ class Ears(unittest.TestCase):
                 ear = one(toy, "ear")
                 rows = toy.chart(ear)
                 light = [sum(c != ear.p.colour for c in row) / len(row) for row in rows]
-                self.assertEqual(light[0], 0.0)                                          # (the tip is as the ear)
-                self.assertTrue(all(0.1 < share < 0.5 for share in light[len(light) // 3:]), light)
+                self.assertEqual(light[:2], [0.0, 0.0])                                  # (the tip is as the ear)
+                band = [share for share in light if share]
+                self.assertTrue(all(0.07 < share < 0.45 for share in band), light)
+                self.assertTrue(all(light[2:2 + len(band)]), light)
+                self.assertGreater(len(band), {"chibi": 0.85, "loaf": 0.7}.get(style, 0.6) * len(light))      # (short of the head)
 
     def test_the_lining_of_a_long_ear_runs_straight_up(self):
-        """The same count of light stitches in rounds of 16 and of 17 stood half a stitch to one side, then to the other: the band
-        up a bunny's ear had a step in it."""
-        for style in ("mini", "classic", "inobject", "realistic"):
+        """The middle stitches of every round made a band with steps to one side and back, now one and now two stitches wide."""
+        for style in ("mini", "mochi", "chibi", "longleg", "classic", "inobject", "realistic", "clothes", "pocket", "loaf"):
             with self.subTest(style=style):
                 toy = _toy("bunny", style)
-                ear, off = toy.inst["ear_L"], []
+                ear, edges = toy.inst["ear_L"], []
                 for i, row in enumerate(toy.chart(ear), 1):
                     n, light = len(row), np.array([c == "inner" for c in row])
-                    th = 2 * np.pi * (np.arange(n) + 0.5 - LEAN * (i - 0.5)) / n
-                    y = (ear.base(np.full(n, i - 0.5), th) - ear.origin) @ ear.R[:, 1]
-                    y = y[np.abs((ear.az_of_theta(th) + 180) % 360 - 180) <= 90], y[light]
+                    off = (ear.az_of_theta(2 * np.pi * (np.arange(n) + 0.5 - LEAN * (i - 0.5)) / n) + 180) % 360 - 180
                     if light.any():
-                        off.append((y[1].mean() - 0.5 * (y[0].min() + y[0].max())) / np.median(np.diff(np.sort(y[0]))))
-                self.assertLess(np.abs(off).max(), 0.7)                                      # (stitches off the middle)
-                self.assertLess(np.abs(np.diff(off)).max(), 0.8)
+                        edges.append((n * off[light].min() / 360, n * off[light].max() / 360))
+                edges = np.array(edges)
+                self.assertLess(np.abs(edges.mean(axis=1)).max(), 1.0)                       # (stitches off the middle)
+                steps = np.abs(np.diff(edges[1:-1], axis=0)) > 0.5                           # (its ends are round)
+                self.assertLessEqual(steps.sum(), 2, edges)
+                self.assertFalse(steps.all(axis=1).any())                                    # (it never goes a step to the side)
+                self.assertTrue((np.diff(np.ptp(edges[3:-1], axis=1)) < 0.5).all())          # (nor gets wider again)
 
     def test_a_little_floppy_ear_hangs_as_well(self):
         """(made half as big it was bent half as far, and stood out from the head)"""
         for size in (0.5, 1.4):
             ear = part(made("dog", "chibi", None, {"op": "ears", "kind": "floppy", "size": size}), "ear")
             self.assertTrue(presets.hangs_down(ear), size)
+
+    def test_a_puppet_puppys_ears_hang_beside_its_face(self):
+        """(sewn on its small crown they stood out to the sides)"""
+        toy = _toy("dog", "puppet")
+        ear, eye = toy.inst["ear_L"], next(f for f in toy.spec["face"] if f["type"] == "safety_eye")
+        tip, seam = (np.mean([ear.point(r, a)[0] for a in (0, 90, 180, 270)], axis=0) for r in (1, ear.p.N))
+        self.assertLess(tip[1], toy.inst[eye["on"]].point(eye["at"]["round"], eye["at"]["az"])[0][1] - 5.0)
+        self.assertGreater(seam[1] - tip[1], abs(tip[0] - seam[0]))
 
     def test_a_lining_goes_with_its_ear(self):
         """It grows with the ear, takes the colour asked for the inside, and comes off when the ear becomes one that shows
@@ -288,6 +302,78 @@ class OnTheTable(unittest.TestCase):
                 self.assertLess(low(toy.inst[leg]) - low(toy.inst["body"]), 8.0, (breed or species, leg))
 
 
+class Outlines(unittest.TestCase):
+    """The outlines of the toys, after those of the concept pictures."""
+
+    def test_a_loaf_is_longer_than_wide(self):
+        """(a body as long as wide was a ball with paws)"""
+        for species in ("cat", "dog", "bunny", "bear", "fox"):
+            with self.subTest(species=species):
+                wide, high, long = np.ptp(_toy(species, "loaf").inst["body"].samples()[0], axis=0)
+                self.assertGreater(long, 1.2 * wide)
+                self.assertLess(high, 0.85 * wide)
+
+    def test_a_sitting_body_is_plump(self):
+        for species, style, least in (("bear", "classic", 0.82), ("cat", "family", 0.82), ("dog", "pocket", 0.88)):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = _toy(species, style)
+                self.assertGreater(high_and_wide(toy.inst["body"])[1], least * high_and_wide(toy.inst["head"])[1])
+
+    def test_the_legs_of_a_sitting_toy_lie_on_the_table(self):
+        """(a plumper body is deeper below its legs: they stood over the table)"""
+        for species, style in (("cat", "classic"), ("bear", "family"), ("fox", "chibi"), ("dog", "jumbo"), ("bunny", "jellycat")):
+            toy = _toy(species, style)
+            table = min(i.samples()[0][..., 1].min() for i in toy.inst.values())
+            for leg in ("leg_L", "leg_R"):
+                with self.subTest(toy=f"{species} {style}", leg=leg):
+                    self.assertLess(toy.inst[leg].samples()[0][..., 1].min() - table, 0.9)
+
+    def test_a_heart_is_held_from_both_sides(self):
+        """The round end of a paw is seen on each side of it, above the feet."""
+        for species in ("bear", "cat", "bunny", "dog"):
+            toy = _toy(species, "pocket")
+            heart = toy.inst["heart"].samples()[0].reshape(-1, 3)
+            for side, way in (("L", 1), ("R", -1)):
+                with self.subTest(species=species, side=side):
+                    paw, foot = (toy.inst[f"{limb}_{side}"].samples()[0].reshape(-1, 3) for limb in ("arm", "leg"))
+                    end = paw[paw[:, 2] > paw[:, 2].max() - 6.0]
+                    edge = (heart[np.abs(heart[:, 1] - end[:, 1].mean()) < 4.0, 0] * way).max()
+                    self.assertTrue(0.0 < (end[:, 0] * way).mean() - edge < 14.0, (end[:, 0] * way).mean() - edge)
+                    self.assertTrue(foot[:, 1].mean() + 6.0 < end[:, 1].mean() < heart[:, 1].max())
+
+    def test_a_cub_sits_between_its_mothers_feet(self):
+        toy = _toy("bear", "family")
+        cub, left, right = (toy.inst[name].samples()[0].reshape(-1, 3) for name in ("baby_body", "leg_L", "leg_R"))
+        self.assertTrue(right[:, 0].mean() < cub[:, 0].mean() < left[:, 0].mean())
+        self.assertGreater(cub[:, 2].mean(), left[:, 2].mean())
+        baby = [i for name, i in toy.inst.items() if name.startswith("baby_")]
+        for name in ("leg_L", "leg_R", "body"):                                       # (they touch at most)
+            for piece in baby:
+                self.assertGreater(toy.inst[name].signed_distance(piece.samples()[0].reshape(-1, 3))[0].min(), 0.0, name)
+
+    def test_a_calfs_smile_is_above_its_feet(self):
+        """(on a toy that is one ball, below its big snout, their tops ran through it)"""
+        toy = _toy("cow", "mini")
+        limbs = np.vstack([i.samples()[0].reshape(-1, 3) for i in toy.inst.values() if i.p.id in ("arm", "foot")])
+        smile = next(f for f in toy.spec["face"] if f.get("id") == "mouth")
+        for at in smile["points"]:
+            x, y, z = toy.inst["body"].point(*at)[0]
+            before = limbs[(np.abs(limbs[:, 0] - x) < 2.5) & (limbs[:, 2] > z - 1.0)]
+            self.assertTrue(not len(before) or before[:, 1].max() < y - 1.0, at)
+
+    def test_ears_are_where_they_are_on_the_pictures(self):
+        """How far down the head or the ball they are sewn on, a share of its rounds."""
+        for species, style, least, most in (("dog", "classic", 0.22, 0.28), ("dog", "jumbo", 0.22, 0.28),
+                                            ("bear", "classic", 0.2, 0.27), ("bear", "mini", 0.13, 0.22),
+                                            ("cow", "mini", 0.13, 0.24), ("elephant", "jellycat", 0.36, 0.48)):
+            with self.subTest(toy=f"{species} {style}"):
+                toy = _toy(species, style)
+                seam = next(e for e in toy.entries if e["part"] == "ear")
+                n = len(toy.inst[seam["on"]].p.counts)
+                down = seam["at"]["round"] if seam["on"] == "head" else n - seam["at"]["round"]
+                self.assertTrue(least < down / n < most, down / n)
+
+
 class InACup(unittest.TestCase):
     """The body of an animal in a cup is inside it: what belongs outside hangs over the rim. A tail sewn on the body went through
     the wall of the cup, and through the saucer."""
@@ -344,6 +430,19 @@ class Animals(unittest.TestCase):
                 self.assertGreater(abs(ear[0]), abs(eye[0]))
                 self.assertLess(ear[2], eye[2] - 5.0)
                 self.assertFalse([f for f in toy.flags if "but body has rounds" in f])
+
+    def test_the_eyes_of_a_frogs_hood_stand_apart(self):
+        """(in the middle of the hood they ran into each other)"""
+        toy = _toy("bear", "costume")
+        left, right = (toy.inst[f"bump_{side}"].samples()[0].reshape(-1, 3) for side in "LR")
+        self.assertGreater(left[:, 0].min() - right[:, 0].max(), 1.0)
+
+    def test_an_elephants_ears_are_behind_its_face(self):
+        """Their broad pink side to the front, but sewn on behind the middle of the head: beside the cheeks they were blinkers."""
+        toy = _toy("elephant", "jellycat")
+        ear, head = (toy.inst[name].samples()[0].reshape(-1, 3) for name in ("ear_L", "head"))
+        self.assertLess(ear[:, 2].mean() - head[:, 2].mean(), -0.1 * np.ptp(head[:, 2]))
+        self.assertGreater(ear[:, 0].max() - head[:, 0].max(), 0.5 * np.ptp(head[:, 0]))
 
     def test_a_dinos_crest_is_a_crown(self):
         """From the front and from both corners its first three spikes stand beside each other; one behind the other, on the
@@ -693,6 +792,10 @@ class CoatOfABreed(unittest.TestCase):
         self.assertGreater(coats.lightness(spec, lining), coats.lightness(spec, part(spec, "ear")["colour"]) + 5)
         husky = made("dog", "realistic")
         self.assertGreater(coats.lightness(husky, next(z["colour"] for z in part(husky, "ear")["colours"] if z.get("inner"))), 85)
+        ear = Toy(husky).inst["ear_L"]
+        white = [any(colour != ear.p.colour for colour in row) for row in Toy(husky).chart(ear)]
+        self.assertTrue(any(white))
+        self.assertFalse(any(white[-2:]))                                       # (it ends above the white of the mask)
 
 
 class LegsAndBodies(unittest.TestCase):

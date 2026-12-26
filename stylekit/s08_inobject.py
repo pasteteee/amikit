@@ -20,7 +20,7 @@ CUP = {"cup": "#fbf7f1", "rim": "#bca2c4", "stripe1": "#b8dbc8", "stripe2": "#f2
 
 
 # the size of the ears, of the species' own: only the head is to be seen, so they are big
-EARS = {"bear": 1.28, "mouse": 1.38, "cat": 1.15, "bunny": 1.1, "dog": 1.25}
+EARS = {"bear": 1.28, "mouse": 1.38, "cat": 0.95, "bunny": 1.1, "dog": 1.25}
 
 
 @register
@@ -119,8 +119,10 @@ class InObject(Style):
                   "dir": [0.05, -0.18, 1], "mirror": True, "sink": 4.5})
 
         # the face stands well above the rim
-        features(spec, sp, pal, head_rounds, (0.48 if sp in ("bear", "dog") else 0.54, 30, 9), muzzle=1.15,
-                 ear="drops" if sp == "dog" else None, ears={"size": EARS[sp], **({"colour": "main"} if sp == "dog" else {})})
+        features(spec, sp, pal, head_rounds, (0.48 if sp in ("bear", "dog") else 0.54, 30, 10.5), muzzle=1.15,
+                 ear="drops" if sp == "dog" else None,
+                 ears={"size": EARS[sp], "lining": 0.2, "bare": 0.2, "lean": 0.45, "low": 0.08 if sp in ("bear", "mouse") else 0.0,
+                       **({"colour": "main"} if sp == "dog" else {}), **({"spread": 1.15} if sp == "bunny" else {})})
 
         # flower crown (bunnies by default): 5 well-spaced flowers across the front brow arc cleanly in front of ears
         if crown if crown is not None else sp == "bunny":

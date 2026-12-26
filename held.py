@@ -16,6 +16,7 @@ import json
 import re
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .rounds import counts, girth
 
@@ -282,6 +283,7 @@ def held_prop(p, entry, spec):
 PRESS = 0.6                  # mm a paw is pressed into the thing it holds
 TOUCH, DEEP = 1.0, -3.0      # a paw that ends this near to it, and no deeper in it than this, lies on it already (in DK cotton)
 REACH_TURN = 100.0           # degrees an arm is turned about its seam at the most
+TURN_ALONE = 30.0            # and the second one of a pair from where it is the mirror image of the first
 
 
 def gap(inst, X):
@@ -296,9 +298,15 @@ def gap(inst, X):
 def touching(inst, thing, both=False):
     """The gap between the free half of a limb and the piece it holds (< 0 where it is pressed in). `both`: halfway between this
     and the gap its mirror image leaves (a crocheted ball is a little lopsided, each round climbs)."""
-    X, _, T = inst.samples(per_round=4, per_stitch=2)
-    X = X[T < 0.5 * inst.p.M]
-    return float(np.mean([gap(thing, X * [side, 1.0, 1.0])[0].min() for side in ((1.0, -1.0) if both else (1.0,))]))
+    X, N, T = inst.samples(per_round=4, per_stitch=2)
+    Y, free, gaps = thing.samples(per_round=4, per_stitch=2)[0], T < 0.5 * inst.p.M, []
+    for side in ([1.0, 1.0, 1.0], [-1.0, 1.0, 1.0])[:2 if both else 1]:
+        near = gap(thing, X[free] * side)[0].min()
+        # (a thin end that is inside the paw altogether, the tip of a blade, meets none of the paw's loops)
+        d, i = cKDTree(X).query(Y * side)
+        within = (np.einsum("ij,ij->i", Y * side - X[i], N[i]) < -0.5 * d) & (d < 1.2 * inst.p.max_radius()) & free[i]
+        gaps.append(min(near, -d[within].max()) if within.any() else near)
+    return float(np.mean(gaps))
 
 
 def lies_on(inst, thing):
@@ -335,6 +343,19 @@ class Limb:
         """Which points of the centre line are its paw."""
         return self.t <= max(1.2, min(4.0, 0.42 * self.p.M))
 
+    def paws_gap(self, thing, C):
+        """How far the paw of the centre lines C (n, 13, 3) is from the thing (< 0 where it is pressed in), and the points of the
+        thing next to its rounds: one behind the paw, beside the forearm, is no nearer to it than the paw's last round."""
+        paw = self.paw()
+        g, Q = gap(thing, C[:, paw])
+        along = np.gradient(C, axis=1)[:, paw]
+        step = np.linalg.norm(along, axis=-1)
+        ahead = np.einsum("nki,nki->nk", Q - C[:, paw], along) / np.maximum(step, 1e-6)
+        aside = np.sqrt(np.maximum(((Q - C[:, paw]) ** 2).sum(axis=-1) - ahead ** 2, 0.0)) - self.r[paw]
+        off = np.maximum(np.abs(ahead) - 0.5 * step, 0.0)
+        return np.where((g < 0) | (off == 0) & (aside < 0), np.minimum(g, np.hypot(ahead, aside + self.r[paw])) - self.r[paw],
+                        np.hypot(off, np.maximum(aside, 0.0))), Q
+
 
 def directions(step=7.0):
     """Unit vectors all over the sphere, about `step` degrees apart."""
@@ -367,13 +388,12 @@ def reach(limb, thing, others, D, like=None, both=False, press=PRESS, face=(), f
     what the limb must not be seen in front of (`_face`); `front`: points of the thing's front, most of which stay in sight
     (the share `hidden` of them is behind something else already)."""
     C, r, paw = limb.line(D), limb.r, limb.paw()
-    g, Q = gap(thing, C[:, paw])
-    g = g - r[paw]
+    g, Q = limb.paws_gap(thing, C)
     k = g.argmin(axis=1)
     g, Q = g[np.arange(len(D)), k], Q[np.arange(len(D)), k]
     cost = 3.0 * _over(np.abs(g + press), 0.25)
     if both:
-        m = (gap(thing, C[:, paw] * [-1.0, 1.0, 1.0])[0] - r[paw]).min(axis=1)
+        m = limb.paws_gap(thing, C * [-1.0, 1.0, 1.0])[0].min(axis=1)
         cost = cost + 3.0 * _over(np.abs(m + press), 0.6)
     # (the forearm lies beside the thing or on it, not through it)
     cost = cost + 0.6 * _over(-(gap(thing, C[:, ~paw])[0] - r[~paw]).min(axis=1), 1.5)
@@ -423,9 +443,38 @@ def _in_the_way(toy, names):
     return out
 
 
+def _turn_onto(toy, e, thing, pair, most):
+    """The arm of the entry e turned about its seam, as little as it takes and `most` degrees at most, until its paw lies on the
+    thing. `pair`: the arms that go that way, this one and its mirror image."""
+    inst, both = toy.inst[e["name"]], len(pair) > 1
+    d0 = np.asarray(getattr(inst, "avoid_dir", e.get("dir", e["_nP"])), float)
+    d0 = d0 / np.linalg.norm(d0)
+    P = inst.to_world(inst.p.anchor(float(inst.p.M), **inst.lp)[None])[0]
+    toward = e.get("bend_toward")
+    if toward is None and inst.mirror and inst.p.bend:
+        x, y, z = inst.p.bend.get("toward", (0.0, 0.0, 1.0))
+        toward = (-x, y, z)
+    limb = Limb(inst, P, toward)
+    others = _in_the_way(toy, {e["holds"], thing.name, *(q.name for q in pair), *(x["name"] for q in pair for _, x in toy._sewn_on(q.name)),
+                               *(x["name"] for _, x in toy._sewn_on(thing.name))})
+    far = lambda D, Q: (np.degrees(np.arccos(np.clip(D @ d0, -1, 1))) / 30.0) ** 2
+    D, press, tried = cone(d0, most, 420), PRESS, []
+    for _ in range(4):
+        d, _, _ = _best(limb, thing, others, D, like=far, both=both, press=press)
+        toy._place_again(e, dir=[round(float(v), 3) for v in d], avoid=False, _turned_to=e["holds"])
+        g = touching(toy.inst[e["name"]], thing, both=both)
+        tried.append((abs(g + PRESS), e["dir"]))
+        if tried[-1][0] < 0.25:
+            break
+        press, D = press + g + PRESS, cone(d, 12.0, 60)
+    toy._place_again(e, dir=min(tried, key=lambda q: q[0])[1])
+    toy._sew_on_again(e["name"])
+
+
 def take_hold(toy):
     """Every arm whose entry says `holds` is turned about its seam, as little as it takes, until its paw lies on the piece it
-    names; one that lies on it already stays. The second arm of a pair goes the same way. An arm too short for it is flagged."""
+    names; one that lies on it already stays. The second arm of a pair goes the same way, and on to its own side of a thing that
+    leans where that is not enough. An arm too short for it is flagged."""
     for e in list(toy.entries):
         held = e.get("holds")
         inst = toy.inst.get(e.get("name"))
@@ -436,33 +485,20 @@ def take_hold(toy):
             toy.flags.append(f"{inst.name}: holds {held!r}, a piece this toy does not have")
             continue
         left = next((x for x in toy.entries if x.get("name") == e.get("_pair_left")), None)
-        if left is not None and left.get("holds"):
-            if "_turned_to" in left:
-                toy._place_again(e, dir=[-left["dir"][0], *left["dir"][1:]], avoid=False)
-                toy._sew_on_again(e["name"])
+        second = left is not None and bool(left.get("holds"))
+        if second and "_turned_to" in left:
+            toy._place_again(e, dir=[-left["dir"][0], *left["dir"][1:]], avoid=False)
+            toy._sew_on_again(e["name"])
+        inst = toy.inst[e["name"]]
+        if lies_on(inst, thing):
             continue
         right = next((x for x in toy.entries if x.get("_pair_left") == e["name"]), None)
-        pair = [inst] + ([toy.inst[right["name"]]] if right is not None and right["name"] in toy.inst else [])
-        if all(lies_on(q, thing) for q in pair):
-            continue
-        d0 = np.asarray(getattr(inst, "avoid_dir", e.get("dir", e["_nP"])), float)
-        d0 = d0 / np.linalg.norm(d0)
-        P = inst.to_world(inst.p.anchor(float(inst.p.M), **inst.lp)[None])[0]
-        limb = Limb(inst, P, e.get("bend_toward"))
-        others = _in_the_way(toy, {held, thing.name, *(q.name for q in pair), *(x["name"] for q in pair for _, x in toy._sewn_on(q.name)),
-                                   *(x["name"] for _, x in toy._sewn_on(thing.name))})
-        far = lambda D, Q: (np.degrees(np.arccos(np.clip(D @ d0, -1, 1))) / 30.0) ** 2
-        D, press = cone(d0, REACH_TURN, 420), PRESS
-        for _ in range(3):
-            d, _, _ = _best(limb, thing, others, D, like=far, both=len(pair) > 1, press=press)
-            toy._place_again(e, dir=[round(float(v), 3) for v in d], avoid=False, _turned_to=held)
-            g = touching(toy.inst[e["name"]], thing, both=len(pair) > 1)
-            if abs(g + PRESS) < 0.25:
-                break
-            press, D = press + g + PRESS, cone(d, 12.0, 60)
-        toy._sew_on_again(e["name"])
-        if g > 0 and not lies_on(toy.inst[e["name"]], thing):
-            toy.flags.append(f"{inst.name}: its end stops {g:.0f} mm short of the {thing.p.id} it holds")
+        other = [toy.inst[right["name"]]] if right is not None and right["name"] in toy.inst else []
+        _turn_onto(toy, e, thing, [inst, *other], TURN_ALONE if second else REACH_TURN)
+        inst = toy.inst[e["name"]]
+        short = touching(inst, thing)
+        if short > 0 and not lies_on(inst, thing):
+            toy.flags.append(f"{inst.name}: its end stops {short:.0f} mm short of the {thing.p.id} it holds")
 
 
 # ------------------------------------------------------------------------------------------------ the op `hold`
@@ -474,6 +510,7 @@ SIZES = (1.0, 0.86, 0.74, 0.62, 0.5)
 GRIPS = {"mushroom": 0.3, "knife": 0.2, "acorn": 0.42, "carrot": 0.55, "sign": 0.42}      # how high up the thing the paws are
 BELLY_GIVES = 2.0            # mm the belly is pressed in behind the thing
 CLOTH = 2.5                  # mm a garment holds the thing off the belly
+CLOSER = 3                   # so many ways to hold it are looked at closer at the most, for every place the thing could have
 CLEAR = 1.2                  # the cost of a good hold
 SOSO = 4.0                   # of one that calls for the thing to lie across instead, if it is of that kind
 NO_ROOM = 16.0               # and of what is no hold at all
@@ -529,6 +566,8 @@ class _Scene:
         # (what it wears round its belly is left off: the thing is sewn on over it)
         self.cloth = CLOTH if any(e.get("on") == body and (e.get("around") or e.get("conform")) and e not in bare["assembly"]
                                   for e in spec["assembly"]) else 0.0
+        entry = next(e for e in bare["assembly"] if e["part"] == pid)
+        self.lies = {k: copy.deepcopy(entry[k]) for k in ("dir", "face") if k in entry}
         self.toy = toy = Toy(bare)
         self.pid, self.body = pid, toy.inst[body]
         self.entry = next(e for e in toy.entries if e["part"] == pid)
@@ -564,7 +603,9 @@ class _Scene:
     def seat(self, rnd, sink=None):
         """Sew the thing on at this round of the body: its back presses the belly in a little where it is the thickest."""
         at = {"round": round(float(rnd), 1), "az": self.entry["at"].get("az", 0.0)}
-        self.toy._place_again(self.entry, at=at, sink=sink or 0.0)
+        for key in ("dir", "face"):                      # (these were laid along the belly at the place it had before)
+            self.entry.pop(key, None)
+        self.toy._place_again(self.entry, at=at, sink=sink or 0.0, **self.lies)
         if sink is None:
             X = self.thing.samples(per_round=2, per_stitch=1)[0]
             gives = min(BELLY_GIVES, 0.25 * float(np.ptp(X[:, 2]))) - self.cloth
@@ -673,10 +714,13 @@ def _search(scene, shapes, grip, dear, best):
                 cost = reach(limb, scene.thing, [], D, **keys)[0]
                 first = np.argsort(cost)[:12]
                 tried.append((c + float(cost[first[0]]), c, rnd, sink, limb, D[first], keys, {"az": az, "more": more, "bend": bend}))
-    tried.sort(key=lambda q: q[0])
-    for quick, c, rnd, sink, limb, first, keys, arm in tried[:6]:
-        if best is not None and quick >= best["cost"]:
-            break
+    closer = {}
+    for quick, c, rnd, sink, limb, first, keys, arm in sorted(tried, key=lambda q: q[0]):
+        # (the best way at every place, and more of them while they promise something)
+        k = closer.setdefault((rnd, sink), 0)
+        if k and (k == CLOSER or best is not None and quick >= best["cost"]):
+            continue
+        closer[rnd, sink] = k + 1
         scene.seat(rnd, sink)
         d, c2, _ = _best(limb, scene.thing, _in_the_way(scene.toy, scene.own), first, **keys)
         if best is None or c + c2 < best["cost"]:

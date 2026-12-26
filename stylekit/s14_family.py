@@ -40,7 +40,8 @@ class Family(Style):
     species = ("bear", "bunny", "cat", "dog", "duck", "penguin")
 
     def mama_look(self, species: str) -> Look:
-        L = Look(yarn=self.yarn(), ear="drops" if species == "dog" else None)
+        L = Look(yarn=self.yarn(), ear="drops" if species == "dog" else None, ear_slim=0.88,
+                 ear_size={"bunny": 0.9, "cat": 0.82}.get(species, 1.0))
         if species == "penguin":
             L = replace(L, eye_mm=11.5, eye_at=0.39, eye_az=29)
         elif species == "duck":
@@ -53,9 +54,10 @@ class Family(Style):
             return replace(mama, eye_mm=6)
         return replace(mama, head=36, head_even=2, body=24, body_even=2, body_top=18, sink=5, arm=("mr 6", "8", "even 2", "7"),
                        arm_down=1.2, arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"),
-                       leg_up=1.0, leg_az=34, leg_dir=(0.42, 0.0, 1.0), eye_mm=7.5, tail=0.5)
+                       leg_up=1.0, leg_az=34, leg_dir=(0.42, 0.0, 1.0), eye_mm=7.5, tail=0.5,
+                       ear_size=1.15 if species == "cat" else mama.ear_size)
 
-    def build(self, species: str, palette: str | None = None, babies: int | None = None, where: str = "side",
+    def build(self, species: str, palette: str | None = None, babies: int | None = None, where: str | None = None,
               **opts) -> dict:
         sp_ = self.check_species(species)
         pals = PALETTES[sp_]
@@ -69,8 +71,9 @@ class Family(Style):
         own = bpal is not pal
         if sp_ == "duck":
             duck(sp, L, B=54, H=42, pal=pal, bonnet="#f3a6b8")
+            # at her sides, a few mm from her, the third one before her
             # (a smaller body has its middle lower when its belly is on the table beside hers)
-            for i, (x, y, z, yaw) in enumerate([(-62, -13.9, 32, 16), (62, -13.9, 28, -16), (0, -13.9, 74, 0)][:babies or 2]):
+            for i, (x, y, z, yaw) in enumerate([(-48, -13.9, 5, 16), (45, -13.9, 12, -16), (0, -13.9, 44, 0)][:babies or 2]):
                 duck(sp, B, B=24, H=24, prefix=f"baby{i + 1}_", pos=[x, y, z], pal=bpal, yaw=yaw, own_yarn=own)
         elif bird:
             bean(sp, sp_, L, B=54, pal=pal)
@@ -84,7 +87,8 @@ class Family(Style):
             sp.colour("mama_bow", "#efa7b0")
             sp.part("mama_bow", preset="bow", where="neck", colour="mama_bow")
             sp.place("mama_bow", on=mama["body"])
-            # in front of her or snug beside her right leg, turned a little toward her
-            pos, yaw = ([0, 0, 66], 0) if where == "front" else ([-66, 0, 30], 18)
+            # in front of her, between her feet (a cub), or snug beside her right leg, turned a little toward her
+            where = where or ("front" if sp_ == "bear" else "side")
+            pos, yaw = ([-6, 0, 74], 3) if where == "front" else ([-66, 0, 30], 18)
             animal(sp, sp_, B, prefix="baby_", pos=pos, pal=bpal, yaw=yaw, own_yarn=own)
         return sp.s

@@ -415,7 +415,9 @@ def op_dragon_wings(spec, op):
         wing["rib_colour"] = colour
     spec["parts"].append(wing)
     n = len(_counts(_part(spec, body)))
-    high = 0.7 * n if lying(spec) else side_point(spec, body, 0.66 if body == face_host(spec) else 0.78, out=(0.5, 0, -1))["round"]
+    alone = body == face_host(spec)                         # (no head of its own in front of it)
+    high = ((0.6 if alone else 0.7) * n if lying(spec) else
+            side_point(spec, body, 0.66 if alone else 0.78, out=(0.5, 0, -1))["round"])
     spec["assembly"].append({"part": "wing", "on": body, "at": {"round": round(high, 1)}, "mirror": True})
     return spec
 

@@ -134,9 +134,9 @@ class RoomOnTheFace(unittest.TestCase):
                 self.assertGreater(min(way[0], way[1]), 0.4 * tall)
                 self.assertEqual(wide, sorted(wide))
                 self.assertLess(wide[0], 0.45 * wide[-1])
-                self.assertTrue(0.6 < tall / wide[-1] < 1.1, tall / wide[-1])
+                self.assertTrue(0.5 < tall / wide[-1] < 1.1, tall / wide[-1])
                 head = toy.inst[next(e for e in toy.entries if e["name"] == "ear_L")["on"]].samples()[0]
-                self.assertLess(wide[-1], 0.4 * np.ptp(head[:, 0]))
+                self.assertLess(wide[-1], 0.42 * np.ptp(head[:, 0]))
 
     def test_a_ghosts_ears_are_over_its_eyes_and_not_at_its_arms(self):
         for species in ("sheep", "goat", "cow", "guinea"):

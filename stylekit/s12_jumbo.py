@@ -39,10 +39,11 @@ class Jumbo(Style):
         if not velvet:
             yarn["weight"] = yarn["weight"].replace(" chenille", "")
         L = Look(yarn=yarn, head=54, body=42, body_even=5, body_top=33, sink=18, eye_mm=22,
-                 muzzle=1.5 if species == "pig" else 1.25, chin=False, tail=1.8,
+                 muzzle=1.05 if species == "pig" else 1.25, chin=False, tail=1.8,
                  arm=("mr 6", "12", "14", "even 2", "12", "even 3"), arm_down=1.8, arm_dir=(0.66, -1.0, 0.39),
-                 leg=("mr 6", "12", "18", "21", "even 1", "18", "even 2"), ear="drops" if species == "dog" else None,
-                 ear_size={"bunny": 0.68, "pig": 0.85, "cat": 0.85}.get(species, 1.0), ear_lining=species != "bunny")
+                 leg=("mr 6", "12", "18", "21", "even 1", "18", "even 2"), leg_dir=(0.42, -0.1, 1.0),
+                 ear="drops" if species == "dog" else None,
+                 ear_size={"bunny": 0.68, "pig": 0.85, "cat": 0.7}.get(species, 1.0), ear_lining=species != "bunny")
         if species == "penguin":
             L = replace(L, eye_mm=24, eye_at=0.38, eye_az=30)
         return L

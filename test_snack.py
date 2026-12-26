@@ -58,8 +58,8 @@ class FoodStaysFood(unittest.TestCase):
                 spec = _make(breed)
                 self.assertNotIn("muzzle", {p["id"] for p in spec["parts"]})
                 self.assertLessEqual({"nose", "mouth"}, {f.get("id") for f in spec["face"]})
-        masked = _make("sloughi")                                           # (the black mask of its breed is a small snout)
-        self.assertEqual(coats._hex(masked, _part(masked, "muzzle")["colour"]), coats._hex(masked, "black"))
+        masked = _make("sloughi")               # (the black mask of its breed is a small snout, as light as its dark nose needs)
+        self.assertLess(coats.lightness(masked, _part(masked, "muzzle")["colour"]), starter.DARK_FACE)
 
     def test_long_hair_grows_from_the_crust(self):
         cow = _make("highland_cattle")

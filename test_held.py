@@ -132,6 +132,17 @@ class InThePaws(unittest.TestCase):
                     V = next(m for m in meshes if m["name"] == arm.name)["V"]
                     self.assertLess(tree.query(V)[0].min(), 1.2)
 
+    def test_a_paw_round_a_thin_end_is_pressed_into_it(self):
+        """The tip of a blade all inside a paw is met by none of its loops: such a paw was said to stop short of the knife."""
+        toy = Toy(_holding("knife")[0])                       # (its own: the knife is moved)
+        arm, knife = arms(toy)[0]
+        was = held.touching(arm, knife)
+        middle, tip = arm.point(2.5, 0)[0] * 0.5 + arm.point(2.5, 180)[0] * 0.5, knife.point(knife.p.N, 0)[0]
+        knife.origin = knife.origin + middle - tip
+        knife.invalidate()
+        self.assertGreater(was, held.DEEP)
+        self.assertLess(held.touching(arm, knife), -4.0)
+
     def test_both_paws_lie_on_a_small_thing(self):
         """(only the left one was aimed at it: the right one lay two or three millimetres beside a small ball)"""
         for kind in ("ball", "carrot"):
@@ -219,6 +230,11 @@ class Giving(unittest.TestCase):
             self.assertEqual(held.in_the_paws(spec), [kind])
             self.assertEqual(part(spec, kind)["preset"], "held_prop")
 
+    def test_a_baby_holds_its_own_thing(self):
+        """(its paws were turned to its parent's)"""
+        spec = starter.make("bear", "family", ops=[{"op": "hold", "kind": "sign"}])["spec"]
+        self.assertEqual({e["part"]: e["holds"] for e in spec["assembly"] if "holds" in e}, {"arm": "sign", "baby_arm": "baby_sign"})
+
     def test_a_snowman_keeps_its_nose(self):
         """(a carrot too, but on its head)"""
         spec = made("snowman", "ornaments")
@@ -272,6 +288,8 @@ class InWords(unittest.TestCase):
 
     def test_a_mother_and_her_baby_each_have_pieces_of_their_own_name(self):
         spec = starter.make("bear", "family", ops=[{"op": "hold", "kind": "sign"}])["spec"]
+        # (the baby's paws were turned to its mother's sign)
+        self.assertEqual({(e["part"], e["holds"]) for e in spec["assembly"] if "holds" in e}, {("arm", "sign"), ("baby_arm", "baby_sign")})
         with tempfile.TemporaryDirectory() as out:
             write_patterns(Toy(spec), out)
             for lang, want in (("EN", {"Sign", "Baby sign", "Baby heart for the sign", "Baby body"}),

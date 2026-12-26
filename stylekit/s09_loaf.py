@@ -2,11 +2,11 @@
 
 From the 10 reference photos (09-loaf/) and the site's own pictures of the style, what makes a loaf:
 - ONE horizontal bean: in 8 of 10 photos head and body are a single piece; the face is simply the front end of
-  the bean (no neck, no separate head). A plump egg: 0.8 as high as it is wide, 1.3x as long;
+  the bean (no neck, no separate head). A plump egg: 0.75 as high as it is wide, 1.3x as long, narrower to the rump;
 - the face sits on the front end: eyes wide apart at half its height, brows, a small nose low between them, a wide smile,
   rosy cheeks, a cat's whiskers as short stitches;
 - the ears every style has on the upper front corners, a tail curled snugly along the rear/side of the body,
-  paws are 2 tiny nubs tucked under the front;
+  paws are 2 little balls that peek out under the front, apart from each other;
 - coats: calico / bicolour patches, tabby stripes over the back only, plain velvet colours; chunky (velvet) yarn
   is common, so the stitches read big.
 The `headed` variant (refs 01, 09) presses a separate round head upright onto the front end of the body instead.
@@ -27,9 +27,9 @@ from ._s0610_common import colours_from, features, kind_of, nrounds, palette, se
 COAT = {"bear": "caramel"}                                                  # the palettes these wear in this style
 EAR = {"dog": "hound"}
 # the ears on the bean: how big, how many rounds behind the front of it, how many degrees from its top, which way they stand
-EAR_AT = {"cat": (0.95, 9.0, 42, [0.56, 0.92, 0.1]), "fox": (1.05, 9.0, 40, [0.5, 0.96, 0.1]),
-          "bear": (1.2, 8.5, 48, [0.7, 0.95, 0.0]), "bunny": (0.92, 9.0, 28, [0.34, 1.0, -0.2]),
-          "dog": (0.62, 9.0, 66, [0.95, 0.1, 0.05])}
+EAR_AT = {"cat": (0.95, 7.5, 42, [0.56, 0.92, 0.1]), "fox": (1.05, 9.0, 40, [0.5, 0.96, 0.1]),
+          "bear": (1.2, 8.5, 48, [0.7, 0.95, 0.0]), "bunny": (0.83, 9.0, 28, [0.6, 1.0, -0.2]),
+          "dog": (0.8, 10.0, 72, [0.95, -0.3, 0.0])}
 OWN = {"fox": {"marks": ["ear_tips"], "muzzle": "none"}}
 
 
@@ -50,7 +50,7 @@ def _bean_face(spec: dict, sp: str, N: int) -> None:
         st.add_face(type="stitch", on="body", points=face.places([(x * u, y * u) for x, y in points]), colour="dark",
                     thickness_mm=mm, id=fid, **({"mirror": True} if mirror else {}))
 
-    if sp != "fox":
+    if sp not in ("fox", "dog"):
         thread("brow", [(0.76, -0.52), (1.0, -0.63), (1.25, -0.53)], 1.0)
     if sp == "bear":
         # a broad pale muzzle low on the face, the nose and the smile on it
@@ -83,9 +83,10 @@ class Loaf(Style):
         pname, pal = palette_for(sp, palette)
         spec = self.skeleton(f"loaf_{sp}_{pname}", f"{pname.title()} {sp} loaf", sp, colours_from(pal))
         headed = variant == "headed"
-        # horizontal bean: axis toward front (round 1 = rump, round N_BODY = front dome), low & wide
-        body_rounds = ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 12",
-                       "dec 6 to 42 every 2", "dec 6 to 6"]
+        # horizontal bean: axis toward front (round 1 = rump, round N_BODY = front dome), low & wide; under a head of its own a
+        # shorter one
+        body_rounds = [*(["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 12"] if headed else
+                         ["mr 6", "inc 6 to 36", "inc 6 to 54 every 3", "even 14"]), "dec 6 to 42 every 2", "dec 6 to 6"]
         N_BODY = nrounds(body_rounds)
         spec["parts"].append({"id": "body", "rounds": body_rounds, "colour": "main", "stuff": "firm",
                               "flatten": 0.40 if headed else 0.14, "colours": []})
@@ -103,7 +104,7 @@ class Loaf(Style):
             on_face, N_FACE = "body", N_BODY
             size, back, az, way = EAR_AT[sp]
             S.add_ears(Spec(spec, thread="black"), kind_of(sp, pal, ear, own), Host("body", head_steps(54), True), size=size,
-                       lining=0.5)
+                       bare=0.12)
             next(e for e in spec["assembly"] if e["part"] == "ear").update(at={"round": N_BODY - back, "az": az}, dir=way)
             _bean_face(spec, sp, N_BODY)
 
@@ -136,13 +137,13 @@ class Loaf(Style):
             spec["assembly"].append({"part": "tail", "on": "body", "at": {"round": "start"},
                                      "attach": "end", "dir": [0, 0.25, -1], "sink": 3})
 
-        # paws: two tiny tucked nubs peeking out under the front
+        # paws: two little balls peeking out under the front
         paw_col = "light" if (sp == "cat" and pname in ("tabby", "ginger", "calico", "tuxedo")) else "dark" if sp == "fox" else "main"
-        spec["parts"].append({"id": "paw", "rounds": ["mr 6", "11", "even 1"], "colour": paw_col,
+        spec["parts"].append({"id": "paw", "rounds": ["mr 6", "12", "even 3"], "colour": paw_col,
                               "end": "open", "stuff": "light"})
         spec["assembly"].append({"part": "paw", "on": "body",
-                                 "at": {"round": N_BODY - 6.5, "az": 158},
-                                 "dir": [0.18, -0.42, 1], "mirror": True})
+                                 "at": {"round": N_BODY - 9.0, "az": 152},
+                                 "dir": [0.05, -0.1, 1], "mirror": True})
         _coat(spec, sp, pname, N_BODY, on_face, N_FACE)
         set_yarn(spec, yarn)
         return spec
@@ -179,6 +180,11 @@ def _coat(spec, sp, pname, N, on_face, N_FACE):
                   "colour": "light"})
         if hz is not None:
             hz.append({"shape": fox_mask(N_FACE * 0.54, 28, 1, N_FACE), "colour": "light"})
+    elif sp == "dog" and pname == "grey" and head is None:
+        # a small white patch round the nose and the smile
+        face = Face(spec)
+        face.paint("muzzle", "light", [(0, 0.24), (0.42, 0.34), (0.7, 0.66), (0.66, 1.05), (0.4, 1.25), (0, 1.3)])
+        face.done()
     elif sp == "cat" and pname == "grey":
         # bicolour cat: grey saddle & cap, white belly, muzzle, and white paws
         grey_hex = spec["colours"]["main"]

@@ -20,6 +20,7 @@ from ._s0610_common import colours_from, features, nrounds, palette as get_palet
 GARMENT = {"blue": ("#4a7aa8", "#f7f3ec"), "pink": ("#f2a7bd", "#ffffff"), "green": ("#5a9a5b", "#f9e08b"),
            "denim": ("#4a6f9e", "#f2c94c"), "lilac": ("#b9a3dc", "#ffffff"), "mint": ("#93d1bd", "#ffffff")}
 COAT = {"dog": "slate"}                              # the palettes these wear in this style
+EARS = {"bunny": {"size": 1.2, "lean": 0.4, "spread": 1.2}, "cat": {"size": 0.82}}       # (options of `add_ears`)
 
 
 @register
@@ -74,7 +75,7 @@ class Clothes(Style):
         A.append({"part": "leg", "on": "body", "at": {"round": 8.4, "az": 42}, "dir": [0.22, -0.12, 1],
                   "mirror": True, "seam": "flat", "seam_line": [1, 0, 0]})
 
-        features(spec, sp, pal, head_rounds, (0.55, 30, 10), ears={"size": 1.2 if sp == "bunny" else 1.0})
+        features(spec, sp, pal, head_rounds, (0.55, 30, 10), ears=EARS.get(sp))
 
         if outfit == "overalls":
             # striped long-sleeve shirt under the overalls (upper body + sleeves)
@@ -94,7 +95,7 @@ class Clothes(Style):
                       "flat": {"width_st": 9, "rows": 6}})
             A.append({"part": "bib", "on": "body", "at": {"round": 16.5, "az": 0}, "lift": 0.4, "conform": True})
             P.append({"id": "pocket", "name_en": "pocket", "name_ru": "кармашек", "colour": "trim",
-                      "flat": {"width_st": 5, "rows": 3}})
+                      "flat": {"width_st": 4, "rows": 3}})
             A.append({"part": "pocket", "on": "body", "at": {"round": 15.0, "az": 0}, "lift": 1.3, "conform": True})
             # shoulder straps connecting top corners of bib over shoulders to back rim of pants
             F.append({"type": "strap", "on": "body",

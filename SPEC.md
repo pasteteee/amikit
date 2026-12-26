@@ -132,11 +132,13 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   the colour runs of every round and `reverse` reads them back.
   `{"inner": true, "colour": c}` the inside of an ear, shaped like the ear: a spoon ear's whole hollow (the front
   wall between the side folds, `margin_st` 1 stitch of rim left, `width` 0..1 default 1), a dish ear's face rounds
-  minus `margin_rounds` (1), a flattened ear's middle `width` (0.62) per round; `from` (3) keeps the tip in the
-  ear colour. The stitches of the inside narrow evenly to the tip, also where the ear itself goes on for some even
-  rounds, and a small ear keeps its rim. Use it instead of an oval applique on pointed / long ears (a coloured inside
-  wants a `spoon`, which the ear preset's `inner` key and the `inner_ears` op set). Part key `"inner": "pink"` works on an ear written
-  round by round too (custom `rounds`, `soft: "ear"`, a traced ear): it becomes this zone, the same crocheted inside;
+  minus `margin_rounds` (1), a flattened ear's middle `width` (0.62): one steady band for the whole ear, which gets
+  wider and narrower with it, never steps to the side and is round at its ends (`rounds` ends it above the seam);
+  `from` (3) keeps the tip in the ear colour. The stitches of the inside narrow evenly to the tip, also where the ear
+  itself goes on for some even rounds, and a small ear keeps its rim. Use it instead of an oval applique on pointed /
+  long ears (a coloured inside wants a `spoon`, which the ear preset's `inner` key and the `inner_ears` op set). Part key
+  `"inner": "pink"` works on an ear written round by round too (custom `rounds`, `soft: "ear"`, a traced ear): it becomes
+  this zone, the same crocheted inside;
   `{"patch": {...}, "colour": c}` a patch placed in millimetres on the surface: `at` {round, az} on this piece
   or on `on` (another piece), or `eye`: "L"/"R" (follows the eye when it moves); `size_mm` [w, h] or d;
   `offset_mm` [out, up] (out = away from the toy's middle line, up = the toy's up along the surface); `rotate`;
@@ -561,7 +563,8 @@ Common English names (brown, tan, pink, sage, ...) are translated in the Russian
   it, also over two garments, where arms are turned out on their own.
 - `holds: "heart"` on an arm: the piece (its part id) that lies in the paw. Where the free half of the arm does not touch it the
   toy turns the arm about its seam, as little as it takes, until it does; an arm too short for it is flagged. The second of a
-  pair goes the same way. The pattern says to catch the paw there with a few stitches.
+  pair goes the same way, and on to its own side of a thing that leans. The pattern says to catch the paw there with a few
+  stitches.
 - `across: "body"`: a closed piece laid on the parent by the middle of its underside, its own shape kept: `dir` = the
   way its length runs, `face` = its top (default the toy's front), `sink` mm. For a creature worked from side to side
   (a baby ray, a fish) riding on another. `across_round: 17` rests it by the underside of that round instead of the

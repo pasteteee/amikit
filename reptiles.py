@@ -103,7 +103,7 @@ def op_shell(spec, op):
                  dir=[0, round(-np.sin(np.radians(over)), 2), round(-np.cos(np.radians(over)), 2)])
     else:
         # a cushion on the back, wider than the body (a low one's too): its edge shows all round behind it
-        across = min(1.45 * wide, max(1.25 * tall, 1.15 * wide)) * k
+        across = min(1.45 * wide, max(1.25 * tall, 1.2 * wide)) * k
         W = max(24, 6 * int(round(np.pi * across / stitch / 6.0)))
         # (its opening is smaller than the body, which would stand out through a flat shell)
         half = 6 * int(round(min(0.6 * W, 0.62 * np.pi * wide / stitch) / 6.0))

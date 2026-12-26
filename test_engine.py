@@ -1006,6 +1006,43 @@ class TestRenderSmoke(unittest.TestCase):
         self.assertEqual(c.width, c.height)
         self.assertLessEqual(c.width, int(96 * 1.3) + 1)
 
+    def test_the_first_look_at_a_toy(self):
+        """The view "card" faces a toy, turned a little; one much deeper than it is wide is seen from its corner."""
+        try:
+            from .render import CARD_AZ, VIEWS, Renderer
+            r = Renderer(size=48, ssaa=1)
+        except Exception as ex:  # noqa: BLE001 - no GL context on this machine
+            self.skipTest(f"no OpenGL context: {ex}")
+        from .preview import write_previews
+        parts = _toy(TestSpecChecks.BASE, "base").build(ku=2, kv=2)
+        wide, long = ([{**p, "V": p["V"] * [x, 1.0, 1.0]} for p in parts] for x in (1.5, 0.5))
+        for scene, az in ((wide, CARD_AZ), (long, VIEWS["34"])):
+            r.set_scene(scene, ao_dirs=4)
+            self.assertEqual(r.azimuth("card"), az)
+            self.assertEqual([r.azimuth(v) for v in VIEWS], list(VIEWS.values()))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual([p.name for p in write_previews(r, d, ("card", "front")).values()],
+                             ["preview_card.png", "preview_front.png"])
+        r.release()
+
+    def test_a_long_toy_is_turned_to_show_its_length(self):
+        """The first look at a starter's toy: a sitting one faces you, a loaf is turned a little further, and a long-legged one is
+        seen from its corner, as on its card, however wide its ears are. (Going by its box alone, a cow was seen from the front
+        and its legs were stumps.)"""
+        from . import starter
+        from .render import CARD_AZ, VIEWS, card_azimuth
+        turned = {}
+        for style, species in (("classic", ("bear", "pig")), ("loaf", ("bunny", "cat")), ("longleg", ("axolotl", "cow", "highland"))):
+            for name in species:
+                toy = Toy(starter.make(name, style)["spec"])
+                turned[name, style] = card_azimuth(np.concatenate([p["V"] for p in toy.build(ku=2, kv=2)]))
+        for (name, style), az in turned.items():
+            with self.subTest(toy=f"{name} {style}"):
+                if style == "loaf":
+                    self.assertTrue(CARD_AZ + 3 < az < VIEWS["34"] - 8, az)
+                else:
+                    self.assertAlmostEqual(az, CARD_AZ if style == "classic" else VIEWS["34"], delta=1.0)
+
     def test_a_preview_has_the_toy_in_the_middle(self):
         """Whatever its shape and wherever its shade falls, a toy is as large as any other in its picture, in the middle of
         it, and no shade is cut off at the edge."""

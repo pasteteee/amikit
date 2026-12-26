@@ -1182,8 +1182,9 @@ def spots(spec, op):
     plain = {}
     for pid, role in _pattern_pieces(spec, op.get("on") or (("body", "head", "legs") if dots else ("body", "head"))):
         pc = _Piece(spec, pid)
-        marked = role == "head" and not dots and "on" not in op and any(
-            "rounds" not in z or z.get("id") == "mask" for z in pc.p.get("colours", []))
+        marked = role == "head" and not dots and "on" not in op and any(      # (those it takes the place of are no marks)
+            "rounds" not in z or z.get("id") == "mask" for z in pc.p.get("colours", [])
+            if (z.get("id"), z.get("colour")) != ("spots", colour))
         if pc.p.get("colour") != colour and not marked:
             plain[pid] = pc.N
     if not plain:

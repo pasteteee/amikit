@@ -22,6 +22,9 @@ from .piece import LOOP_MM, PieceDef, brim_round, pointed, stitch_height, LEAN, 
 from .rounds import op_cp
 
 DEFAULT_YARN = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
+BAND_WIDTH, BAND_STEP, BAND_AGAINST = 0.3, 1.1, 2.0   # the light band up a flat ear (`_steady_band`): what a stitch too many or too
+                              # few costs (squared), a stitch its edge moves by, a round where it goes to the side or widens or
+                              # narrows without the ear
 TASSEL_STRANDS = (5, 11)      # how many strands of a tassel are inside, how many outside
 MAT = {"yarn": 0, "plastic": 1, "thread": 2, "felt": 3, "wood": 5, "metal": 6, "button": 7}      # (4: the floor)
 WOOD, METAL = "#dcb586", "#b4b8bf"          # beech and steel, when the palette has no colour of that name
@@ -158,49 +161,53 @@ def seam_pinch_rounds(p, e):
     return 2.4 if getattr(p, "stuff", "none") != "none" else 1.3
 
 
-def _inner_mask(inst, i, n, th, z):
-    """Stitches of round i that form the inside of an ear (zone {"inner": true}), so the inner colour has the
+def _inner_rows(inst, z):
+    """The stitches of every round that form the inside of an ear (zone {"inner": true}), so the inner colour has the
     ear's own outline (a triangle in a pointed ear, a long drop in a bunny ear, a disc in a round ear) with a rim
-    of the ear's colour all round - designers work the front part of each round in the inner colour.
+    of the ear's colour all round - designers work the front part of each round in the inner colour. -> a mask per round.
     - dish ears: the front face is the rounds up to the first widest round; the inner disc is those rounds minus
       `margin_rounds` (default 1) next to the fold.
     - spoon ears (pointed / long / floppy presets): the hollow of the pressed cone - the front wall between the
       two side folds - all of it (`width` default 1), `margin_st` (default 1) stitches short of each fold: the
       sunk-in inside framed by the rim; at least two stitches of a wall of three, one of a wall of two.
-    - flattened or plain ears (no hollow): measured on the placed piece. In each round the stitches on the front
-      face (|az| < 90) span a width across the ear; the inner colour takes the middle `width` (default 0.62) of
-      it, so it widens and narrows as the ear does, and never the `margin_st` stitches next to each fold.
-    Even rounds take the same stitches ("5 sc in white, 2 sc in pink, 5 sc in white" round after round): a band cut off
-    at an angle would be now one and now two stitches wide as the columns drift round the ear, a flash of lightning up a
-    bunny's narrow one.
+      Even rounds take the same stitches ("5 sc in white, 2 sc in pink, 5 sc in white" round after round).
+    - flattened or plain ears (no hollow): about `width` (default 0.62) of the stitches on the front (|az| < 90), never the
+      `margin_st` ones next to each fold, in a steady band that widens and narrows as the ear does (`_steady_band`) and is
+      round where it begins, and where it ends if that is above the seam (`rounds`).
     `from` (default 3: the tip stays in the ear colour) is the first round that may take the inner colour."""
     p = inst.p
-    if i < int(z.get("from", 3 if not getattr(p, "dish", 0) else 1)):
-        return np.zeros(n, bool)
-    if getattr(p, "dish", 0) > 0:
-        last = max(1, int(round(p.dish_tw)) - int(z.get("margin_rounds", 1)))      # (a tiny ear: its ring)
-        return np.full(n, i <= last)
-    th = np.asarray(th, float) + 2 * np.pi * LEAN * (i - _even_run_middle(p.counts, i)) / n
-    a = np.abs((np.asarray(inst.az_of_theta(th), float) + 180) % 360 - 180)
-    if getattr(p, "spoon", 0) > 0:
-        # a spoon ear has a real hollow: its front wall between the two side folds. The inner colour fills the
-        # whole hollow (`width` 1 by default) and stops `margin_st` stitches short of each fold, so it reads as
-        # the sunk-in inside of the ear framed by the rim
-        W, g, _ = p.spoon_dims_from_r(float(p.r_t(i - 0.5)))
-        Ls = max(2 * (float(W) - float(g) / 2), 0.0)
-        wall = n * Ls / max(2 * Ls + np.pi * float(g), 1e-6)                    # stitches from fold to fold
-        k = int(round(wall * float(z.get("width", 1.0)) - 2 * float(z.get("margin_st", 1))))
-        if "margin_st" not in z and "width" not in z:
-            k = max(k, min(2, int(wall) - 1))
-        return _nearest(a, k)
-    front = a <= 90.0 - float(z.get("margin_st", 1)) * 360.0 / n
-    if not front.any():
-        return front
-    P = inst.base(np.full(n, i - 0.5), th)
-    y = (P - inst.origin) @ inst.R[:, 1]                 # across the ear (the front reference is local x)
-    face = a <= 90.0
-    lo, hi = float(y[face].min()), float(y[face].max())
-    return _middle_run(np.where(front, y - (lo + hi) / 2, np.nan), float(z.get("width", 0.62)) * max(int(face.sum()) - 1, 1))
+    out, flat = [np.zeros(n, bool) for n in p.counts], []
+    first, last = z.get("rounds", [1, p.N])
+    for i in range(max(1, int(first), int(z.get("from", 3 if not getattr(p, "dish", 0) else 1))), min(p.N, int(last)) + 1):
+        n = p.counts[i - 1]
+        if getattr(p, "dish", 0) > 0:
+            out[i - 1][:] = i <= max(1, int(round(p.dish_tw)) - int(z.get("margin_rounds", 1)))      # (a tiny ear: its ring)
+            continue
+        spoon = getattr(p, "spoon", 0) > 0
+        at = _even_run_middle(p.counts, i) if spoon else i
+        az = (np.asarray(inst.az_of_theta(2 * np.pi * (np.arange(n) + 0.5 - LEAN * (at - 0.5)) / n), float) + 180) % 360 - 180
+        if spoon:
+            # a spoon ear has a real hollow: its front wall between the two side folds. The inner colour fills the
+            # whole hollow (`width` 1 by default) and stops `margin_st` stitches short of each fold, so it reads as
+            # the sunk-in inside of the ear framed by the rim
+            W, g, _ = p.spoon_dims_from_r(float(p.r_t(i - 0.5)))
+            Ls = max(2 * (float(W) - float(g) / 2), 0.0)
+            wall = n * Ls / max(2 * Ls + np.pi * float(g), 1e-6)                    # stitches from fold to fold
+            k = int(round(wall * float(z.get("width", 1.0)) - 2 * float(z.get("margin_st", 1))))
+            if "margin_st" not in z and "width" not in z:
+                k = max(k, min(2, int(wall) - 1))
+            out[i - 1] = _nearest(np.abs(az), k)
+            continue
+        off = np.where(np.abs(az) <= 90.0 - float(z.get("margin_st", 1)) * 360.0 / n, az * n / 360.0, np.nan)
+        if not np.isnan(off).all():
+            flat.append((i - 1, off, float(z.get("width", 0.62)) * max(n / 2 - 1.0, 1.0)))
+    for (row, *_), mask in zip(flat, _steady_band([band[1:] for band in flat])):
+        out[row] = mask
+    for row, off, _ in flat[:1] + (flat[-1:] if len(flat) > 5 and flat[-1][0] < p.N - 1 else []):
+        light = np.nonzero(out[row])[0]
+        if len(light) > 2:                                                          # (round: its outer two stitches stay dark)
+            out[row][light[[np.argmin(off[light]), np.argmax(off[light])]]] = False
+    return out
 
 
 def _even_run_middle(counts, i, longest=12):
@@ -222,18 +229,37 @@ def _nearest(off, k):
     return m
 
 
-def _middle_run(off, k):
-    """About k stitches side by side in the middle of an ear (`off` = how far to the side of it each one is, nan = never):
-    one more or one fewer where that lies evenly about the middle. (Always the same number, the whole band stepped a stitch
-    to the side and back up a bunny's ear.)"""
-    row = np.argsort(np.where(np.isnan(off), np.inf, np.round(off, 6)), kind="stable")[:int(np.sum(~np.isnan(off)))]
-    x = off[row]
-    st = (float(np.median(np.diff(x))) if len(x) > 1 else 0.0) or 1.0
-    best = min(((abs(x[s] + x[s + w - 1]) / 2 / st + 0.35 * abs(w - k)).round(6), abs(w - k), s, w)
-               for w in range(1, len(x) + 1) if abs(w - k) < 1.5 or w == len(x) < k for s in range(len(x) - w + 1))
-    m = np.zeros(len(off), bool)
-    m[row[best[2]:best[2] + best[3]]] = True
-    return m
+def _steady_band(rows):
+    """The light band up the front of a flat ear, some stitches side by side in every round. rows: for every round how far to
+    the side of the middle each stitch is (in stitches, nan = never light) and how many should be light. -> a mask per round.
+    The stitch columns lean to one side (LEAN): a band of the same stitches all the way leaves the middle, and one of the
+    middle stitches of every round goes a step to the side, or is a stitch wider and narrower again, every few rounds. So the
+    band is chosen for the whole ear: near the middle, about as wide as asked, with as few steps as it takes. It gets wider
+    only where the ear does and narrower only where the ear does, one edge at a time."""
+    ways, cost = [], None
+    for off, want in rows:
+        row = np.argsort(np.where(np.isnan(off), np.inf, off), kind="stable")[:int(np.sum(~np.isnan(off)))]
+        x = off[row]
+        runs = np.array([(s, s + w) for w in range(1, len(x) + 1) if abs(w - want) < 1.5 or w == len(x) < want
+                         for s in range(len(x) - w + 1)])
+        edge, wide = np.stack([x[runs[:, 0]] - 0.5, x[runs[:, 1] - 1] + 0.5], axis=1), runs[:, 1] - runs[:, 0]
+        now, back = edge.mean(axis=1) ** 2 + BAND_WIDTH * (wide - want) ** 2, None
+        if ways:
+            was, before, n = ways[-1][3:]
+            move, grows = edge[:, None] - was, np.sign(wide[:, None] - before)                      # (of its two edges, stitches)
+            aside = (move > 0.5).all(axis=-1) | (move < -0.5).all(axis=-1)
+            against = aside | (grows != 0) & (grows != np.sign(len(off) - n))
+            total = cost + BAND_STEP * np.abs(move).sum(axis=-1) + BAND_AGAINST * against
+            back = np.argmin(total.round(6), axis=1)
+            now = now + total[np.arange(len(runs)), back]
+        cost = now
+        ways.append((row, runs, back, edge, wide, len(off)))
+    masks, at = [], int(np.argmin(cost.round(6))) if ways else 0
+    for row, runs, back, _, _, n in reversed(ways):
+        masks.append(np.zeros(n, bool))
+        masks[-1][row[runs[at, 0]:runs[at, 1]]] = True
+        at = int(back[at]) if back is not None else 0
+    return masks[::-1]
 
 
 def stripe_mask(st, i, az, N):
@@ -4636,6 +4662,7 @@ class Toy:
         """Colour name of every output stitch, per round (az mirrored for mirrored instances)."""
         p = inst.p
         out = []
+        inside = {id(z): _inner_rows(inst, z) for z in p.zones if z.get("inner") and "runs" not in z}
         for i, n in enumerate(p.counts, 1):
             # where stitch k really sits: the stitch columns drift along the spiral (LEAN stitches per round, as
             # drawn by _mesh_piece), so a zone drawn at az 0 must take the stitches that end up at az 0, not the
@@ -4668,7 +4695,7 @@ class Toy:
                 if "patch" in z:
                     m &= self._patch_mask(inst, i, n, th, z["patch"])
                 if z.get("inner"):
-                    m &= _inner_mask(inst, i, n, th, z)
+                    m &= inside[id(z)][i - 1]
                 if "az" in z:
                     m &= _az_in(az, z["az"])
                 if "shape" in z:

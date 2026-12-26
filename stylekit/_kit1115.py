@@ -97,9 +97,9 @@ class Look:
     yarn: dict
     head: int = 60                 # head's widest count
     head_even: int | None = 7      # its straight rounds: a head a little wider than high (None = as many as make it a ball)
-    body: int = 48                 # body's widest count
-    body_even: int = 6
-    body_top: int = 36             # open neck count
+    body: int = 54                 # body's widest count
+    body_even: int = 4
+    body_top: int = 42             # open neck count
     pear: bool = False             # a slim upright body instead of a plump one
     sink: float = 10.0             # head pressed into the body (mm, along the head's axis)
     head_tilt: float = 0.06        # head dir z (a little forward: face looks a bit down at the child)
@@ -110,7 +110,7 @@ class Look:
     leg: tuple = ("mr 6", "12", "18", "21", "even 2", "18", "15", "even 6")
     leg_up: float = 0.4            # rounds above the base, and a little down: the legs of a toy that sits lie on the table
     leg_az: float = 36
-    leg_dir: tuple = (0.42, -0.1, 1.0)
+    leg_dir: tuple = (0.42, -0.15, 1.0)
     eye_mm: float = 12.5
     eye_at: float = 0.545          # eye round / head rounds, from the crown
     eye_az: float = 30
@@ -124,6 +124,7 @@ class Look:
     whiskers: bool = True          # a cat's
     ear: str | None = None         # another kind of ear than the species' own (lop, hound, drops)
     ear_size: float = 1.0
+    ear_slim: float = 1.0          # how wide a rabbit's long and a dog's hanging ears are, of their usual width
     ear_lining: bool = True        # light inside
     pads: bool = True              # contrasting soles and finger tips
     belly: bool = False
@@ -242,7 +243,7 @@ def animal(sp: Spec, sid: str, L: Look, prefix: str = "", pos=None, pal: dict | 
     else:
         # (a puppy's flaps are dark and plain, however long they are)
         dark = {"colour": "ear" if "ear" in kind.colours else "dark"} if sid == "dog" else {}
-        S.add_ears(st, kind, host, size=L.ear_size, inner=L.ear_lining and not dark, **dark)
+        S.add_ears(st, kind, host, size=L.ear_size, slim=L.ear_slim, inner=L.ear_lining and not dark, bare=0.2, **dark)
     face = S.add_face(st, kind, host, eye_from_top=L.eye_at * host.n, eye_az=L.eye_az, eye_mm=L.eye_mm, highlight=L.eye_hl,
                       blush=L.blush, brows=L.brows, muzzle=L.muzzle, smile=L.smile, snout=L.snout, chin=L.chin)
     if kind.ear == "pointed" and L.whiskers:
@@ -271,11 +272,11 @@ def _trunk(st: Spec, sp: S.Species, host: Host, L: Look) -> None:
     st.face(type="stitch", on=host.id, points=[[r, 22], [host.down(r, 0.7), 30], [host.down(r, 0.1), 39]], colour="dark",
             thickness_mm=1.0, id="mouth")
     st.colour("inner", sp.colours["inner"])
-    m = m6(0.75 * host.m * L.ear_size, 18)
+    m = m6(0.63 * host.m * L.ear_size, 18)
     st.part("ear", rounds=["mr 6", f"inc 6 to {m}", "even 1", str(m * 7 // 8), str(m * 3 // 4)], colour="main", end="open",
             stuff="none", dish=0.28, colours=[{"inner": True, "colour": "inner"}])
-    st.place("ear", on=host.id, at={"round": round(0.45 * host.n, 1), "az": 78}, dir=[1.0, -0.1, -0.1], face=[0.25, 0.02, 1.0],
-             attach="edge", mirror=True, sink=round(0.35 * m / 6 * st.yarn["round_mm"], 1))
+    st.place("ear", on=host.id, at={"round": round(0.42 * host.n, 1), "az": 100}, dir=[1.0, 0.05, -0.2], face=[0.35, 0.02, 1.0],
+             attach="edge", mirror=True, sink=round(0.45 * m / 6 * st.yarn["round_mm"], 1))
 
 
 # ---------------------------------------------------------------------------------------------------- the birds

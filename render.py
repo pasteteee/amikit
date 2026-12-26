@@ -12,6 +12,12 @@ from scipy.spatial import cKDTree
 from .piece import RIB_CODE
 
 VIEWS = {"front": 0.0, "34": 35.0, "side": 90.0, "back": 180.0}
+# the view "card", the first look at a toy, is a shop's photo of it: it faces you, turned a little. A toy that is deep for its width
+# (a loaf, a caterpillar) or stretches its legs out is turned further, up to its corner: from the front its length is lost
+CARD_AZ = 15.0
+DEEP, LEGS_OUT = (1.1, 1.6), (0.35, 0.45)      # (where that begins, where it is seen from its corner): how deep a toy is, and how
+                                               # far it reaches in front of its upper half, its width being 1
+VIEW_NAMES = (*VIEWS, "card")
 # measured by calibrate.py (input grey -> rendered lit-front grey, sRGB); its inverse is applied to colours
 CAL_IN = np.array([0.0, 0.05, 0.169, 0.287, 0.406, 0.525, 0.644, 0.762, 0.881, 1.0])
 # (re-measured 2026-12-25 on llvmpipe, the server's backend, for the light that a bright table throws up at the toy;
@@ -60,6 +66,15 @@ def cal_out_for(gl_renderer: str) -> np.ndarray:
 def _step(a, b, x):
     t = np.clip((x - a) / (b - a), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
+
+
+def card_azimuth(V):
+    """From where the view "card" sees a toy with these points (degrees)."""
+    lo, hi = V.min(0), V.max(0)
+    wide, _, deep = np.maximum(hi - lo, 1e-9)
+    reach = hi[2] - V[V[:, 1] >= (lo[1] + hi[1]) / 2, 2].max()
+    turn = max(np.interp(deep / wide, DEEP, (0.0, 1.0)), np.interp(reach / wide, LEGS_OUT, (0.0, 1.0)))
+    return CARD_AZ + (VIEWS["34"] - CARD_AZ) * float(turn)
 
 
 def _spiral(n):
@@ -1278,6 +1293,7 @@ class Renderer:
         lo, hi = SV.min(0), SV.max(0)
         self.center = (lo + hi) / 2
         self.radius = float(np.linalg.norm(hi - lo) / 2)
+        self.card_az = card_azimuth(SV)
         n_obj = len(V)
         self.floor = bool(floor)
         if floor:
@@ -1807,16 +1823,20 @@ class Renderer:
             o.release()
         return im
 
+    def azimuth(self, view):
+        """From where one of VIEW_NAMES sees the toy of the scene (degrees)."""
+        return self.card_az if view == "card" else VIEWS[view]
+
     def views(self, out_prefix=None, which=("front", "34", "side", "back"), **kw):
         ims = {}
         if not out_prefix:
-            return {v: self.render(VIEWS[v], **kw) for v in which}
+            return {v: self.render(self.azimuth(v), **kw) for v in which}
         # GL stays on its owning thread. Encode the last view while drawing the next.
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="png") as pool:
             pending = []
             for v in dict.fromkeys(which):
-                ims[v] = self.render(VIEWS[v], **kw)
+                ims[v] = self.render(self.azimuth(v), **kw)
                 pending.append(pool.submit(ims[v].save, f"{out_prefix}{v}.png", compress_level=2))
             for job in pending:
                 job.result()

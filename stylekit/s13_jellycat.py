@@ -41,7 +41,8 @@ class Jellycat(Style):
                     arm=("mr 6", "9", "even 2", "8", "even 10"), arm_down=2.0, arm_az=82, arm_dir=(0.45, -1.0, 0.22),
                     leg=("mr 6", "12", "15", "even 1", "12", "10", "even 5"), leg_az=26, leg_dir=(0.24, -0.16, 1.0),
                     eye_mm=10.5, ear={"bunny": "lop", "dog": "hound"}.get(species),
-                    whiskers=False, smile="hooks", muzzle=1.0, pads=species == "bunny", tail=1.0 if species == "dog" else 0,
+                    ear_slim={"dog": 0.7, "bunny": 1.15}.get(species, 1.0), whiskers=False, smile="hooks", muzzle=1.0,
+                    pads=species == "bunny", tail=1.0 if species == "dog" else 0,
                     stuff_limbs="light", stuff_body="medium")
 
     def build(self, species: str, palette: str | None = None, **opts) -> dict:

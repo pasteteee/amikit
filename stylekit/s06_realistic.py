@@ -26,7 +26,7 @@ SOCKS, TIP = _mark("socks", 0.3), _mark("tail_tip", 0.3)
 # the coats: which of the shared ears they have (and options of `add_ears`), how many rounds a dog's snout is long, the
 # tail and the markings (custom ops)
 BREEDS = {
-    ("dog", "husky"): dict(ear="pointed", ears={"size": 1.3}, snout=3, tail="curl_up", mask=True,
+    ("dog", "husky"): dict(ear="pointed", ears={"size": 1.2}, snout=3, tail="curl_up", mask=True,
                            ops=[_mark("chest", 0.95), SOCKS, TIP]),
     ("dog", "grey"): dict(ear="floppy", snout=2, tail="straight", ops=[_mark("chest", 0.6), SOCKS]),
     ("dog", "slate"): dict(ear="floppy", snout=2, tail="straight", ops=[_mark("chest", 0.6), SOCKS]),
@@ -55,7 +55,7 @@ BREEDS = {
     ("bear", "pink"): dict(tail="pom", ops=[]),
 }
 COAT = {"dog": "husky", "bear": "toffee"}                                                       # the palettes these wear in this style
-EARS = {"cat": {"size": 1.0}, "bunny": {"size": 1.3, "lining": 0.5}, "bear": {"size": 1.25}, "dog": {}}
+EARS = {"cat": {"size": 1.0}, "bunny": {"size": 1.3}, "bear": {"size": 1.25, "low": 0.08}, "dog": {}}
 EYES = {"cat": (0.47, 29, 9.5), "bunny": (0.5, 28, 8.5), "bear": (0.44, 29, 8), "dog": (0.45, 29, 9.5)}
 TAILS = {
     # a cat's: long, curled round the hip to the front paws along the floor
@@ -74,7 +74,11 @@ TAILS = {
 
 
 def _husky(spec):
-    """A white face under a dark cap, which comes down in a peak between the eyes."""
+    """A white face under a dark cap, which comes down in a peak between the eyes; the white inside the ears is apart from it."""
+    ear = next(p for p in spec["parts"] if p["id"] == "ear")
+    for zone in ear["colours"]:
+        if zone.get("inner"):
+            zone["rounds"] = [zone["from"], nrounds(ear["rounds"]) - 2]
     face = Face(spec)
     low = face.mouth / face.u + 0.4
     face.paint("mask", "light", [(0, -0.1), (0.3, -0.42), (0.62, -0.74), (1.02, -0.86), (1.45, -0.7), (1.8, -0.25), (2.0, 0.6),
