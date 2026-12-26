@@ -8,7 +8,7 @@ and tail are left out.
 """
 from __future__ import annotations
 
-from ..coats import PATCH_LID, closed_lid, eye_contrast
+from ..coats import closed_lid, eye_contrast, patch_lid
 from .base import Style, register
 from .s22_sleepy import LID, LID_THREAD
 
@@ -76,7 +76,7 @@ class Lovey(Style):
                     patch.pop("anchor", None)
                     patch["at"] = {"round": r, "az": az}
                     spec["face"].append({"type": "stitch", "on": "eye_patch", "colour": dark, "thickness_mm": LID_THREAD,
-                                         "id": "eye", "points": [list(q) for q in PATCH_LID], "mirror": True})
+                                         "id": "eye", "points": patch_lid(spec, "eye_patch", patch.get("roll", 0.0)), "mirror": True})
                     continue
                 lid = {"type": "stitch", "on": f["on"], "colour": dark, "thickness_mm": LID_THREAD}
                 if any(e["part"] == f["on"] and e.get("mirror") for e in spec["assembly"]):         # (one on each of a frog's bumps)

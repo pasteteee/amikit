@@ -370,6 +370,7 @@ PATCH_UNDER_REL = 0.38          # ... if it is no little thing: at least this mu
 PATCH_LIFT, PATCH_LIFT_AT = 0.6, 4.0     # a piece sewn on flat lies this high over the fabric (mm) of stitches this wide (mm)
 PATCH_GAP = 0.25                # ... and the gaps between its stitches end this far over it (mm)
 CLOTH_SLOPE = 0.5               # sewn on over a garment's edge, it comes down from the cloth to the toy this steeply
+ON_CLOTH_MM = 0.6               # a backpack over a sweater lies this far off its stitches
 UNDER_CLOTH = 3.0               # a strap covered by a scarf lies this far (mm) under its stitches
 COMES_OUT = 0.05                # a foot comes out through a skirt if this share of it lies over the cloth
 FRILL_WIDER = 1.25              # cloth that hangs from a ring and ends this much wider than it is a frill or a skirt
@@ -790,14 +791,24 @@ class Instance:
         (A hem 15 mm beside a slipper read as 12 mm deep in it and was pulled into a dent.)"""
         if self.p.closed or getattr(self.p, "opening", None) is not None:
             return np.zeros(len(X), bool)
-        tree, P, N, T = self.kd()
+        tree, P, _, T = self.kd()
         i = tree.query(X, workers=_workers(len(X)))[1]
         ring = int((T == T[-1]).sum())
-        R = P.reshape(-1, ring, 3)
-        turned = np.einsum("ij,ij->i", N, (R - R.mean(axis=1, keepdims=True)).reshape(-1, 3)) <= 0
         along = P[i] - P[np.maximum(i - ring, 0)]                  # (the way the fabric runs at the rim)
         beyond = (i >= len(P) - ring) & (np.einsum("ij,ij->i", X - P[i], along) > 0)
-        return beyond | (turned[i] & (T[i] > self.p.M - 1))
+        return beyond | self._folded_in()[i]
+
+    def _folded_in(self):
+        """Which samples of this piece are in its last round, or in the edge before it, where it is folded against the piece
+        it is sewn to: their normals are turned in. (The chin of a chibi read as 20 mm deep in the neck under it.)"""
+        if not hasattr(self, "_folded"):
+            _, P, N, T = self.kd()
+            self._folded = np.zeros(len(P), bool)
+            if not self.p.closed and getattr(self.p, "opening", None) is None:
+                R = P.reshape(-1, int((T == T[-1]).sum()), 3)
+                out = (R - R.mean(axis=1, keepdims=True)).reshape(-1, 3)
+                self._folded = (np.einsum("ij,ij->i", N, out) <= 0) & (T > self.p.M - 1.5)
+        return self._folded
 
     def past_end(self, X):
         """True for the points beyond the plane of this piece's open end (never for a closed one)."""
@@ -832,7 +843,7 @@ class Instance:
         v = X - P[i]
         sd = np.einsum("ij,ij->i", v, N[i])
         behind = sd < -0.6 * np.maximum(d, 1e-9)
-        near = d < 1.1 * self.p.max_radius()
+        near = (d < 1.1 * self.p.max_radius()) & ~self._folded_in()[i]
         worn = getattr(self, "worn", None)
         if worn is not None:
             # (what is below a hat's edge is not in it, neither under its brim nor past the fold of its cuff: the arms of
@@ -848,7 +859,7 @@ class Instance:
         return Q, N
 
     def invalidate(self):
-        for k in ("_kd", "_box", "_top"):
+        for k in ("_kd", "_box", "_top", "_folded"):
             if hasattr(self, k):
                 delattr(self, k)
 
@@ -1648,7 +1659,10 @@ class Toy:
             t = np.full(48, 0.5 * M if k is None else min(max(float(k), 0.0), M))
             X = inst.base(t, 2 * np.pi * np.arange(48) / 48)
             c = X.mean(axis=0)
-            inst.origin = P - c - nP * (float(((X - c) @ nP).min()) + float(e.get("sink", 0.12 * p.max_radius())))
+            # (over a sweater it lies on that, not pressed in)
+            cloth = float(self._cloth_top(self._clothes_before(inst.name), P[None], nP[None])[0])
+            sink = float(e.get("sink", 0.12 * p.max_radius())) if cloth <= 0.0 else -cloth - ON_CLOTH_MM
+            inst.origin = P - c - nP * (float(((X - c) @ nP).min()) + sink)
             inst.invalidate()
             inst.placed = True
             e["dir"] = [round(float(v), 4) for v in a]
@@ -1869,12 +1883,14 @@ class Toy:
         bandana's band on a ball-shaped toy whose face reaches down to where the band goes): the garment and the
         cloth hung from it pass under them instead of being pushed out over them. So does a collar under what hangs
         down over it from another piece: a king's beard, a doll's braids, a lop ear (pushed out over a beard, the
-        collar stood up over the mouth in torn frills)."""
+        collar stood up over the mouth in torn frills), and what is worn under a backpack (its neckband climbed onto that)."""
         e = next((q for q in self.entries if q.get("name") == garment_name), None)
         ids = set((e or {}).get("under") or ())
         out = {o.name for o in self.inst.values() if o.p.id in ids}
         if e is None or not e.get("around"):
             return out
+        after = self._names_beside(garment_name, after=True)
+        out |= {q["name"] for q in self.entries if q.get("across") == "body" and q["name"] in after}
         for q in self.entries:
             o = self.inst.get(q.get("name"))
             if o is None or o.name == garment_name or q.get("on") in (None, e.get("on")) or not o.placed:
@@ -2547,7 +2563,10 @@ class Toy:
             along = _norm(front[k + 1].mean(axis=0) - front[k - 1].mean(axis=0))
             across = _norm(np.cross(out_, along))
             a = 0.5 * float(np.ptp(mid @ across)) + 0.6 * BOW_WRAP_MM
-            b = 0.5 * float(np.linalg.norm((front[k] - back[k]).mean(axis=0))) + 0.8 * BOW_WRAP_MM
+            # (over the pleats it holds, not through the highest of them)
+            pleats = front[k - 1:k + 2].reshape(-1, 3)
+            b = max(0.5 * float(np.linalg.norm((front[k] - back[k]).mean(axis=0))) + 0.8 * BOW_WRAP_MM,
+                    float(((pleats - c) @ out_).max()) + 0.4 * BOW_WRAP_MM)
             th = np.linspace(-0.5 * np.pi, 1.5 * np.pi, 33)      # (their ends meet behind)
             nrm = np.cos(th)[:, None] * across + np.sin(th)[:, None] * out_
             for i in np.arange(BOW_TURNS) - 0.5 * (BOW_TURNS - 1):
@@ -6511,6 +6530,14 @@ class Toy:
             A = aa[0] + (aa[1] - aa[0]) * s
             TA = np.stack([T, inst.theta(A)], -1)
         P = inst.base(TA[:, 0], TA[:, 1])
+        if inst.app is not None and len(pts) >= 3:
+            # (straight across a flat patch, over its middle too: in rounds and degrees the line ran round that)
+            Q = inst.base(tt, inst.theta(aa))
+            u = np.concatenate([[0.0], np.cumsum(np.sqrt(np.linalg.norm(np.diff(Q, axis=0), axis=1)))])
+            P = CubicSpline(u, Q, bc_type="natural")(np.linspace(0.0, u[-1], len(P)))
+            g = np.stack(np.meshgrid(np.linspace(0.0, inst.p.M, 8 * inst.p.N + 1), np.linspace(0.0, 2 * np.pi, 72, endpoint=False),
+                                     indexing="ij"), -1).reshape(-1, 2)
+            TA = g[cKDTree(inst.base(g[:, 0], g[:, 1])).query(P)[1]]
         if "_kd" not in host:
             host["_kd"] = cKDTree(host["V"])
         N = inst.base_normal(TA[:, 0], TA[:, 1])

@@ -1661,7 +1661,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "#aaa8ab"
+     "colour": "#a6a8ad"
     },
     {
      "op": "marking",
@@ -2559,7 +2559,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "#c49a6c"
+     "colour": "#bf9269"
     },
     {
      "op": "ears",

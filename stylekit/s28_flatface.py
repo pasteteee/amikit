@@ -166,7 +166,7 @@ class FlatFace(Style):
             A.append({"part": "loop", "on": "body", "at": {"round": EDGE + 1, "az": 0}, "dir": [0, 1, 0]})
             if back == "charm":
                 P.append({"id": "key_ring", "name_en": "key ring", "name_ru": "кольцо для ключей", "colour": "metal",
-                          "cord": {"length_mm": 60, "thickness_mm": 1.5, "ring": True, "metal": True}})
+                          "cord": {"length_mm": 60, "thickness_mm": 2.0, "ring": True, "metal": True}})
             else:
                 P.append({"id": "key_ring", "name_en": "hanging cord", "name_ru": "шнурок-подвеска", "colour": "main",
                           "cord": {"length_mm": 180, "thickness_mm": 3.0, "ring": True}})

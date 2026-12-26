@@ -132,6 +132,17 @@ class InThePaws(unittest.TestCase):
                     V = next(m for m in meshes if m["name"] == arm.name)["V"]
                     self.assertLess(tree.query(V)[0].min(), 1.2)
 
+    def test_both_paws_lie_on_a_small_thing(self):
+        """(only the left one was aimed at it: the right one lay two or three millimetres beside a small ball)"""
+        for kind in ("ball", "carrot"):
+            with self.subTest(kind=kind):
+                spec = copy.deepcopy(_holding(kind)[0])
+                thing = part(spec, kind)
+                thing["size"] = 0.7 * float(thing.get("size") or 1.0)
+                gaps = [held.touching(arm, it) for arm, it in arms(Toy(spec))]
+                self.assertEqual(len(gaps), 2)
+                self.assertLess(max(gaps), 1.2)
+
     def test_the_face_and_the_thing_stay_in_sight(self):
         for kind in held.KINDS:
             with self.subTest(kind=kind):

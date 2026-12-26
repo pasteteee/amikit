@@ -288,6 +288,12 @@ def counts(steps) -> list[int]:
     return [r.n for r in expand(steps)]
 
 
+def girth(c) -> int:
+    """The stitch count half way up a body of these counts, from its widest round on: a pear is wide at its bottom only."""
+    belly = sorted(n for n in c[c.index(max(c)):] if n > 0.55 * max(c))
+    return belly[len(belly) // 2]
+
+
 def check(rounds: list[Round]) -> list[str]:
     """Arithmetic check: each round's ops consume the previous count and produce its own count."""
     errs = []

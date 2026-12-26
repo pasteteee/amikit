@@ -70,8 +70,7 @@ class MiniKeychain(Style):
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
             S.body_marks(self, sp, body, host.n, one_piece=True)
-            ear_sz = 0.85 if sp.ear in ("long", "lop") else (1.15 if sp.ear == "pointed" else 1.05)
-            S.add_ears(self, sp, host, size=ear_sz, spread=1.08 if sp.ear == "pointed" else 1.0)
+            S.add_ears(self, sp, host, size=0.85 if sp.ear in ("long", "lop") else 1.05)
             eye_f = 0.46 if sp.muzzle != "none" else 0.50
             S.add_face(self, sp, host, eye_from_top=host.n * eye_f, eye_az=31, eye_mm=7.5, brows=True)
             self.part("arm", rounds=["mr 6", "8", "even 1", "7"], colour=limb_col, end="open", stuff="light")
@@ -111,7 +110,7 @@ class MiniKeychain(Style):
             self.place("loop", on=crown, at=at, dir=[0, 1, 0])
             self.colour("metal", "#c9ccd3")
             self.part("key_ring", name_ru="кольцо для ключей", name_en="key ring", colour="metal",
-                      cord={"length_mm": 52, "thickness_mm": 1.3, "ring": True, "metal": True})
+                      cord={"length_mm": 52, "thickness_mm": 2.0, "ring": True, "metal": True})
             self.place("key_ring", on="loop", at={"round": "start"}, dir=[0, 1, 0], toward=[1, 0, 0])
         return spec
 
@@ -144,7 +143,7 @@ class LongLegged(Style):
             acc_hex = LEG_ACCENT[sp.id]
         acc = self.colour("sock", acc_hex)
 
-        hs = head_steps(48, even=6)
+        hs = head_steps(54, even=7)
         bs = ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 6", "33", "even 1", "30",
               "even 2", "27", "even 1", "24", "even 1", "21", "18"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
@@ -161,8 +160,8 @@ class LongLegged(Style):
         self.part("head", rounds=hs, colour="main", stuff="firm")
         self.place("head", on="body", at={"round": "end"}, attach="end", dir=[0.09, 1, 0.05], sink=5, sink_dir="axis")
         host = Host("head", hs, crown_at_start=True)
-        S.add_ears(self, sp, host, size={"long": 1.15, "lop": 1.15, "pointed": 1.3}.get(sp.ear, 1.0))
-        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=31, eye_mm=10, brows=True)
+        S.add_ears(self, sp, host, size=1.15 if sp.ear in ("long", "lop") else 1.0)
+        S.add_face(self, sp, host, eye_from_top=host.n * 0.58, eye_az=31, eye_mm=11, brows=True)
 
         L = int(o["leg_rounds"])
         leg = ["mr 6", "12", "even 2", "10", f"even {L}"]
@@ -214,8 +213,8 @@ class Chibi(Style):
         spec = self.new_spec(sp, f"Chibi {sp.title}")
         self.colour("main", sp.colours["main"])
         M = int(o["head"])
-        hs = head_steps(M)
-        bs = ["mr 6", "inc 6 to 42", "blo 42", "even 8", "dec 6 to 36", "even 1"]
+        hs = head_steps(M, even=max(1, round(M / 5) - 4))
+        bs = ["mr 6", "inc 6 to 48", "blo 48", "even 3", "42", "even 2", "36", "even 2", "30"]
         body = self.part("body", rounds=bs, colour="main", end="open", stuff="firm")
         self.place("body", axis=[0, 1, 0])
         nb = n_rounds(bs)
@@ -269,14 +268,14 @@ class Mochi(Style):
                 steps = ["mr 6", "inc 6 to 48", "blo 48", "even 3", "dec 6 to 36 every 2", "dec 6 to 6"]
                 blo_r = 9
             else:
-                steps = head_steps(54, even=8)
+                steps = head_steps(54, even=7)
                 blo_r = 6
             body = self.part("body", rounds=steps, colour="main", stuff="firm")
             self.place("body", axis=[0, 1, 0])
             host = Host("body", steps, crown_at_start=False)
             if "cow_spots" in sp.marks or "belly" in sp.marks:
                 S.body_marks(self, sp, body, host.n, one_piece=True)
-            ear_sz = 0.55 if sp.ear in ("long", "lop") else (0.8 if o["plush"] else 1.12 if sp.ear == "pointed" else 1.0)
+            ear_sz = {"long": 0.8, "lop": 0.55}.get(sp.ear, 0.8 if o["plush"] else 1.0)
             S.add_ears(self, sp, host, size=ear_sz, spread=0.98)
             em = 14 if o["plush"] else 9.5
             # Rounds 1..blo_r form the flat base disc; place face cleanly on the lower-middle visible front wall
@@ -387,6 +386,8 @@ class FoodHybrid(Style):
         dog = kind in ("floppy", "lop", "hound")
         S.add_ears(self, replace(sp, ear="hound") if dog else sp, host, size=0.8 if dog or kind == "koala" else 0.95,
                    colour=None if dog else "crust", inner=False)
+        if kind == "dino":                                    # (its crest starts on the upper edge: the front is the crumb)
+            self.assembly[:] = [a for a in self.assembly if a.get("name") != "spike0"]
         for ear in (a for a in self.assembly if a["part"] == "ear"):
             if kind in ("round", "koala"):
                 ear.update(at={"round": host.r(2.4), "az": 74}, dir=[0.6, 1.0, 0.0])
@@ -418,6 +419,7 @@ class FoodHybrid(Style):
         # Keep the animal's own coat colour for ears & paws, positioned cleanly visible above/beside the topping
         self.colour("ear_col", animal_col)
         S.add_ears(self, sp, host, size=0.85, colour="ear_col")
+        self.assembly[:] = [a for a in self.assembly if a.get("name") != "spike0"]        # (a crest starts on top of the fish)
         for ear in (a for a in self.assembly if a["part"] in ("ear", "bump", "horn")):
             if sp.ear in ("pointed", "pig"):
                 ear["at"]["az"] = 42

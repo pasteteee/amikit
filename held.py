@@ -17,7 +17,7 @@ import re
 
 import numpy as np
 
-from .rounds import counts
+from .rounds import counts, girth
 
 KINDS = ("heart", "ball", "strawberry", "carrot", "mushroom", "acorn", "fish", "coffee", "sign", "knife")
 # its width in stitches (round the widest place, a sign's chain) as a share of the stitches round the belly, and the widths it
@@ -78,7 +78,7 @@ def _heart(t):
     return ["mr 4", *(str(k) for k in range(6, n + 1, 3)), f"even {1 if n < 24 else 2}", str(2 * n // 3), str(n // 3)]
 
 
-BALLS = {12: ["mr 6", "10", "12", "even 2", "10", "6"], 18: ["mr 6", "12", "15", "18", "even 4", "15", "12", "6"],
+BALLS = {12: ["mr 6", "10", "12", "even 2", "10", "6"], 18: ["mr 6", "12", "15", "18", "even 3", "15", "12", "6"],
          24: ["mr 6", "12", "18", "21", "24", "even 4", "21", "18", "12", "6"],
          30: ["mr 6", "12", "18", "24", "27", "30", "even 5", "27", "24", "18", "12", "6"],
          36: ["mr 6", "12", "18", "24", "30", "33", "36", "even 6", "33", "30", "24", "18", "12", "6"]}
@@ -250,7 +250,7 @@ def held_prop(p, entry, spec):
     info = _host_info(spec, entry, default_on="body")
     share, widths = WIDTHS[kind]
     size = min(max(float(p.get("size") or 1.0), 0.4), 1.8)
-    n = min(widths, key=lambda q: abs(q - share * info["M"] * size))
+    n = min(widths, key=lambda q: abs(q - share * girth(info["cp"]) * size))
     p["colour"] = _ensure_colour(spec, p.get("colour") or COLOURS[kind])
     p.setdefault("layer", "accessory")
     p.setdefault("group", p["id"])
@@ -293,10 +293,12 @@ def gap(inst, X):
     return np.where(inside, -d, d).reshape(X.shape[:-1]), P[i].reshape(X.shape)
 
 
-def touching(inst, thing):
-    """The gap between the free half of a limb and the piece it holds (< 0 where it is pressed in)."""
+def touching(inst, thing, both=False):
+    """The gap between the free half of a limb and the piece it holds (< 0 where it is pressed in). `both`: halfway between this
+    and the gap its mirror image leaves (a crocheted ball is a little lopsided, each round climbs)."""
     X, _, T = inst.samples(per_round=4, per_stitch=2)
-    return float(gap(thing, X[T < 0.5 * inst.p.M])[0].min())
+    X = X[T < 0.5 * inst.p.M]
+    return float(np.mean([gap(thing, X * [side, 1.0, 1.0])[0].min() for side in ((1.0, -1.0) if both else (1.0,))]))
 
 
 def lies_on(inst, thing):
@@ -454,7 +456,7 @@ def take_hold(toy):
         for _ in range(3):
             d, _, _ = _best(limb, thing, others, D, like=far, both=len(pair) > 1, press=press)
             toy._place_again(e, dir=[round(float(v), 3) for v in d], avoid=False, _turned_to=held)
-            g = touching(toy.inst[e["name"]], thing)
+            g = touching(toy.inst[e["name"]], thing, both=len(pair) > 1)
             if abs(g + PRESS) < 0.25:
                 break
             press, D = press + g + PRESS, cone(d, 12.0, 60)
@@ -722,7 +724,7 @@ def _best_way(text):
             if rounds in scenes:
                 continue
             scenes[rounds] = scene = _Scene(whole, pid, body)
-            scene.size, scene.lean, scene.dear = part["size"], lean, dear + 0.5 * k
+            scene.size, scene.lean, scene.dear = part["size"], lean, dear + 0.7 * k
             best = _search(scene, _own, grip, scene.dear, best)
             if best is not None and best["cost"] < CLEAR + dear:
                 return best

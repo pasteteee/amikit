@@ -23,7 +23,7 @@ from ._kit1115 import Look, Spec, animal, m6, n_rounds
 
 COSTUMES = {
     "shark": {"main": "#7a8b9b", "light": "#f4f2ee"},
-    "frog": {"main": "#7bb365", "light": "#eef0d2"},
+    "frog": {"main": "#74a862", "light": "#f1eed2"},
     "bear": {"main": "#9c6b48", "light": "#e9d3b0"},
     "dino": {"main": "#82c3a8", "light": "#f3e39a", "spike": "#f0b545"},
     "bunny": {"main": "#f3c6d3", "light": "#fbeef2"},
@@ -59,7 +59,7 @@ class Costume(Style):
     costumes = tuple(COSTUMES)
 
     def look(self, species: str) -> Look:
-        return Look(yarn=self.yarn(), head=54, body=36, body_even=5, body_top=27, sink=8,
+        return Look(yarn=self.yarn(), head=54, body=36, body_even=3, body_top=27, sink=8,
                     arm=("mr 6", "9", "even 2", "8", "even 3"), arm_down=1.5, arm_az=78, arm_dir=(0.5, -1.0, 0.48),
                     leg=("mr 6", "12", "even 1", "10", "even 3"), leg_up=1.2, leg_az=32, leg_dir=(0.32, 0.0, 1.0),
                     eye_mm=11, eye_at=0.52, eye_az=28, muzzle=0.9, smile="hooks", pads=False, tail=0, ear_size=0.9)
@@ -220,12 +220,12 @@ class Costume(Style):
                      dir=[0, 0.2, -1], sink=3)
         elif cos in ("dino", "dragon"):
             spike = sp.colour("spike", C["spike"])
-            sp.part(id="spike", rounds=["mr 4", "6", "8", "10", "12"], colour=spike, end="open", stuff="firm",
-                    squash=0.6)
+            sp.part(id="spike", rounds=["mr 4", "6", "8", "10"], colour=spike, end="open", stuff="firm")
             if worn:
                 pts = [(N - 1.5, 0), (N - 5.0, 0), (N - 8.5, 0), (N - 12.0, 0), (4.0, 0), (2.0, 180)]
             else:
-                pts = [(max(2.5, brow - 1.6), 0), (1.4, 0), (1.9, 180), (5.2, 180), (8.6, 180), (min(N - 5, 12.0), 180)]
+                first = max(2.5, brow - 1.6)
+                pts = [(first, 0), (0.35 * first, 0), (1.5, 180), (4.6, 180), (7.8, 180), (min(N - 5, 11.0), 180)]
             for i, (r, az) in enumerate(pts):
                 sp.place(part="spike", name=f"spike{i}", on=host, at={"round": r, "az": az}, sink=1.5)
             sp.part(id="dino_tail", rounds=["mr 6", "9", "12", "15", "even 2", "18", "even 1"], colour=cm,

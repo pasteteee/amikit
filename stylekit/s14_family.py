@@ -24,7 +24,7 @@ PALETTES = {
     "bunny": {"cream": {}},
     "cat": {"grey": {}},
     "dog": {"beige": {}},
-    "duck": {"yellow": {"main": "#f0c850"}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
+    "duck": {"yellow": {"main": "#f4c743"}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
     "penguin": {"navy": {"main": "#33455f"}},
 }
 # baby palette: the same as the mama's unless the references show otherwise (black bear + brown cub, white goose +
@@ -52,9 +52,9 @@ class Family(Style):
         """The same toy with fewer stitches: a relatively bigger head and eyes, stubby limbs."""
         if species in ("duck", "penguin"):
             return replace(mama, eye_mm=6)
-        return replace(mama, head=30, body=24, body_even=3, body_top=18, sink=5, arm=("mr 6", "8", "even 2", "7"), arm_down=1.2,
-                       arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"), leg_up=1.0, leg_az=34,
-                       leg_dir=(0.42, 0.0, 1.0), eye_mm=6.5, tail=0.5)
+        return replace(mama, head=36, head_even=2, body=24, body_even=2, body_top=18, sink=5, arm=("mr 6", "8", "even 2", "7"),
+                       arm_down=1.2, arm_az=84, arm_dir=(0.72, -1.0, 0.35), leg=("mr 6", "9", "even 1", "8", "even 2"),
+                       leg_up=1.0, leg_az=34, leg_dir=(0.42, 0.0, 1.0), eye_mm=7.5, tail=0.5)
 
     def build(self, species: str, palette: str | None = None, babies: int | None = None, where: str = "side",
               **opts) -> dict:

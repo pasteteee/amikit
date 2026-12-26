@@ -96,7 +96,7 @@ class Look:
     """The numbers a style sets. Defaults = the classic sitting animal (style 15)."""
     yarn: dict
     head: int = 60                 # head's widest count
-    head_even: int | None = None   # its straight rounds (None = as many as make it a ball)
+    head_even: int | None = 7      # its straight rounds: a head a little wider than high (None = as many as make it a ball)
     body: int = 48                 # body's widest count
     body_even: int = 6
     body_top: int = 36             # open neck count

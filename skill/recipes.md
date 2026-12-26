@@ -123,7 +123,8 @@ collection.
 - A seated animal's body reads best as a round ball from `mr`. A chain-oval body with `oval_axis: "front"` gives
   sitting dogs and bunnies their deeper side view, but it looks narrow from the front.
 - **Pear body** under a big head (it decreases toward the neck): arms then hang instead of being pushed into a
-  T-pose. Example: `inc 6 to 36, even 4, dec 6 to 30, even 2, dec 6 to 24, even 2, dec 6 to 18`.
+  T-pose. Example: `inc 6 to 36, even 4, dec 6 to 30, even 2, dec 6 to 24, even 2, dec 6 to 18`; the chibi's, under a
+  60-st head: `inc 6 to 48, blo 48, even 3, 42, even 2, 36, even 2, 30`.
 - **Flat sitting base:** a `blo` round right after the base increases, + feet at round 3-5, keeps chibi toys
   resting on the body. Haunches: padded applique `mr 6, inc 6 to 24`, `pad 6`.
 - **Lying loaf:** body root `axis [0,0,1]`, flatten ~0.35-0.5, head pressed on the front-top with a near-vertical
@@ -179,7 +180,8 @@ collection.
   - A satin triangle mouth reads as a nose or a beak.
   - A small satin open mouth reads as an "o".
 - **Satin details:** set `strands: 9` on noses (the default gives stripes), and use round ~1.0 on a 5-round muzzle
-  (round 2 lands on the rim). Short dashes for nostrils read as a second pair of eyes, so use round satin nostrils.
+  (round 2 lands on the rim). Short dashes for nostrils read as a second pair of eyes, so use round satin nostrils. On
+  a pig's disc: two tall ovals (1 : 2) close together at round 1.25, darker than the snout.
 - **T-rex grin:** dark red satin oval (~30x9.5 mm) on the snout front + 4 white satin triangles over its top edge.
 - On a forward-pointing muzzle, az 0 is the top, so mouth stitches go at az 180.
 
@@ -202,6 +204,8 @@ collection.
   `method: "sewn"` (round patches), satin for a brow or a stripe.
 - The patches of a cow or a spaniel are large: two to five of them, a third to two thirds of the body wide, worked in the
   other yarn, one of them on the flank where it is seen from the front. Small ones in the middle of the belly read as buttons.
+  A kawaii cow looks out of a white face: its patch is on the side of the head, from behind the cheek (the eye's az + 60,
+  40 to each side). Round an eye it needs a white rim, and the eye stares.
 - A dog's mask is its muzzle. Dark patches round both eyes make a pug a bandit; if it must have them, they droop outwards.
 - Monkey face: a heart motif (5 rounds) with the safety eyes ON it (`on: <motif>`).
 - A patch or applique sewn over the nose or mouth hides them with no flag. Put the embroidery on the patch.
@@ -216,7 +220,7 @@ and never `seam: "flat"` on small cup ears (they become fins or slivers).
 | Round (bear, mouse, panda, quokka) | `dish` 0.5-0.7 + entry `attach: "edge"`, `face` ~[0.15, 0.25, 1]; close the back (`dec 6 to 6`, `end: "closed"`) so it is coat colour | teddy `mr 6, 12, 18, even 1, dec 6 to 6`, dish 0.5, `inner` zone, round 6, az 68-73, sink 6; small `mr 5, 10, even 1-2, 8`, dish 0.7, az ~80, sink ~8 |
 | Koala | wide plush `dish` 0.5 side-framing ears (`max` ~0.42x head, cream `inner` zone) | `attach: "edge"`, round ~0.34x head N, az 82-88, `dir [0.95, 0.32, 0.04]`, `face [0.22, 0.12, 1.0]` (never small top bear ears) |
 | Tiny (capybara) | small dish | `mr 4, 8, even 2, 7` at az 80 |
-| Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 5-6 (soft rounded tip, avoid sharp mr 4 on chibi/mochi), +3 per round to the widest | bean cat: preset `pointed` max 19 at round 27.5, az 42, sink 2-2.5; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel |
+| Pointed (cat, fox, red panda) | `spoon` 0.35 cone from mr 5-6 (soft rounded tip, avoid sharp mr 4 on chibi/mochi), +3 per round to the widest | bean cat: preset `pointed` max 19 at round 27.5, az 42, sink 2-2.5; tall upright beats short and wide; set the `seam_line` along the head if the default pinches a funnel. On a separate head pressed flat (`flatten` 0.45): `mr 5, 7, 9, 12, 14, 16, 18, even 1` on 54 st (a third of the head's stitches, 0.14 as many rounds), az 56, `dir [0.62, 0.9, 0.1]`, `inner` from round 4 with `margin_st` 2 |
 | Folded kitten ear | spoon 0.4 cone `mr 6 -> 26` + inner zone, `bend` 80 at round 4 with drape | `dir [0.8,1,0.3]`, `front [-0.2,-0.5,1]`, az 66 (dish ears made it a mouse) |
 | Bat ears (French bulldog) | the `upright` preset (the `ears` op, kind `upright`, size 1.1-1.2), pink `inner` | tall and round at the top, open to the front; a pointed ear reads as a fox or a chihuahua |
 | Halloween bat | `mr 4, inc 2 to 10, inc 3 to 25 every 2, even 4`, spoon 0.45, light | reject `cute`'s "shrink ears" |

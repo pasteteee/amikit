@@ -102,8 +102,8 @@ def op_shell(spec, op):
         e.update(at=_over_the_top(spec, body, over, over)[0][0], wear=True, pad=2,
                  dir=[0, round(-np.sin(np.radians(over)), 2), round(-np.cos(np.radians(over)), 2)])
     else:
-        # a cushion on the back, wider than the body: its edge shows all round behind it
-        across = min(1.45 * wide, 1.25 * tall) * k
+        # a cushion on the back, wider than the body (a low one's too): its edge shows all round behind it
+        across = min(1.45 * wide, max(1.25 * tall, 1.15 * wide)) * k
         W = max(24, 6 * int(round(np.pi * across / stitch / 6.0)))
         # (its opening is smaller than the body, which would stand out through a flat shell)
         half = 6 * int(round(min(0.6 * W, 0.62 * np.pi * wide / stitch) / 6.0))

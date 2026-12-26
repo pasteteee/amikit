@@ -72,7 +72,7 @@ OPS = {
  "giant_panda": [{"op":"colour","target":"all","colour":"#fbfaf7"},{"op":"colour","target":"legs","colour":"#2f2c34"},{"op":"ears","kind":"round"},{"op":"marking","kind":"panda","colour":"#2f2c34"}],
  "red_panda": [{"op":"colour","target":"all","colour":"#b9562b"},{"op":"marking","kind":"red_panda","colour":W,"dark":"#7a2f16"},{"op":"colour","target":"legs","colour":"chocolate"},{"op":"marking","kind":"belly","colour":"chocolate"},
                {"op":"ears","kind":"pointed","size":0.95,"inner":W},{"op":"tail","kind":"bushy","add":True,"fluffy":0.8},{"op":"marking","kind":"rings","colour":"#e2a06a"}],
- "koala": [{"op":"colour","target":"all","colour":"#aaa8ab"},{"op":"marking","kind":"koala","colour":"#2e3036"},{"op":"ears","kind":"koala","inner":W},{"op":"marking","kind":"belly","colour":"#f5f3ef"}],
+ "koala": [{"op":"colour","target":"all","colour":"#a6a8ad"},{"op":"marking","kind":"koala","colour":"#2e3036"},{"op":"ears","kind":"koala","inner":W},{"op":"marking","kind":"belly","colour":"#f5f3ef"}],
  # foxes, wolves
  "red_fox": [{"op":"colour","target":"all","colour":"#e2722e"},{"op":"marking","kind":"chest","colour":W},{"op":"marking","kind":"fox_face","colour":W},{"op":"marking","kind":"socks","colour":"charcoal"},{"op":"tail","kind":"bushy","add":True,"fluffy":0},{"op":"marking","kind":"tail_tip","colour":W},{"op":"ears","kind":"pointed","size":1.15,"inner":W},{"op":"marking","kind":"ear_tips","colour":"charcoal"}],
  "arctic_fox": [{"op":"colour","target":"all","colour":W},{"op":"ears","kind":"pointed","size":0.8,"inner":"#f0d9d2"},{"op":"nose","colour":B},{"op":"tail","kind":"bushy","add":True,"fluffy":0.9},{"op":"coat","kind":"brushed","amount":0.55}],
@@ -97,7 +97,7 @@ OPS = {
  "elephant": [{"op":"colour","target":"all","colour":"#9ea3ad"},{"op":"trunk"},{"op":"ears","kind":"fan","inner":"pink"},{"op":"tail","kind":"tuft","add":True,"tuft":"charcoal"}],
  "monkey": [{"op":"colour","target":"all","colour":"brown"},{"op":"marking","kind":"monkey","colour":"sand"},{"op":"ears","kind":"cup","inner":"sand"},{"op":"tail","kind":"long","add":True,"length":1.4}],
  "sloth": [{"op":"colour","target":"all","colour":"#a08a70"},{"op":"marking","kind":"sloth","colour":"cream","dark":"#6b4a35"},{"op":"ears","kind":"none"},{"op":"nose","colour":"#3a2a24"}],
- "capybara": [{"op":"colour","target":"all","colour":"#c49a6c"},{"op":"ears","kind":"round","size":0.45},{"op":"muzzle","length":"medium","width":1.2},{"op":"colour","target":"muzzle","colour":"#8a5e3c"},{"op":"nose","colour":"#3e271b","size":1.3},{"op":"eyes","size":0.9}],
+ "capybara": [{"op":"colour","target":"all","colour":"#bf9269"},{"op":"ears","kind":"round","size":0.45},{"op":"muzzle","length":"medium","width":1.2},{"op":"colour","target":"muzzle","colour":"#8a5e3c"},{"op":"nose","colour":"#3e271b","size":1.3},{"op":"eyes","size":0.9}],
  "giraffe": [{"op":"colour","target":"all","colour":"#edbf66"},{"op":"marking","kind":"giraffe","colour":"#a5642e"},{"op":"marking","kind":"muzzle","colour":"cream"},{"op":"ears","kind":"side","inner":"cream"},{"op":"nose","colour":"brown"},{"op":"horns","kind":"ossicones"},{"op":"tail","kind":"tuft","add":True,"tuft":"brown"}],
  "mallard": [{"op": "colour", "target": "all", "colour": "#9a7b5a"}, {"op": "colour", "target": "head", "colour": "#1f6b45"}, {"op": "marking", "kind": "collar", "colour": "white", "amount": 0.25}, {"op": "colour", "target": "muzzle", "colour": "yellow"}],
 }

@@ -425,7 +425,7 @@ def _panda(spec, op):
                               "end": "open", "stuff": "none"})
         r, az = face.places([(x, y)])[0]
         spec["assembly"].append({"part": "eye_patch", "on": face.host, "at": {"round": r, "az": az}, "applique": True,
-                                 "mirror": True, "lift": 0.8, "roll": -30})
+                                 "mirror": True, "lift": 0.8, "roll": coats.PATCH_ROLL})
     for f in eyes:
         if f.get("type") == "safety_eye":                    # (brown in the pattern, not the coat's name nearest to it)
             spec["colours"].setdefault("brown", coats.EYE_ON_BLACK[0])
@@ -444,7 +444,7 @@ def _panda(spec, op):
             f.update(colour=colour_name(spec, "#fbfaf6"))
     lids = [f for f in eyes if f.get("type") == "stitch"]
     if lids and rows >= 2:                                   # ... on the patches themselves, one for the pair
-        lids[0].update(id="eye", on="eye_patch", points=[list(q) for q in coats.PATCH_LID], mirror=True)
+        lids[0].update(id="eye", on="eye_patch", points=coats.patch_lid(spec, "eye_patch", coats.PATCH_ROLL), mirror=True)
         spec["face"] = [f for f in spec["face"] if not any(f is q for q in lids[1:])]
     _dark_ears(spec, dark)
 

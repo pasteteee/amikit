@@ -31,7 +31,8 @@ LID_SAG = 0.31          # how far the middle of a closed lid hangs, of its width
 # a black bead on a black patch: the colour of its iris, a warm brown rim, and the pupil's share of it. Without one the eye
 # is lost there, and a white one stares as if startled
 EYE_ON_BLACK = ("#6b4530", 0.86)
-PATCH_LID = ((1.7, 85), (1.2, 125), (1.0, 180), (1.2, 235), (1.7, 275))        # a closed lid on a panda's eye patch
+PATCH_ROLL = -65.0      # how a panda's oval eye patch is turned: upright, its upper end a little nearer to the other one
+PATCH_LID = 0.7         # how wide a closed lid is on it, of the patch
 
 
 # ------------------------------------------------------------------------------------------- helpers
@@ -115,6 +116,21 @@ def closed_lid(spec, on, at, width_mm, down=1):
     k = pc.deg_per_mm(r)
     return [[round(r + down * LID_SAG * width_mm / pc.rh * (0.55 - x * x), 2), round(az + 0.5 * width_mm * k * x, 2)]
             for x in (-1.0, -0.55, 0.0, 0.55, 1.0)]
+
+
+def patch_lid(spec, pid, roll):
+    """The points of a closed eye on the sewn-on eye patch `pid` that is turned by `roll`: such a lid too, level on the face."""
+    from .piece import PieceDef
+    from .toy import DEFAULT_YARN
+    patch = PieceDef(pid, custom._part(spec, pid), {**DEFAULT_YARN, **spec.get("yarn", {})})
+    r, az = (g.ravel() for g in np.meshgrid(np.arange(0.0, patch.N, 0.05), np.arange(0.0, 360.0, 3.0), indexing="ij"))
+    up, out = patch.flat_points(r, np.radians(az))          # (as it lies unturned)
+    a = np.radians(-roll)
+    x, y = up * np.sin(a) + out * np.cos(a), up * np.cos(a) - out * np.sin(a)
+    wide = PATCH_LID * float(np.ptp(x))
+    near = [int(np.argmin((x - 0.5 * wide * q) ** 2 + (y + LID_SAG * wide * (0.55 - q * q)) ** 2))
+            for q in (-1.0, -0.55, 0.0, 0.55, 1.0)]
+    return [[round(float(r[k]), 2), float(az[k])] for k in near]
 
 
 def lid_width(spec):
@@ -431,19 +447,36 @@ def blaze(spec, op):
     else:
         y = spec.get("yarn", {})
         sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
-        # (just under the edge of a sewn muzzle: further in, its end came up over a flat one; never over an embroidered nose)
-        low = min(face.nose, face.rim + 1.8 * sw) if muzzle else face.nose - 0.6 * face.d
         tall = min(("sc", "hdc", "dc", "tr"), key=lambda t: abs(2.0 * HT[t] * rh - (0.5 + 0.7 * a) * u))
-        chain = max(4, int(round((low - top - HT[tall] * rh) / sw + 0.5)))
-        r, az = face.places([(0.0, low - 0.5 * ((chain - 0.5) * sw + HT[tall] * rh))])[0]
+        chain = max(4, int(round((_blaze_low(face, sw) - top - HT[tall] * rh) / sw + 0.5)))
         spec["parts"].append({"id": "blaze", "motif": {"kind": "petal", "chain": chain, "tall": tall}, "colour": colour,
                               "name_en": "blaze", "name_ru": "белая полоска на лбу" if colour == "white" else "полоска на лбу"})
-        spec.setdefault("assembly", []).append({"part": "blaze", "on": face.host, "applique": True, "roll": 180,
-                                                "at": {"round": r, "az": az}})
+        spec.setdefault("assembly", []).append({"part": "blaze", "on": face.host, "applique": True, "roll": 180})
+        seat_blaze(spec, face)
         if isinstance(face.part.get("fluff"), dict):
             spec["parts"][-1]["fluff"] = copy.deepcopy(face.part["fluff"])
     for pid in muzzle if op.get("muzzle", True) else []:
         custom._part(spec, pid)["colour"] = colour
+
+
+def _blaze_low(face, sw):
+    """How far down the face (mm) a sewn blaze goes: just under the edge of a sewn muzzle (further in, its end came up over a
+    flat one), never over an embroidered nose."""
+    return min(face.nose, face.rim + 1.8 * sw) if custom.roles(face.spec).get("muzzle") else face.nose - 0.6 * face.d
+
+
+def seat_blaze(spec, face=None):
+    """The place of a sewn blaze, by its round end: also on a toy that gets another muzzle (a short one left it on the brow)."""
+    from .facemap import Face
+    from .motif import HT
+    motif = next((p.get("motif") for p in spec["parts"] if p["id"] == "blaze"), None)
+    if not motif:
+        return
+    y = spec.get("yarn", {})
+    sw, rh = float(y.get("stitch_mm", 4.0)), float(y.get("round_mm", 3.6))
+    face = face or Face(spec)
+    r, az = face.places([(0.0, _blaze_low(face, sw) - 0.5 * ((motif["chain"] - 0.5) * sw + HT[motif["tall"]] * rh))])[0]
+    next(e for e in spec["assembly"] if e["part"] == "blaze")["at"] = {"round": r, "az": az}
 
 
 def drop_blaze(spec):

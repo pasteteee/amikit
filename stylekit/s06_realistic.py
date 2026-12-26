@@ -26,10 +26,10 @@ SOCKS, TIP = _mark("socks", 0.3), _mark("tail_tip", 0.3)
 # the coats: which of the shared ears they have (and options of `add_ears`), how many rounds a dog's snout is long, the
 # tail and the markings (custom ops)
 BREEDS = {
-    ("dog", "husky"): dict(ear="pointed", ears={"size": 1.5}, snout=3, tail="curl_up", mask=True,
+    ("dog", "husky"): dict(ear="pointed", ears={"size": 1.3}, snout=3, tail="curl_up", mask=True,
                            ops=[_mark("chest", 0.95), SOCKS, TIP]),
     ("dog", "grey"): dict(ear="floppy", snout=2, tail="straight", ops=[_mark("chest", 0.6), SOCKS]),
-    ("dog", "chihuahua"): dict(ear="pointed", ears={"size": 1.6, "spread": 1.25}, snout=1, tail="curl_up",
+    ("dog", "chihuahua"): dict(ear="pointed", ears={"size": 1.4, "spread": 1.25}, snout=1, tail="curl_up",
                                ops=[_mark("chest", 0.6)]),
     ("dog", "lab"): dict(ear="floppy", snout=3, tail="straight", ops=[]),
     ("dog", "golden"): dict(ear="floppy", snout=3, tail="straight", ops=[]),
@@ -53,7 +53,7 @@ BREEDS = {
     ("bear", "pink"): dict(tail="pom", ops=[]),
 }
 COAT = {"dog": "husky", "bunny": "white", "bear": "caramel"}                                    # the palettes these wear in this style
-EARS = {"cat": {"size": 1.3}, "bunny": {"size": 1.3}, "bear": {"size": 1.25}, "dog": {}}
+EARS = {"cat": {"size": 1.0}, "bunny": {"size": 1.3}, "bear": {"size": 1.25}, "dog": {}}
 EYES = {"cat": (0.47, 29, 9.5), "bunny": (0.5, 28, 8.5), "bear": (0.44, 29, 8), "dog": (0.45, 29, 9.5)}
 TAILS = {
     # a cat's: long, curled round the hip to the front paws along the floor

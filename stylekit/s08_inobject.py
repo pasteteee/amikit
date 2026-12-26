@@ -45,7 +45,7 @@ class InObject(Style):
             NC = nrounds(cup_rounds)
             P += [{"id": "cup", "name_en": "teacup", "name_ru": "чашка",
                    "rounds": cup_rounds, "colour": "cup", "end": "open", "stuff": "none",
-                   "colours": [{"rounds": [8, 9], "colour": "stripe1"},
+                   "colours": [{"rounds": [7, 9], "colour": "stripe1"},
                                {"rounds": [10, 12], "colour": "stripe2"},
                                {"rounds": [13, 15], "colour": "stripe1"},
                                {"rounds": [16, NC], "colour": "rim"}]},
@@ -57,7 +57,7 @@ class InObject(Style):
                    "rounds": ["mr 6", "even 14"], "colour": "rim", "end": "open", "stuff": "light",
                    "bend": {"deg": 190, "at": 9.5, "over": 9, "toward": [0, -1, 0]}}]
             A += [{"part": "cup", "axis": [0, 1, 0]},
-                  {"part": "saucer", "on": "cup", "at": {"round": 7}, "around": True},
+                  {"part": "saucer", "on": "cup", "at": {"round": 6}, "around": True},
                   {"part": "handle", "on": "cup", "at": {"round": NC - 2.0, "az": 90}, "dir": [1, 0.25, 0], "sink": 2.0}]
             root, rim, body_even = "cup", NC - 0.5, 5
         elif container == "egg":

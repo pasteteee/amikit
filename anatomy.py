@@ -811,6 +811,10 @@ def op_stance(spec, op):
     yarn = spec.get("yarn", {})
     smm, rmm = float(yarn.get("stitch_mm", 4.0)), float(yarn.get("round_mm", 3.6))
     H, B0 = _max(spec, head), _max(spec, body)
+    if "rounds" in _part(spec, body):
+        # (a short pear is wide at its bottom only: a body counts by its bulk, eleven rounds of 42 as 42 stitches)
+        c = counts(_part(spec, body)["rounds"])
+        B0 = min(B0, 1.56 * sum(n * n for n in c[c.index(B0):]) ** (1 / 3))
     girth = P["girth"] * BUILD_GIRTH.get(op.get("build"), 1.0) * float(op.get("girth", 1.0))
     B = _six(min(max(B0, 0.7 * H), 1.05 * H) * girth, 24)
     D = B * smm / 3.14159                                    # body diameter, mm

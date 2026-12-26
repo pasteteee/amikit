@@ -5218,7 +5218,8 @@ PACK_WALLS = (3, 11)    # its walls, in rounds: at least, at most
 PACK_FLAP = (0.44, 0.62)   # its flap (half a circle) reaches so much of its width down, but at most this share of its height
 PACK_ONE_PIECE = 0.74    # on a toy in one piece, all belly, it is this much smaller
 PACK_NECKBAND = 1.3      # over a sweater its straps run so many rounds lower at the neck
-PACK_FLOOR_MM = 2.0     # what is on the back (its lower edge, a tail moved out of its way) stays so far off the floor
+PACK_FLOOR_MM = 2.0     # what is on the back (its lower edge, a tail moved out of its way) stays so far off the floor ...
+PACK_HEM = 0.9          # ... and the middle of that tail so many of its radii over the hem of a sweater
 PACK_RUMP = 0.45        # on a lying animal: down its rump to where that is so high, as a share of its back's height ...
 PACK_YIELD = 0.5        # ... and ears that lean back give way to it from this share of its depth on
 PACK_LEAST_MM = 24.0    # ... it is no shorter than this, however near the tail the head is
@@ -5294,6 +5295,8 @@ def _make_room(spec, on, body, low):
     from .rounds import counts
     parts = {q.get("id"): q for q in spec.get("parts", [])}
     w = float((spec.get("yarn") or {}).get("stitch_mm", 4.0))
+    hems = [body["at"](e["at"]["round"]) for e in spec.get("assembly", []) if e.get("around") and e.get("on") == on
+            and (e.get("dir") or [0, 0, 0])[1] > 0 and isinstance((e.get("at") or {}).get("round"), (int, float))]
     for e in spec.get("assembly", []):
         at, tail = e.get("at") or {}, parts.get(e.get("part"), {})
         if (e.get("on") != on or "tail" not in str(e["part"]).lower() or "rounds" not in tail
@@ -5303,6 +5306,8 @@ def _make_room(spec, on, body, low):
         if body["at"](at["round"]) + thick <= low:
             continue
         y = max(low - thick, thick + PACK_FLOOR_MM)
+        # (a sweater's hem goes under it, not across it)
+        y = max([y] + [q + PACK_HEM * thick for q in hems if abs(q - y) < PACK_HEM * thick])
         low = max(low, y + thick)
         e["at"] = dict(at, round=round(body["round"](y), 1))
         d = np.asarray(e.get("dir") or [0.0, 0.0, -1.0], float)
@@ -5398,7 +5403,11 @@ def backpack_preset(p, entry, spec):
         low = _make_room(spec, info["on"], body, max(top - high, PACK_FLOOR_MM))
         if top - low < 0.9 * high:
             steps, high = _pack_rounds(wide, top - low, w, h, info["yarn"])
-        entry.setdefault("at", {"round": round(body["round"](low + 0.5 * high), 1), "az": _az(180.0 + a0)})
+        # (from a back that leans in, a pear's, it stands off slanting upwards: it is sewn on a little lower than its middle is)
+        y = low + 0.5 * high
+        lean = (body["wide"](y - h) - body["wide"](y + h)) / (2.0 * h)
+        y -= 0.5 * PACK_DEEP * wide * lean / np.hypot(1.0, lean)
+        entry.setdefault("at", {"round": round(body["round"](y), 1), "az": _az(180.0 + a0)})
         entry.setdefault("dir", [0.0, 1.0, 0.0])
         entry.setdefault("face", [0.0, 0.0, -1.0])
         path = _pack_straps(spec, info, body, low, high, wide, headless, bool(p.get("over")))
