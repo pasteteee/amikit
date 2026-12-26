@@ -67,9 +67,9 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         with it; `width` overrides. `shape` with target muzzle and length / width does the same.
 
   {"op": "hold",    "kind": heart|ball|strawberry|carrot|mushroom|acorn|fish|coffee|sign|knife, "colour": C, "size": f}
-        the toy holds the thing before its belly, a paw on each side of it (held.py). It takes the place of what the toy held
-        before and of a bow on its chest. Not for a toy without arms, one that lies or stands on four legs, or one so small that
-        the thing has no room under its face.
+        the toy holds the thing before its belly, a paw on each side of it, or beside it in one paw where that would hide its
+        face (held.py). It takes the place of what the toy held before and of a bow on its chest. Not for a toy without arms or
+        one that lies or stands on four legs.
 
 Birds, fish, reptiles and other creatures (in full in the module docs of birds.py, fish.py, reptiles.py and creatures.py). Each
 also takes "colour": C and "size": f; every key but the kind may be left out:

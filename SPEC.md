@@ -1024,16 +1024,21 @@ stitches, `places` gives the round and the az of its points.
 ### Something in its paws (`amikit/held.py`)
 
 `{"op": "hold", "kind": "heart" | "ball" | "strawberry" | "carrot" | "mushroom" | "acorn" | "fish" | "coffee" | "sign" | "knife",
-"colour": C, "size": 1.0}`: the toy holds the thing before its belly, a paw on each side of it.
+"colour": C, "size": 1.0}`: the toy holds the thing before its belly, a paw on each side of it, or at its side with one paw.
 - The thing goes where the head, the legs and the table leave it room, under the chin rather than in the lap, its middle before
   the middle of the belly. It covers neither the eyes nor the mouth, and most of it stays in sight. Where it has no room at its
   usual size it is made smaller; a carrot, a fish and a knife are held across then.
 - The arms are turned to it. Where that does not do, they are sewn on nearer to the front, get two or four rounds more, or are
   bent at the elbow (a long arm).
+- **At the side.** A toy with its face low on its only ball (a keychain, a blind-box toy, an animal on toast) has no room under
+  its smile. There the thing stands upright beside the toy, on its left, no higher than the paw, and the left paw lies on it. The
+  eyes and the mouth stay in sight from the front and from where the card looks. The other arm hangs as it did, so the pair
+  becomes two entries, `arm_L` and `arm_R`. What does fit before the belly is held there (a heart on a frog, whose eyes are on
+  top). A toy with a head does it only where that is much better: a mother bear with a cub between her feet.
 - It takes the place of what the toy held before (the heart of a pocket hug, style 10) and of a bow on its chest. Taken off
   (`remove`), it leaves the arms where they are.
-- Refused: a toy with no arms (a mochi, a loaf, a bird with flat wings), one that lies or stands on four legs, and a thing too
-  big for the room under a low face (a cup of coffee on a keychain bear).
+- Refused: a toy with no arms (a mochi, a loaf, a bird with flat wings), one that lies or stands on four legs, and a thing that
+  has room neither under the face nor beside the toy.
 
 ### An animal in a suit, an animal on toast (`amikit/suits.py`, `amikit/snack.py`)
 

@@ -41,6 +41,13 @@ def _holding(kind):
     return spec, Toy(spec)
 
 
+@functools.lru_cache(maxsize=None)
+def _beside(kind, species="bear", style="mini"):
+    """A toy whose face is low on its only ball, holding the thing."""
+    spec = made(species, style, {"op": "hold", "kind": kind})
+    return spec, Toy(spec)
+
+
 def part(spec, pid):
     return next((p for p in spec["parts"] if p["id"] == pid), None)
 
@@ -56,8 +63,11 @@ def all_of(toy, inst):
     return np.concatenate([i.samples(per_round=3, per_stitch=1)[0] for i in pieces])
 
 
-def before(X, q, r):
-    """Is one of the points X in front of the spot q (r mm round it)?"""
+def before(X, q, r, deg=0.0):
+    """Is one of the points X in front of the spot q (r mm round it), seen from `deg` degrees to the side?"""
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    turn = np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])
+    X, q = X @ turn, q @ turn
     return bool(((np.linalg.norm(X[:, :2] - q[:2], axis=1) < r) & (X[:, 2] > q[2] + 0.5)).any())
 
 
@@ -98,6 +108,17 @@ class Things(unittest.TestCase):
                        "zone": [z["colour"] for z in part(spec, "thing").get("colours", [])]}.get(where)
                 self.assertIn("mint", has if has is not None else [part(spec, where)["colour"]])
                 self.assertIn("mint", spec["colours"])
+
+    def test_a_ball_is_round(self):
+        """(the small ones were eggs, half as high again as they are wide)"""
+        for n, (steps, _) in held.BALLS.items():
+            with self.subTest(stitches=n):
+                ball = PieceDef("ball", {"id": "ball", "rounds": steps, "end": "closed", "stuff": "firm"},
+                                {"stitch_mm": 4.0, "round_mm": 3.6})
+                self.assertEqual(max(ball.counts), n)
+                t, th = np.meshgrid(np.linspace(0, ball.M, 60), np.linspace(0, 2 * np.pi, 24, endpoint=False))
+                X = ball.local_points(t.ravel(), th.ravel())
+                self.assertAlmostEqual(np.ptp(X[:, 2]) / np.ptp(X[:, 0]), 1.0, delta=0.1)
 
     def test_a_stitched_heart_has_two_lobes(self):
         """(it was worked across from the top down, and the dip in the middle was lost)"""
@@ -194,16 +215,92 @@ class InThePaws(unittest.TestCase):
         self.assertTrue([f for f in Toy(spec).flags if "holds 'moon', a piece this toy does not have" in f])
 
 
+class AtTheSide(unittest.TestCase):
+    """A keychain's face is low on its only ball: what it holds is beside it, in one paw, not before its smile."""
+
+    def test_the_left_paw_lies_on_it_and_the_other_arm_hangs(self):
+        bare = Toy(made("bear", "mini"))
+        for kind in held.KINDS:
+            with self.subTest(kind=kind):
+                spec, toy = _beside(kind)
+                self.assertEqual({e["name"]: e.get("holds") for e in spec["assembly"] if e["part"] == "arm"},
+                                 {"arm_L": kind, "arm_R": None})
+                (arm, thing), = arms(toy)
+                self.assertTrue(held.lies_on(arm, thing), held.touching(arm, thing))
+                self.assertGreater(all_of(toy, thing)[:, 0].mean(), 0.4 * toy.inst["body"].p.max_radius())
+                hangs, was = (t.inst["arm_R"].samples()[0].mean(axis=0) for t in (toy, bare))
+                self.assertLess(np.linalg.norm(hangs - was), 4.0)
+                self.assertFalse([f for f in toy.flags if "it holds" in f or "arm" in f.split(":")[0]])
+
+    def test_the_face_stays_in_sight_from_the_front_and_in_the_picture(self):
+        for kind in held.KINDS:
+            _, toy = _beside(kind)
+            (arm, thing), = arms(toy)
+            face = held._face(toy)
+            self.assertEqual({what for _, _, what in face}, {"eye", "mouth"})
+            for deg in held.SEEN_FROM:
+                with self.subTest(kind=kind, seen_from=deg):
+                    for X in (all_of(toy, thing), all_of(toy, arm)):
+                        self.assertFalse([what for q, r, what in face if before(X, q, r, deg)])
+
+    def test_it_stands_beside_the_toy_and_not_under_the_table(self):
+        for kind in held.KINDS:
+            with self.subTest(kind=kind):
+                _, toy = _beside(kind)
+                thing = arms(toy)[0][1]
+                own = {thing.name, *(e["name"] for _, e in toy._sewn_on(thing.name))}
+                self.assertGreater(all_of(toy, thing)[:, 1].min(), toy._table(own) - 1.0)
+                deep = -held.gap(toy.inst["body"], thing.samples(per_round=2, per_stitch=1)[0])[0].min()
+                self.assertTrue(0.0 < deep < 5.0, deep)                # (it is sewn to the body: no gap, and not half in it)
+                toy.build(2, 2)
+                self.assertFalse([f for f in toy.flags if f.startswith("ground: the toy rests")])
+
+    def test_what_has_room_under_the_face_is_hugged(self):
+        """(a frog's mouth is high up, a cat with a head of its own has all its belly free)"""
+        for species, style in (("frog", "mini"), ("cat", "jumbo")):
+            with self.subTest(toy=f"{species} {style}"):
+                _, toy = _beside("heart", species, style)
+                self.assertEqual(len(arms(toy)), 2)
+                self.assertLess(abs(arms(toy)[0][1].samples()[0][:, 0].mean()), 3.0)
+
+    def test_the_other_arm_lets_go(self):
+        """A frog that hugged a heart and gets a cup in one paw, and the other way round."""
+        for first, then, paws in (("heart", "coffee", 1), ("coffee", "heart", 2)):
+            with self.subTest(first=first, then=then):
+                spec = made("frog", "mini", {"op": "hold", "kind": first}, {"op": "hold", "kind": then})
+                toy = Toy(spec)
+                self.assertEqual([thing.p.id for _, thing in arms(toy)], [then] * paws)
+                for arm, thing in arms(toy):
+                    self.assertTrue(held.lies_on(arm, thing), held.touching(arm, thing))
+                self.assertFalse([f for f in toy.flags if "arm" in f.split(":")[0]])
+        hangs, was = (t.inst["arm_R"].samples()[0].mean(axis=0) for t in (
+            Toy(made("frog", "mini", {"op": "hold", "kind": "heart"}, {"op": "hold", "kind": "coffee"})), Toy(made("frog", "mini"))))
+        self.assertLess(np.linalg.norm(hangs - was), 4.0)
+
+    def test_one_arm_can_have_a_colour_of_its_own(self):
+        """(the arms are two pieces with a name of their own now, not a piece and its mirror image)"""
+        sock = {"rounds": [1, 2], "colour": "white", "side": "R"}
+        after, before_it = copy.deepcopy(_beside("strawberry")[0]), made("bear", "mini")
+        part(after, "arm")["colours"], part(before_it, "arm")["colours"] = [sock], [sock]
+        custom.apply_op(before_it, {"op": "hold", "kind": "strawberry"})
+        for when, spec in (("after the hold", after), ("before it", before_it)):
+            toy = Toy(spec)
+            for name, want in (("arm_L", False), ("arm_R", True)):
+                with self.subTest(coloured=when, arm=name):
+                    self.assertEqual("white" in {c for row in toy.chart(toy.inst[name]) for c in row}, want)
+
+
 class Giving(unittest.TestCase):
     def test_a_toy_without_arms_or_room_stays_as_it_was(self):
-        for species, style, breed, kind, why in (("cat", "loaf", None, "heart", "no arms"), ("bird", "chibi", "budgie", "heart", "no arms"),
-                                                 ("horse", "jumbo", None, "coffee", "no room"),
-                                                 ("cat", "chibi", None, "sword", "can hold")):
+        for species, style, breed, wish, why in (("cat", "loaf", None, {"kind": "heart"}, "no arms"),
+                                                 ("bird", "chibi", "budgie", {"kind": "heart"}, "no arms"),
+                                                 ("bear", "mini", None, {"kind": "fish", "size": 3.0}, "no room"),
+                                                 ("cat", "chibi", None, {"kind": "sword"}, "can hold")):
             with self.subTest(toy=f"{species} {style}"):
                 spec = made(species, style, breed=breed)
                 was = copy.deepcopy(spec)
                 with self.assertRaisesRegex(ValueError, why):
-                    custom.apply_op(spec, {"op": "hold", "kind": kind})
+                    custom.apply_op(spec, dict(wish, op="hold"))
                 self.assertEqual(spec, was)
 
     def test_long_arms_hold_it_before_the_belly_or_in_the_lap(self):
@@ -294,6 +391,22 @@ class InWords(unittest.TestCase):
                 for (arm, thing), (was, _) in zip(arms(back), arms(toy)):
                     self.assertTrue(held.lies_on(arm, thing), held.touching(arm, thing))
                     self.assertLess(np.linalg.norm(arm.samples()[0].mean(axis=0) - was.samples()[0].mean(axis=0)), 4.0)
+
+    def test_the_pattern_tells_the_arm_that_holds_from_the_one_that_hangs(self):
+        with tempfile.TemporaryDirectory() as out:
+            spec, toy = _beside("strawberry")
+            write_patterns(toy, out)
+            text = (Path(out) / "PATTERN_EN.md").read_text(encoding="utf-8")
+            self.assertEqual(text.count("Lay its free end on the side of the strawberry and catch it there with 2–3 stitches."), 1)
+            for lang, names in (("EN", ("Arm (left)", "Arm (right)")), ("RU", ("Ручка (левая)", "Ручка (правая)"))):
+                there = (Path(out) / f"PATTERN_{lang}.md").read_text(encoding="utf-8")
+                for name in names:
+                    self.assertIn(name, there)
+            back = Toy(reverse.to_spec(text, name="t")[0])
+        self.assertEqual(len(arms(back)), 1)
+        res, _, _ = roundtrip.compare(spec, back.spec)
+        self.assertTrue(res["counts_ok"])
+        self.assertLess(res["max_mm"], 1.0)
 
     def test_a_mother_and_her_baby_each_have_pieces_of_their_own_name(self):
         spec = starter.make("bear", "family", ops=[{"op": "hold", "kind": "sign"}])["spec"]

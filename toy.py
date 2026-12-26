@@ -4671,7 +4671,7 @@ class Toy:
             az = inst.az_of_theta(th)
             az = (az + 180) % 360 - 180
             col = np.array([p.colour] * n, dtype=object)
-            side = "R" if inst.mirror else "L"
+            side = "R" if inst.mirror or inst.name.endswith("_R") else "L"
             for z in p.zones:
                 if "runs" in z:
                     continue
@@ -4713,7 +4713,7 @@ class Toy:
             # a written multi-colour round: colour runs in working order from the round-start marker (what a
             # pattern says: "2 sc in orange, 15 sc in white, ..."); a tube is worked toward decreasing theta, a
             # flat applique is seen from its right side. `side` limits it to one copy of a mirrored pair.
-            side = "R" if inst.mirror else "L"
+            side = "R" if inst.mirror or inst.name.endswith("_R") else "L"
             for z in p.zones:
                 if "runs" not in z or int(z.get("round", 0)) != i or z.get("side", side) != side:
                     continue
