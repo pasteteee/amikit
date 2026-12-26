@@ -128,6 +128,8 @@ class FlatFace(Style):
             else:
                 F.append({"type": "satin", "on": "muzzle", "at": {"round": 1.3, "az": 90}, "width_mm": 2, "height_mm": 3,
                           "shape": "oval", "colour": "nose", "strands": 7, "mirror": True, "id": "nostril"})
+                F.append({"type": "stitch", "on": "body", "colour": "dark", "thickness_mm": 1.1, "id": "mouth",
+                          "points": [[4.9, 156], [5.6, 168], [5.8, 180], [5.6, 192], [4.9, 204]]})
         else:
             if sp.nose != "none":
                 F.append({"type": "satin", "on": "body", "at": {"round": 1.3, "az": 180}, "width_mm": 5, "height_mm": 3.8,
@@ -160,18 +162,18 @@ class FlatFace(Style):
                    "mirror": True}]
         if back in ("charm", "hanger"):
             if back == "charm":
-                spec["colours"].setdefault("metal", "#c9ccd3")
+                spec["colours"].setdefault("metal", "#aaa59f")
             P.append({"id": "loop", "name_en": "hanging loop", "name_ru": "петелька", "colour": "main",
                       "rounds": ["mr 4", "even 2"], "end": "open", "stuff": "none", "flatten": 0.65})
             A.append({"part": "loop", "on": "body", "at": {"round": EDGE + 1, "az": 0}, "dir": [0, 1, 0]})
             if back == "charm":
                 P.append({"id": "key_ring", "name_en": "key ring", "name_ru": "кольцо для ключей", "colour": "metal",
-                          "cord": {"length_mm": 60, "thickness_mm": 1.5, "ring": True, "metal": True}})
+                          "cord": {"length_mm": 60, "thickness_mm": 2.0, "ring": True, "metal": True}})
             else:
                 P.append({"id": "key_ring", "name_en": "hanging cord", "name_ru": "шнурок-подвеска", "colour": "main",
                           "cord": {"length_mm": 180, "thickness_mm": 3.0, "ring": True}})
             A.append({"part": "key_ring", "on": "loop", "at": {"round": "start"}, "dir": [0, 1, 0],
-                      "toward": [1, 0, 0]})
+                      "toward": [1, 0, 0], **({"lift": -2.2} if back == "charm" else {})})
         if sp.id in ("koala", "panda"):
             apply_op(spec, {"op": "marking", "kind": sp.id, "colour": "dark"})
         return spec

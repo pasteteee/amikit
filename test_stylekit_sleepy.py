@@ -99,12 +99,10 @@ class HeroSpecies(unittest.TestCase):
 
 
 class Charm(unittest.TestCase):
-    """Every style's last touch: a tilted head, an open smile, a bow under the chin; and a fox is a fox in every style."""
+    """Every style's last touch: an open smile, a bow under the chin; and a fox is a fox in every style."""
 
     def test_soften(self):
         spec = stylekit.build("classic", "cat")
-        head = next(a for a in spec["assembly"] if a["part"] == "head")
-        self.assertGreater(head["dir"][0], 0.03)
         mouth = next(f for f in spec["face"] if f.get("id") == "mouth")
         self.assertGreaterEqual(max(abs(p[1]) for p in mouth["points"]), 12)
         bow = next(p for p in spec["parts"] if p["id"] == "bow")
@@ -113,9 +111,24 @@ class Charm(unittest.TestCase):
         from amikit.stylekit.charm import soften
         self.assertEqual(soften(copy.deepcopy(spec)), spec)          # twice changes nothing
 
-    def test_hanging_ears_keep_a_level_head(self):
-        spec = stylekit.build("jellycat", "bunny")
-        self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "head")["dir"][0], 0)
+    def test_a_head_is_sewn_on_level(self):
+        """Only the filling leans it (Toy.settled), by a few degrees: leaned twice, it looks about to fall off."""
+        for style, species in (("classic", "cat"), ("jellycat", "bunny"), ("jumbo", "bear"), ("longleg", "duck"), ("chibi", "bear")):
+            with self.subTest(toy=f"{species} {style}"):
+                spec = starter.make(species, style)["spec"]
+                self.assertEqual(next(a for a in spec["assembly"] if a["part"] == "head")["dir"][0], 0)
+
+    def test_brows_are_relaxed_arcs(self):
+        """Highest between their ends, and the outer end hangs lower: one that stands up at the nose looks worried."""
+        from amikit.stylekit.charm import brow
+        yarn = {"stitch_mm": 4.0, "round_mm": 3.6}
+        eye = {"on": "head", "size_mm": 10, "at": {"round": 12.0, "az": 30}}
+        for down in (1, -1):                                                         # a head worked from the crown, from the chin
+            inner, top, outer = brow([48] * 24, yarn, eye, "dark", down)["points"]
+            self.assertLess(down * top[0], down * inner[0])
+            self.assertLess(down * inner[0], down * outer[0])
+            self.assertLess(down * outer[0], down * eye["at"]["round"])              # over the eye
+            self.assertTrue(inner[1] < top[1] < outer[1])
 
     def test_plain_fox_is_a_fox(self):
         r = starter.make("fox", "classic")

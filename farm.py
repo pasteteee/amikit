@@ -799,8 +799,11 @@ def op_animal(spec, op):
     elif kind == "pig":
         if not rs.get("muzzle"):
             custom.add_muzzle(spec)
-        op_pig_snout(spec, {"size": 1.0})
-        _part(spec, roles(spec)["muzzle"][0])["colour"] = colour_name(spec, op.get("muzzle", "#ec9aa3"))
+        op_pig_snout(spec, {})
+        muz = roles(spec)["muzzle"][0]                          # (in the yarn of its face, if no other is asked for)
+        _part(spec, muz)["colour"] = (colour_name(spec, op["muzzle"]) if op.get("muzzle")
+                                      else _part(spec, face_host(spec))["colour"])
+        nostrils_follow(spec, muz)
         spec["subject"] = "pig"
         pig_ears(spec, op.get("muzzle", "#ec9aa3"))
         if roles(spec).get("tail"):
@@ -1072,38 +1075,61 @@ def _off_the_floor(spec, ears):
             _part(spec, pid)["rounds"] = ear_rounds("lop", min(max(c), 2 * L), L)
 
 
+# the yarns of a pig's nostrils, the first that stands out on its snout: rose on a pale one, plum on a deeper pink, brown on a
+# ginger one, a pale pink on a dark one
+NOSTRILS = ("#cd6288", "#94465a", "#5b2f2a", "#dd93a0")
+
+
+def nostrils_follow(spec, muz):
+    """The nostrils on a pig's snout in a yarn that stands out on it (another one that was asked for stays)."""
+    from .coats import _hex, lightness
+    from .colourways import alike
+    snout = lightness(spec, _part(spec, muz)["colour"])
+    for f in spec.get("face", []):
+        if f.get("on") == muz and f.get("id") == "nostril" and any(alike(_hex(spec, f["colour"]), c, 8) for c in NOSTRILS):
+            f["colour"] = colour_name(spec, next((c for c in NOSTRILS if abs(lightness(spec, c) - snout) >= 24), NOSTRILS[-1]))
+
+
 def op_pig_snout(spec, op):
-    """A pig snout that sticks out: a flat disc on a short tube, two big nostrils on the flat end, a smile under it."""
+    """The snout the pigs of the styles have, `size` times as wide: a flat disc on a side of `length` rounds (1), two nostrils
+    on the flat end, and a smile under it, or on it where the chin is too near."""
+    from .stylegen.species import pig_nostrils, pig_snout
     muz = next(iter(roles(spec).get("muzzle", [])), None)
     if not muz:
         raise ValueError("this toy has no snout piece")
-    p = _part(spec, muz)
-    w = max(counts(p["rounds"]))
-    done = any(str(r).startswith("blo") for r in p["rounds"])               # (a snout already: only another size counts)
-    w = max(12, int(round(w * float(op.get("size", 1.0 if done else 1.15)) / 6)) * 6)
-    host = face_host(spec)
-    M = _max(spec, host)
-    if custom.role_of(host) == "body":
-        w = min(w, max(12, int(0.42 * M / 6) * 6))
-    steps, n = ["mr 6"], 6
-    while n < w:
-        n = min(w, n + 6)
-        steps.append(str(n))
-    p["rounds"] = steps + [f"blo {w}", f"even {int(op.get('length', 3 if M >= 36 else 2))}"]
-    p["stuff"] = "firm"
-    for e in _entries(spec, muz):
-        e["sink"] = 0.5
-    k = _size_k(spec, host)
-    holes = [f for f in spec.get("face", []) if f.get("on") == muz and f.get("id") == "nostril"]
-    if not holes:                                       # (a bear's nose and mouth were on it)
+    p, size = _part(spec, muz), float(op.get("size", 1.0))
+    own = any(str(r).startswith("blo") for r in p["rounds"])               # (a snout already: only another size counts)
+    if not own:
+        p.update(rounds=pig_snout(size * _max(spec, face_host(spec))), stuff="light")
+        for e in _entries(spec, muz):
+            e["sink"] = 0.5
+        # (a bear's nose and mouth were on it)
         spec["face"] = [f for f in spec.get("face", []) if f.get("on") != muz and f.get("id") not in ("nose", "line", "whisker")]
-        holes = [{"type": "satin", "on": muz, "shape": "oval", "colour": colour_name(spec, op.get("nostril", "#a8505c")),
-                  "mirror": True, "id": "nostril"}]
-        spec["face"] += holes
-    for f in holes:
-        f["width_mm"], f["height_mm"] = round(3.4 * k, 2), round(5.2 * k, 2)
-        f["at"] = {"round": round(len(steps) * 0.55, 2), "az": 90}
+        spec["face"].append({"on": muz, "colour": colour_name(spec, op.get("nostril", NOSTRILS[1]))})
+    elif size != 1.0:
+        w = max(12, int(round(max(counts(p["rounds"])) * size / 6)) * 6)
+        p["rounds"] = ["mr 6", *(str(n) for n in range(12, w + 1, 6)), f"blo {w}", "even 1"]
+    if "length" in op:
+        p["rounds"][-1] = f"even {int(op['length'])}"
+    for f in spec["face"]:
+        if f.get("on") == muz and f.get("id", "nostril") == "nostril":
+            f.update(pig_nostrils(p["rounds"], spec["yarn"]["stitch_mm"]))
     _clear_snout(spec, muz)
+    if not own:
+        _pig_smile(spec, muz)
+
+
+def _pig_smile(spec, muz):
+    from .creatures import _curve, _dark
+    from .facemap import Face
+    from .stylegen.species import snout_smile
+    face, rnd = Face(spec), spec["yarn"]["round_mm"]
+    line = next((f["colour"] for f in spec["face"] if f.get("id") == "brow"), None) or _dark(spec)
+    if face.chin() - face.mouth > 3 * rnd:
+        _curve(spec, face, 0.78 * face.snout, face.mouth + 0.7 * rnd, 0.85 * rnd, line)
+    else:
+        spec["face"].append({"type": "stitch", "on": muz, "points": snout_smile(_part(spec, muz)["rounds"]), "colour": line,
+                             "thickness_mm": round(max(0.8, 0.09 * face.d), 2), "id": "mouth"})
 
 
 OPS = {"animal": op_animal, "mane": op_mane, "tail_fringe": op_tail_fringe, "horns": op_horns, "beard": op_beard,

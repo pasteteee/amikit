@@ -14,7 +14,7 @@ from ._kit1115 import Look, Spec, animal
 
 PALETTES = {
     "bear": {
-        "honey": {"main": "#c68f56", "light": "#f5e8d3", "pad": "#f5e8d3", "nose": "#4a2c1d"},
+        "honey": {"main": "#c69569", "light": "#f5e8d3", "pad": "#f5e8d3", "nose": "#4a2c1d"},
         "brown": {},
         "cream": {"main": "#efe2c6", "light": "#f8f1e2", "pad": "#f8f1e2", "nose": "#5a3a28"},
     },
@@ -23,7 +23,7 @@ PALETTES = {
     "dog": {"beige": {}, "white": {"main": "#f4efe6", "light": "#fbf8f2", "dark": "#a8774f"}},
     "pig": {"pink": {}},
 }
-ACCENTS = {"red": "#c9343a", "blue": "#2f5fa8", "green": "#6d8b74", "teal": "#3fa5a1"}
+ACCENTS = {"red": "#b9262a", "blue": "#2f5fa8", "green": "#6d8b74", "teal": "#3fa5a1"}
 
 
 @register
@@ -33,7 +33,8 @@ class Classic(Style):
     species = ("bear", "bunny", "cat", "dog", "pig")
 
     def look(self, species: str) -> Look:
-        return Look(yarn=self.yarn())
+        return Look(yarn=self.yarn(), ear="drops" if species == "dog" else None, ear_slim=0.88, snout="light",
+                    ear_size=0.82 if species == "cat" else 1.0)
 
     def build(self, species: str, palette: str | None = None, accent: str | None = "red", bow: bool = True,
               **opts) -> dict:

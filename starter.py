@@ -380,6 +380,16 @@ def _on_one_table(spec: dict, young: list[str]) -> None:
             e["pos"] = [x, round(y + low[""] - low[whose], 1), z]
 
 
+NAMES = ("id", "part", "on", "name", "name_r", "holds", "under")        # keys under which a piece is named, itself or another
+
+
+def _renamed(item: dict, change) -> dict:
+    """The part, entry or face item with every piece it names called change(its name)."""
+    def new(v):
+        return [new(q) for q in v] if isinstance(v, list) else change(v) if isinstance(v, str) else v
+    return {k: new(v) if k in NAMES else v for k, v in item.items()}
+
+
 def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
     """Cut the baby whose ids start with the prefix out of the spec: (a toy of its own at the origin, facing the front;
     where it stood)."""
@@ -387,7 +397,7 @@ def _take_out(spec: dict, prefix: str) -> tuple[dict, dict]:
         return isinstance(name, str) and name.startswith(prefix)
 
     def bare(item):
-        return {k: v[len(prefix):] if k in ("id", "part", "on", "name", "name_r") and own(v) else v for k, v in item.items()}
+        return _renamed(item, lambda name: name[len(prefix):] if own(name) else name)
 
     baby = {k: copy.deepcopy(v) for k, v in spec.items() if k not in ("parts", "assembly", "face")}
     baby["parts"] = [bare(p) for p in spec["parts"] if own(p["id"])]
@@ -427,7 +437,7 @@ def _put_back(spec: dict, baby: dict, prefix: str, stand: dict) -> None:
     for key in ("parts", "assembly", "face"):
         for item in baby.get(key, []):
             item = dyed(item) if other else item
-            spec[key].append({k: prefix + v if k in ("id", "part", "on", "name", "name_r") else v for k, v in item.items()})
+            spec[key].append(_renamed(item, lambda name: prefix + name))
 
 
 def capabilities(spec: dict) -> dict:
@@ -638,9 +648,13 @@ def _name_animal(spec, drawn, name, name_ru=None):
 
 def _for_this_toy(spec, style, ops):
     """A breed's ops as this toy takes them. The long body of a corgi or a basset is for one that lies or stands on four
-    legs: one that sits up grew tall by it. The long ears of a rabbit are its own where the style lets them hang."""
+    legs: one that sits up grew tall by it. The long ears of a rabbit are its own where the style lets them hang. A slice
+    of toast keeps the nose and the smile stitched on its crumb: a long snout sewn there hid the smile."""
     from .anatomy import STANCE_STYLES
     from .custom import LOP_SUBJECTS, ear_kind, lying, roles
+    from .snack import served
+    if served(spec):
+        ops = [o for o in ops if not (o.get("op") == "muzzle" and o.get("length") in ("long", "very_long"))]
     if not (lying(spec) or style in STANCE_STYLES and any(o.get("op") == "stance" for o in ops)):
         ops = [o for o in ops if not (o.get("op") == "shape" and o.get("target") == "body" and float(o.get("length", 1)) > 1)]
     if spec.get("subject") in LOP_SUBJECTS and "floppy" in {ear_kind(spec, pid) for pid in roles(spec).get("ear", [])}:
@@ -744,7 +758,7 @@ def _suit_nose(spec):
 
 DARK_FACE, NOSE_SHOWS, PALE, PALE_BROWN = 36.0, 14.0, "#c9b9a8", "#d6a878"
 DUSKY = "#eab6a8"                       # the pink of a sole and of the inside of an ear
-PINK_BOW, SKY_BOW = "#f4b8cc", "#8fc7d9"
+PINK_BOW, SKY_BOW = "#f5a9ba", "#8fc7d9"
 
 
 def _suit_bow(spec):
@@ -767,8 +781,8 @@ PLAIN = {
             {"op": "marking", "kind": "spots", "colour": "#4a3b36", "count": 4},
             {"op": "colour", "target": "ears", "colour": "#4a3b36"}, {"op": "tail", "kind": "tuft", "tuft": "#4a3b36"},
             {"op": "hooves", "colour": "charcoal"}],
-    "pig": [{"op": "colour", "target": "all", "colour": "#f4b9bd"}, {"op": "animal", "kind": "pig"},
-            {"op": "colour", "target": "ears", "colour": "#f4b9bd"}],
+    "pig": [{"op": "colour", "target": "all", "colour": "#f7bbc3"}, {"op": "animal", "kind": "pig"},
+            {"op": "colour", "target": "ears", "colour": "#f7bbc3"}],
     "sheep": [{"op": "animal", "kind": "sheep", "wool": "#f8f4ec", "face": "#e6cdb0"}],
     "horse": [{"op": "colour", "target": "all", "colour": "#b0764b"},
               {"op": "animal", "kind": "horse", "mane": "#57382a", "muzzle": "#ecd6ba"}],
@@ -782,16 +796,16 @@ PLAIN = {
                 {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"}, {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
                 {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"},
                 {"op": "marking", "kind": "inner_ears", "colour": "pink"}],
-    "dog": [{"op": "colour", "target": "all", "colour": "#d9b489"}, {"op": "colour", "target": "muzzle", "colour": "#fbf3e8"},
-            {"op": "marking", "kind": "belly", "colour": "#fbf3e8"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
+    "dog": [{"op": "colour", "target": "all", "colour": "#d5b494"}, {"op": "colour", "target": "muzzle", "colour": "#faf7f2"},
+            {"op": "marking", "kind": "belly", "colour": "#faf7f2"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
             {"op": "tail", "kind": "up"}],
-    "bear": [{"op": "colour", "target": "all", "colour": "#b07a50"}, {"op": "ears", "kind": "round", "inner": "#f1dfc6"},
-             {"op": "colour", "target": "muzzle", "colour": "#f1dfc6"}, {"op": "nose", "colour": "#3a2a24"},
+    "bear": [{"op": "colour", "target": "all", "colour": "#ae7b56"}, {"op": "ears", "kind": "round", "inner": "#f1e3cf"},
+             {"op": "colour", "target": "muzzle", "colour": "#f1e3cf"}, {"op": "nose", "colour": "#3a2a24"},
              {"op": "tail", "kind": "stub"}],
     "bunny": [{"op": "colour", "target": "all", "colour": "#f4ebe0"}, {"op": "ears", "kind": "long", "inner": "#f9b9c1"},
               {"op": "tail", "kind": "stub"}],
-    "mouse": [{"op": "colour", "target": "all", "colour": "#bdb7be"}, {"op": "ears", "kind": "round", "size": 1.25, "inner": "#f4a6b4"},
-              {"op": "colour", "target": "muzzle", "colour": "#f7f4f6"}, {"op": "nose", "colour": "#ee8698"},
+    "mouse": [{"op": "colour", "target": "all", "colour": "#b7b9be"}, {"op": "ears", "kind": "round", "size": 1.25, "inner": "#f4a6b4"},
+              {"op": "colour", "target": "muzzle", "colour": "#f6f6f6"}, {"op": "nose", "colour": "#ee8698"},
               {"op": "tail", "kind": "long", "colour": "#e9b1ad"}],
 }
 DOG_EYES = "#7a4a22"         # the brown of a dog's eyes, for a breed card that names no eye colour

@@ -25,7 +25,7 @@ class Fluffy(Style):
         from .. import stylegen
         from ..starter import apply_safely
         sp = self.check_species(species)
-        spec = stylegen.make("chibi", sp, **opts)
+        spec = stylegen.make("chibi", sp, **{"as_card": False, **opts})
         spec["name"] = spec["name"].replace("chibi", "fluffy", 1) if "chibi" in spec["name"] else f"fluffy_{sp}"
         spec["notes"] = f"stylekit: {self.id}"
         spec, _, _ = apply_safely(spec, [{"op": "coat", "kind": "brushed", "amount": 1.0}])

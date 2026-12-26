@@ -49,7 +49,7 @@ class Micro(Style):
         # the ears and the face it has in every style, as few stitches as they take; the light inside of a round ear is worked
         # into it: a disc of its own would be 5 mm across
         own = {"marks": MARKS[sp.id]} if sp.id in MARKS else None
-        dish = sp.id in ("bear", "koala", "mouse")
+        dish = sp.id in ("bear", "koala", "mouse", "capybara")
         C.shared_ears(spec, sp.id, HEAD, on="head", crown=True, own=own, size={"mouse": 1.0, "koala": 0.7}.get(sp.id, 0.85),
                       inner=not dish)
         if dish:

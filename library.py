@@ -218,27 +218,30 @@ def _profile(c, k=25):
     return np.interp(np.linspace(0, 1, k), x, c / c.max())
 
 
-# how high a ball is, in rounds: by each stitch of its widest round, by each of its straight rounds, and besides (fitted on
-# the solved shapes of balls of 36 to 78 stitches)
-BALL_HIGH = (0.157, 1.118, 2.19)
+# how high a ball is, in rounds: by each stitch of its widest round, by each of its straight rounds, besides, and by each slow
+# increase after the second (fitted on the solved shapes of balls of 36 to 78 stitches)
+BALL_HIGH = (0.157, 1.118, 2.19, 2.95)
 
 
-def ball_steps(M, even=None):
+def ball_steps(M, even=None, slow=2):
     """Designers' round head: +6 to M-12, the last two increases every other round, a band of even rounds, slow first
     decreases (full low cheeks), quick close (recipes §2). A band of M/5 - 3 rounds makes it nearly a ball (nine
-    tenths as high as it is wide): a shorter one is a bun."""
+    tenths as high as it is wide): a shorter one is a bun. Its crown is a disc, as long as every round grows by six: with three
+    or four `slow` increases, and fewer even rounds for them, it is a dome, for a toy that is all one ball."""
     even = even if even is not None else max(1, round(M / 5) - 3)
-    return ["mr 6", f"inc 6 to {M - 12}", f"inc 6 to {M} every 2", f"even {even}", f"dec 6 to {M - 12} every 2",
-            "dec 6 to 6"]
+    fast = M - 6 * slow
+    return ["mr 6", f"inc 6 to {fast}", f"inc 6 to {M} every 2", f"even {even}", f"dec 6 to {fast} every 2", "dec 6 to 6"]
 
 
 def as_ball(steps):
-    """(stitches of the widest round, straight rounds) of a piece worked as a ball, None for any other piece."""
-    top = [re.fullmatch(p, str(s)) for p, s in zip((r"inc 6 to (\d+) every 2", r"even (\d+)"), steps[2:4])]
-    if len(top) < 2 or not all(top):
+    """(stitches of the widest round, straight rounds, slow increases) of a piece worked as a ball, None for any other piece."""
+    want = (r"inc 6 to (\d+)", r"inc 6 to (\d+) every 2", r"even (\d+)")
+    top = [re.fullmatch(p, str(s)) for p, s in zip(want, steps[1:4])]
+    if len(top) < 3 or not all(top):
         return None
-    M, even = (int(m.group(1)) for m in top)
-    return (M, even) if M >= 24 and list(steps) == ball_steps(M, even) else None
+    fast, M, even = (int(m.group(1)) for m in top)
+    slow = (M - fast) // 6
+    return (M, even, slow) if M >= 24 and list(steps) == ball_steps(M, even, slow) else None
 
 
 def resize_ball(steps, width=1.0, height=1.0):
@@ -247,13 +250,18 @@ def resize_ball(steps, width=1.0, height=1.0):
     ball = as_ball(steps)
     if ball is None:
         return None
-    M, even = ball
+    M, even, slow = ball
     want = M * width / 6.0
     W = max(4, int(np.ceil(want - 0.5) if want > M / 6.0 else np.floor(want + 0.5))) * 6      # (a tie: the smaller change)
     if height == width:
         height = W / M                    # the same shape, as big as whole repeats allow
-    a, b, c = BALL_HIGH
-    return ball_steps(W, max(1, int(round((height * (a * M + b * even + c) - a * W - c) / b))))
+    a, b, c, d = BALL_HIGH
+    high = height * (a * M + b * even + c + d * (slow - 2))
+    for fewer in range(min(slow, W // 6 - 2), 1, -1):       # (a little one has no room for as many slow increases)
+        straight = int(round((high - a * W - c - d * (fewer - 2)) / b))
+        if straight > 1:
+            break
+    return ball_steps(W, max(1, straight), fewer)
 
 
 def synthesize(profile, n, M, start=6, step=None):

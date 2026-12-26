@@ -531,6 +531,11 @@ class RussianNamesTests(unittest.TestCase):
             COLOUR_HEX.update(lining="#ffc2cf", crust="#d49547", jumper="#7fb4dc", horn="#f2e2b8")
             self.assertEqual([colour_word(n, "ru") for n in ("lining", "crust", "jumper", "horn")],
                              ["светло-розовый", "золотисто-коричневый", "голубой", "кремовый"])
+            # as the eye sees them: by plain RGB numbers these were grey, golden brown, grey, lilac and lime
+            COLOUR_HEX.update(suit="#88c0aa", petal="#e0575f", sole="#979e88", cap="#bfdcec", coat="#8db46f")
+            self.assertEqual([colour_word(n, "ru") for n in ("suit", "petal", "sole", "cap", "coat")],
+                             ["мятный", "коралловый", "шалфейный", "светло-голубой", "светло-зелёный"])
+            self.assertEqual(change_ru("suit"), "Смените нить на мятную")
         finally:
             COLOUR_HEX.clear()
             COLOUR_HEX.update(saved)

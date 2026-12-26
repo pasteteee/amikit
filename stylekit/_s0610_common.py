@@ -19,7 +19,7 @@ from ._kit1115 import Spec
 PALETTES: dict[str, dict[str, dict]] = {
     "cat": {
         "grey":    {"main": "#8c8a8c", "light": "#c9c6c4", "dark": "#5e5b5c", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#d79a2b"},
-        "tabby":   {"main": "#b69278", "light": "#f4eee6", "dark": "#53392a", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#7fa35a"},
+        "tabby":   {"main": "#bf9c81", "light": "#f4eee6", "dark": "#53392a", "nose": "#d98c96", "inner": "#e8a7b0", "iris": "#7fa35a"},
         "ginger":  {"main": "#d9823b", "light": "#f6ead6", "dark": "#a85a22", "nose": "#e58f98", "inner": "#f2b3a3", "iris": "#6f9a4c"},
         "tuxedo":  {"main": "#262324", "light": "#f4f1ec", "dark": "#141213", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227"},
         "calico":  {"main": "#f4f1ec", "light": "#f4f1ec", "dark": "#2a2626", "nose": "#e58f98", "inner": "#e8a7b0", "iris": "#c9a227", "patch": "#d9823b"},
@@ -27,23 +27,25 @@ PALETTES: dict[str, dict[str, dict]] = {
         "beige":   {"main": "#dcc4b0", "light": "#f7f0e8", "dark": "#8d6f5c", "nose": "#ef93a4", "inner": "#f0a3ae", "iris": "#7fa35a"},
     },
     "dog": {
-        "grey":      {"main": "#abacb4", "light": "#f8f6f2", "dark": "#4e4e57", "nose": "#1f1c1c", "inner": "#f8f6f2", "iris": None},
-        "husky":     {"main": "#7f7f87", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
+        "grey":      {"main": "#a6a8af", "light": "#f8f6f2", "dark": "#4e4e57", "nose": "#1f1c1c", "inner": "#f8f6f2", "iris": None},
+        "slate":     {"main": "#767378", "light": "#f8f6f2", "dark": "#2c2a2e", "nose": "#1f1c1c", "inner": "#f8f6f2", "iris": None},
+        "husky":     {"main": "#88868b", "light": "#f4f2ee", "dark": "#3e3d42", "nose": "#1f1c1c", "inner": "#f4f2ee", "iris": "#5fa3d8"},
         "chihuahua": {"main": "#d8b48a", "light": "#f3e6d2", "dark": "#b38a5c", "nose": "#1f1c1c", "inner": "#f3e6d2", "iris": None},
         "lab":       {"main": "#3b3735", "light": "#4a4542", "dark": "#1f1c1b", "nose": "#141212", "inner": "#3b3735", "iris": "#7a5230"},
         "golden":    {"main": "#d39a55", "light": "#efd2a4", "dark": "#a8743f", "nose": "#231f1f", "inner": "#efd2a4", "iris": None},
         "beagle":    {"main": "#c98a4a", "light": "#f6f1ea", "dark": "#2c2522", "nose": "#231f1f", "inner": "#c98a4a", "iris": None},
     },
     "bear": {
-        "brown": {"main": "#a3643b", "light": "#f5ead8", "dark": "#6e3f1f", "nose": "#231f1f", "inner": "#f7f0e4", "iris": None},
-        "caramel": {"main": "#ba7747", "light": "#f8f0e4", "dark": "#6e4226", "nose": "#231f1f", "inner": "#faf5ec", "iris": None},
+        "brown": {"main": "#a26746", "light": "#f5ead8", "dark": "#6e3f1f", "nose": "#231f1f", "inner": "#f7f0e4", "iris": None},
+        "caramel": {"main": "#b5724b", "light": "#f8f0e4", "dark": "#6e4226", "nose": "#231f1f", "inner": "#faf5ec", "iris": None},
+        "toffee": {"main": "#c18a66", "light": "#f8f0e4", "dark": "#6e4226", "nose": "#231f1f", "inner": "#faf5ec", "iris": None},
         "honey": {"main": "#c98f53", "light": "#f3e2c3", "dark": "#8d5a2b", "nose": "#231f1f", "inner": "#f3e2c3", "iris": None},
         "white": {"main": "#f4f1ec", "light": "#ffffff", "dark": "#d8d2cb", "nose": "#231f1f", "inner": "#f6d6da", "iris": None},
         "pink":  {"main": "#f2b6c4", "light": "#fbe3e8", "dark": "#d98aa0", "nose": "#231f1f", "inner": "#fbe3e8", "iris": None},
     },
     "bunny": {
-        "cream": {"main": "#f1e8dc", "light": "#fbf8f2", "dark": "#c9b597", "nose": "#ef93a4", "inner": "#f3adbb", "iris": None},
-        "white": {"main": "#f7f4ef", "light": "#ffffff", "dark": "#dcd6ce", "nose": "#ef93a4", "inner": "#f1a2b2", "iris": None},
+        "cream": {"main": "#f1e8dc", "light": "#fbf8f2", "dark": "#c9b597", "nose": "#ef93a4", "inner": "#eeb8be", "iris": None},
+        "white": {"main": "#f7f4ef", "light": "#ffffff", "dark": "#dcd6ce", "nose": "#ef93a4", "inner": "#ecaeb5", "iris": None},
         "grey":  {"main": "#b9b8c0", "light": "#e9e7ec", "dark": "#8c8a94", "nose": "#e99aa6", "inner": "#f6c9cf", "iris": None},
         "tan":   {"main": "#cfa67a", "light": "#f3e6d2", "dark": "#a37b52", "nose": "#5a3a2a", "inner": "#f3e6d2", "iris": None},
     },
@@ -78,7 +80,7 @@ def palette(species: str, name: str | None = None) -> tuple[str, dict]:
 
 def colours_from(pal: dict, extra: dict | None = None) -> dict:
     c = {"main": pal["main"], "light": pal["light"], "dark": pal["dark"], "nose": pal["nose"],
-         "inner": pal["inner"], "black": "#1e1a19", "blush": "#f08a86"}
+         "inner": pal["inner"], "black": "#1e1a19", "blush": "#f2978c"}
     if pal.get("iris"):
         c["iris"] = pal["iris"]
     if pal.get("patch"):

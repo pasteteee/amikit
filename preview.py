@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .render import VIEWS, Renderer, _step
+from .render import VIEW_NAMES, Renderer, _step
 from .toy import Toy
 
 SHADE_MOST = 160        # the alpha of a toy's shade on the table stays under this, but for the line where it touches it
@@ -49,7 +49,7 @@ def write_previews(r: Renderer, out_dir, views=("34", "front"), pad: float = 0.0
     paths = {}
     for v in views:
         p = out / f"preview_{v}.png"
-        crop_alpha(r.render(VIEWS[v], transparent=True), pad=pad).save(p, compress_level=2)
+        crop_alpha(r.render(r.azimuth(v), transparent=True), pad=pad).save(p, compress_level=2)
         paths[v] = p
     return paths
 
@@ -71,14 +71,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("spec")
     ap.add_argument("out")
-    ap.add_argument("--views", default="34,front", help=f"comma separated, of {', '.join(VIEWS)}")
+    ap.add_argument("--views", default="34,front", help=f"comma separated, of {', '.join(VIEW_NAMES)}")
     ap.add_argument("--size", type=int, default=900)
     ap.add_argument("--pad", type=float, default=0.06)
     ap.add_argument("--fast", action="store_true")
     a = ap.parse_args()
     spec = json.loads(Path(a.spec).read_text(encoding="utf-8-sig"))
     views = tuple(v.strip() for v in a.views.split(",") if v.strip())
-    unknown = [v for v in views if v not in VIEWS]
+    unknown = [v for v in views if v not in VIEW_NAMES]
     if unknown:
         raise SystemExit(f"unknown views: {unknown}")
     paths = render_previews(spec, a.out, views=views, size=a.size, pad=a.pad, fast=a.fast)

@@ -104,7 +104,7 @@ strawberry, carrot, mushroom, acorn, fish, coffee, sign, knife).
 ## 6. Head on body without a snowman
 
 ```json
-{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 9", "dec 6 to 48 every 2", "dec 6 to 6"]}
+{"id": "head", "rounds": ["mr 6", "inc 6 to 48", "inc 6 to 60 every 2", "even 8", "dec 6 to 48 every 2", "dec 6 to 6"]}
 {"id": "body", "rounds": ["mr 6", "inc 6 to 48", "even 5", "45", "even 1", "42", "even 1"], "end": "open"}
 {"part": "head", "on": "body", "at": {"round": "end"}, "attach": "end", "dir": [0, 1, 0], "sink": 12, "sink_dir": "axis"}
 ```

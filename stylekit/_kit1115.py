@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 
 from ..rounds import counts
 from ..stylegen import species as S
-from ..stylegen.base import Host, n_rounds
+from ..stylegen.base import Host, n_rounds, sewn_flat
 from ..stylegen.styles0105 import head_steps
 
 # --------------------------------------------------------------------------------------------- round generators
@@ -96,10 +96,10 @@ class Look:
     """The numbers a style sets. Defaults = the classic sitting animal (style 15)."""
     yarn: dict
     head: int = 60                 # head's widest count
-    head_even: int | None = None   # its straight rounds (None = as many as make it a ball)
-    body: int = 48                 # body's widest count
-    body_even: int = 6
-    body_top: int = 36             # open neck count
+    head_even: int | None = 7      # its straight rounds: a head a little wider than high (None = as many as make it a ball)
+    body: int = 54                 # body's widest count
+    body_even: int = 4
+    body_top: int = 42             # open neck count
     pear: bool = False             # a slim upright body instead of a plump one
     sink: float = 10.0             # head pressed into the body (mm, along the head's axis)
     head_tilt: float = 0.06        # head dir z (a little forward: face looks a bit down at the child)
@@ -110,18 +110,21 @@ class Look:
     leg: tuple = ("mr 6", "12", "18", "21", "even 2", "18", "15", "even 6")
     leg_up: float = 0.4            # rounds above the base, and a little down: the legs of a toy that sits lie on the table
     leg_az: float = 36
-    leg_dir: tuple = (0.42, -0.1, 1.0)
+    leg_dir: tuple = (0.42, -0.15, 1.0)
     eye_mm: float = 12.5
     eye_at: float = 0.545          # eye round / head rounds, from the crown
     eye_az: float = 30
     eye_hl: bool = True
-    muzzle: float = 1.1            # size of a bear's or a dog's muzzle
+    muzzle: float = 1.1            # size of a bear's, a dog's or a pig's muzzle
     smile: str = "wide"            # ... and how it smiles on it
+    snout: str = "main"            # the yarn of a pig's
+    chin: bool = True              # the face goes on below a snout, and a pig smiles there
     blush: bool = True
     brows: bool = True
     whiskers: bool = True          # a cat's
-    ear: str | None = None         # another kind of ear than the species' own (lop, hound)
+    ear: str | None = None         # another kind of ear than the species' own (lop, hound, drops)
     ear_size: float = 1.0
+    ear_slim: float = 1.0          # how wide a rabbit's long and a dog's hanging ears are, of their usual width
     ear_lining: bool = True        # light inside
     pads: bool = True              # contrasting soles and finger tips
     belly: bool = False
@@ -224,11 +227,11 @@ def animal(sp: Spec, sid: str, L: Look, prefix: str = "", pos=None, pal: dict | 
     st.place("head", on="body", at={"round": "end"}, attach="end", dir=[0, 1, L.head_tilt], sink=L.sink, sink_dir="axis")
 
     # the limbs come before the ears: hanging ones see the arms and lie around them
-    st.part("arm", rounds=list(L.arm), colour="main", end="open", stuff=L.stuff_limbs,
+    st.part("arm", rounds=sewn_flat(L.arm), colour="main", end="open", stuff=L.stuff_limbs,
             colours=[{"rounds": [1, 2], "colour": "pad"}] if L.pads and sid != "bunny" else [])
     st.place("arm", on="body", at={"round": Nb - L.arm_down, "az": L.arm_az}, dir=list(L.arm_dir), mirror=True, seam="flat",
              avoid=True, contact=0.6)
-    st.part("leg", rounds=list(L.leg), colour="main", end="open", stuff=L.stuff_limbs,
+    st.part("leg", rounds=sewn_flat(L.leg), colour="main", end="open", stuff=L.stuff_limbs,
             colours=[{"rounds": [1, max(2, counts(L.leg).index(max(counts(L.leg))) + 1)], "colour": "pad"}] if L.pads else [])
     st.place("leg", on="body", at={"round": base + L.leg_up, "az": L.leg_az}, dir=list(L.leg_dir), mirror=True, seam="flat",
              seam_line=[1, 0, 0])
@@ -240,9 +243,9 @@ def animal(sp: Spec, sid: str, L: Look, prefix: str = "", pos=None, pal: dict | 
     else:
         # (a puppy's flaps are dark and plain, however long they are)
         dark = {"colour": "ear" if "ear" in kind.colours else "dark"} if sid == "dog" else {}
-        S.add_ears(st, kind, host, size=L.ear_size, inner=L.ear_lining and not dark, **dark)
+        S.add_ears(st, kind, host, size=L.ear_size, slim=L.ear_slim, inner=L.ear_lining and not dark, bare=0.2, **dark)
     face = S.add_face(st, kind, host, eye_from_top=L.eye_at * host.n, eye_az=L.eye_az, eye_mm=L.eye_mm, highlight=L.eye_hl,
-                      blush=L.blush, brows=L.brows, muzzle=L.muzzle, smile=L.smile)
+                      blush=L.blush, brows=L.brows, muzzle=L.muzzle, smile=L.smile, snout=L.snout, chin=L.chin)
     if kind.ear == "pointed" and L.whiskers:
         _whiskers(st, host, face)
     st.close()
@@ -269,11 +272,11 @@ def _trunk(st: Spec, sp: S.Species, host: Host, L: Look) -> None:
     st.face(type="stitch", on=host.id, points=[[r, 22], [host.down(r, 0.7), 30], [host.down(r, 0.1), 39]], colour="dark",
             thickness_mm=1.0, id="mouth")
     st.colour("inner", sp.colours["inner"])
-    m = m6(0.75 * host.m * L.ear_size, 18)
+    m = m6(0.63 * host.m * L.ear_size, 18)
     st.part("ear", rounds=["mr 6", f"inc 6 to {m}", "even 1", str(m * 7 // 8), str(m * 3 // 4)], colour="main", end="open",
             stuff="none", dish=0.28, colours=[{"inner": True, "colour": "inner"}])
-    st.place("ear", on=host.id, at={"round": round(0.45 * host.n, 1), "az": 78}, dir=[1.0, -0.1, -0.1], face=[0.25, 0.02, 1.0],
-             attach="edge", mirror=True, sink=round(0.35 * m / 6 * st.yarn["round_mm"], 1))
+    st.place("ear", on=host.id, at={"round": round(0.42 * host.n, 1), "az": 100}, dir=[1.0, 0.05, -0.2], face=[0.35, 0.02, 1.0],
+             attach="edge", mirror=True, sink=round(0.45 * m / 6 * st.yarn["round_mm"], 1))
 
 
 # ---------------------------------------------------------------------------------------------------- the birds
@@ -301,7 +304,7 @@ def bean(sp: Spec, sid: str, L: Look, B: int = 42, prefix: str = "", pos=None, p
     ball = st.part("body", rounds=rounds, colour="main", end="closed", stuff="firm")
     _root(st, "body", pos, yaw)
     face = S.add_face(st, replace(kind, marks=[]), host, eye_from_top=L.eye_at * host.n, eye_az=L.eye_az, eye_mm=L.eye_mm,
-                      highlight=L.eye_hl, blush=False)
+                      highlight=L.eye_hl, blush=False, chin=not small)
     er, ea = face["round"], face["az"]
     down = lambda k: round(max(3.0, host.down(er, k * host.n)), 2)  # noqa: E731
     half = [[down(-0.11), 0.42 * ea], [down(-0.02), 0.8 * ea], [down(0.02), ea + 8], [down(0.1), ea + 20], [down(0.24), ea + 27],
@@ -309,17 +312,11 @@ def bean(sp: Spec, sid: str, L: Look, B: int = 42, prefix: str = "", pos=None, p
     ball["colours"] = [{"shape": [[r, round(az, 1)] for r, az in half] + [[r, round(-az, 1)] for r, az in half[::-1]],
                         "colour": "light"}]
     if L.blush:                    # (on the white, under the outer edge of the eyes)
-        st.colour("blush", "#f08a86")
+        st.colour("blush", "#f2978c")
         st.face(type="blush", on=host.id, at={"round": down(0.13), "az": round(ea + 11, 1)}, size_mm=round(1.25 * L.eye_mm, 1),
                 colour="blush", mirror=True, strength=0.5)
     beak = next(p for p in st.parts if p["id"] == st._id("muzzle"))
     beak.update(rounds=["mr 4", "6", "8"] if small else ["mr 5", "8", "10", "even 1"], squash=0.35)
-    if not small:
-        beak = next(e for e in st.s["assembly"] if e["part"] == st._id("muzzle"))
-        r = host.down(beak["at"]["round"], 0.09 * host.n)
-        st.colour("dark", kind.colours["dark"])
-        st.face(type="stitch", on=host.id, points=[[r, -9], [host.down(r, 0.7), 0], [r, 9]], colour="dark",
-                thickness_mm=round(0.09 * L.eye_mm, 2), id="mouth")
     # (a baby's wings are smaller and sit higher: long ones lifted it off its feet)
     _wings(st, "body", {"round": round(host.n * (0.56 if small else 0.5), 1), "az": 86}, max(4, B // 9), 1 if small else 2, -75)
     st.part("foot", rounds=["ch 3", "10" if small else "12", "even 1"], colour="pad", end="open", stuff="light", flatten=0.8)
@@ -352,7 +349,8 @@ def duck(sp: Spec, L: Look, B: int = 48, H: int = 36, prefix: str = "", pos=None
     st.part("head", rounds=head, colour="main", end="closed", stuff="firm")
     st.place("head", on="body", at={"round": round(Nb * 0.3), "az": 0}, attach="end", dir=[0, 1, 0.12], sink=round(H * 0.17, 1),
              sink_dir="axis")
-    S.add_face(st, kind, host, eye_from_top=0.48 * host.n, eye_az=L.eye_az, eye_mm=L.eye_mm, highlight=L.eye_hl, blush=L.blush)
+    S.add_face(st, kind, host, eye_from_top=0.48 * host.n, eye_az=L.eye_az, eye_mm=L.eye_mm, highlight=L.eye_hl, blush=L.blush,
+               chin=False)
     # a broad flat bill that sticks out
     bill, w = next(p for p in st.parts if p["id"] == st._id("muzzle")), 18 if B > 30 else 12
     bill.pop("squash")

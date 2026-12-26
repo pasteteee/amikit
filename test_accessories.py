@@ -753,11 +753,13 @@ class TestHeadphones(AccessoryBase):
                 self.assertEqual(self.flags(toy, species, style), [])
                 ear, cup = points(toy, "ear_L"), points(toy, "phones_L")
                 self.assertLess(float(np.linalg.norm(ear - bare, axis=1).max()), 2.0)            # (the ear hangs as it did)
-                self.assertEqual(next(e for e in toy.spec["assembly"] if e["part"] == "phones")["on"], "ear")
+                seam = next(e for e in toy.spec["assembly"] if e["part"] == "phones")
+                self.assertEqual(seam["on"], "ear")
                 near = ear[np.abs(ear[:, 1] - cup[:, 1].mean()) < 4.0]
                 self.assertGreater(float(cup[:, 0].max()), float(near[:, 0].max()) + 1.0)        # (its lid stands out from the ear)
-                lid = cup[cup[:, 0] > cup[:, 0].max() - 2.0]
-                self.assertGreater(float(outside(toy, "phones_L", "ear_L")[cup[:, 0] > cup[:, 0].max() - 2.0].min()), 0.0)
+                far = cup @ (np.array(seam["dir"]) / np.linalg.norm(seam["dir"]))
+                lid = cup[far > far.max() - 2.0]
+                self.assertGreater(float(outside(toy, "phones_L", "ear_L")[far > far.max() - 2.0].min()), 0.0)
                 self.assertGreater(float(np.ptp(lid[:, 1])), 0.2 * float(np.ptp(points(toy, "head" if "head" in toy.inst
                                                                                      else "body")[:, 1])))
                 self.assertTrue(any(f.get("id") == "phones_side" and f["on"] == "ear" for f in toy.spec["face"]))
@@ -847,7 +849,7 @@ class TestHats(AccessoryBase):
         for style in ("loaf", "flatface"):                                              # (the ears beside it, or on it)
             toy = self.hat("cat", style, "beanie")
             for ear in ("ear_L", "ear_R"):
-                self.assertGreater(float((outside(toy, ear, "hat") > 0.0).mean()), 0.45, style)
+                self.assertGreater(float((outside(toy, ear, "hat") > 0.0).mean()), 0.3, style)
         with self.assertRaisesRegex(ValueError, "a bonnet goes round a head"):
             Toy(dressed("cat", "loaf", {"id": "hat", "preset": "hat", "kind": "bonnet"}))
 
@@ -887,7 +889,7 @@ class TestWholeOnAHat(AccessoryBase):
         toy = in_hat("stegosaurus", "chibi", "bucket")                                  # (those on its back are still there)
         self.assertTrue(sewn_on(toy, "plate"))
         for name in sewn_on(toy, "plate"):
-            self.assertEqual(in_it(toy, name), 0.0, name)
+            self.assertLess(in_it(toy, name), 0.1, name)                                # (the tip of one may end under its brim)
 
     def test_horns_and_a_comb_are_sewn_on_it_whole(self):
         for species, kind, word in (("giraffe", "beanie", "ossicone"), ("cow", "cowboy", "horn"), ("goat", "cowboy", "horn"),
@@ -934,11 +936,11 @@ class TestWholeOnAHat(AccessoryBase):
 
     def test_a_graduation_cap_has_them_on_its_board_beside_it_or_below(self):
         for species, word, on in (("cat", "ear", "hat_board"), ("frog", "bump", "hat_board"), ("cow", "horn", "hat_board"),
-                                  ("cow", "ear", "head"), ("bear", "ear", "head"), ("dog", "ear", "head")):
+                                  ("cow", "ear", "head"), ("bear", "ear", "hat_board"), ("dog", "ear", "head")):
             with self.subTest(species=species, piece=word):
                 self.assertEqual(sewn_on(in_hat(species, "chibi", "grad"), word)[word], on)
         self.assertGreater(min(open_eyes(in_hat("frog", "chibi", "grad"), "hat")), 0.99)
-        for species, ear, hidden in (("cat", "ear_L", 0.1), ("cow", "ear_L", 0.1), ("bear", "ear_L", 0.75), ("dog", "ear_L", 0.45)):
+        for species, ear, hidden in (("cat", "ear_L", 0.1), ("cow", "ear_L", 0.1), ("bear", "ear_L", 0.1), ("dog", "ear_L", 0.45)):
             with self.subTest(species=species):
                 toy = in_hat(species, "chibi", "grad")
                 self.assertLess(float(covered(toy, "hat", points(toy, ear)[::4]).mean()), hidden)

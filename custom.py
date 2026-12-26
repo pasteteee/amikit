@@ -67,9 +67,9 @@ Ops (all go through edit.apply, so they mix with the low-level set/add/remove op
         with it; `width` overrides. `shape` with target muzzle and length / width does the same.
 
   {"op": "hold",    "kind": heart|ball|strawberry|carrot|mushroom|acorn|fish|coffee|sign|knife, "colour": C, "size": f}
-        the toy holds the thing before its belly, a paw on each side of it (held.py). It takes the place of what the toy held
-        before and of a bow on its chest. Not for a toy without arms, one that lies or stands on four legs, or one so small that
-        the thing has no room under its face.
+        the toy holds the thing before its belly, a paw on each side of it, or beside it in one paw where that would hide its
+        face (held.py). It takes the place of what the toy held before and of a bow on its chest. Not for a toy without arms or
+        one that lies or stands on four legs.
 
 Birds, fish, reptiles and other creatures (in full in the module docs of birds.py, fish.py, reptiles.py and creatures.py). Each
 also takes "colour": C and "size": f; every key but the kind may be left out:
@@ -355,6 +355,11 @@ def surface_place(spec, pid, where):
     P = inst.base(T, TH)
     ctr = P.reshape(-1, 3).mean(0)
     s = (P - ctr) @ d
+    # (a head sunk in a body bends its last rounds back: their outside looks into the toy, and no patch lies there)
+    bent = np.einsum("ijk,ijk->ij", inst.base_normal(T, TH), inst.base_normal(T, TH, with_corr=False)) < 0.5
+    bent = (np.abs(t[:, None] - t) <= 1.0) @ bent
+    if not bent.all():
+        s = np.where(bent, -np.inf, s)
     k = np.unravel_index(int(np.argmax(s)), s.shape)
     az = float((inst.az_of_theta(TH[k]) + 180) % 360 - 180)
     if inst.mirror:
@@ -1300,6 +1305,8 @@ def op_muzzle(spec, op):
     cap = MUZZLE_CAP.get(L, MUZZLE_CAP_ANY) if isinstance(L, str) else MUZZLE_CAP_ANY
     for pid in pids:
         regrow_muzzle(spec, pid, _muzzle_cap_length(spec, pid, length, cap), width, op.get("droop"))
+    from .coats import seat_blaze
+    seat_blaze(spec)
 
 
 MUZZLE_ADD_REL = 0.3       # a muzzle added to a flat face: this share of the head's widest round (the chibi dog's)
@@ -1564,6 +1571,9 @@ def op_colour(spec, op):
         for z in p.get("colours", []):          # bands in the old main colour (two-tone leg rounds) follow
             if z.get("colour") == old and "patch" not in z:
                 z["colour"] = c
+        if t in ("muzzle", "snout"):
+            from .farm import nostrils_follow
+            nostrils_follow(spec, pid)
 
 
 def _is_pad(zone) -> bool:
@@ -2401,8 +2411,16 @@ def _make_ears(spec, op):
                 # a preset ear (chibi, mochi) has no rounds until the build: its widest round sizes it
                 p["max"] = max(6, int(round(float(p["max"]) * float(op["size"]))))
             else:
+                hangs, f = ear_kind(spec, pid) == "floppy", float(op["size"])
                 for q in [pid] + _linings(spec, pid):
-                    change_size(spec, q, float(op["size"]))
+                    change_size(spec, q, f)
+                if hangs:
+                    # (a poodle's: it grows down more than across, and the longer it is the straighter it hangs; a little one
+                    # hangs down as well)
+                    change_length(spec, pid, f ** 0.5)
+                    bend = _part(spec, pid).get("bend")
+                    if bend and bend.get("deg"):
+                        bend["deg"] = round(min(100.0, float(bend["deg"]) * max(1.0, f)), 1)
         if op.get("colour"):
             _part(spec, pid)["colour"] = colour_name(spec, op["colour"])
     if op.get("inner"):

@@ -184,6 +184,31 @@ class TestFlatConform(unittest.TestCase):
         want = np.degrees(W * float(DEFAULT_YARN["stitch_mm"]) / 2 / (r + 1.5))
         self.assertGreater(float(np.abs(az).max()), 0.85 * want, (float(np.abs(az).max()), want))
 
+    def test_a_flat_piece_is_soft_all_round(self):
+        """A pocket, a bib or a pat of butter: round corners, an edge that rolls in under it, and no gap between two stitches
+        drawn along that edge. It was a card with a black outline."""
+        W, R = 4, 3
+        for conform in (False, True):
+            with self.subTest(conform=conform):
+                spec = {"name": "t", "colours": {"a": "#ffffff", "b": "#fbd570"},
+                        "parts": [{"id": "body", "rounds": ["mr 6", "inc 6 to 60", "even 14", "dec 6 to 6"], "colour": "a"},
+                                  {"id": "pat", "flat": {"width_st": W, "rows": R}, "colour": "b"}],
+                        "assembly": [{"part": "body", "axis": [0, 1, 0]},
+                                     {"part": "pat", "on": "body", "at": {"round": 17, "az": 0}, "conform": conform, "lift": 0.4}]}
+                m = Toy(spec).flat_meshes[0]
+                n = len(m["V"]) // 2
+                nu = np.flatnonzero(m["UV"][:n, 0] > m["UV"][0, 0])[0]                         # (points in a column)
+                front, back = (m["V"][k * n:(k + 1) * n].reshape(-1, nu, 3)[..., :2] for k in (0, 1))
+                mid = front[len(front) // 2, nu // 2]
+                side, low = front[0, nu // 2] - mid, front[len(front) // 2, 0] - mid
+                self.assertLess(np.linalg.norm(front[0, 0] - mid), 0.95 * np.linalg.norm(side + low))
+                self.assertAlmostEqual(2 * np.linalg.norm(side), W * DEFAULT_YARN["stitch_mm"], delta=1.0)
+                for axis in (0, 1):
+                    self.assertLess(np.ptp(back[..., axis]), np.ptp(front[..., axis]) - 0.6)
+                self.assertGreater(m["UV"].min(), 0.1)
+                self.assertTrue((m["UV"].max(axis=0) < np.array([W, R]) - 0.1).all())
+                self.assertGreater(np.linalg.norm(m["NB"], axis=1).min(), 0.99)
+
 
 class TestOnePieceCute(unittest.TestCase):
     def test_head_band_of_a_one_piece_toy(self):

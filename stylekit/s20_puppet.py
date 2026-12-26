@@ -17,7 +17,9 @@ from .base import Style, register
 TUBE = ["mr 6", "12", "18", "24", "even 5", "18", "even 7"]
 HEAD = TUBE[:6]                              # ... the rounds of the head
 SHARED = ("bunny", "bear", "pig", "dog", "cat", "lion", "frog", "fox", "mouse", "cow")
-EAR = {"cow": 0.8, "lion": 0.8, "bear": 0.85, "mouse": 0.85, "pig": 0.85}
+EAR = {"cow": 0.8, "lion": 0.8, "bear": 0.85, "mouse": 0.85, "pig": 0.85, "dog": 0.9}
+# a puppy's ears start on the side of so small a head: from the crown they stood out like a handlebar
+EAR_AT = {"dog": {"at": {"round": 4.6, "az": 84.0}, "dir": [0.75, -0.6, 0.15]}}
 FACE_ROUND = 6.0
 NECK = 10                                    # the round where the head becomes the body
 JUMPER = {"fox": "#5fa8a3", "cat": "#f2a5b5", "bear": "#7fb4dc", "dog": "#f3c65b", "pig": "#8fcfae",
@@ -67,7 +69,7 @@ class Puppet(Style):
         # chick and the elephant have their own
         own = {"fox": {"marks": ["ear_tips"]}, "cow": {"marks": ["small_muzzle", "tiny_muzzle"], "eye_lift": 0.06}}.get(sp)
         if sp in SHARED:
-            C.shared_ears(spec, sp, HEAD, on="tube", crown=True, own=own, size=EAR.get(sp, 1.0))
+            C.shared_ears(spec, sp, HEAD, on="tube", crown=True, own=own, size=EAR.get(sp, 1.0), at=EAR_AT.get(sp))
             C.shared_face(spec, sp, HEAD, (0.54, 28, 6), on="tube", crown=True, own=own, nose_mm=4.2, blush_mm=6)
         # Ears / top pieces (cleanly spaced for zero midline overlap)
         if sp == "elephant":

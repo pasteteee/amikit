@@ -90,7 +90,7 @@ class Friends(Style):
                                           ("dot_small", 6.0, 140), ("dot_small", 11.0, -8))):
             s["assembly"].append({"part": pid, "name": f"spot{i}", "on": "cap", "at": {"round": r, "az": az},
                                   "applique": True})
-        self._add(s, "arm", "arm", "ручка", ["mr 6", "9", "even 2", "8"], "main",
+        self._add(s, "arm", "arm", "ручка", ["mr 6", "9", "even 2", "6"], "main",
                   {"on": "body", "at": {"round": N - 6.5, "az": 78}, "dir": [0.8, -0.45, 0.45], "mirror": True,
                    "seam": "flat"}, end="open", stuff="light")
         self._add(s, "foot", "foot", "ножка-лапка", ["mr 6", "12", "even 2", "10"], "main",
