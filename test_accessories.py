@@ -753,11 +753,13 @@ class TestHeadphones(AccessoryBase):
                 self.assertEqual(self.flags(toy, species, style), [])
                 ear, cup = points(toy, "ear_L"), points(toy, "phones_L")
                 self.assertLess(float(np.linalg.norm(ear - bare, axis=1).max()), 2.0)            # (the ear hangs as it did)
-                self.assertEqual(next(e for e in toy.spec["assembly"] if e["part"] == "phones")["on"], "ear")
+                seam = next(e for e in toy.spec["assembly"] if e["part"] == "phones")
+                self.assertEqual(seam["on"], "ear")
                 near = ear[np.abs(ear[:, 1] - cup[:, 1].mean()) < 4.0]
                 self.assertGreater(float(cup[:, 0].max()), float(near[:, 0].max()) + 1.0)        # (its lid stands out from the ear)
-                lid = cup[cup[:, 0] > cup[:, 0].max() - 2.0]
-                self.assertGreater(float(outside(toy, "phones_L", "ear_L")[cup[:, 0] > cup[:, 0].max() - 2.0].min()), 0.0)
+                far = cup @ (np.array(seam["dir"]) / np.linalg.norm(seam["dir"]))
+                lid = cup[far > far.max() - 2.0]
+                self.assertGreater(float(outside(toy, "phones_L", "ear_L")[far > far.max() - 2.0].min()), 0.0)
                 self.assertGreater(float(np.ptp(lid[:, 1])), 0.2 * float(np.ptp(points(toy, "head" if "head" in toy.inst
                                                                                      else "body")[:, 1])))
                 self.assertTrue(any(f.get("id") == "phones_side" and f["on"] == "ear" for f in toy.spec["face"]))

@@ -1342,7 +1342,10 @@ class Renderer:
         self._under = self._sky_hidden() if self.on_table else None
         if self.on_table:
             self.TABLE[:, 0] = self._bake_table(min(-(-ao_dirs // 4), 16))
-            self.TABLE[:n_obj, 1] = self._under_vertices(self.V[:n_obj], self.N[:n_obj])
+            mat = self._mats(parts)
+            # (the furrows of a saucer's upper side look sideways, and still see no table)
+            for on, N, below in ((mat, self.NB, self._under), (~mat, self.N, self._sky_hidden(~mat) if mat.any() else self._under)):
+                self.TABLE[:n_obj, 1][on] = self._under_vertices(self.V[:n_obj][on], N[:n_obj][on], below)
         self._upload()
         # the loose fibres of the yarns, and the pile of a brushed coat
         curls = (self.YARN == yarns.KINDS.index("teddy"))
@@ -1628,10 +1631,24 @@ class Renderer:
         less = np.array([FLOOR["LESS"], FLOOR["NEARER"]]) * (1.0 - FLOOR["GLOW"] * (glow / max(glow.max(), 1e-6)) ** (1 / 2.2))
         return less / less.max(axis=1, keepdims=True)
 
-    def _points(self, apart):
-        """Points all over the toy, some `apart` mm from each other: x, the height over the floor, z."""
-        V = self.V[:self.n_obj].astype(float)
-        a, b, c = (V[self.F_obj[:, i]] for i in range(3))
+    def _mats(self, parts):
+        """Which vertices are of a flat thing on the table that the rest of the toy stands on (a saucer, a rug): to the rest
+        it is the table. (The cup saw the dark under its saucer and was brown up to its third round.)"""
+        out = []
+        for p in parts:
+            low, size = p["V"][:, 1].min() - self.V[:self.n_obj, 1].min(), np.ptp(p["V"], axis=0)
+            wide = max(size[0], size[2])
+            out.append(np.full(len(p["V"]), low < 2.0 and size[1] < 0.2 * wide and wide > 0.8 * self.radius))
+        out = np.concatenate(out)
+        return out & ~out.all()                     # (nothing stands on a coaster that is the whole toy)
+
+    def _points(self, apart, of=None):
+        """Points all over the toy (or only the vertices `of` it), some `apart` mm from each other: x, the height over the
+        floor, z."""
+        V, F = self.V[:self.n_obj].astype(float), self.F_obj
+        if of is not None:
+            V, F = V[of], (np.cumsum(of) - 1)[F[of[F].all(axis=1)]]
+        a, b, c = (V[F[:, i]] for i in range(3))
         # (a wide triangle, a board's or a felt's, has points between its corners too)
         size = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
         wide = np.repeat(np.arange(len(size)), (2.0 * size / apart ** 2).astype(int))
@@ -1662,22 +1679,22 @@ class Renderer:
             hidden += there
         return gaussian_filter(hidden.reshape(wide, wide)[1:n + 1, 1:n + 1] / len(ways), 1.5)
 
-    def _sky_hidden(self, n=256, rays=96):
-        """The share of the sky's light that the toy hides from the floor under and round it, over a square of half-width
-        self.radius * REACH[1]: 1 where they touch."""
+    def _sky_hidden(self, of=None, n=256, rays=96):
+        """The share of the sky's light that the toy (or only the vertices `of` it) hides from the floor under and round it,
+        over a square of half-width self.radius * REACH[1]: 1 where they touch."""
         half = self.radius * REACH[1]
         a, b = _spiral(rays)
         sky = np.stack([a, np.sqrt(1.0 - a * a - b * b), b], 1)       # (light from right above counts most)
-        return self._hidden(self._points(2.2 * half / n), sky, half, n)
+        return self._hidden(self._points(2.2 * half / n, of), sky, half, n)
 
-    def _under_vertices(self, V, N):
-        """_sky_hidden of the floor that these points look down on: right below them, and the wider a patch of it the higher
-        up they are. What looks up sees none of it."""
+    def _under_vertices(self, V, N, below):
+        """_sky_hidden (`below`) of the floor that these points look down on: right below them, and the wider a patch of it
+        the higher up they are. What looks up sees none of it."""
         from scipy.ndimage import gaussian_filter, map_coordinates
-        n = len(self._under)
+        n = len(below)
         spot = 2 * self.radius * REACH[1] / n
         wide = 1.5 * 2.0 ** np.arange(5)
-        maps = np.stack([self._under] + [gaussian_filter(self._under, w, truncate=3.0) for w in wide])
+        maps = np.stack([below] + [gaussian_filter(below, w, truncate=3.0) for w in wide])
         up = np.maximum((V[:, 1] - FLOOR_Y) / spot, 0.1)
         x, z = ((V[:, k] - self.center[k]) / spot + 0.5 * n - 0.5 for k in (0, 2))
         hidden = map_coordinates(maps, [np.clip(np.log2(up / wide[0]) + 1.0, 0.0, len(wide)), z, x], order=1)

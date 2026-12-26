@@ -638,9 +638,13 @@ def _name_animal(spec, drawn, name, name_ru=None):
 
 def _for_this_toy(spec, style, ops):
     """A breed's ops as this toy takes them. The long body of a corgi or a basset is for one that lies or stands on four
-    legs: one that sits up grew tall by it. The long ears of a rabbit are its own where the style lets them hang."""
+    legs: one that sits up grew tall by it. The long ears of a rabbit are its own where the style lets them hang. A slice
+    of toast keeps the nose and the smile stitched on its crumb: a long snout sewn there hid the smile."""
     from .anatomy import STANCE_STYLES
     from .custom import LOP_SUBJECTS, ear_kind, lying, roles
+    from .snack import served
+    if served(spec):
+        ops = [o for o in ops if not (o.get("op") == "muzzle" and o.get("length") in ("long", "very_long"))]
     if not (lying(spec) or style in STANCE_STYLES and any(o.get("op") == "stance" for o in ops)):
         ops = [o for o in ops if not (o.get("op") == "shape" and o.get("target") == "body" and float(o.get("length", 1)) > 1)]
     if spec.get("subject") in LOP_SUBJECTS and "floppy" in {ear_kind(spec, pid) for pid in roles(spec).get("ear", [])}:
@@ -767,8 +771,8 @@ PLAIN = {
             {"op": "marking", "kind": "spots", "colour": "#4a3b36", "count": 4},
             {"op": "colour", "target": "ears", "colour": "#4a3b36"}, {"op": "tail", "kind": "tuft", "tuft": "#4a3b36"},
             {"op": "hooves", "colour": "charcoal"}],
-    "pig": [{"op": "colour", "target": "all", "colour": "#f4b9bd"}, {"op": "animal", "kind": "pig"},
-            {"op": "colour", "target": "ears", "colour": "#f4b9bd"}],
+    "pig": [{"op": "colour", "target": "all", "colour": "#f7bbc3"}, {"op": "animal", "kind": "pig"},
+            {"op": "colour", "target": "ears", "colour": "#f7bbc3"}],
     "sheep": [{"op": "animal", "kind": "sheep", "wool": "#f8f4ec", "face": "#e6cdb0"}],
     "horse": [{"op": "colour", "target": "all", "colour": "#b0764b"},
               {"op": "animal", "kind": "horse", "mane": "#57382a", "muzzle": "#ecd6ba"}],
@@ -782,11 +786,11 @@ PLAIN = {
                 {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"}, {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
                 {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"},
                 {"op": "marking", "kind": "inner_ears", "colour": "pink"}],
-    "dog": [{"op": "colour", "target": "all", "colour": "#d5b494"}, {"op": "colour", "target": "muzzle", "colour": "#fbf3e8"},
-            {"op": "marking", "kind": "belly", "colour": "#fbf3e8"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
+    "dog": [{"op": "colour", "target": "all", "colour": "#d5b494"}, {"op": "colour", "target": "muzzle", "colour": "#faf7f2"},
+            {"op": "marking", "kind": "belly", "colour": "#faf7f2"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
             {"op": "tail", "kind": "up"}],
-    "bear": [{"op": "colour", "target": "all", "colour": "#ae7b56"}, {"op": "ears", "kind": "round", "inner": "#f1dfc6"},
-             {"op": "colour", "target": "muzzle", "colour": "#f1dfc6"}, {"op": "nose", "colour": "#3a2a24"},
+    "bear": [{"op": "colour", "target": "all", "colour": "#ae7b56"}, {"op": "ears", "kind": "round", "inner": "#f1e3cf"},
+             {"op": "colour", "target": "muzzle", "colour": "#f1e3cf"}, {"op": "nose", "colour": "#3a2a24"},
              {"op": "tail", "kind": "stub"}],
     "bunny": [{"op": "colour", "target": "all", "colour": "#f4ebe0"}, {"op": "ears", "kind": "long", "inner": "#f9b9c1"},
               {"op": "tail", "kind": "stub"}],

@@ -27,7 +27,7 @@ from .toy import MAT, WORLD_X, WORLD_Y, WORLD_Z, _norm, _smooth01
 
 HARD = {MAT[k] for k in ("plastic", "wood", "metal", "button")}
 # stuffing: (wavelength, RMS shift) of the slow and the quick unevenness, in widths of the toy, and how many waves of each
-LUMPS = ((1.10, 0.0150, 5), (0.50, 0.0038, 9))
+LUMPS = ((1.10, 0.0100, 5), (0.50, 0.0038, 9))
 LUMP_MIN_MM = 18.0              # no wave shorter than this: lumps of filling, not dents between two stitches
 LEVEL_SHARE = 0.22              # nothing is lifted off the floor or pushed into it below this share of the height
 

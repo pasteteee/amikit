@@ -72,7 +72,7 @@ class Spooky(Style):
                        shape="oval", colour="mouth", thickness_mm=1.4, id="mouth")
             else:
                 C.smile(spec, "body", er + 1.1, w=5.0, depth=0.9, thickness=1.2)
-            C.part(spec, "arm", ["mr 6", "9", "even 3"], colour="main", end="open", stuff="light",
+            C.part(spec, "arm", ["mr 6", "9", "even 2", "6"], colour="main", end="open", stuff="light",
                    name_en="arm", name_ru="ручка")
             if prop == "pumpkin":
                 # stub arms reach forward to hug the sides of the held pumpkin
@@ -124,7 +124,7 @@ class Spooky(Style):
             C.smile(spec, "body", 17.5, w=6, depth=1.0, thickness=1.2)
             C.face(spec, type="satin", on="body", at={"round": 18.4, "az": 3.2}, width_mm=2.4, height_mm=3.0,
                    shape="triangle", colour="white", thickness_mm=1.1, id="fang")
-            C.part(spec, "arm", ["mr 6", "9", "even 3"], colour="main", end="open", stuff="light",
+            C.part(spec, "arm", ["mr 6", "9", "even 2", "6"], colour="main", end="open", stuff="light",
                    name_en="arm", name_ru="ручка")
             C.entry(spec, "arm", on="body", at={"round": 17.5, "az": 82}, dir=[1, -0.2, 0.25], mirror=True,
                     seam="flat")

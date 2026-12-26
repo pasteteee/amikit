@@ -149,7 +149,7 @@ class Weighted(Style):
                    name_en="leg", name_ru="лапка")
             C.entry(spec, "leg", on="body", at={"round": 8.4, "az": 82}, dir=[0.45, -0.05, 0.85],
                     mirror=True, sink=3)
-            C.part(spec, "arm", ["mr 6", "8", "even 3"], end="open", stuff="light",
+            C.part(spec, "arm", ["mr 6", "8", "even 2", "6"], end="open", stuff="light",
                    name_en="arm", name_ru="ручка")
             C.entry(spec, "arm", on="body", at={"round": 9.8, "az": 48}, dir=[0.05, -0.35, 1.0],
                     mirror=True, seam="flat")

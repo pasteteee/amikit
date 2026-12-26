@@ -96,7 +96,7 @@ class Ugly(Style):
                    name_en="horn", name_ru="рожка")
             C.entry(spec, "horn", on="body", at={"round": n - 3.5, "az": 68}, dir=[0.85, 1, 0], name="hornL")
             C.entry(spec, "horn", on="body", at={"round": n - 2.6, "az": -55}, dir=[-0.55, 1, 0.1], name="hornR")
-            C.part(spec, "arm", ["mr 6", "10", "even 2", "8", "even 6"], end="open", stuff="light",
+            C.part(spec, "arm", ["mr 6", "10", "even 2", "8", "even 5", "6"], end="open", stuff="light",
                    name_en="arm", name_ru="лапка")
             C.entry(spec, "arm", on="body", at={"round": n - 12.5, "az": 86}, dir=[0.55, -1, 0.1], mirror=True,
                     seam="flat")
@@ -146,7 +146,7 @@ class Ugly(Style):
             C.smile(spec, "body", n - 12.2, w=13, depth=1.2, thickness=1.4)
             C.face(spec, type="satin", on="body", at={"round": n - 12.7, "az": -5.0}, width_mm=3.6, height_mm=4.0,
                    shape="oval", colour="tooth", thickness_mm=1.4, id="tooth0")
-            C.part(spec, "arm", ["mr 6", "10", "even 2", "8", "even 6"], end="open", stuff="light",
+            C.part(spec, "arm", ["mr 6", "10", "even 2", "8", "even 5", "6"], end="open", stuff="light",
                    name_en="arm", name_ru="лапка")
             C.entry(spec, "arm", on="body", at={"round": n - 12.0, "az": 80}, dir=[0.5, -1, 0.25], mirror=True,
                     seam="flat")

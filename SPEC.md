@@ -667,7 +667,8 @@ muzzles, appliques, worn pieces, collars, closed pieces and edge-sewn discs stay
   it, `conform: true` lays it along the curve (scarf, bib, blanket) without stretching: every stitch keeps its
   distance from the centre along the surface, so a long strip wraps round as far as its length reaches (since
   2026-10-10; before, the flat rectangle was projected onto the surface and came out shorter than written);
-  `pinch` gathers the middle (a bow).
+  `pinch` gathers the middle (a bow). Its corners are drawn round and its edge rolls in under it, as worked yarn
+  does.
 
 ### Shaped flat pieces (motifs) — opt-in part key `motif`
 

@@ -20,7 +20,7 @@ CUP = {"cup": "#fbf7f1", "rim": "#bca2c4", "stripe1": "#b8dbc8", "stripe2": "#f2
 
 
 # the size of the ears, of the species' own: only the head is to be seen, so they are big
-EARS = {"bear": 1.28, "mouse": 1.38, "cat": 1.15, "bunny": 1.1, "dog": 1.0}
+EARS = {"bear": 1.28, "mouse": 1.38, "cat": 1.15, "bunny": 1.1, "dog": 1.25}
 
 
 @register
@@ -50,14 +50,15 @@ class InObject(Style):
                                {"rounds": [13, 15], "colour": "stripe1"},
                                {"rounds": [16, NC], "colour": "rim"}]},
                   {"id": "saucer", "name_en": "saucer", "name_ru": "блюдце",
-                   "rounds": ["ring 36", "45", "54", "63", "72", "shells 5 every 6"], "colour": "cup",
+                   "rounds": ["mr 6", "inc 6 to 36", "45", "54", "63", "72", "shells 5 every 6"], "colour": "cup",
                    "end": "open", "stuff": "none",
-                   "colours": [{"rounds": [2, 5], "colour": "rim"}, {"rounds": [3, 3], "colour": "stripe1"}]},
+                   "colours": [{"rounds": [7, 10], "colour": "rim"}, {"rounds": [8, 8], "colour": "stripe1"}]},
                   {"id": "handle", "name_en": "cup handle", "name_ru": "ручка",
                    "rounds": ["mr 6", "even 14"], "colour": "rim", "end": "open", "stuff": "light",
                    "bend": {"deg": 190, "at": 9.5, "over": 9, "toward": [0, -1, 0]}}]
             A += [{"part": "cup", "axis": [0, 1, 0]},
-                  {"part": "saucer", "on": "cup", "at": {"round": 6}, "around": True},
+                  # (the cup stands on a whole one: through a ring round its foot the dark table showed)
+                  {"part": "saucer", "on": "cup", "at": {"round": 1}, "attach": "start", "dir": [0, -1, 0], "sink": -1},
                   {"part": "handle", "on": "cup", "at": {"round": NC - 2.0, "az": 90}, "dir": [1, 0.25, 0], "sink": 2.0}]
             root, rim, body_even = "cup", NC - 0.5, 5
         elif container == "egg":
@@ -119,7 +120,7 @@ class InObject(Style):
 
         # the face stands well above the rim
         features(spec, sp, pal, head_rounds, (0.48 if sp in ("bear", "dog") else 0.54, 30, 9), muzzle=1.15,
-                 ears={"size": EARS[sp], **({"colour": "main"} if sp == "dog" else {})})
+                 ear="drops" if sp == "dog" else None, ears={"size": EARS[sp], **({"colour": "main"} if sp == "dog" else {})})
 
         # flower crown (bunnies by default): 5 well-spaced flowers across the front brow arc cleanly in front of ears
         if crown if crown is not None else sp == "bunny":

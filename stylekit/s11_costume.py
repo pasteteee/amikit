@@ -41,8 +41,7 @@ OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", 
          "clownfish": "рыбы-клоуна"}
 WORN_BY = {"cat": "shark", "pig": "bear", "bear": "frog", "bunny": "dino", "dog": "shark", "duck": "dino"}
 WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
-          "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#dfc1a2"},
-          "pig": {"light": "#f7bfc7"}}
+          "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#dfc1a2"}}
 CREAM_KITTEN = {"main": "#f6ecdc", "light": "#fffaf0"}         # ... which would be lost in an orange or a sandy hood
 LIGHT_SHARK = "#7f97ad"                                        # a puppy's shark is a lighter blue than a kitten's
 
@@ -56,7 +55,6 @@ def kitten(suit: str) -> dict:
 class Costume(Style):
     id = "costume"
     number = 11
-    charm = ("tilt",)            # worn hoods and babies are fitted to a level head
     species = ("cat", "pig", "bear", "bunny", "dog", "duck")
     costumes = tuple(COSTUMES)
 
@@ -64,7 +62,8 @@ class Costume(Style):
         return Look(yarn=self.yarn(), head=54, body=36, body_even=3, body_top=27, sink=8,
                     arm=("mr 6", "9", "even 2", "8", "even 3"), arm_down=1.5, arm_az=78, arm_dir=(0.5, -1.0, 0.48),
                     leg=("mr 6", "12", "even 1", "10", "even 3"), leg_up=1.2, leg_az=32, leg_dir=(0.32, 0.0, 1.0),
-                    eye_mm=11, eye_at=0.52, eye_az=28, muzzle=0.9, smile="hooks", pads=False, tail=0, ear_size=0.9)
+                    eye_mm=11, eye_at=0.52, eye_az=28, muzzle=0.9, smile="hooks", chin=False, pads=False, tail=0,
+                    ear_size=0.9)
 
     def build(self, species: str, palette: str | None = None, costume: str | None = None, **opts) -> dict:
         sp_ = self.check_species(species)
@@ -198,8 +197,8 @@ class Costume(Style):
                     sp.place(part="tooth", name=f"tooth{i}", on=host, at={"round": round(r, 2), "az": round(az, 1)},
                              dir=[0.06 * (i - 1), -0.78, 0.68], mirror=True, lift=2.2)
             # (a tall plump fin on the crown, its tip swept back: pressed flat it was a rod when seen from the front)
-            sp.part(id="fin", rounds=["mr 5", "7", "10", "13", "16", "19", "22", "25", "27"], colour=cm, end="open",
-                    stuff="light", flatten=0.35, bend={"deg": 55, "at": 5, "over": 5, "toward": [0, 0, -1]})
+            sp.part(id="fin", rounds=["mr 5", "7", "8", "10", "12", "13", "15", "17", "18", "20", "22", "24"], colour=cm, end="open",
+                    stuff="light", flatten=0.35, bend={"deg": 45, "at": 7, "over": 7, "toward": [0, 0, -1]})
             fin_at = {"round": round(N * 0.60, 1), "az": 0} if worn else {"round": top + 2, "az": 180}
             sp.place(part="fin", on=host, at=fin_at, dir=[0, 1, 0.1], front=[1, 0, 0])
             sp.part(id="tailfin", rounds=["mr 4", "8", "12", "16", "even 2", "14", "12"], colour=cm, end="open",

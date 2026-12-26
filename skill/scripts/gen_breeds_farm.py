@@ -28,6 +28,7 @@ BARE = ({w for ws in starter.SPECIES_WORDS.values() for w in ws} | set(starter.F
 
 HERE = Path(__file__).resolve().parents[1]
 DARK = ("black", "charcoal", "chocolate")
+PIG_PINK = "#f7bbc3"   # the starter's own pig (the palette's "pink" is a deeper one)
 # leopard-spotted and dappled coats: how many small dots (the other pied ones have a few big patches; 0 = none at all)
 DOTS = {"appaloosa": 26, "knabstrupper": 26, "noriker": 22, "pony_of_the_americas": 24, "falabella": 22, "orlov_trotter": 20,
         "percheron": 20, "english_spot": 18, "rex_dalmatian": 24, "spotted_pig": 18, "juliana_pig": 20, "scottish_blackface": 0}
@@ -260,11 +261,16 @@ def preset(entry, animal):
         raise ValueError(animal)
     if animal == "pig" and main not in ("black", "charcoal", "chocolate") and not any(
             o.get("op") == "colour" and o.get("target") == "muzzle" for o in rest):
-        feats.append({"op": "colour", "target": "muzzle", "colour": shade(main, 0.86)})
+        # a pink snout on a pink, white or cream pig (or one with a white head), else a shade off the coat
+        head = next((o["colour"] for o in rest if o.get("op") == "colour" and o.get("target") == "head"), main)
+        feats.append({"op": "colour", "target": "muzzle",
+                      "colour": "pink" if {main, head} & {"pink", "white", "cream"} else shade(FANCY.get(main, main), 0.86)})
     if animal in ("cow", "pig", "goat") and main in ("black", "charcoal", "chocolate") and not any(
             o.get("op") == "colour" and o.get("target") == "muzzle" for o in rest):
         feats.append({"op": "colour", "target": "muzzle", "colour": "#6b6461" if main != "chocolate" else "#a07a62"})
     out = recolour(first + ([animal_op] if animal_op else []) + rest + feats)
+    if animal == "pig":
+        out = [dict(o, colour=PIG_PINK) if o.get("colour") == "pink" else o for o in out]
     if animal in ("horse", "goat", "sheep") and not any(o.get("op") == "hooves" for o in out):
         pass   # the animal op adds plain hooves
     return species, out

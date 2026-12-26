@@ -3211,6 +3211,7 @@ FLAT_WINGS = ("wing", "flipper")            # ... and wings sewn on flat
 WORN_OVER = ("skirt", "dress", "pinafore", "vest", "backpack", "collar", "scarf", "bandana")     # what goes on over a sweater
 OVER_EASE = 6               # ... has so many stitches more round it
 SLEEVE_BARE = (0.3, 0.5)    # a sleeve comes down to the wrist, so much of the limb (least, most) is bare below it
+SLEEVE_PAW = 0.4            # ... and so much of one without a wrist, as wide at its end as anywhere
 SLEEVE_EASE = 3             # ... as wide as the limb is there and so many stitches more: it lies round it
 SLEEVE_LIMB = 7             # ... on one of so many rounds or more; a stubbier one is itself worked in the garment's yarn from there
 SLEEVE_ALONG = 0.25         # ... and so is one that leaves the body at less than this (sine of the angle)
@@ -3302,7 +3303,7 @@ def _sleeve_rounds(limb):
     from .rounds import counts
     cl = counts(limb["rounds"])
     N, widest = len(cl), max(cl)
-    paw = next((i for i in range(cl.index(widest), N) if cl[i] < widest), 0)
+    paw = next((i for i in range(cl.index(widest), N) if cl[i] < widest), round(SLEEVE_PAW * N))
     bare = int(np.clip(paw, round(SLEEVE_BARE[0] * N), int(SLEEVE_BARE[1] * N)))
     if N < SLEEVE_LIMB:
         return bare, None
@@ -3593,6 +3594,10 @@ def garment(p, entry, spec, kind):
     keys["_under"] = _held(spec, parent["id"]) + (ball["under"] if ball is not None else [
         q["id"] for e, q in _sewn_on_piece(spec, parent["id"])
         if any(w in str(q["id"]).lower() for w in GARMENT_OVER + (FLAT_WINGS if e.get("applique") else ()))])
+    if ball is not None:                                # (an arm or a foot over the cloth, sunk in the toy, came out of it in rags)
+        for e, q in _sewn_on_piece(spec, parent["id"]):
+            if q["id"] in ball["under"] and q.get("end") == "open" and any(k in q["id"].lower() for k in ARMS + LEGS):
+                e.pop("sink", None)
     # ---- the neckband (sweater collar, hoodie / vest neckline in the trim colour) ----
     hooded = kind == "hoodie" and bool(p.get("hood", True)) and lies is None
     rolled = kind == "hoodie" and bool(p.get("hood", True)) and not p.get("open_front")      # (a hood's edge, all round the neck)
@@ -5090,6 +5095,7 @@ CUP_WALLS = 3
 CUP_BY_FOLD = 0.8        # on an ear that hangs down its middle is so many of its radii, and a round, under the fold by the seam
 CUP_OVER_EDGE = 1.4      # ... over the edge of a flap that looks to the front it is up to so many times as wide as the ear ...
 CUP_EDGE_WALLS = 2       # ... and so many rounds deeper, to stand out from it (one more on a narrow ear)
+CUP_ON_EAR = (1, 0.27)   # on the broad side of one it is so many rounds deeper and looks so much up: the ear hangs down and out
 
 
 def _hanging_pair(spec, on):
@@ -5161,13 +5167,16 @@ def headphones_preset(p, entry, spec):
         r_ear = _top_place(spec, info)[0]["round"]
     M_cup = _mult(int(round((CUP_WIDE_ALONE if whole else CUP_WIDE) * hm * sz)), 6, CUP_LEAST)
     ear = None if "at" in entry else _hanging_pair(spec, info["on"])
-    edge = 0
+    edge, up = 0, 0.0
     if ear is not None:
-        out, broad = _outer_face(ear[0], bool(ear[1]["bend"].get("drape"))), max(counts(ear[1]["rounds"]))
+        lies = bool(ear[1]["bend"].get("drape"))
+        out, broad = _outer_face(ear[0], lies), max(counts(ear[1]["rounds"]))
         r_ear, most = float(ear[0]["at"]["round"]), 6 * int((CUP_OVER_EDGE if abs(out) == 90 else 1.0) * broad / 6.0)
         M_cup = max(CUP_LEAST, min(M_cup, most))
         if abs(out) == 90:
             edge = CUP_EDGE_WALLS + int(M_cup > broad + 3) - int(M_cup == CUP_LEAST)
+        elif not lies:
+            edge, up = CUP_ON_EAR
     elif not info["horizontal"] and "at" not in entry:
         # (beside an arm sewn on there, up toward the crown, where a toy in one piece has its arms at its sides, and under
         # its horns: the cups are smaller where there is little room between the two)
@@ -5191,7 +5200,7 @@ def headphones_preset(p, entry, spec):
         low = long_ - float(ear[1]["bend"].get("over", 3)) - 1.0 - CUP_BY_FOLD * M_cup * info["sw"] / (2.0 * np.pi * rh)
         entry.update(on=ear[1]["id"], at={"round": round(max(2.0, low), 1), "az": out})
     entry.setdefault("at", {"round": r_ear, "az": 90.0})
-    entry.setdefault("dir", [1.0, 0.0, 0.0])
+    entry.setdefault("dir", [1.0, up, 0.0])
     entry.setdefault("seat", "curve")
     entry.setdefault("sink", 1.5)
 

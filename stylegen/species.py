@@ -27,23 +27,23 @@ class Species:
 
 
 PALETTE = {
-    "cat": dict(main="#f6f2ec", light="#ffffff", inner="#f8adb9", nose="#f28a9b", dark="#5a4a46"),
-    "bunny": dict(main="#f4ebe0", light="#fffaf3", inner="#f9b9c1", nose="#f28a9b", dark="#5a4040"),
-    "bear": dict(main="#ae7b56", light="#f1dfc6", inner="#f1dfc6", nose="#3a2a24", dark="#3a2a24"),
-    "dog": dict(main="#d5b494", light="#fbf3e8", inner="#8a5a3a", nose="#4a2e22", dark="#6b4228"),
-    "pig": dict(main="#f7bbc3", light="#ee9ca8", inner="#ee9ca8", nose="#94465a", dark="#5a3040"),
+    "cat": dict(main="#f6f2ec", light="#ffffff", inner="#f8adb9", nose="#f28a9b", dark="#3d302d"),
+    "bunny": dict(main="#f4ebe0", light="#fffaf3", inner="#f9b9c1", nose="#f28a9b", dark="#453231"),
+    "bear": dict(main="#ae7b56", light="#f1e3cf", inner="#f1e3cf", nose="#3a2a24", dark="#3a2a24"),
+    "dog": dict(main="#d5b494", light="#faf7f2", inner="#8a5a3a", nose="#4a2e22", dark="#6b4228"),
+    "pig": dict(main="#f7bbc3", light="#ee9ca8", inner="#ee9ca8", nose="#94465a", rose="#cd6288", dark="#4a2b29"),
     "cow": dict(main="#fbfaf7", light="#ffc2cf", inner="#f8b6c4", nose="#d9708c", dark="#2f2c34",
                 horn="#f2e2b8"),
-    "frog": dict(main="#8db46f", light="#f2e9d3", inner="#8db46f", nose="#4a7a32", dark="#34492a"),
-    "fox": dict(main="#f18631", light="#fff6ea", inner="#fff6ea", nose="#2f2420", dark="#3a2a24"),
+    "frog": dict(main="#8db46f", light="#f2e9d3", inner="#8db46f", nose="#4a7a32", dark="#26331f"),
+    "fox": dict(main="#f18631", light="#fbf8f4", inner="#fbf8f4", nose="#2f2420", dark="#3a2a24"),
     "panda": dict(main="#fbfaf7", light="#fbfaf7", inner="#2f2c34", nose="#2f2c34", dark="#2f2c34"),
-    "duck": dict(main="#fbcf5c", light="#f7e4c3", inner="#fbcf5c", nose="#f28c38", dark="#4a3828",
+    "duck": dict(main="#fbcf5c", light="#f7e4c3", inner="#fbcf5c", nose="#f28c38", dark="#3d2c20",
                  blush="#ee8aa2"),
-    "penguin": dict(main="#3f536d", light="#faf8f4", inner="#faf8f4", nose="#f2993c", dark="#2c3445"),
-    "koala": dict(main="#a6a8ad", light="#f5f3ef", inner="#f5f3ef", nose="#2b2a2e", dark="#2f3138"),
-    "mouse": dict(main="#b7b9be", light="#f6f6f6", inner="#f4a6b4", nose="#ee8698", dark="#4a424d"),
+    "penguin": dict(main="#3f536d", light="#faf8f4", inner="#faf8f4", nose="#f2993c", dark="#262c3a"),
+    "koala": dict(main="#a6a8ad", light="#f6f6f5", inner="#f6f6f5", nose="#2b2a2e", dark="#2f3138"),
+    "mouse": dict(main="#b7b9be", light="#f6f6f6", inner="#f4a6b4", nose="#ee8698", dark="#37313a"),
     "capybara": dict(main="#caa080", light="#9b6d47", inner="#8f6241", nose="#2a1912", dark="#3e271b"),
-    "dino": dict(main="#86c4a6", light="#f8e8b0", inner="#f2b24a", nose="#487556", dark="#35513f",
+    "dino": dict(main="#86c4a6", light="#f8e8b0", inner="#f2b24a", nose="#487556", dark="#25352b",
                  spike="#f2b24a"),
     "sloth": dict(main="#a58c72", light="#f1e3cc", inner="#a58c72", nose="#3a2a24", dark="#6b4a35"),
     "hedgehog": dict(main="#8a6246", light="#f3dfc2", inner="#f3dfc2", nose="#3a2a24", dark="#4a3226",
@@ -153,13 +153,47 @@ def _ear_disc(st, sp, reach):
     st.place("inner_ear", on="ear", at={"round": "start"}, applique=True, mirror=True, lift=0.6)
 
 
-def pig_ear(M, size=1.0):
-    """The piece and the seam of a pig's ear on a head of M stitches: a triangle, pressed flat, that stands up out of the
-    head's upper corner and leans out, its broad side to the front and a little to its own side."""
-    w = max(11, int(round(0.36 * M * size)))
-    piece = {"rounds": ["mr 5", *(str(n) for n in range(8, w - 1, 3)), str(w), "even 1"], "end": "open", "stuff": "light",
-             "flatten": 0.45}
-    return piece, {"dir": [0.45, 1.0, 0.0], "front": [0.3, 0.0, 1], "seat": "curve", "sink": 1.5 if M < 48 else 2.0}
+def pig_ear(M, size=1.0, rise=0):
+    """The piece and the seam of a pig's ear on a head of M stitches: a little triangle with a pointed tip, as high as it is
+    wide (or `rise` rounds higher), pressed flat. It stands on the head's upper corner and leans out, its broad side to the
+    front and a little to its own side. It is hardly sunk in: deeper it lay on the head like a flap, with no notch under it."""
+    w = max(8, 2 * int(round(0.115 * M * size)))
+    last = max(2, int(round(0.39 * w)) + rise - 1)
+    piece = {"rounds": ["mr 4", *(str(int(round(4 + (w - 4) * i / last))) for i in range(1, last + 1))], "end": "open",
+             "stuff": "light", "flatten": 0.45}
+    return piece, {"dir": [0.6, 1.0, 0.0], "front": [0.3, 0.0, 1], "seat": "curve", "sink": 1.0}
+
+
+# A pig's snout, from the biggest head to the smallest: the least count of the head (times the size asked for), how many
+# stitches its flat front has and in how many rounds.
+SNOUTS = ((75, 24, 4), (68, 21, 3), (48, 18, 3), (36, 12, 2), (0, 10, 2))
+
+
+def pig_snout(M):
+    """The rounds of a pig's snout on a head of M stitches: a flat front, the round in back loops at its rim and a short side."""
+    wide, n = next(size for least, *size in SNOUTS if M >= least)
+    return [f"mr {wide // n}", *(str(wide // n * k) for k in range(2, n + 1)), f"blo {wide}", "even 1"]
+
+
+def snout_front(steps):
+    """The counts of the rounds of the flat front of a snout."""
+    return counts(steps[:next(i for i, s in enumerate(steps) if s.startswith("blo"))])
+
+
+def snout_smile(steps):
+    """A smile on the front of a snout, under its nostrils: the [round, az] of its points."""
+    n = len(snout_front(steps))
+    return [[round(k * n, 2), az] for k, az in ((0.76, -135), (0.85, -157), (0.88, 180), (0.85, 157), (0.76, 135))]
+
+
+def pig_nostrils(steps, st_mm):
+    """The nostrils on a snout: two small ovals that stand upright, their strands upright, too, halfway from the middle to the
+    rim, on a big snout nearer to the middle."""
+    front = snout_front(steps)
+    radius = front[-1] * st_mm / (2 * math.pi)
+    return {"type": "satin", "at": {"round": 1.35 if front[-1] >= 21 else round(max(0.8, 0.62 * len(front)), 2), "az": 90}, "shape": "oval",
+            "rotate": 90, "width_mm": round(max(2.4, 0.45 * radius), 1), "height_mm": round(max(0.9, 0.15 * radius), 1),
+            "thickness_mm": round(max(0.9, 0.07 * radius), 2), "strands": 6, "mirror": True, "id": "nostril"}
 
 
 # An axolotl's gills, three on each side, fanned out from the crown to the cheek: how far down the head each is sewn, and its way.
@@ -206,20 +240,26 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
         if inner_c:
             ep["colours"] = [{"inner": True, "colour": inner_c, **({"from": 3, "margin_st": 1} if small else {"from": 4, "margin_st": 2}),
                               "width": 0.5}]
-        st.place("ear", on=host.id, at={"round": host.r(min(0.34 * N, ear_round(host, w, 0.12 * N + 0.6, 2.0))), "az": 56 * spread},
-                 dir=[0.62, 0.9, 0.1], front=[0.1, 0, 1], seat="curve", mirror=True, sink=(1.5 if small else 2.5))
+        low = 0.34 if host.slow == 2 else 0.27                # (as far down a dome the head's corner is its side)
+        st.place("ear", on=host.id, at={"round": host.r(min(low * N, ear_round(host, w, 0.12 * N + 0.6, 2.3))), "az": 64 * spread},
+                 dir=[0.66, 0.9, 0.1], front=[0.1, 0, 1], seat="curve", mirror=True, sink=(1.5 if small else 2.5))
         if "ear_tips" in sp.marks:
             st.colour("dark", sp.colours["dark"])
             ep.setdefault("colours", []).append({"id": "ear_tips", "rounds": [1, 2 if small else 3], "colour": "dark"})
     elif k == "pig":
-        piece, seam = pig_ear(M, sz)
+        ball = host.id == "body"                    # (on a toy that is one ball they are further apart and lean out more)
+        big = ball and M >= 48
+        piece, seam = pig_ear(M, 1.1 * sz if ball else sz, rise=2 * big)
+        if ball:
+            seam["dir"] = [0.8, 1.0, 0.0]
         st.part("ear", colour=c, **piece)
-        st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.24 * N)), "az": 55 * spread}, **seam, mirror=True)
+        st.place("ear", on=host.id, at={"round": host.r(max(2.5, (0.25 if big else 0.2) * N)), "az": (80 if ball else 55) * spread},
+                 **seam, mirror=True)
     elif k == "fold":
         # a pig's big soft leaves with a rounded tip, hollow in front
-        w = max(14, int(round(0.44 * M * sz)))
+        w = max(14, int(round(0.39 * M * sz)))
         big = w >= 20                                         # (little ones stand up, nearer to the crown)
-        leaf = ["mr 6"] + [str(n) for n in range(12, w - 3, 6)] + [str(w - 2), str(w)] + (["even 2", str(w - 2)] if big else ["even 1"])
+        leaf = ["mr 6"] + [str(n) for n in range(12, w - 3, 6)] + [str(w - 2), str(w), "even 2"] + ([str(w - 2)] if big else [])
         st.part("ear", colour=c, rounds=leaf, end="open", stuff="light", spoon=0.5, cup=1.0)
         st.place("ear", on=host.id, at={"round": host.r(max(2.5, (0.27 if big else 0.22) * N)), "az": (64 if big else 50) * spread},
                  dir=[0.75, 0.8, 0.05] if big else [0.5, 1.0, -0.1], front=[0.2, -0.05, 1] if big else [0.25, 0.15, 1],
@@ -288,18 +328,22 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
             ep["colours"] = [{"inner": True, "colour": inner_c, "from": 3, "width": 0.45}]
         st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.175 * N)), "az": 74 * spread}, dir=[0.95, -0.3, 0.16],
                  front=[0.1, 0.1, 1], seat="curve", mirror=True, sink=round(0.5 * st.yarn["stitch_mm"], 1))
-    elif k == "hound":
-        # a big puppy's: long dark flaps from the top of the head straight down along its cheeks
+    elif k in ("hound", "drops"):
+        # a big puppy's: long dark flaps from the top of the head straight down along its cheeks; drops are shorter and hang a
+        # little away from them, down to the eyes
+        drops = k == "drops"
+        if drops:
+            sz *= 0.62
         flap = colour or ("ear" if "ear" in sp.colours else "dark")
         if flap in sp.colours:
             st.colour(flap, sp.colours[flap])
-        w = max(11, int(round(0.31 * M * sz)))
+        w = max(10 if drops else 11, int(round(0.31 * M * sz)))
         plain = max(4, int(round(0.2 * M * sz)))
         # (a drop: broad at its round end, two thirds as wide where it is sewn on)
         lo = max(8, int(round(0.64 * w)))
         rounds = round_tip(w) + [f"even {plain - plain // 2}", str((w + lo) // 2), f"even {plain // 2}", str(lo), "even 1"]
         st.part("ear", colour=flap, rounds=rounds, end="open", stuff="light", flatten=0.5,
-                bend={"deg": 85, "at": len(round_tip(w)) + plain, "over": 4, "toward": [0, -1, 0]})
+                bend={"deg": 66 if drops else 85, "at": len(round_tip(w)) + plain, "over": 4, "toward": [0, -1, 0]})
         st.place("ear", on=host.id, at={"round": host.r(max(2.5, 0.18 * N)), "az": 80 * spread}, dir=[0.95, 0.1, 0.05], mirror=True)
     elif k == "cow":
         st.colour("horn", sp.colours["horn"]); st.colour("dark", sp.colours["dark"])
@@ -312,11 +356,11 @@ def add_ears(st, sp: Species, host, size=1.0, spread=1.0, colour=None, inner=Tru
                      front=[0, -0.2, 1], mirror=True)
         else:
             # leaves out of the head's upper corners beside the horns, up and out (on the crown they were a mouse's)
-            w = max(10, int(round(0.13 * M * sz)) * 2)
-            leaf = ["mr 6", *(str(n) for n in range(8, w + 1, 2)), f"even {max(1, int(round(M / 30)))}", str(w - 2)]
+            w = max(12 if sz > 0.8 else 10, int(round(0.15 * M * sz)) * 2)
+            leaf = round_tip(w) + [f"even {max(1, int(round(M / 24)))}", str(w - 2), str(w - 4)]
             st.part("ear", colour=c if "leaf_cap" in sp.marks else "dark", rounds=leaf, end="open", stuff="none", flatten=0.75,
                     colours=[{"inner": True, "colour": "inner", "from": 3, "width": 0.42}])
-            st.place("ear", on=host.id, at={"round": host.r(max(2.8, 0.28 * N)), "az": 78 * spread}, dir=[0.92, 0.42, 0.2],
+            st.place("ear", on=host.id, at={"round": host.r(max(2.8, 0.3 * N)), "az": 78 * spread}, dir=[0.92, 0.42, 0.2],
                      front=[0, 0.1, 1], seam="flat", mirror=True)
         horn = dict(rounds=["mr 4", "6", f"even {hl}"], colour="horn", end="open", stuff="firm")
         if big:
@@ -400,9 +444,9 @@ MUZZLES = ((66, ["ch 4", "14", "20", "24", "even 1"], (1.85, 2.3, 2.95, 2.5)),
            (0, ["mr 6", "12", "even 1"], (1.15, 1.35, 1.85, 1.7)))
 
 
-def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks"):
+def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks", colour="dark"):
     """A bear's or a dog's nose, `share` of half its muzzle (`mz_w` mm) wide, on the upper half of the muzzle, and the smile that
-    hangs from it on a short line. at: where they are (see MUZZLES), mz_h: half the height of the muzzle."""
+    hangs from it on a short line. at: where they are (see MUZZLES), mz_h: half the height of the muzzle, colour: the smile's."""
     nose_at, line, low, corner = at
     wide = round(share * mz_w, 1)
     st.add_face(type="satin", on="muzzle", at={"round": nose_at, "az": 0}, width_mm=wide, height_mm=round(0.7 * mz_h, 1),
@@ -411,9 +455,9 @@ def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks"):
         return
     thread = round(max(0.8, 0.07 * wide + 0.35), 2)
     end = line if smile == "hooks" else low - 0.35
-    st.add_face(type="stitch", on="muzzle", points=[[0.05, 180], [end, 180]], colour="dark", thickness_mm=thread, id="line")
+    st.add_face(type="stitch", on="muzzle", points=[[0.05, 180], [end, 180]], colour=colour, thickness_mm=thread, id="line")
     curve = [[low, 156], [corner, 124]] if smile == "hooks" else [[end, 162], [end + 0.05, 140], [end - 0.1, 121]]
-    st.add_face(type="stitch", on="muzzle", points=[[end, 180], *curve], colour="dark", thickness_mm=thread, mirror=True,
+    st.add_face(type="stitch", on="muzzle", points=[[end, 180], *curve], colour=colour, thickness_mm=thread, mirror=True,
                 id="smile")
 
 
@@ -427,11 +471,12 @@ def _eye_patch(st, host, **where):
 
 
 def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=True, nose_mm=None, blush=True, blush_mm=None,
-             closed_eyes=False, mouth_k=1.0, brows=False, muzzle=1.0, smile="hooks"):
+             closed_eyes=False, mouth_k=1.0, brows=False, muzzle=1.0, smile="hooks", snout="main", chin=True):
     """Eyes, muzzle or nose, mouth, blush, brows and face markings. eye_from_top: rounds below the crown; nose_mm: the width
     of a nose without a muzzle (an eighth of the head's by default), its mouth is `mouth_k` times what suits it; muzzle: the
-    size of a bear's or a dog's, smile: how it smiles ("hooks": two, "wide": one flat curve). Returns where the eyes are
-    (their round and az)."""
+    size of a bear's, a dog's or a pig's, smile: how it smiles ("hooks": two, "wide": one flat curve); snout: the yarn of a
+    pig's; chin: the face goes on below a snout or a beak, and the smile is there. Returns where the eyes are (their round and
+    az)."""
 
     e_r = host.r(eye_from_top - sp.eye_lift * host.n)
     gauge = st.yarn["round_mm"]
@@ -441,7 +486,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
     st.colour("nose", sp.colours["nose"]); st.colour("dark", sp.colours["dark"])
     st.colour("light", sp.colours["light"])
 
-    line = "nose" if "leaf_cap" in sp.marks else "dark"      # (a strawberry cow's "dark" is the cream of its spots)
+    # (a strawberry cow's "dark" is the cream of its spots, a dog's the brown of its ears)
+    line = "nose" if "leaf_cap" in sp.marks or sp.id == "dog" else "dark"
 
     # Pre-plan muzzle so eyes are always spaced clear of the muzzle on every head size
     mz_steps = None
@@ -449,12 +495,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
     if sp.muzzle in ("bear", "cow", "pig", "bill"):
         M = host.m
         if sp.muzzle == "pig":
-            if M >= 48:
-                mz_steps = ["mr 6", "12", "18", "blo 18", "even 1"]
-            elif M >= 36:
-                mz_steps = ["mr 6", "12", "blo 12", "even 1"]
-            else:
-                mz_steps = ["mr 5", "10", "blo 10", "even 1"]
+            mz_steps = ["mr 8", "blo 8"] if "small_muzzle" in sp.marks else pig_snout(M * muzzle)
         elif sp.muzzle == "cow":
             if "small_muzzle" in sp.marks:       # (on a slice of toast: the kawaii face keeps its eyes close together)
                 mz_steps = ["ch 3", "8", "12", "even 1"] if "tiny_muzzle" in sp.marks else ["ch 4", "10", "14", "even 1"]
@@ -463,7 +504,7 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
             else:
                 mz_steps = ["ch 4", "14", "20", "even 2"] if M >= 48 else ["ch 3", "12", "18", "even 1"]
         elif sp.muzzle == "bill":
-            mz_steps = ["mr 6", "9", "12", "15", "even 1"] if M >= 48 else ["mr 5", "8", "11", "even 1"]
+            mz_steps = ["mr 6", "12", "16", "even 1"] if M >= 48 else ["mr 6", "10", "13", "even 1"]
         else:
             i = next(i for i, (least, *_) in enumerate(MUZZLES) if M * muzzle >= least)
             # (a panda's is a size smaller: it leaves room for the patches of the eyes)
@@ -525,13 +566,15 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
 
     # muzzle / nose / mouth
     if mz_steps is not None:
+        small = "small_muzzle" in sp.marks
+        tiny = small and sp.muzzle == "pig"
         drop_min = {"bear": 1.8, "pig": 1.8, "cow": 2.5, "bill": 1.3}[sp.muzzle]
-        drop_k = 0.0 if "small_muzzle" in sp.marks else {"bear": 0.12, "pig": 0.12, "cow": 0.18, "bill": 0.09}[sp.muzzle]
-        clear_drop = (mz_h * (1.05 if sp.muzzle == "cow" else 0.85) + eye_mm * (0.50 if sp.muzzle == "cow" else 0.30)) / gauge
-        drop = max(drop_min, drop_k * host.n, clear_drop)
+        drop_k = 0.0 if small else {"bear": 0.12, "pig": 0.108, "cow": 0.18, "bill": 0.09}[sp.muzzle]
+        clear_drop = (mz_h * {"cow": 1.05, "pig": 0.5}.get(sp.muzzle, 0.85) + eye_mm * (0.50 if sp.muzzle == "cow" else 0.30)) / gauge
+        drop = 1.2 if tiny else max(drop_min, drop_k * host.n, clear_drop)
         eff_from_top = min(host.n - 2.2, (eye_from_top - sp.eye_lift * host.n) + drop)
         mz_r = host.r(eff_from_top)
-        mz_col = "nose" if sp.muzzle == "bill" else "light"
+        mz_col = "nose" if sp.muzzle == "bill" else snout if sp.muzzle == "pig" and not small else "light"
         mz_kw = dict(rounds=mz_steps, colour=mz_col, end="open",
                      stuff="medium" if sp.muzzle == "cow" else "light")
         if sp.muzzle == "bill":
@@ -540,64 +583,67 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         st.place("muzzle", on=host.id, at={"round": mz_r, "az": 0}, dir=[0, -0.15, 1], sink=1)
         mn = len(counts(mz_steps))
         # a smile right under a snout, where the face goes on below it; else a pig smiles on its snout
-        under = host.n - eff_from_top - mz_h / gauge
-        chin = sp.muzzle in ("pig", "cow") and under > 0.225 * host.n and not {"big_muzzle", "small_muzzle"} & set(sp.marks)
-        if sp.muzzle == "pig" and under <= 0.225 * host.n and mn >= 5:
-            st.add_face(type="stitch", on="muzzle", points=[[2.2, -128], [2.6, -154], [2.7, 180], [2.6, 154], [2.2, 128]],
-                        colour="dark", thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
-        elif chin:
-            r = host.down(mz_r, mz_h / gauge + 1.0)
-            w = 0.42 * mz_w * deg_per_mm
-            st.add_face(type="stitch", on=host.id,
-                        points=[[r, -w], [host.down(r, 0.65), -w * 0.5], [host.down(r, 0.85), 0], [host.down(r, 0.65), w * 0.5], [r, w]],
+        below = (chin and host.n - eff_from_top - mz_h / gauge > 0.225 * host.n
+                 and (sp.muzzle == "pig" or sp.muzzle == "cow" and not small and "big_muzzle" not in sp.marks))
+        if sp.muzzle == "pig" and not below:
+            st.add_face(type="stitch", on="muzzle", points=snout_smile(mz_steps), colour=line,
+                        thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
+        elif below:
+            r = host.down(mz_r, mz_h / gauge + (0.15 if tiny else 0.7 if sp.muzzle == "pig" else 1.0))
+            # (a pig's nearly as wide as its snout, half as wide as a big one)
+            w, dip = (0.95 * nose_mm, 0.55) if tiny else ((0.42 if sp.muzzle == "cow" else 0.78 if mz_max < 21 else 0.45) * mz_w, 0.85)
+            w, low = w * deg_per_mm, host.down(r, 0.76 * dip)
+            st.add_face(type="stitch", on=host.id, points=[[r, -w], [low, -w * 0.5], [host.down(r, dip), 0], [low, w * 0.5], [r, w]],
                         colour=line, thickness_mm=round(max(0.8, 0.09 * eye_mm), 2), id="mouth")
         if sp.muzzle == "bill":
-            pass
+            if chin:
+                r = host.down(mz_r, mz_h / gauge + 0.4)
+                st.add_face(type="stitch", on=host.id, points=[[r, -12], [host.down(r, 0.7), 0], [r, 12]], colour=line,
+                            thickness_mm=round(max(0.75, 0.09 * eye_mm), 2), id="mouth")
         elif sp.muzzle == "pig":
-            st.add_face(type="satin", on="muzzle", at={"round": 1.25, "az": 90}, width_mm=round(max(1.4, 0.24 * nose_mm), 1),
-                        height_mm=round(max(2.4, 0.54 * nose_mm), 1), shape="oval", colour="nose", thickness_mm=1.1,
-                        strands=5, mirror=True, id="nostril")
+            if mz_col == "main":
+                st.colour("rose", sp.colours["rose"])
+            st.add_face(on="muzzle", colour="rose" if mz_col == "main" else "nose", **pig_nostrils(mz_steps, st_mm))
         elif sp.muzzle == "cow":
-            small = "small_muzzle" in sp.marks
             st.add_face(type="satin", on="muzzle", at={"round": 1.5 if small else 2.0, "az": 60 if small else 70},
                         width_mm=round(max(1.6, 0.27 * nose_mm), 1), height_mm=round(max(2.2, 0.42 * nose_mm), 1),
                         shape="oval", colour="nose", thickness_mm=1.1, strands=7, mirror=True, id="nostril")
-            if small or mn >= 5 and not chin:    # a wide muzzle has room for a smile under the nostrils
+            if small or mn >= 5 and not below:   # a wide muzzle has room for a smile under the nostrils
                 k = 0.57 if small else 1.0
                 st.add_face(type="stitch", on="muzzle", points=[[2.6 * k, 180], [2.9 * k, 160], [2.7 * k, 138]],
                             colour="nose", thickness_mm=0.9 if small else 1.1, mirror=True, id="smile")
         else:
-            nose_and_smile(st, mz_at, 0.72 if mz_max >= 18 else 0.9, mz_w, mz_h, smile if sp.mouth != "none" else None)
+            nose_and_smile(st, mz_at, 0.72 if mz_max >= 18 else 0.9, mz_w, mz_h, smile if sp.mouth != "none" else None, line)
     else:
         # Frogs carry eyes on crown bumps: keep mouth and blush higher near the bumps (no empty forehead gap)
         if sp.ear == "frog":
             n_r = host.r(min(eye_from_top, host.n * 0.44))
         else:
             n_r = host.down(e_r, max(0.9, 0.055 * host.n))
-        wide, high, shape = {"tri": (1.0, 0.72, "triangle"), "none": (0.0, 0.0, None),
+        wide, high, shape = {"tri": (1.05, 0.62, "triangle"), "none": (0.0, 0.0, None),
                              "oval": (0.95, 0.68, "triangle" if "fox_face" in sp.marks else "oval"),
                              # a koala's is long and stands between the eyes, a sloth's is a button
                              "koala": (1.45, 1.1, "oval") if "sloth_face" in sp.marks else (1.75, 2.4, "oval")}[sp.nose]
         if sp.nose == "koala":
             n_r = host.down(e_r, max(0.7, 0.04 * host.n))
             if "sloth_face" not in sp.marks:    # (less of it on a small head and on a toy that is all face)
-                k = 0.72 if host.id == "body" else min(1.0, max(0.8, host.m * st_mm / math.pi / 75.0))
-                wide, high = wide * k, high * k
+                k = min(1.15, max(0.8, host.m * st_mm / math.pi / 66.0))
+                wide, high = (0.57 * wide, 0.69 * high) if host.id == "body" else (wide * k, high * k)
         if shape:
             st.add_face(type="satin", on=host.id, at={"round": n_r, "az": 0}, width_mm=round(wide * nose_mm, 1),
                         height_mm=round(high * nose_mm, 1), shape=shape, colour="nose", id="nose")
         # the mouth hangs from the tip of the nose, nearly twice as wide: half its width and how far it hangs, in noses
         frog = sp.ear == "frog"
-        half, dip = ((0.9, 0.42) if sp.mouth == "w" else (1.3, 0.55) if frog else (0.85, 0.32) if shape
-                     else (1.55, 0.55) if sp.ear == "axolotl" else (1.1, 0.42))
+        half, dip = ((0.9, 0.42) if sp.mouth == "w" else ((0.95, 0.4) if host.id == "body" else (1.3, 0.55)) if frog
+                     else (0.85, 0.32) if shape else (1.55, 0.55) if sp.ear == "axolotl" else (1.0, 0.42))
         m_r = host.down(n_r, 0.36 * mouth_k if frog else 0.47 * high * nose_mm / gauge if shape else 0.6 * mouth_k)
         w = half * nose_mm * mouth_k * deg_per_mm
         dip *= nose_mm * mouth_k / gauge
-        curve = {"w": [[m_r, 0], [host.down(m_r, dip), w * 0.46], [host.down(m_r, 0.35 * dip), w]],
+        curve = {"w": [[m_r, 0], [host.down(m_r, 0.75 * dip), w * 0.22], [host.down(m_r, dip), w * 0.55], [host.down(m_r, 0.25 * dip), w]],
                  "u": [[m_r, -w], [host.down(m_r, dip * 0.8), -w * 0.5], [host.down(m_r, dip), 0],
                        [host.down(m_r, dip * 0.8), w * 0.5], [m_r, w]]}.get(sp.mouth)
         if curve:
-            st.add_face(type="stitch", on=host.id, points=curve, colour="dark", id="mouth",
+            st.add_face(type="stitch", on=host.id, points=curve, colour=line, id="mouth",
                         thickness_mm=round(max(0.8, 0.13 * nose_mm), 2), **({"mirror": True} if sp.mouth == "w" else {}))
     if blush:
         st.colour("blush", sp.colours.get("blush", "#f2978c"))

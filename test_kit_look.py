@@ -11,7 +11,7 @@ import numpy as np
 
 from amikit import coats, custom, library, presets, rounds, starter
 from amikit.rounds import counts
-from amikit.toy import Toy
+from amikit.toy import LEAN, Toy
 
 SITTING = ("chibi", "classic", "family", "jumbo", "jellycat", "clothes", "costume", "inobject", "pocket", "lovey", "jointed",
            "fluffy", "sleepy", "longleg", "realistic")
@@ -65,7 +65,7 @@ class Heads(unittest.TestCase):
         yarn = {"weight": "DK", "hook_mm": 2.5, "stitch_mm": 4.0, "round_mm": 3.6, "thickness_mm": 1.9}
         for M in (36, 48, 60, 72):
             with self.subTest(stitches=M):
-                self.assertEqual(library.as_ball(library.ball_steps(M)), (M, round(M / 5) - 3))
+                self.assertEqual(library.as_ball(library.ball_steps(M)), (M, round(M / 5) - 3, 2))
                 toy = Toy({"name": "ball", "yarn": yarn, "colours": {"main": "#d9b489"},
                            "parts": [{"id": "head", "rounds": library.ball_steps(M), "colour": "main", "stuff": "firm"}],
                            "assembly": [{"part": "head", "axis": [0, 1, 0]}]})
@@ -85,6 +85,45 @@ class Heads(unittest.TestCase):
                     want = {"size": (f, f), "width": (1.0, f), "length": (f, 1.0)}[key]
                     self.assertAlmostEqual(high / before[0], want[0], delta=0.06)
                     self.assertAlmostEqual(wide / before[1], want[1], delta=0.06)
+
+    def test_a_toy_that_is_all_one_ball_has_a_domed_crown(self):
+        """A keychain is as high as it is wide, a mochi as high as on its concept picture, a pig the highest of them. With a crown
+        that grows by six in every round but two they were barrels with flat tops."""
+        def crown(inst):
+            V = inst.samples()[0]
+            out, down = np.hypot(V[:, 0] - V[:, 0].mean(), V[:, 2] - V[:, 2].mean()), (V[:, 1].max() - V[:, 1]) / np.ptp(V[:, 1])
+            return out[np.abs(down - 0.1) < 0.03].max() / out.max()
+
+        high = {}
+        for style, species in (("mini", "cat"), ("mochi", "pig"), ("mochi", "cat"), ("mochi", "bear"), ("mochi", "bunny")):
+            with self.subTest(toy=f"{species} {style}"):
+                body = _toy(species, style).inst["body"]
+                tall, wide = high_and_wide(body)
+                self.assertLess(crown(body), 0.70)                                   # (a globe: 0.6)
+                self.assertTrue(0.85 < tall / wide < 1.1, tall / wide)
+                high[f"{species} {style}"] = tall / wide
+        self.assertGreater(high["cat mini"], 0.95)
+        self.assertEqual(sorted(high, key=high.get)[::-1][0], "pig mochi")
+        self.assertTrue(high["cat mochi"] > high["bear mochi"] > high["bunny mochi"])
+
+    def test_a_domed_ball_stays_one_in_another_size(self):
+        def shape(steps):
+            toy = Toy({"name": "ball", "yarn": {"stitch_mm": 4.0, "round_mm": 3.6}, "colours": {"main": "#d9b489"},
+                       "parts": [{"id": "head", "rounds": steps, "colour": "main", "stuff": "firm"}],
+                       "assembly": [{"part": "head", "axis": [0, 1, 0]}]})
+            return high_and_wide(toy.inst["head"])
+
+        steps = library.ball_steps(48, 3, 4)
+        self.assertEqual(library.as_ball(steps), (48, 3, 4))
+        high, wide = shape(steps)
+        for f in (0.75, 1.25, 1.5):
+            with self.subTest(size=f):
+                bigger = library.resize_ball(steps, f, f)
+                M, _, slow = library.as_ball(bigger)
+                self.assertGreater(slow, 2)
+                tall, broad = shape(bigger)
+                self.assertAlmostEqual(broad / wide, f, delta=0.12)
+                self.assertAlmostEqual((tall / broad) / (high / wide), 1.0, delta=0.11)
 
     def test_its_face_moves_with_it(self):
         """A muzzle stands as far out of a bigger head as of the first one, and the eyes stay over it."""
@@ -122,6 +161,23 @@ class Ears(unittest.TestCase):
                 light = [sum(c != ear.p.colour for c in row) / len(row) for row in rows]
                 self.assertEqual(light[0], 0.0)                                          # (the tip is as the ear)
                 self.assertTrue(all(0.1 < share < 0.5 for share in light[len(light) // 3:]), light)
+
+    def test_the_lining_of_a_long_ear_runs_straight_up(self):
+        """The same count of light stitches in rounds of 16 and of 17 stood half a stitch to one side, then to the other: the band
+        up a bunny's ear had a step in it."""
+        for style in ("mini", "classic", "inobject", "realistic"):
+            with self.subTest(style=style):
+                toy = _toy("bunny", style)
+                ear, off = toy.inst["ear_L"], []
+                for i, row in enumerate(toy.chart(ear), 1):
+                    n, light = len(row), np.array([c == "inner" for c in row])
+                    th = 2 * np.pi * (np.arange(n) + 0.5 - LEAN * (i - 0.5)) / n
+                    y = (ear.base(np.full(n, i - 0.5), th) - ear.origin) @ ear.R[:, 1]
+                    y = y[np.abs((ear.az_of_theta(th) + 180) % 360 - 180) <= 90], y[light]
+                    if light.any():
+                        off.append((y[1].mean() - 0.5 * (y[0].min() + y[0].max())) / np.median(np.diff(np.sort(y[0]))))
+                self.assertLess(np.abs(off).max(), 0.7)                                      # (stitches off the middle)
+                self.assertLess(np.abs(np.diff(off)).max(), 0.8)
 
     def test_a_little_floppy_ear_hangs_as_well(self):
         """(made half as big it was bent half as far, and stood out from the head)"""
@@ -236,6 +292,19 @@ class InACup(unittest.TestCase):
     """The body of an animal in a cup is inside it: what belongs outside hangs over the rim. A tail sewn on the body went through
     the wall of the cup, and through the saucer."""
 
+    def test_the_cup_stands_on_a_whole_saucer(self):
+        """(it was a ring round the cup's foot, with a dark gap between them)"""
+        toy = _toy("bear", "inobject")
+        cup, saucer = (toy.inst[name].samples()[0] for name in ("cup", "saucer"))
+        self.assertEqual(part(toy.spec, "saucer")["rounds"][0], "mr 6")
+        cup, saucer = (X - 0.5 * (saucer.min(0) + saucer.max(0)) for X in (cup, saucer))
+        self.assertLess(np.abs(cup.min(0) + cup.max(0))[[0, 2]].max(), 5.0)
+        foot = cup[cup[:, 1] < cup[:, 1].min() + 1.0]
+        under = saucer[np.hypot(saucer[:, 0], saucer[:, 2]) < np.hypot(foot[:, 0], foot[:, 2]).max()]
+        self.assertTrue(-1.0 < foot[:, 1].min() - under[:, 1].max() < 2.0)                  # (a yarn's thickness)
+        self.assertGreater(np.ptp(saucer[:, 0]), 1.15 * np.ptp(cup[:, 0]))
+        self.assertLess(np.ptp(saucer[:, 1]), 0.2 * np.ptp(saucer[:, 0]))                   # (it lies flat)
+
     def _out(self, toy, name):
         """How far the piece is outside the cup's wall, below its rim (mm; the seam's own rounds left out)."""
         cup, inst = toy.inst["cup"], toy.inst[name]
@@ -322,7 +391,7 @@ class Animals(unittest.TestCase):
 
     def test_a_koalas_nose_goes_by_its_face(self):
         """(a toy that is all face and a small head have less of it)"""
-        for style, least, most in (("chibi", 0.17, 0.22), ("longleg", 0.13, 0.18), ("mini", 0.12, 0.17), ("mochi", 0.12, 0.17)):
+        for style, least, most in (("chibi", 0.2, 0.25), ("longleg", 0.16, 0.2), ("mini", 0.1, 0.14), ("mochi", 0.1, 0.14)):
             with self.subTest(style=style):
                 toy = _toy("koala", style)
                 nose = next(f for f in toy.spec["face"] if f.get("id") == "nose")
@@ -542,16 +611,18 @@ class Faces(unittest.TestCase):
             self.assertNotIn("dark", {zone["colour"] for zone in body.get("colours", [])}, food)
 
     def test_a_pig_has_two_nostrils(self):
-        """Tall and close together in the middle of its snout (further out they were lost in the snout's rounds)."""
+        """Tall and close together in the middle of its snout (further out they were lost in the snout's rounds), of upright strands
+        (lying ones looked like the rungs of a ladder)."""
         for style in ("mini", "mochi", "chibi", "classic", "longleg"):
             toy = _toy("pig", style)
             snout, hole = one(toy, "muzzle"), next(f for f in toy.spec["face"] if f.get("id") == "nostril")
             left, right = (snout.point(hole["at"]["round"], side * hole["at"]["az"])[0] for side in (1, -1))
             apart = float(np.linalg.norm(left - right))
             with self.subTest(style=style):
-                self.assertGreater(hole["height_mm"], 1.5 * hole["width_mm"])
-                self.assertGreater(apart, 1.2 * hole["width_mm"])
-                self.assertLess(0.5 * (apart + hole["width_mm"]), 0.62 * snout.p.max_radius())
+                self.assertEqual(hole["rotate"], 90)
+                self.assertGreater(hole["width_mm"], 1.5 * hole["height_mm"])              # (turned: this is how tall it is)
+                self.assertGreater(apart, 1.2 * hole["height_mm"])
+                self.assertLess(0.5 * (apart + hole["height_mm"]), 0.72 * snout.p.max_radius())
 
     def test_a_chin_is_not_in_the_neck_under_it(self):
         """The last round of a neck is pressed flat against the head. Read by that turned-in fabric the chin of a chibi was

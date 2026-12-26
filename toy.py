@@ -200,9 +200,7 @@ def _inner_mask(inst, i, n, th, z):
     y = (P - inst.origin) @ inst.R[:, 1]                 # across the ear (the front reference is local x)
     face = a <= 90.0
     lo, hi = float(y[face].min()), float(y[face].max())
-    off = np.where(front, np.abs(y - (lo + hi) / 2), np.inf)
-    k = int(round(float(z.get("width", 0.62)) * max(int(face.sum()) - 1, 1)))
-    return _nearest(off, min(max(k, 1), int(front.sum())))
+    return _middle_run(np.where(front, y - (lo + hi) / 2, np.nan), float(z.get("width", 0.62)) * max(int(face.sum()) - 1, 1))
 
 
 def _even_run_middle(counts, i, longest=12):
@@ -221,6 +219,20 @@ def _nearest(off, k):
     """The k stitches of a round nearest to its middle (`off` = how far from it each one is)."""
     m = np.zeros(len(off), bool)
     m[np.argsort(np.round(off, 6), kind="stable")[:max(k, 0)]] = True
+    return m
+
+
+def _middle_run(off, k):
+    """About k stitches side by side in the middle of an ear (`off` = how far to the side of it each one is, nan = never):
+    one more or one fewer where that lies evenly about the middle. (Always the same number, the whole band stepped a stitch
+    to the side and back up a bunny's ear.)"""
+    row = np.argsort(np.where(np.isnan(off), np.inf, np.round(off, 6)), kind="stable")[:int(np.sum(~np.isnan(off)))]
+    x = off[row]
+    st = (float(np.median(np.diff(x))) if len(x) > 1 else 0.0) or 1.0
+    best = min(((abs(x[s] + x[s + w - 1]) / 2 / st + 0.35 * abs(w - k)).round(6), abs(w - k), s, w)
+               for w in range(1, len(x) + 1) if abs(w - k) < 1.5 or w == len(x) < k for s in range(len(x) - w + 1))
+    m = np.zeros(len(off), bool)
+    m[row[best[2]:best[2] + best[3]]] = True
     return m
 
 
@@ -270,6 +282,9 @@ def _workers(n):
 
 
 FLAT_FLOAT_MM = 3.0             # a flat piece's edge further than this off its parent floats (flagged)
+FLAT_CORNER = 0.7               # its corners are round, by this share of a stitch's width
+FLAT_UNDER_MM = 0.6             # ... its edge rolls in under it by this much
+FLAT_END = 0.15                 # ... and its drawn stitches end this share of a stitch before the gap to the next
 HUG_MAX_DEG = 20.0              # a hanging ear leaves its seam at most this far off the head's surface (no arch)
 HUG_MIN_DEG = 6.0               # ... and at least this far: sewn high on the head, a stock "out and down" direction
                                 # points INTO the skull, and the ear was laid out inside the head (a stub)
@@ -2454,8 +2469,7 @@ class Toy:
         u = np.linspace(0, W, W * ku + 1)
         v = np.linspace(0, R, R * kv + 1)
         U, Vv = np.meshgrid(u, v, indexing="ij")
-        X = (U - W / 2) * w
-        Y = (Vv - R / 2) * h
+        X, Y = _soft_corners((U - W / 2) * w, (Vv - R / 2) * h, FLAT_CORNER * w)
         pinch = float(pdef.get("pinch", 0.0))
         thick = 1.1 * float(self.yarn.get("thickness_mm", 1.9))
         puff, deep = np.zeros_like(X), np.zeros_like(X)
@@ -2472,8 +2486,11 @@ class Toy:
             # along the surface (a scarf wraps round a neck as far as its length reaches; it used to be the flat
             # rectangle pressed onto the surface, i.e. shorter than the strip the pattern writes)
             y0 = (v - R / 2) * h                                  # the rows' distances before any pinch
-            Q, Nw = _surface_grid(parent, P, ex, ey, X[:, 0], y0)
-            if pinch:
+            x0 = X[:, 0] if pinch else (u - W / 2) * w
+            Q, Nw = _surface_grid(parent, P, ex, ey, x0, y0)
+            if not pinch:
+                Q, Nw = _on_grid(Q, x0, y0, X, Y), _norm(_on_grid(Nw, x0, y0, X, Y))
+            else:
                 # a gathered middle (a bow): each column keeps its own, shorter, row distances
                 Q = np.stack([np.stack([np.interp(Y[i], y0, Q[i, :, c]) for c in range(3)], -1)
                               for i in range(len(Q))])
@@ -2547,12 +2564,22 @@ class Toy:
             # (lit as what it is: two puffed loops with pleats, not the board they were gathered from)
             own = vertex_normals(base.reshape(-1, 3), front_f)
             nb = own * np.sign(np.einsum("ij,ij->i", own, nb))[:, None]
+        # (its edge is round and rolls in under it: the narrow side of a board, in the shade of the cloth beside it, was a
+        # dark line round the piece)
+        nf, nr = nb.copy(), -nb
+        ring = np.concatenate([ii[:-1, 0], ii[-1, :-1], ii[:0:-1, -1], ii[0, :0:-1]])
+        rim_at = base.reshape(-1, 3)[ring]
+        out = _norm(np.cross(np.roll(rim_at, -1, 0) - np.roll(rim_at, 1, 0), nb[ring]))
+        nf[ring], nr[ring] = _norm(nb[ring] + 0.7 * out), _norm(out - nb[ring])
+        V[ring + m] -= FLAT_UNDER_MM * out
         ri = rowi.reshape(-1)
         cnt = np.stack([ri, np.where(ri > 0, W, -1), np.full(len(ri), W), np.where(ri < R - 1, W, -1)], -1).astype(float)
-        uv = np.stack([U, Vv], -1).reshape(-1, 2)
+        # (it ends in the middle of its outer strands: the dark gap between two stitches or rows, drawn along its edge
+        # and down its side, was a black outline)
+        uv = np.stack([FLAT_END + q * (1.0 - 2.0 * FLAT_END / n) for q, n in ((U, W), (Vv, R))], -1).reshape(-1, 2)
         self.flat_meshes.append({"name": name, "V": V, "F": F, "C": np.tile(col, (len(V), 1)),
                                  "UV": np.concatenate([uv, uv]), "H": H2, "mat": MAT["yarn"],
-                                 "NB": np.concatenate([nb, -nb]), "AMP": np.full(len(V), amp),
+                                 "NB": np.concatenate([nf, nr]), "AMP": np.full(len(V), amp),
                                  # (worked in turned rows: render.stitch_yarn shows every other row from its back)
                                  "CNT": np.concatenate([cnt, cnt]), "TURNED": True})
         if pinch:
@@ -7379,6 +7406,25 @@ def _eased(up, X, w):
     up = (up - CLOTH_SLOPE * np.maximum(far - w, 0.0)).max(axis=1)
     near = np.exp(-((far / (0.5 * w)) ** 2))
     return np.maximum(near @ up / near.sum(axis=1), 0.0)
+
+
+def _soft_corners(X, Y, r):
+    """The points of a flat rectangle about its middle, its corners round: what lies in the last `r` mm both ways goes onto
+    a quarter of a disc (yarn turns a corner in a curve; a cut one made a pocket or a bib a paper card)."""
+    a, b = np.abs(X).max(), np.abs(Y).max()
+    r = min(r, 0.8 * a, 0.8 * b)
+    p, q = (np.clip(1.0 - (half - np.abs(Z)) / r, 0.0, 1.0) for half, Z in ((a, X), (b, Y)))
+    return (X - np.sign(X) * r * p * (1.0 - np.sqrt(1.0 - 0.5 * q * q)),
+            Y - np.sign(Y) * r * q * (1.0 - np.sqrt(1.0 - 0.5 * p * p)))
+
+
+def _on_grid(Q, x, y, X, Y):
+    """The values Q on the grid x by y at the points (X, Y) of it, bilinear."""
+    i, j = (np.clip(np.interp(P, g, np.arange(len(g), dtype=float)), 0.0, len(g) - 1.0001) for P, g in ((X, x), (Y, y)))
+    i0, j0 = i.astype(int), j.astype(int)
+    fi, fj = (i - i0)[..., None], (j - j0)[..., None]
+    return ((Q[i0, j0] * (1.0 - fj) + Q[i0, j0 + 1] * fj) * (1.0 - fi)
+            + (Q[i0 + 1, j0] * (1.0 - fj) + Q[i0 + 1, j0 + 1] * fj) * fi)
 
 
 def _gathered(X, Y, width, height, pinch, thick):

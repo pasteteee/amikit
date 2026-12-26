@@ -110,6 +110,8 @@ def stand(spec: dict) -> tuple[dict, list[str]]:
         e["dir"] = list(STAND_DIR)
         for k in ("front", "seam", "seam_line", "attach", "face", "pinch", "pinch_rounds", "roll"):
             e.pop(k, None)
+        if p.get("end") == "open":  # (how deep a sitting leg was pressed in is lost height here)
+            e.pop("sink", None)
         log.append(f"{e.get('name', e['part'])}: sewn under the body, standing")
     new.setdefault("starter", {})["pose"] = "stand"
     return new, log

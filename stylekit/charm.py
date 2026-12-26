@@ -1,22 +1,19 @@
 """Charm: the small things that make a crocheted toy look alive instead of like a mannequin.
 
 Style classes write correct toys; `soften(spec)` then does what a maker does last, with the toy in their hands:
-the head is sewn on with a slight tilt, a tight zigzag mouth becomes an open smile, a face with a nose and no
-mouth gets a small smile, and an awake toy without blush gets a little, and without brows two small ones.
+a tight zigzag mouth becomes an open smile, a face with a nose and no mouth gets a small smile, and an awake toy
+without blush gets a little, and without brows two small ones. (The head is sewn on level: soft.py leans it.)
 Every change is ordinary crochet or embroidery, in yarns the toy already has. Items the style places on
 purpose (closed eyes, embroidered brows, felt) are not touched, and running it twice changes nothing.
 """
 from __future__ import annotations
 
-from ..presets import hangs_down
 from ..rounds import counts
 
-TILT = [0.08, 0.04]                 # sideways and forward lean of the head (about 5 degrees)
-LONG_EAR = 0.8                      # an ear this long (a share of the rounds of the head) that hangs asks for a level head
 SMILE_AZ = 15.0                     # half width of a smile, degrees round the head
 # a brow over an eye of size 1: how far above the middle of the eye, half its length, how far the inner and the outer end
 # hang under its middle (an inner end that stands up is a worried or a sad face)
-BROW = (1.15, 0.41, 0.11, 0.17)
+BROW = (1.2, 0.41, 0.03, 0.26)
 
 
 def _part(spec, pid):
@@ -29,27 +26,6 @@ def _head(spec):
         if e.get("part") == "head" and e.get("on"):
             return e, _part(spec, "head")
     return None, None
-
-
-def _hanging_ears(spec) -> bool:
-    """Long hanging ears are hung for a level head: on a tilted one an ear would stick out sideways. (A puppy's short flaps
-    may tilt with it.)"""
-    tall = len(counts(_part(spec, "head")["rounds"]))
-    return any(p.get("kind") in ("lop", "floppy") or p.get("hang") or (p.get("bend") or {}).get("drape")
-               or any(a.get("part") == p["id"] and (a.get("front") or [0, 0])[1] < -0.5 for a in spec["assembly"])
-               or hangs_down(p) and len(counts(p["rounds"])) > LONG_EAR * tall
-               for p in spec.get("parts", []) if str(p.get("id", "")).startswith("ear"))
-
-
-def tilt_head(spec) -> bool:
-    e, _ = _head(spec)
-    if e is None or _hanging_ears(spec):
-        return False
-    d = (e or {}).get("dir")
-    if not d or abs(d[0]) > 0.01 or d[1] < 0.9 * max(abs(d[0]), abs(d[2]), 0.1):
-        return False
-    e["dir"] = [TILT[0], d[1], round(max(d[2], TILT[1]), 3)]
-    return True
 
 
 def _front_face(spec, on):
@@ -111,7 +87,7 @@ def brow(counts, yarn, eye, colour, down=1):
             "colour": colour, "thickness_mm": round(max(0.75, 0.095 * size), 2), "mirror": True, "id": "brow"}
 
 
-STEPS = {"tilt": tilt_head, "smile": smile, "blush": blush}
+STEPS = {"smile": smile, "blush": blush}
 
 
 def soften(spec: dict, skip: tuple[str, ...] = ()) -> dict:

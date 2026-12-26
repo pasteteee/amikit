@@ -11,10 +11,13 @@ downstream (Toy, build, pattern, reverse) works unchanged.
 from __future__ import annotations
 
 import copy
+import math
 
 from .. import rounds as R
+from ..library import as_ball
 
 REGISTRY: dict[str, type] = {}
+SEAM_WIDTH = 1.1        # of a limb that is sewn on flat, in widths of the limb
 
 
 def register(cls):
@@ -31,6 +34,18 @@ def widest(steps) -> int:
     return max(c)
 
 
+def sewn_flat(steps) -> list[str]:
+    """The rounds of a limb that is pinched flat and sewn on, the last one narrowed until its seam is about as wide as the limb.
+    An open end pinched as it is is half as wide again: its corners stick out beside the limb like those of a box."""
+    n = R.counts(steps)
+    last = max(5, round(2 * SEAM_WIDTH * max(n[-4:]) / math.pi))
+    if last >= n[-1]:
+        return list(steps)
+    *steps, end = steps
+    kept = int(end.split()[1]) - 1 if end.startswith("even") else 0
+    return [*steps, *([f"even {kept}"] if kept else []), str(last)]
+
+
 class Host:
     """A piece that carries a face: converts 'k rounds below the crown' into the piece's own round numbers.
     crown_at_start: the magic ring is the top of the head (a head sewn by its closing end onto a body);
@@ -42,6 +57,7 @@ class Host:
         self.n = n_rounds(steps)
         self.m = widest(steps)
         self.crown_at_start = crown_at_start
+        self.slow = (as_ball(steps) or (0, 0, 2))[2]
 
     def r(self, from_top: float) -> float:
         """The round that lies `from_top` rounds below the crown (fractions allowed)."""

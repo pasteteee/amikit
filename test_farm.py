@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 
 from amikit import coats, custom, starter, farm, edit
+from amikit.rounds import counts
 from amikit.toy import Toy
 
 
@@ -118,16 +119,24 @@ class RoomOnTheFace(unittest.TestCase):
                 self.assertGreater(float(snout[:, 1].min()), _floor(toy, "muzzle") - 0.5)
                 self.assertGreater(abs(eye[0]), 0.7 * abs(_placed(bare)[2][0]))
 
-    def test_a_pigs_ears_are_broad_triangles_that_lean_out_of_its_head(self):
-        for style in ("chibi", "mochi", "loaf", "realistic", "flatface", "micro"):
+    def test_a_pigs_ears_are_little_triangles_that_lean_out_of_its_head(self):
+        """Pointed, widest at their seam and about as high as wide there: big and blunt they lay on the head like flaps."""
+        around = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        for style in ("chibi", "mini", "mochi", "loaf", "realistic", "flatface", "micro"):
             with self.subTest(style=style):
                 toy = Toy(starter.make("pig", style)["spec"])
                 self.assertFalse([f for f in toy.flags if "helicopter" in f])
                 ear = toy.inst["ear_L"]
-                rim = ear.base(np.full(24, float(ear.p.N)), np.linspace(0, 2 * np.pi, 24, endpoint=False))
-                way = ear.point(1.0, 0.0)[0] - rim.mean(axis=0)                 # (from the middle of its seam to its tip)
-                self.assertGreater(min(way[0], way[1]), 0.4 * float(np.linalg.norm(way)))
-                self.assertGreater(float(np.linalg.norm(rim[:, None] - rim[None], axis=2).max()), 1.3 * float(np.linalg.norm(way)))
+                rims = [ear.base(np.full(24, float(r)), around) for r in range(1, ear.p.N + 1)]
+                wide = [float(np.linalg.norm(rim[:, None] - rim[None], axis=2).max()) for rim in rims]
+                way = ear.point(1.0, 0.0)[0] - rims[-1].mean(axis=0)            # (from the middle of its seam to its tip)
+                tall = float(np.linalg.norm(way))
+                self.assertGreater(min(way[0], way[1]), 0.4 * tall)
+                self.assertEqual(wide, sorted(wide))
+                self.assertLess(wide[0], 0.45 * wide[-1])
+                self.assertTrue(0.6 < tall / wide[-1] < 1.1, tall / wide[-1])
+                head = toy.inst[next(e for e in toy.entries if e["name"] == "ear_L")["on"]].samples()[0]
+                self.assertLess(wide[-1], 0.4 * np.ptp(head[:, 0]))
 
     def test_a_ghosts_ears_are_over_its_eyes_and_not_at_its_arms(self):
         for species in ("sheep", "goat", "cow", "guinea"):
@@ -136,6 +145,42 @@ class RoomOnTheFace(unittest.TestCase):
                 ears, arms = _points(toy, "ear"), _points(toy, "arm")
                 self.assertGreater(float(ears[:, 1].min()), eye[1])
                 self.assertGreater(float(ears[:, 1].min()), float(arms[:, 1].max()))
+
+    def test_every_pig_smiles_and_has_a_snout_like_its_face(self):
+        """In every style, also where a bear is made one: the snout in the yarn of the head or a deeper pink, never big and dark."""
+        for style in ("mini", "longleg", "chibi", "mochi", "food", "classic", "jumbo", "costume", "puppet", "blind", "micro",
+                      "flatface", "jellycat", "family", "inobject", "pocket", "loaf", "realistic", "clothes", "spooky", "ugly",
+                      "weighted", "sprawl"):
+            with self.subTest(style=style):
+                spec = starter.make("pig", style)["spec"]
+                self.assertIn("mouth", {f.get("id") for f in spec["face"]})
+                snout = next(p for p in spec["parts"] if p["id"] == "muzzle")
+                hole = next(f for f in spec["face"] if f.get("id") == "nostril")
+                self.assertEqual(hole["on"], "muzzle")
+                pale, dark = (coats.lightness(spec, x["colour"]) for x in (snout, hole))
+                self.assertGreater(pale, 70.0)
+                self.assertGreater(pale - dark, 22.0)
+                n, M = (max(counts(p["rounds"])) for p in (snout, next(p for p in spec["parts"] if p["id"] == farm.face_host(spec))))
+                self.assertLess(n, 0.45 * M)
+
+    def test_the_nostrils_of_every_breed_can_be_seen(self):
+        """(rose on a ginger snout and brown on a black one were lost), also when the snout is dyed another colour."""
+        pigs = [b for b, v in starter.breeds().items() if v["species"] == "pig"]
+        self.assertGreater(len(pigs), 25)
+
+        def apart(spec):
+            snout = next(p for p in spec["parts"] if p["id"] == "muzzle")
+            hole = next(f for f in spec["face"] if f.get("id") == "nostril")
+            return abs(coats.lightness(spec, snout["colour"]) - coats.lightness(spec, hole["colour"]))
+
+        for i, breed in enumerate(pigs):
+            spec = starter.make("pig", ("chibi", "jellycat")[i % 2], breed=breed)["spec"]
+            with self.subTest(breed=breed):
+                self.assertGreater(apart(spec), 20.0)
+        for dye in ("#f8f4ec", "#c98a5e", "#5b3a2c", "#2b2a2e"):
+            with self.subTest(dye=dye):
+                custom.apply_op(spec, {"op": "colour", "target": "muzzle", "colour": dye})
+                self.assertGreater(apart(spec), 20.0)
 
     def test_a_bear_made_a_cow_or_a_pig_has_its_ears_and_nostrils(self):
         bear = starter.make("bear", "chibi")["spec"]

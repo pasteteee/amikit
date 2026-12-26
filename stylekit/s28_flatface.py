@@ -128,6 +128,8 @@ class FlatFace(Style):
             else:
                 F.append({"type": "satin", "on": "muzzle", "at": {"round": 1.3, "az": 90}, "width_mm": 2, "height_mm": 3,
                           "shape": "oval", "colour": "nose", "strands": 7, "mirror": True, "id": "nostril"})
+                F.append({"type": "stitch", "on": "body", "colour": "dark", "thickness_mm": 1.1, "id": "mouth",
+                          "points": [[4.9, 156], [5.6, 168], [5.8, 180], [5.6, 192], [4.9, 204]]})
         else:
             if sp.nose != "none":
                 F.append({"type": "satin", "on": "body", "at": {"round": 1.3, "az": 180}, "width_mm": 5, "height_mm": 3.8,

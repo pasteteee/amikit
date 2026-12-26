@@ -11873,7 +11873,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "tail",
@@ -11885,7 +11885,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12041,7 +12041,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "tail",
@@ -12053,7 +12053,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12165,7 +12165,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "marking",
@@ -12188,7 +12188,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12292,7 +12292,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "ears",
@@ -12309,7 +12309,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12375,7 +12375,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "tail",
@@ -12387,7 +12387,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12442,7 +12442,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "marking",
@@ -12465,7 +12465,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12536,7 +12536,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "ears",
@@ -12553,7 +12553,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12607,7 +12607,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "tail",
@@ -12619,7 +12619,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12662,7 +12662,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#914724"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12702,7 +12702,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cdc3b2"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12845,7 +12845,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "marking",
@@ -12863,7 +12863,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12934,7 +12934,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#9e2b25"
+     "colour": "#914724"
     }
    ]
   },
@@ -12975,7 +12975,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#d0cec8"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -12997,7 +12997,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "colour",
@@ -13024,7 +13024,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },
@@ -13046,7 +13046,7 @@
     {
      "op": "colour",
      "target": "all",
-     "colour": "pink"
+     "colour": "#f7bbc3"
     },
     {
      "op": "ears",
@@ -13063,7 +13063,7 @@
     {
      "op": "colour",
      "target": "muzzle",
-     "colour": "#cb8990"
+     "colour": "#f7bbc3"
     }
    ]
   },

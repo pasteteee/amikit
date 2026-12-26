@@ -33,7 +33,7 @@ class Classic(Style):
     species = ("bear", "bunny", "cat", "dog", "pig")
 
     def look(self, species: str) -> Look:
-        return Look(yarn=self.yarn())
+        return Look(yarn=self.yarn(), ear="drops" if species == "dog" else None, snout="light")
 
     def build(self, species: str, palette: str | None = None, accent: str | None = "red", bow: bool = True,
               **opts) -> dict:

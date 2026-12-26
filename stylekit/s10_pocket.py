@@ -4,7 +4,7 @@ From the 10 reference photos (10-pocket/) and the site's own pictures of the sty
 - a round head, the biggest piece, on a small seated body as tall as two thirds of it; 4 of 10 are one bean - both are
   offered (`variant`: "head" | "bean");
 - a compact PUFFY heart (red or pink, 0.6 of the head's width) held at the belly, a tiny paw on each side of it;
-- round ears and cream soles on a bear, a pale muzzle on a bear and a dog, small black eyes, a cute mouth and rosy blush;
+- round ears and cream soles on a bear, a pale muzzle on a bear and a dog, black eyes, a cute mouth and rosy blush;
 - short stubby legs sticking forward (sitting) grounded solidly with the flat body base;
 - plush / velvet yarn is common (chunky stitches), one animal colour + the heart colour (+ optional bow).
 """
@@ -49,8 +49,9 @@ class Pocket(Style):
                    "sink": 4.5, "sink_dir": "axis"}]
             shoulder = round(nrounds(body) - 2.0, 1)
 
-        features(spec, sp, pal, steps, (0.5 if sp in ("bear", "dog") else 0.55, 32 if sp == "dog" else 28, 7), on=head,
-                 ears={"colour": "main", "size": 1.25 if sp == "bunny" else 1.0}, brows=sp == "bear")
+        features(spec, sp, pal, steps, (0.5 if sp in ("bear", "dog") else 0.55, 32 if sp == "dog" else 28, 8.5), on=head,
+                 ear="drops" if sp == "dog" else None, ears={"colour": "main", "size": 1.25 if sp in ("bunny", "dog") else 1.0},
+                 brows=sp == "bear")
 
         if heart_kind == "flat":
             P.append({"id": "heart", "colour": "heart", "motif": {"kind": "heart", "rounds": 1}})

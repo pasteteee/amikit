@@ -12,6 +12,7 @@ From the 10 reference photos (07-clothes/), 8 bunnies and 2 bears:
 """
 from __future__ import annotations
 
+from ..stylegen.base import sewn_flat
 from ..stylegen.styles0105 import head_steps
 from .base import Style, register
 from ._s0610_common import colours_from, features, nrounds, palette as get_palette, set_yarn, species_of
@@ -58,7 +59,7 @@ class Clothes(Style):
                   "sink_dir": "axis"})
 
         # arms: relaxed outward hang so they clear the overalls/sweater cleanly with zero avoid flags
-        arm_rounds = ["mr 6", "12", "even 2", "10", "even 8"]
+        arm_rounds = sewn_flat(["mr 6", "12", "even 2", "10", "even 8"])
         NA = nrounds(arm_rounds)
         arm = {"id": "arm", "rounds": arm_rounds, "colour": "main", "end": "open", "stuff": "light"}
         P.append(arm)
@@ -66,7 +67,7 @@ class Clothes(Style):
                   "mirror": True, "seam": "flat"})
 
         # sitting legs: attached on the lower front edge above the blo base, pointing forward level with floor
-        leg_rounds = ["mr 6", "12", "16", "even 2", "dec 4 to 12", "even 8"]
+        leg_rounds = sewn_flat(["mr 6", "12", "16", "even 2", "dec 4 to 12", "even 8"])
         NL = nrounds(leg_rounds)
         leg = {"id": "leg", "rounds": leg_rounds, "colour": "main", "end": "open", "stuff": "firm"}
         P.append(leg)

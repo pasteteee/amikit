@@ -387,6 +387,25 @@ class TestTable(unittest.TestCase):
         self.assertLess(right.sum(), 0.93 * left.sum())
         np.testing.assert_allclose(im[395], np.tile(table, (400, 1)), atol=4.0)     # (none of it in front of the picture)
 
+    def test_what_stands_on_a_saucer_is_not_in_the_dark_under_it(self):
+        """The bottom of a cup was brown up to its third round: to what stands on a flat thing that is the table."""
+        ball, plate = _smooth_ball(20.0), _smooth_ball(20.0)
+        plate["V"] = plate["V"] * [1.8, 0.05, 1.8]
+        ball["V"] = ball["V"] - [0.0, ball["V"][:, 1].min() - plate["V"][:, 1].max(), 0.0]
+        n = len(ball["V"])
+
+        def hidden(*parts):
+            self.r.set_scene(list(parts), ao_dirs=8)
+            return self.r.TABLE[:n, 1].copy()
+
+        alone, on_it = hidden(ball), hidden(ball, plate)
+        self.assertLess((on_it - alone).max(), 0.25)
+        under_both = self.r._under_vertices(self.r.V[:n], self.r.N[:n], self.r._under)
+        self.assertGreater((under_both - on_it)[ball["V"][:, 1] < 10.0].mean(), 0.2)
+        self.assertEqual(self.r._mats([ball, plate]).tolist(), [False] * n + [True] * len(plate["V"]))
+        self.assertTrue(np.isfinite(hidden(plate)).all())                              # (a coaster is the whole toy)
+        self.assertFalse(self.r._mats([plate]).any())
+
     def test_a_white_bottom_is_not_grey(self):
         """The bright table lights a white ball from below, warm the nearer to it."""
         parts = Toy(_white_ball()).build()

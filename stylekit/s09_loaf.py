@@ -37,7 +37,7 @@ def _bean_face(spec: dict, sp: str, N: int) -> None:
     """The face on the front dome of the bean, whose rounds run round the nose: drawn on the sheet of the face."""
     st = Spec(spec, thread="black")
     st.colour("blush", "#f2978c")
-    size = 10.5
+    size = 11.5
     st.add_face(type="safety_eye", on="body", at={"round": N - 4.3, "az": 80}, size_mm=size, mirror=True, highlight=True, id="eye")
     face = Face(spec)                                    # (in halves of the distance between the eyes, y down from them)
     u = face.u

@@ -1571,6 +1571,9 @@ def op_colour(spec, op):
         for z in p.get("colours", []):          # bands in the old main colour (two-tone leg rounds) follow
             if z.get("colour") == old and "patch" not in z:
                 z["colour"] = c
+        if t in ("muzzle", "snout"):
+            from .farm import nostrils_follow
+            nostrils_follow(spec, pid)
 
 
 def _is_pad(zone) -> bool:

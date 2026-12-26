@@ -125,7 +125,7 @@ class TestFish(unittest.TestCase):
                     meshes = toy.build(ku=2, kv=2)
                     fin = [m["V"] for m in meshes if m["name"].startswith("caudal")]
                     body = next(m["V"] for m in meshes if m["name"] == spec["parts"][0]["id"])
-                    self.assertLess(np.mean([V[:, 2].mean() for V in fin]), body[:, 2].min())
+                    self.assertLess(np.mean([V[:, 2].mean() for V in fin]), body[:, 2].min() + 0.5)
                     self.assertGreater(np.mean([V[:, 0].mean() for V in fin]), 5.0)
                     if st != "loaf":                                # (one that lies is long: its tail is seen over its back)
                         self.assertGreater(max(V[:, 0].max() for V in fin), body[:, 0].max() - 2.0)

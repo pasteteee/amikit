@@ -40,7 +40,7 @@ class Jellycat(Style):
         return Look(yarn=self.yarn(), head=48, body=42, body_even=9, body_top=24, pear=True, sink=8, head_tilt=0.02,
                     arm=("mr 6", "9", "even 2", "8", "even 10"), arm_down=2.0, arm_az=82, arm_dir=(0.45, -1.0, 0.22),
                     leg=("mr 6", "12", "15", "even 1", "12", "10", "even 5"), leg_az=26, leg_dir=(0.24, -0.16, 1.0),
-                    eye_mm=9, ear={"bunny": "lop", "dog": "hound"}.get(species),
+                    eye_mm=10.5, ear={"bunny": "lop", "dog": "hound"}.get(species),
                     whiskers=False, smile="hooks", muzzle=1.0, pads=species == "bunny", tail=1.0 if species == "dog" else 0,
                     stuff_limbs="light", stuff_body="medium")
 

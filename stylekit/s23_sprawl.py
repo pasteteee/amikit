@@ -7,6 +7,7 @@ a light paw-pad tip, sewn flat by their open end. Built on the loaf body (s09).
 """
 from __future__ import annotations
 
+from ..stylegen.base import sewn_flat
 from .base import Style, register
 from ._s0610_common import species_of
 from .rounds_util import body_rounds_count
@@ -39,7 +40,7 @@ class Sprawl(Style):
                 ("front_leg", "передняя лапка", {"round": N - 9.5, "az": 126}, [0.45, -0.45, 1]),      # (down to the table)
                 ("hind_leg", "задняя лапка", {"round": 7.5, "az": 138}, [0.55, -0.45, -1])):
             spec["parts"].append({"id": pid, "name_ru": name_ru, "name_en": pid.replace("_", " "),
-                                  "rounds": list(LEG[sp]), "colour": main, "end": "open", "stuff": "light",
+                                  "rounds": sewn_flat(LEG[sp]), "colour": main, "end": "open", "stuff": "light",
                                   "colours": [{"rounds": [1, 2], "colour": pads}]})
             spec["assembly"].append({"part": pid, "on": "body", "at": at, "dir": d, "mirror": True,
                                      "seam": "flat"})
