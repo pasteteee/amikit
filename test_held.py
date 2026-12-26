@@ -186,7 +186,8 @@ class InThePaws(unittest.TestCase):
 class Giving(unittest.TestCase):
     def test_a_toy_without_arms_or_room_stays_as_it_was(self):
         for species, style, breed, kind, why in (("cat", "loaf", None, "heart", "no arms"), ("bird", "chibi", "budgie", "heart", "no arms"),
-                                                 ("cow", "jumbo", None, "coffee", "no room"), ("cat", "chibi", None, "sword", "can hold")):
+                                                 ("horse", "jumbo", None, "coffee", "no room"),
+                                                 ("cat", "chibi", None, "sword", "can hold")):
             with self.subTest(toy=f"{species} {style}"):
                 spec = made(species, style, breed=breed)
                 was = copy.deepcopy(spec)
