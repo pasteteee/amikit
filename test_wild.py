@@ -42,7 +42,10 @@ class Painted:
 
     def shade(self, x, y):
         """How light the stitch at (x, y) is, 0 black .. 1 white; x, y in units of half the distance of the eyes."""
-        r, az = self.face.places([(x * self.face.u, y * self.face.u)])[0]
+        return self.shade_at(*self.face.places([(x * self.face.u, y * self.face.u)])[0])
+
+    def shade_at(self, r, az):
+        """The same for a round and an az of the piece."""
         near = np.argmin(np.linalg.norm(self._V - self.inst.point(r, az)[0], axis=1))
         return float(self._C[near].mean())
 
@@ -128,6 +131,29 @@ class Faces(unittest.TestCase):
             with self.subTest(style=style):
                 toy = Toy(starter.make("capybara", style)["spec"])
                 self.assertGreater(min(open_eyes(toy, ("snout", "muzzle"))), 0.95)
+
+    def test_a_capybara_has_the_face_of_its_cards(self):
+        """A ball looks out of a light face with its brows, the others have a small muzzle: light, or in the yarn of the head. A
+        little nose and a smile on it; the broad brown snout with two nostrils is for the styles that have no card."""
+        for style in ("mini", "mochi"):
+            with self.subTest(style=style):
+                spec = starter.make("capybara", style)["spec"]
+                face = Painted(spec)
+                for x, y in ((1.0, 0.5), (-1.0, 0.5), (0.0, -0.5)):
+                    self.assertGreater(face.shade(x, y), 0.7, (x, y))
+                for brow in _face(spec, "brow"):
+                    self.assertGreater(min(face.shade_at(r, az) for r, az in brow["points"]), 0.7)
+                for x, y in ((0.0, -1.8), (2.1, 0.0), (-2.1, 0.0)):
+                    self.assertLess(face.shade(x, y), 0.6, (x, y))
+        for style, yarn in (("mini", "light"), ("mochi", "light"), ("longleg", "light"), ("chibi", "main")):
+            with self.subTest(style=style):
+                spec = starter.make("capybara", style)["spec"]
+                self.assertEqual(_part(spec, "muzzle")["colour"], yarn)
+                nose, = _face(spec, "nose")
+                self.assertLess(nose["height_mm"], nose["width_mm"])
+                self.assertTrue(_face(spec, "smile"))
+        for style in ("jointed", "fluffy", "lovey", "flatface", "micro"):
+            self.assertTrue(_face(starter.make("capybara", style)["spec"], "nostril"), style)
 
     def test_a_koala_has_a_tall_nose_and_no_muzzle(self):
         for style in ("chibi", "mochi", "micro", "puppet"):

@@ -29,7 +29,7 @@ class Jointed(Style):
         from .. import stylegen
         from ..rounds import counts
         sp = self.check_species(species)
-        spec = stylegen.make("chibi", sp, **{"head": 54, "bow": None, **opts})
+        spec = stylegen.make("chibi", sp, **{"head": 54, "bow": None, "as_card": False, **opts})
         spec["name"] = spec["name"].replace("chibi", "jointed", 1) if "chibi" in spec["name"] else f"jointed_{sp}"
         spec["notes"] = f"stylekit: {self.id}"
         spec["parts"] = [p for p in spec["parts"] if p["id"] != "bow"]

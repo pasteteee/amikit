@@ -56,10 +56,22 @@ def _eyes_down(sp: S.Species) -> float:
     return {"bear": 0.425, "bill": 0.425, "cow": 0.45}.get(sp.muzzle, 0.47)
 
 
+# On its cards a capybara has a light face, a small nose and a smile, not the broad brown snout of the styles without a card: its
+# yarns, and its markings in each style
+CAPYBARA = dict(light="#f1e3cf", inner="#4f2e21", nose="#47271b", dark="#43251b")
+CAPYBARA_MARKS = {"mini": ("pale_face", "ear_dots"), "longleg": ("belly", "ear_dots"), "chibi": ("plain_muzzle", "ear_dots"),
+                  "mochi": ("pale_face", "ear_dots")}
+
+
 def _animal(style, species, colours) -> S.Species:
     """The animal in its own yarns, in the shade it has in this style (`shades`) and in the ones asked for."""
     shade = style.shades.get(species)
-    return S.get(species, {**({"main": shade} if shade else {}), **(colours or {})})
+    card = species == "capybara" and style.o.get("as_card", True)
+    yarns = {**(CAPYBARA if card else {}), **({"main": shade} if shade else {}), **(colours or {})}
+    sp = S.get(species, yarns)
+    if card:
+        sp = replace(sp, muzzle="bear", nose="oval", mouth="u", eye_lift=0.0, marks=CAPYBARA_MARKS[style.id])
+    return sp
 
 
 # --------------------------------------------------------------------------------------------- 01 mini
@@ -71,7 +83,7 @@ class MiniKeychain(Style):
     id = "mini"
     yarn = FINGERING
     options = {"plan": "bean", "ring": True}
-    shades = {"bear": "#895640", "penguin": "#31435b", "frog": "#80a76d", "dino": "#88bda5"}
+    shades = {"bear": "#895640", "penguin": "#31435b", "frog": "#80a76d", "dino": "#88bda5", "capybara": "#9a5e3c"}
     NO_BROWS = ("bear", "bunny", "cat", "greycat", "blackcat", "dino", "koala", "mouse")       # (as heavy as that they look stern)
     SNOUTS = {"cow": 0.8, "duck": 0.85, "penguin": 1.15}
 
@@ -81,7 +93,8 @@ class MiniKeychain(Style):
         spec = self.new_spec(sp, f"Mini {sp.title} Keychain")
         self.colour("main", sp.colours["main"])
         limb_col = "dark" if "panda" in sp.marks else "main"
-        if limb_col == "dark":
+        foot_col = "dark" if sp.id == "capybara" else limb_col
+        if "dark" in (limb_col, foot_col):
             self.colour("dark", sp.colours["dark"])
 
         if o["plan"] == "bean":
@@ -98,7 +111,7 @@ class MiniKeychain(Style):
             self.part("arm", rounds=["mr 6", "8", "even 1", "9"], colour=limb_col, end="open", stuff="light")
             self.place("arm", on="body", at={"round": host.r(host.n * 0.56), "az": 84}, dir=[0.85, -0.55, 0.25], mirror=True,
                        sink=1.5)
-            self.part("foot", rounds=["mr 6", "10", "even 2"], colour=limb_col, end="open", stuff="light")
+            self.part("foot", rounds=["mr 6", "10", "even 2"], colour=foot_col, end="open", stuff="light")
             self.place("foot", on="body", at={"round": 4.6, "az": 42}, dir=[0.3, -0.3, 1.0], mirror=True, sink=2)
             S.add_tail(self, sp, host, at_round=11 if sp.ear == "pointed" else 6.5, size=0.45, peek=True)
             crown = "body"
@@ -140,7 +153,7 @@ class MiniKeychain(Style):
 # ------------------------------------------------------------------------------------------ 02 longleg
 # striped shorts and socks in a colour that suits the coat, where the default caramel clashes
 LEG_ACCENT = {"sloth": "#8fb39a", "hedgehog": "#e8b04a", "axolotl": "#ee8ba6", "highland": "#f3e6d3",
-              "strawberrycow": "#7dbb6a", "capybara": "#e09056"}
+              "strawberrycow": "#7dbb6a", "capybara": "#cf9257"}
 
 
 @register
@@ -150,7 +163,7 @@ class LongLegged(Style):
     id = "longleg"
     yarn = SPORT
     options = {"stripes": "legs", "accent": "#a06c46", "paws": True, "leg_rounds": 19, "pose": "sit"}
-    shades = {"bear": "#b88e74", "capybara": "#c0916e", "dog": "#c89c77", "dino": "#73b090"}
+    shades = {"bear": "#b88e74", "capybara": "#82533a", "dog": "#c89c77", "dino": "#73b090"}
 
     def build(self, species, colours=None, **kw):
         o = {**self.o, **kw}
@@ -227,11 +240,12 @@ CHIBI_BOW = {"strawberrycow": "#7dbb6a", "axolotl": "#8fc7d9", "pig": "#ea8ca4"}
 @register
 class Chibi(Style):
     """03 Chibi / kawaii, 10-15 cm, DK. Huge adorable rounded head on a compact sitting body with flat BLO base,
-    stubby arms below the chin, separated feet resting flat, big shiny low eyes, and an optional neck bow."""
+    stubby arms below the chin, separated feet resting flat, big shiny low eyes, and an optional neck bow. as_card: with the face
+    of its card, where that is another than the animal's own (a style that is made from this one has no cards)."""
     id = "chibi"
     yarn = DK
-    options = {"head": 60, "bow": "#f5a9ba"}
-    shades = {"bear": "#a16d50", "bunny": "#f8f6f3"}
+    options = {"head": 60, "bow": "#f5a9ba", "as_card": True}
+    shades = {"bear": "#a16d50", "bunny": "#f8f6f3", "capybara": "#c39b7c"}
     EYES = {"panda": 11, "cat": 15, "fox": 15.5}               # (a panda's are small in its black patches)
     PLAIN = ("duck", "frog", "mouse")                          # whose belly is no other colour
 
@@ -256,7 +270,7 @@ class Chibi(Style):
         host = Host("head", hs, crown_at_start=True)
         S.add_ears(self, sp, host, lining=0.55)
         S.add_face(self, sp, host, eye_from_top=host.n * 0.565, eye_az=32, eye_mm=round(self.EYES.get(sp.id, 14) * M / 60, 1),
-                   brows=True, mask="band")
+                   brows=True, mask="band", muzzle=0.7 if sp.id == "capybara" else 1.0)
 
         limb = "dark" if "panda" in sp.marks else "main"
         if limb == "dark":
@@ -287,10 +301,10 @@ class Mochi(Style):
     id = "mochi"
     yarn = DK
     options = {"plush": False, "closed_eyes": False, "nubs": False}
-    shades = {"bear": "#ca945e", "penguin": "#566074", "fox": "#ef7437", "dino": "#88bda5"}
+    shades = {"bear": "#ca945e", "penguin": "#566074", "fox": "#ef7437", "dino": "#88bda5", "capybara": "#b57e55"}
     NO_BROWS = ("capybara", "cat", "greycat", "blackcat", "dino", "koala", "mouse")
     # a pig's snout is big and a deeper pink, a duck's beak small, a cat's smile broad
-    FACES = {"pig": {"snout": "light", "muzzle": 1.3}, "duck": {"muzzle": 0.8},
+    FACES = {"pig": {"snout": "light", "muzzle": 1.3}, "duck": {"muzzle": 0.8}, "capybara": {"muzzle": 0.7},
              **dict.fromkeys(("cat", "greycat", "blackcat"), {"mouth_k": 1.3})}
     # the straight rounds and the slow increases of the ball: a pig is as high as it is wide, a rabbit a flat bun
     BALL = {**dict.fromkeys(("cat", "dog", "duck", "panda"), (3, 4)), "pig": (5, 4),

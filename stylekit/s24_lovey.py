@@ -33,7 +33,7 @@ class Lovey(Style):
     def build(self, species: str, palette: str | None = None, **opts) -> dict:
         from .. import stylegen
         sp = self.check_species(species)
-        src = stylegen.make("chibi", sp, **{"bow": None, **opts})
+        src = stylegen.make("chibi", sp, **{"bow": None, "as_card": False, **opts})
         placed = {a["part"] for a in src["assembly"]}
         keep = {"head"}
         grew = True

@@ -145,10 +145,10 @@ def round_tip(w):
 
 
 def _ear_disc(st, sp, reach):
-    """The light middle of a round ear that is `reach` rounds from its middle to its edge, a good half of it: a disc of its
-    own, sewn on."""
+    """The light middle of a round ear that is `reach` rounds from its middle to its edge, a good half of it ("ear_dots": a
+    small one): a disc of its own, sewn on."""
     st.colour("inner", sp.colours["inner"])
-    k = int(round((0.5 if sp.ear == "koala" else 0.57) * reach))
+    k = int(round((0.4 if "ear_dots" in sp.marks else 0.5 if sp.ear == "koala" else 0.57) * reach))
     st.part("inner_ear", rounds=["mr 6", f"inc 6 to {6 * k}"] if k > 1 else ["mr 7"], colour="inner", end="open", stuff="none")
     st.place("inner_ear", on="ear", at={"round": "start"}, applique=True, mirror=True, lift=0.6)
 
@@ -460,12 +460,13 @@ MUZZLES = ((66, ["ch 4", "14", "20", "24", "even 1"], (1.85, 2.3, 2.95, 2.5)),
            (0, ["mr 6", "12", "even 1"], (1.15, 1.35, 1.85, 1.7)))
 
 
-def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks", colour="dark"):
-    """A bear's or a dog's nose, `share` of half its muzzle (`mz_w` mm) wide, on the upper half of the muzzle, and the smile that
-    hangs from it on a short line. at: where they are (see MUZZLES), mz_h: half the height of the muzzle, colour: the smile's."""
+def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks", colour="dark", high=0.7):
+    """A bear's or a dog's nose, `share` of half its muzzle (`mz_w` mm) wide and `high` of half its height (`mz_h` mm), on the
+    upper half of the muzzle, and the smile that hangs from it on a short line. at: where they are (see MUZZLES), colour: the
+    smile's."""
     nose_at, line, low, corner = at
     wide = round(share * mz_w, 1)
-    st.add_face(type="satin", on="muzzle", at={"round": nose_at, "az": 0}, width_mm=wide, height_mm=round(0.7 * mz_h, 1),
+    st.add_face(type="satin", on="muzzle", at={"round": nose_at, "az": 0}, width_mm=wide, height_mm=round(high * mz_h, 1),
                 shape="triangle", colour="nose", id="nose")
     if smile is None:
         return
@@ -475,6 +476,11 @@ def nose_and_smile(st, at, share, mz_w, mz_h, smile="hooks", colour="dark"):
     curve = [[low, 156], [corner, 124]] if smile == "hooks" else [[end, 162], [end + 0.05, 140], [end - 0.1, 121]]
     st.add_face(type="stitch", on="muzzle", points=[[end, 180], *curve], colour=colour, thickness_mm=thread, mirror=True,
                 id="smile")
+
+
+# the edge of a light face from the eyes to under the chin, broadest at the cheeks: how far below the eyes (a share of the head's
+# rounds) and how far to the side of them (degrees)
+PALE_FACE = ((0.0, 15), (0.12, 20), (0.28, 18), (0.42, 10), (0.5, 0))
 
 
 def _across(host, rnd, x):
@@ -602,7 +608,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
         drop = 1.2 if tiny else max(drop_min, drop_k * host.n, clear_drop)
         eff_from_top = min(host.n - 2.2, (eye_from_top - sp.eye_lift * host.n) + drop)
         mz_r = host.r(eff_from_top)
-        mz_col = "nose" if sp.muzzle == "bill" else snout if sp.muzzle == "pig" and not small else "light"
+        mz_col = ("nose" if sp.muzzle == "bill" else snout if sp.muzzle == "pig" and not small
+                  else "main" if "plain_muzzle" in sp.marks else "light")
         mz_kw = dict(rounds=mz_steps, colour=mz_col, end="open",
                      stuff="medium" if sp.muzzle == "cow" else "light")
         if sp.muzzle == "bill":
@@ -641,7 +648,8 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
                 st.add_face(type="stitch", on="muzzle", points=[[2.6 * k, 180], [2.9 * k, 160], [2.7 * k, 138]],
                             colour="nose", thickness_mm=0.9 if small else 1.1, mirror=True, id="smile")
         else:
-            nose_and_smile(st, mz_at, 0.72 if mz_max >= 18 else 0.9, mz_w, mz_h, smile if sp.mouth != "none" else None, line)
+            nose_and_smile(st, mz_at, 0.72 if mz_max >= 18 else 0.9, mz_w, mz_h, smile if sp.mouth != "none" else None, line,
+                           high=0.55 if sp.id == "capybara" else 0.7)
     else:
         # Frogs carry eyes on crown bumps: keep mouth and blush higher near the bumps (no empty forehead gap)
         if sp.ear == "frog":
@@ -734,6 +742,11 @@ def add_face(st, sp: Species, host, eye_from_top, eye_az, eye_mm, *, highlight=T
             for side in (1, -1):
                 host_part["colours"].append(
                     {"shape": [[host.down(e_r, k), side * az] for k, az in stripe][::side], "colour": "dark"})
+    if "pale_face" in sp.marks:
+        host_part = next(p for p in st.parts if p["id"] == host.id)
+        top = -0.19 if brows else -0.14                                                  # (over the brows)
+        half = [[host.down(e_r, share * host.n), eye_az + past] for share, past in ((top, 2), (0.8 * top, 11), *PALE_FACE)]
+        host_part.setdefault("colours", []).append({"shape": half + [[r, -az] for r, az in reversed(half)], "colour": "light"})
     if "penguin_face" in sp.marks:
         host_part = next(p for p in st.parts if p["id"] == host.id)
         # a white heart: an arch over each eye, a dip between them, one chin
