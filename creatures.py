@@ -437,7 +437,7 @@ def _bird(coat, belly, beak, bill, wings, tail, feet, *more):
 # what these animals look like where their style has no class for them and a cat, a bear or a rabbit stands in: the ops that
 # turn the stand-in into one (starter.PLAIN has the farm animals and the pets)
 PLAIN = {
-    "frog": [_colour_all("#90bf70"), _belly("#f2f0d2"), {"op": "eye_bumps"}, {"op": "tail", "kind": "none"}],
+    "frog": [_colour_all("#8db46f"), _belly("#f2e9d3"), {"op": "eye_bumps"}, {"op": "tail", "kind": "none"}],
     "axolotl": [_colour_all("#fbd3da"), _belly("#fff1f0"), {"op": "gills", "colour": "#e87c9f"}, {"op": "smile", "width": 1.55}],
     "octopus": [_colour_all("#8f9fe0"), {"op": "tentacles", "under": "#f3c3d8"}],
     "turtle": [_colour_all("#9ccb7c"), _belly("#f0ebc4"),
@@ -454,7 +454,7 @@ PLAIN = {
     "clownfish": [_colour_all("#f0853a"), {"op": "smile"},
                   {"op": "fish", "tail": "heart", "dorsal": "sail", "fins": "small", "mouth": "smile", "bands": "#faf7f2",
                    "tip": "#3a3230"}],
-    "dino": [_colour_all("#86cba6"), {"op": "ears", "kind": "none"}, _belly("#f5e6a6"), {"op": "smile"},
+    "dino": [_colour_all("#86c4a6"), {"op": "ears", "kind": "none"}, _belly("#f8e8b0"), {"op": "smile"},
              {"op": "tail", "kind": "thick", "add": True}, {"op": "spines", "kind": "spikes", "colour": "#f2b24a", "size": 1.3}],
     "dragon": [_colour_all("#6fb99a"), {"op": "ears", "kind": "none"}, _belly("#f3e3b0"),
                {"op": "snout", "kind": "dragon"}, {"op": "horns", "kind": "dragon"}, {"op": "tail", "kind": "thick", "add": True},
@@ -475,7 +475,7 @@ PLAIN = {
               {"op": "snout", "kind": "hippo", "teeth": True}, {"op": "tail", "kind": "stub"}],
     "rhino": [_colour_all("#9aa5b1"), {"op": "ears", "kind": "pointed", "size": 0.65, "inner": "#e2c3c3"}, _belly("#c3cad1"),
               {"op": "snout", "kind": "rhino"}, {"op": "horns", "kind": "nose"}, {"op": "tail", "kind": "stub"}],
-    "duck": _bird("#f9cc48", _belly("#fff0b0"), "duck", "#f28c38", "stub", "duck", "webbed"),
+    "duck": _bird("#fbcf5c", _belly("#f7e4c3"), "duck", "#f28c38", "stub", "duck", "webbed"),
     "chick": _bird("#f9dc6a", _belly("#fff4c2"), "cone", "#ee8a35", "stub", "duck", "toes"),
     "penguin": _bird("#3f536d", _belly("#faf8f4", amount=1.0), "pointed", "#f2993c", "flipper", "penguin", "webbed",
                      _belly("#faf8f4", "chest", amount=1.0), {"op": "marking", "kind": "penguin", "colour": "#faf8f4"},

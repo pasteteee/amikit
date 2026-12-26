@@ -276,6 +276,28 @@ class Animals(unittest.TestCase):
                 self.assertLess(ear[2], eye[2] - 5.0)
                 self.assertFalse([f for f in toy.flags if "but body has rounds" in f])
 
+    def test_a_dinos_crest_is_a_crown(self):
+        """From the front and from both corners its first three spikes stand beside each other; one behind the other, on the
+        line of sight, they were a horn."""
+        def spikes(species, style, **kw):
+            toy = Toy(starter.make(species, style, **kw)["spec"])
+            return {n: i.samples()[0].reshape(-1, 3).mean(0) for n, i in toy.inst.items() if i.p.id == "spike"}
+
+        for species, style in (("dino", "chibi"), ("dino", "longleg"), ("dino", "mochi"), ("dino", "mini"), ("bunny", "costume")):
+            at = spikes(species, style)
+            first = np.array([at[f"spike{i}"] for i in range(3)])
+            for turned in (-35, 0, 35):
+                with self.subTest(toy=f"{species} {style}", turned=turned):
+                    angle = np.radians(turned)
+                    self.assertGreater(np.ptp(first[:, 0] * np.cos(angle) - first[:, 2] * np.sin(angle)), 10.0)
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                self.assertTrue(10.0 < np.linalg.norm(first[a] - first[b]) < 30.0)      # close together, but not in each other
+        self.assertEqual(list(spikes("dino", "food")), ["spike1"])                       # one on the upper edge of a slice ...
+        on_fish = np.array(list(spikes("dino", "food", options={"food": "sushi"}).values()))   # ... and three across the fish
+        self.assertEqual(len(on_fish), 3)
+        self.assertLess(np.ptp(on_fish[:, 1]), 3.0)
+        self.assertGreater(np.ptp(on_fish[:, 0]), 15.0)
+
     def test_a_squirrels_tail_is_seen_beside_a_toy_in_one_piece(self):
         for style in ("mochi", "mini", "weighted"):
             with self.subTest(style=style):

@@ -34,13 +34,13 @@
     "longleg": {
       "priority": 2, "name": "Long-legged", "name_ru": "Длинноногая", "refs": "02-longleg",
       "size_cm": [20, 25, 32], "yarn": "Sport", "level": 2, "hours": "8-10",
-      "plan": "doll plan: head + slim body + four long thin tubes; legs sewn to the bottom, arms just under the head; the toy sits on a shelf edge with the legs dangling",
-      "proportions": {"head_to_body_width": "1.4-1.6", "head_share": 0.28, "leg_to_body_height": "1.3-1.6", "arm_to_body_height": "1.0-1.2", "body": "short pear, narrower at the neck"},
+      "plan": "doll plan: head + slim body + four long soft tubes; legs sewn to the bottom, arms just under the head; the toy sits on a shelf edge with the legs dangling",
+      "proportions": {"head_to_body_width": "1.4-1.6", "head_share": 0.28, "leg_to_body_height": "1.2-1.4", "arm_to_body_height": "1.0-1.2", "body": "short pear, narrower at the neck"},
       "pieces": {
         "head": ["mr 6", "inc 6 to 42", "inc 6 to 54 every 2", "even 7", "dec 6 to 42 every 2", "dec 6 to 6"],
         "body": ["mr 6", "inc 6 to 30", "blo 30", "inc 6 to 36 every 2", "even 6", "33", "even 1", "30", "even 2", "27", "even 1", "24", "even 1", "21", "18"],
-        "leg": ["mr 6", "12", "even 2", "10", "even 27"],
-        "arm": ["mr 6", "9", "even 2", "8", "even 17"]
+        "leg": ["mr 7", "14", "even 2", "13", "even 22"],
+        "arm": ["mr 6", "12", "even 2", "10", "even 17"]
       },
       "ears": "species ears from the preset at max 12-19; bunny ears long (kind long, max 19, length 16), light inside; cat pointed; bear round dish",
       "eyes": {"type": "safety eyes with highlight or black satin ovals; sleepy closed eyes are common", "size_mm": [8, 10], "round_frac": 0.58, "az": [28, 32]},

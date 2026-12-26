@@ -18,14 +18,15 @@ from ..fish import dorsal_fin, tail_fin
 from ..pattern_text import TITLE_RU
 from ..reptiles import op_shell
 from ..rounds import counts
+from ..stylegen.species import crest
 from .base import Style, register
 from ._kit1115 import Look, Spec, animal, m6, n_rounds
 
 COSTUMES = {
-    "shark": {"main": "#7a8b9b", "light": "#f4f2ee"},
-    "frog": {"main": "#74a862", "light": "#f1eed2"},
-    "bear": {"main": "#9c6b48", "light": "#e9d3b0"},
-    "dino": {"main": "#82c3a8", "light": "#f3e39a", "spike": "#f0b545"},
+    "shark": {"main": "#718092", "light": "#f4f2ee"},
+    "frog": {"main": "#709a5c", "light": "#f5efdb"},
+    "bear": {"main": "#b27f61", "light": "#ebdbc4"},
+    "dino": {"main": "#8ab8a9", "light": "#f1e6ac", "spike": "#f0b545"},
     "bunny": {"main": "#f3c6d3", "light": "#fbeef2"},
     "dragon": {"main": "#6fb99a", "light": "#f3e3b0", "spike": "#ef8f6b"},
     "whale": {"main": "#7fb2dc", "light": "#f7f4ee"},
@@ -40,9 +41,10 @@ OF_RU = {"shark": "акулы", "frog": "лягушки", "bear": "мишки", 
          "clownfish": "рыбы-клоуна"}
 WORN_BY = {"cat": "shark", "pig": "bear", "bear": "frog", "bunny": "dino", "dog": "shark", "duck": "dino"}
 WEARER = {"cat": {"main": "#f0b27a", "light": "#fbf1e4"},      # a ginger kitten face: contrast with white teeth
-          "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#e8d2b4"},
+          "bear": {"main": "#d9b08a"}, "bunny": {"main": "#fbf6ee", "light": "#ffffff"}, "dog": {"main": "#dfc1a2"},
           "pig": {"light": "#f7bfc7"}}
 CREAM_KITTEN = {"main": "#f6ecdc", "light": "#fffaf0"}         # ... which would be lost in an orange or a sandy hood
+LIGHT_SHARK = "#7f97ad"                                        # a puppy's shark is a lighter blue than a kitten's
 
 
 def kitten(suit: str) -> dict:
@@ -76,7 +78,7 @@ class Costume(Style):
         if opts.get("look"):
             L = replace(L, **opts["look"])
         info = animal(sp, sp_, L, pal=kitten(C["main"]) if sp_ == "cat" else WEARER.get(sp_) or None)
-        cm = sp.colour("costume", C["main"])
+        cm = sp.colour("costume", LIGHT_SHARK if (sp_, cos) == ("dog", "shark") else C["main"])
         cl = sp.colour("costume_light", C["light"])
         # the onesie: body and limbs in the costume colour, a light belly; the wearer's own ears hidden by the hood
         ears_out = self._ears_through(opts)
@@ -221,11 +223,12 @@ class Costume(Style):
         elif cos in ("dino", "dragon"):
             spike = sp.colour("spike", C["spike"])
             sp.part(id="spike", rounds=["mr 4", "6", "8", "10"], colour=spike, end="open", stuff="firm")
-            if worn:
-                pts = [(N - 1.5, 0), (N - 5.0, 0), (N - 8.5, 0), (N - 12.0, 0), (4.0, 0), (2.0, 180)]
+            if worn:                                  # (like a dino's own, species.crest: one, two side by side, a row)
+                pts = [(N - 4.6, 12), (N - 1.5, 0), (N - 4.6, -12), (N - 8.0, 0), (N - 11.5, 0), (4.0, 0), (2.0, 180)]
             else:
-                first = max(2.5, brow - 1.6)
-                pts = [(first, 0), (0.35 * first, 0), (1.5, 180), (4.6, 180), (7.8, 180), (min(N - 5, 11.0), 180)]
+                pts = crest(N, min(3.4, brow - 1.8))
+                if cos == "dragon":                   # (its horns stand where the two side by side would)
+                    pts = [(1.2, 0.0), *pts[3:]]
             for i, (r, az) in enumerate(pts):
                 sp.place(part="spike", name=f"spike{i}", on=host, at={"round": r, "az": az}, sink=1.5)
             sp.part(id="dino_tail", rounds=["mr 6", "9", "12", "15", "even 2", "18", "even 1"], colour=cm,

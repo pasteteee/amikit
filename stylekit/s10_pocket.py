@@ -14,7 +14,7 @@ from ..stylegen.styles0105 import head_steps
 from .base import Style, register
 from ._s0610_common import colours_from, features, nrounds, palette as get_palette, set_yarn, species_of
 
-HEART = {"red": "#d8262f", "pink": "#f39ab4", "rose": "#e9567b"}
+HEART = {"red": "#cc1220", "pink": "#f39ab4", "rose": "#e9567b"}
 COAT = {"cat": "beige", "bunny": "white"}             # the palettes these wear in this style
 
 
@@ -28,7 +28,7 @@ class Pocket(Style):
               yarn: str | None = None, bow: bool = False, heart_kind: str = "puffy", **opts) -> dict:
         sp = self.check_species(species_of(species))
         pname, pal = get_palette(sp, palette or COAT.get(sp))
-        cols = colours_from(pal, {"heart": HEART.get(heart, heart), "bow": "#d8262f"})
+        cols = colours_from(pal, {"heart": HEART.get(heart, heart), "bow": "#cc1220"})
         spec = self.skeleton(f"pocket_{sp}_{pname}", f"Pocket hug {sp}", sp, cols)
         P, A = spec["parts"], spec["assembly"]
         bean = variant == "bean"

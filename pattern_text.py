@@ -13,6 +13,7 @@ Conventions written into the pattern:
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -261,19 +262,29 @@ def _derive_colour_ru(name):
         return known[-1]
     hx = COLOUR_HEX.get(name, "")
     if isinstance(hx, str) and len(hx) == 7 and hx.startswith("#"):
-        rgb = np.array([int(hx[i:i + 2], 16) for i in (1, 3, 5)], float)
-        return min(BASIC_HEX, key=lambda k: float(((BASIC_HEX[k] - rgb) ** 2).sum()))
+        return _basic_ru(hx.lower())
     return "дополнительный"
 
 
 COLOUR_HEX = {}          # colour name -> hex from the spec, set per toy
-BASIC_HEX = {k: np.array([int(v[i:i + 2], 16) for i in (1, 3, 5)], float) for k, v in {
+BASIC_HEX = {
     "чёрный": "#151313", "белый": "#f4f1ea", "серый": "#9a9a9a", "тёмно-серый": "#505050",
-    "коричневый": "#7a4a2a", "тёмно-коричневый": "#3e2620", "бежевый": "#dcb488", "кремовый": "#efe3cc",
-    "красный": "#c0302a", "розовый": "#f2a0a8", "светло-розовый": "#fbc2cf", "оранжевый": "#e8892b",
-    "золотисто-коричневый": "#cf9247", "жёлтый": "#f2c94c",
-    "зелёный": "#4a8a3a", "салатовый": "#a8d060", "голубой": "#8cc4e8", "синий": "#2a4a9a",
-    "фиолетовый": "#7a4a9a", "сиреневый": "#c4a8e0", "бирюзовый": "#3aa8a0"}.items()}
+    "коричневый": "#7a4a2a", "тёмно-коричневый": "#3e2620", "светло-коричневый": "#b5855a",
+    "золотисто-коричневый": "#cf9247", "бежевый": "#dcb488", "кремовый": "#efe3cc",
+    "красный": "#c0302a", "бордовый": "#8a3048", "коралловый": "#e8636b", "розовый": "#f2a0a8",
+    "светло-розовый": "#fbc2cf", "персиковый": "#f7b88c", "оранжевый": "#e8892b", "жёлтый": "#f2c94c",
+    "зелёный": "#4a8a3a", "тёмно-зелёный": "#3f6b4a", "светло-зелёный": "#86bf74", "салатовый": "#a8d060",
+    "мятный": "#8ccbb0", "шалфейный": "#a3b096", "бирюзовый": "#3aa8a0", "голубой": "#8cc4e8",
+    "светло-голубой": "#c2e0ea", "серо-голубой": "#7f93a8", "синий": "#2a4a9a", "фиолетовый": "#7a4a9a",
+    "сиреневый": "#c4a8e0"}
+
+
+@functools.lru_cache(maxsize=None)
+def _basic_ru(hx):
+    """The basic colour a yarn is nearest to as the eye sees it (CIELAB, lightness counting a little less than hue; by
+    plain RGB numbers mint was grey and coral a golden brown)."""
+    from .custom import _lab
+    return min(BASIC_HEX, key=lambda k: float((((_lab(BASIC_HEX[k]) - _lab(hx)) * (0.7, 1.0, 1.0)) ** 2).sum()))
 
 
 def _dominant(v):

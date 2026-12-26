@@ -72,6 +72,8 @@ collection.
 - **Dog ears:** `{"preset": "ear", "kind": "floppy", "max": 18, "length": 5, "hang": true}` at round 27, az 74,
   `front [0,-1,0.45]` (preset defaults `stuff: "light"` + soft cheek-hugging drape past eye level).
 - **The species cue** is one crochet feature: a bill, a crown, spikes, a comb, tusks.
+- **A crest of spikes** starts with one above the forehead and two side by side on the crown behind it; the others go in a row
+  down the back of the head. In one row from the forehead on they read as a horn, from the front and from both corners.
 
 ---
 

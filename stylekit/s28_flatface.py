@@ -160,7 +160,7 @@ class FlatFace(Style):
                    "mirror": True}]
         if back in ("charm", "hanger"):
             if back == "charm":
-                spec["colours"].setdefault("metal", "#c9ccd3")
+                spec["colours"].setdefault("metal", "#aaa59f")
             P.append({"id": "loop", "name_en": "hanging loop", "name_ru": "петелька", "colour": "main",
                       "rounds": ["mr 4", "even 2"], "end": "open", "stuff": "none", "flatten": 0.65})
             A.append({"part": "loop", "on": "body", "at": {"round": EDGE + 1, "az": 0}, "dir": [0, 1, 0]})
@@ -171,7 +171,7 @@ class FlatFace(Style):
                 P.append({"id": "key_ring", "name_en": "hanging cord", "name_ru": "шнурок-подвеска", "colour": "main",
                           "cord": {"length_mm": 180, "thickness_mm": 3.0, "ring": True}})
             A.append({"part": "key_ring", "on": "loop", "at": {"round": "start"}, "dir": [0, 1, 0],
-                      "toward": [1, 0, 0]})
+                      "toward": [1, 0, 0], **({"lift": -2.2} if back == "charm" else {})})
         if sp.id in ("koala", "panda"):
             apply_op(spec, {"op": "marking", "kind": sp.id, "colour": "dark"})
         return spec

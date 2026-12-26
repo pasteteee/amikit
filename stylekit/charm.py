@@ -89,7 +89,7 @@ def blush(spec) -> bool:
     eye = next((f for f in face if f.get("type") == "safety_eye" and f.get("on") == "head" and f.get("mirror")), None)
     if eye is None or any(f.get("type") == "blush" for f in face) or _head(spec)[1] is None:
         return False
-    spec["colours"].setdefault("blush", "#f08a86")
+    spec["colours"].setdefault("blush", "#f2978c")
     face.append({"type": "blush", "on": "head", "at": {"round": round(eye["at"]["round"] + 1.7, 2),
                                                        "az": eye["at"]["az"] + 16},
                  "size_mm": round(1.4 * eye["size_mm"], 1), "colour": "blush", "mirror": True, "strength": 0.6})

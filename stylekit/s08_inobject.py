@@ -14,7 +14,7 @@ from ..stylegen.styles0105 import head_steps
 from .base import Style, register
 from ._s0610_common import colours_from, features, nrounds, palette as get_palette, set_yarn, species_of
 
-CUP = {"cup": "#fbf7f1", "rim": "#c8b3d8", "stripe1": "#b8dbc8", "stripe2": "#f2d6c4",
+CUP = {"cup": "#fbf7f1", "rim": "#bca2c4", "stripe1": "#b8dbc8", "stripe2": "#f2d6c4",
        "flower1": "#f6b6c8", "flower2": "#a9dcc8", "flower3": "#f9e08b", "leaf": "#8cbf88",
        "egg": "#b9dde2", "basket": "#d9b27c", "basket2": "#a87a45"}
 

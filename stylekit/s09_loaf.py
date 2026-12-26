@@ -24,7 +24,7 @@ from ._kit1115 import Spec
 from .base import Style, register
 from ._s0610_common import colours_from, features, kind_of, nrounds, palette, set_yarn, species_of
 
-COAT = {"bear": "caramel", "bunny": "white"}                                # the palettes these wear in this style
+COAT = {"bear": "caramel"}                                                  # the palettes these wear in this style
 EAR = {"dog": "hound"}
 # the ears on the bean: how big, how many rounds behind the front of it, how many degrees from its top, which way they stand
 EAR_AT = {"cat": (0.95, 9.0, 42, [0.56, 0.92, 0.1]), "fox": (1.05, 9.0, 40, [0.5, 0.96, 0.1]),
@@ -36,7 +36,7 @@ OWN = {"fox": {"marks": ["ear_tips"], "muzzle": "none"}}
 def _bean_face(spec: dict, sp: str, N: int) -> None:
     """The face on the front dome of the bean, whose rounds run round the nose: drawn on the sheet of the face."""
     st = Spec(spec, thread="black")
-    st.colour("blush", "#f08a86")
+    st.colour("blush", "#f2978c")
     size = 10.5
     st.add_face(type="safety_eye", on="body", at={"round": N - 4.3, "az": 80}, size_mm=size, mirror=True, highlight=True, id="eye")
     face = Face(spec)                                    # (in halves of the distance between the eyes, y down from them)
@@ -102,7 +102,8 @@ class Loaf(Style):
         else:
             on_face, N_FACE = "body", N_BODY
             size, back, az, way = EAR_AT[sp]
-            S.add_ears(Spec(spec, thread="black"), kind_of(sp, pal, ear, own), Host("body", head_steps(54), True), size=size)
+            S.add_ears(Spec(spec, thread="black"), kind_of(sp, pal, ear, own), Host("body", head_steps(54), True), size=size,
+                       lining=0.5)
             next(e for e in spec["assembly"] if e["part"] == "ear").update(at={"round": N_BODY - back, "az": az}, dir=way)
             _bean_face(spec, sp, N_BODY)
 

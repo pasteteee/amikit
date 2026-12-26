@@ -229,6 +229,12 @@ class Posture(unittest.TestCase):
         for sid, sp in (("longleg", "cat"), ("loaf", "cat"), ("mochi", "cat"), ("realistic", "dog")):
             self.assertEqual(posture.candidates(starter.make(sp, sid, pose="sit")["spec"]), [], sid)
 
+    def test_a_long_legged_toy_sits_with_its_hands_on_the_table(self):
+        parts = Toy(starter.make("bunny", "longleg")["spec"]).settled(ku=3, kv=2)
+        low = {p["name"]: p["V"][:, 1].min() for p in parts}
+        for name in ("body", "leg_L", "leg_R", "arm_L", "arm_R"):
+            self.assertLess(low[name] - min(low.values()), 1.0, name)
+
 
 class Traits(unittest.TestCase):
     def test_breed_and_own_ops(self):

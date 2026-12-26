@@ -15,15 +15,15 @@ from .base import Style, register
 from ._kit1115 import Look, Spec, animal, bean
 
 PALETTES = {
-    "bear": {"caramel": {"main": "#c28a56", "light": "#f3e4cd", "pad": "#f3e4cd", "nose": "#2b1a14"}},
+    "bear": {"caramel": {"main": "#c79365", "light": "#f3e4cd", "pad": "#f3e4cd", "nose": "#2b1a14"}},
     "cat": {
-        "ginger": {"main": "#dd8644", "light": "#f8ecdc", "pad": "#f8ecdc"},
+        "ginger": {"main": "#e08c4e", "light": "#f8ecdc", "pad": "#f8ecdc"},
         "grey": {},
     },
     "pig": {"pink": {"pad": "#9b989a", "light": "#f4b1ba", "nose": "#a68f95"}},
     "bunny": {"latte": {"main": "#c0a48c", "light": "#f4ece2", "pad": "#f4ece2", "inner": "#d3bba5"}},
     "dog": {"cream": {"main": "#efe2cd", "light": "#fbf6ee", "dark": "#a8774f"}},
-    "penguin": {"pink": {"main": "#f09bb0", "light": "#ffffff"}, "navy": {}},
+    "penguin": {"pink": {"main": "#f0adbd", "light": "#ffffff"}, "navy": {}},
 }
 
 

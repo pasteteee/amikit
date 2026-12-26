@@ -97,7 +97,7 @@ OPS = {
  "elephant": [{"op":"colour","target":"all","colour":"#9ea3ad"},{"op":"trunk"},{"op":"ears","kind":"fan","inner":"pink"},{"op":"tail","kind":"tuft","add":True,"tuft":"charcoal"}],
  "monkey": [{"op":"colour","target":"all","colour":"brown"},{"op":"marking","kind":"monkey","colour":"sand"},{"op":"ears","kind":"cup","inner":"sand"},{"op":"tail","kind":"long","add":True,"length":1.4}],
  "sloth": [{"op":"colour","target":"all","colour":"#a08a70"},{"op":"marking","kind":"sloth","colour":"cream","dark":"#6b4a35"},{"op":"ears","kind":"none"},{"op":"nose","colour":"#3a2a24"}],
- "capybara": [{"op":"colour","target":"all","colour":"#bf9269"},{"op":"ears","kind":"round","size":0.45},{"op":"muzzle","length":"medium","width":1.2},{"op":"colour","target":"muzzle","colour":"#8a5e3c"},{"op":"nose","colour":"#3e271b","size":1.3},{"op":"eyes","size":0.9}],
+ "capybara": [{"op":"colour","target":"all","colour":"#caa080"},{"op":"ears","kind":"round","size":0.45},{"op":"muzzle","length":"medium","width":1.2},{"op":"colour","target":"muzzle","colour":"#8a5e3c"},{"op":"nose","colour":"#3e271b","size":1.3},{"op":"eyes","size":0.9}],
  "giraffe": [{"op":"colour","target":"all","colour":"#edbf66"},{"op":"marking","kind":"giraffe","colour":"#a5642e"},{"op":"marking","kind":"muzzle","colour":"cream"},{"op":"ears","kind":"side","inner":"cream"},{"op":"nose","colour":"brown"},{"op":"horns","kind":"ossicones"},{"op":"tail","kind":"tuft","add":True,"tuft":"brown"}],
  "mallard": [{"op": "colour", "target": "all", "colour": "#9a7b5a"}, {"op": "colour", "target": "head", "colour": "#1f6b45"}, {"op": "marking", "kind": "collar", "colour": "white", "amount": 0.25}, {"op": "colour", "target": "muzzle", "colour": "yellow"}],
 }

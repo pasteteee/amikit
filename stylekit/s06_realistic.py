@@ -29,6 +29,7 @@ BREEDS = {
     ("dog", "husky"): dict(ear="pointed", ears={"size": 1.3}, snout=3, tail="curl_up", mask=True,
                            ops=[_mark("chest", 0.95), SOCKS, TIP]),
     ("dog", "grey"): dict(ear="floppy", snout=2, tail="straight", ops=[_mark("chest", 0.6), SOCKS]),
+    ("dog", "slate"): dict(ear="floppy", snout=2, tail="straight", ops=[_mark("chest", 0.6), SOCKS]),
     ("dog", "chihuahua"): dict(ear="pointed", ears={"size": 1.4, "spread": 1.25}, snout=1, tail="curl_up",
                                ops=[_mark("chest", 0.6)]),
     ("dog", "lab"): dict(ear="floppy", snout=3, tail="straight", ops=[]),
@@ -43,17 +44,18 @@ BREEDS = {
     ("cat", "white"): dict(tail="wrap", ops=[]),
     ("cat", "beige"): dict(tail="wrap", ops=[_mark("chest", 0.6), _mark("socks", 0.25)]),
     ("bunny", "white"): dict(tail="pom", ops=[]),
-    ("bunny", "cream"): dict(tail="pom", ops=[_mark("chest", 0.5)]),
+    ("bunny", "cream"): dict(tail="pom", ops=[]),
     ("bunny", "grey"): dict(tail="pom", ops=[_mark("chest", 0.5)]),
     ("bunny", "tan"): dict(tail="pom", ops=[_mark("chest", 0.5)]),
     ("bear", "caramel"): dict(tail="pom", ops=[]),
+    ("bear", "toffee"): dict(tail="pom", ops=[]),
     ("bear", "brown"): dict(tail="pom", ops=[]),
     ("bear", "honey"): dict(tail="pom", ops=[]),
     ("bear", "white"): dict(tail="pom", ops=[]),
     ("bear", "pink"): dict(tail="pom", ops=[]),
 }
-COAT = {"dog": "husky", "bunny": "white", "bear": "caramel"}                                    # the palettes these wear in this style
-EARS = {"cat": {"size": 1.0}, "bunny": {"size": 1.3}, "bear": {"size": 1.25}, "dog": {}}
+COAT = {"dog": "husky", "bear": "toffee"}                                                       # the palettes these wear in this style
+EARS = {"cat": {"size": 1.0}, "bunny": {"size": 1.3, "lining": 0.5}, "bear": {"size": 1.25}, "dog": {}}
 EYES = {"cat": (0.47, 29, 9.5), "bunny": (0.5, 28, 8.5), "bear": (0.44, 29, 8), "dog": (0.45, 29, 9.5)}
 TAILS = {
     # a cat's: long, curled round the hip to the front paws along the floor

@@ -309,7 +309,7 @@ def bean(sp: Spec, sid: str, L: Look, B: int = 42, prefix: str = "", pos=None, p
     ball["colours"] = [{"shape": [[r, round(az, 1)] for r, az in half] + [[r, round(-az, 1)] for r, az in half[::-1]],
                         "colour": "light"}]
     if L.blush:                    # (on the white, under the outer edge of the eyes)
-        st.colour("blush", "#f08a86")
+        st.colour("blush", "#f2978c")
         st.face(type="blush", on=host.id, at={"round": down(0.13), "az": round(ea + 11, 1)}, size_mm=round(1.25 * L.eye_mm, 1),
                 colour="blush", mirror=True, strength=0.5)
     beak = next(p for p in st.parts if p["id"] == st._id("muzzle"))

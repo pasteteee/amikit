@@ -17,15 +17,15 @@ from ._kit1115 import Look, Spec, animal, bean, duck
 
 PALETTES = {
     "bear": {
-        "cocoa": {"main": "#8f5940", "light": "#d8b496", "pad": "#d8b496", "nose": "#2b1a14"},
+        "cocoa": {"main": "#96624a", "light": "#d8b496", "pad": "#d8b496", "nose": "#2b1a14"},
         "black": {"main": "#2e2b2b", "light": "#e6c9a3", "pad": "#e6c9a3", "nose": "#1a1414"},
         "brown": {},
     },
     "bunny": {"cream": {}},
     "cat": {"grey": {}},
     "dog": {"beige": {}},
-    "duck": {"yellow": {"main": "#f4c743"}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
-    "penguin": {"navy": {"main": "#33455f"}},
+    "duck": {"yellow": {"main": "#facc58"}, "white": {"main": "#f7f4ee", "light": "#fbf9f4"}},
+    "penguin": {"navy": {"main": "#23324f"}},
 }
 # baby palette: the same as the mama's unless the references show otherwise (black bear + brown cub, white goose +
 # yellow goslings)
@@ -82,7 +82,7 @@ class Family(Style):
         else:
             mama = animal(sp, sp_, L, pal=pal)
             # a small bow tie at mama's neck adds warmth without cluttering her ears or the baby
-            sp.colour("mama_bow", "#e5989b")
+            sp.colour("mama_bow", "#efa7b0")
             sp.part("mama_bow", preset="bow", where="neck", colour="mama_bow")
             sp.place("mama_bow", on=mama["body"])
             # in front of her or snug beside her right leg, turned a little toward her

@@ -744,7 +744,7 @@ def _suit_nose(spec):
 
 DARK_FACE, NOSE_SHOWS, PALE, PALE_BROWN = 36.0, 14.0, "#c9b9a8", "#d6a878"
 DUSKY = "#eab6a8"                       # the pink of a sole and of the inside of an ear
-PINK_BOW, SKY_BOW = "#f4b8cc", "#8fc7d9"
+PINK_BOW, SKY_BOW = "#f5a9ba", "#8fc7d9"
 
 
 def _suit_bow(spec):
@@ -782,7 +782,7 @@ PLAIN = {
                 {"op": "animal", "kind": "hamster", "cheeks": "#f8ecd9"}, {"op": "marking", "kind": "belly", "colour": "#f8ecd9"},
                 {"op": "colour", "target": "muzzle", "colour": "#f8ecd9"},
                 {"op": "marking", "kind": "inner_ears", "colour": "pink"}],
-    "dog": [{"op": "colour", "target": "all", "colour": "#d7b089"}, {"op": "colour", "target": "muzzle", "colour": "#fbf3e8"},
+    "dog": [{"op": "colour", "target": "all", "colour": "#d5b494"}, {"op": "colour", "target": "muzzle", "colour": "#fbf3e8"},
             {"op": "marking", "kind": "belly", "colour": "#fbf3e8"}, {"op": "ears", "kind": "floppy", "colour": "#8a5a3a"},
             {"op": "tail", "kind": "up"}],
     "bear": [{"op": "colour", "target": "all", "colour": "#ae7b56"}, {"op": "ears", "kind": "round", "inner": "#f1dfc6"},

@@ -18,6 +18,7 @@ from ._s0610_common import colours_from, features, nrounds, palette as get_palet
 
 GARMENT = {"blue": ("#4a7aa8", "#f7f3ec"), "pink": ("#f2a7bd", "#ffffff"), "green": ("#5a9a5b", "#f9e08b"),
            "denim": ("#4a6f9e", "#f2c94c"), "lilac": ("#b9a3dc", "#ffffff"), "mint": ("#93d1bd", "#ffffff")}
+COAT = {"dog": "slate"}                              # the palettes these wear in this style
 
 
 @register
@@ -29,7 +30,7 @@ class Clothes(Style):
     def build(self, species: str, palette: str | None = None, outfit: str = "overalls", garment: str = "blue",
               flower: bool | None = None, yarn: str | None = None, **opts) -> dict:
         sp = self.check_species(species_of(species))
-        pname, pal = get_palette(sp, palette)
+        pname, pal = get_palette(sp, palette or COAT.get(sp))
         g1, g2 = GARMENT.get(garment, (garment, "#ffffff"))
         spec = self.skeleton(f"clothes_{sp}_{pname}_{outfit}_{garment}", f"{sp.title()} in {outfit}", sp,
                              colours_from(pal, {"garment": g1, "trim": g2, "button": "#c99252", "scarf": "#b68c67",

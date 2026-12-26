@@ -36,6 +36,19 @@ class StyleGen(unittest.TestCase):
     def test_mini_has_key_ring(self):
         spec = make("mini", "cat")
         self.assertTrue(any(p.get("cord", {}).get("metal") for p in spec["parts"]))
+        toy = Toy(spec)
+        ring = next(m["V"] for m in toy.cord_meshes if m["name"] == "key_ring")
+        loop = toy.inst["loop"].samples()[0].reshape(-1, 3)
+        self.assertLess(ring[:, 1].min(), loop[:, 1].max() - 1.5)               # it goes through its loop
+
+    def test_a_style_has_its_own_shade_of_an_animal(self):
+        """A mini bear is dark brown and a mochi bear golden; a yarn that is asked for wins over both."""
+        def main(style, **opts):
+            return make(style, "bear", **opts)["colours"]["main"]
+
+        self.assertNotEqual(main("mini"), main("mochi"))
+        self.assertEqual(main("mini", colours={"main": "#f4f1ea"}), "#f4f1ea")
+        self.assertEqual(main("mini", colours={"light": "#f4f1ea"}), main("mini"))
 
     def test_mochi_plush_does_not_mutate_yarn(self):
         from amikit.stylegen.styles0105 import Mochi
